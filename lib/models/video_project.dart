@@ -166,6 +166,16 @@ class VideoProject {
     return sourcePath;
   }
 
+  /// Media that sets the Original canvas: the first *timeline* clip, photo or
+  /// video. Later clips with another aspect are letterboxed into it.
+  String get canvasSourcePath {
+    if (segments.isNotEmpty) {
+      final asset = assetById(segments.first.mediaId);
+      if (asset != null) return absoluteMediaPath(asset);
+    }
+    return primaryVideoPath;
+  }
+
   ClipTrim get trim {
     if (segments.isEmpty) {
       return ClipTrim(start: Duration.zero, end: duration);

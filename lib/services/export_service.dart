@@ -70,7 +70,10 @@ class ExportService {
       throw StateError('Source video not found');
     }
 
-    final sourceSize = await probeService.readFrameSize(primaryPath);
+    // Same canvas basis as the editor preview: the first timeline clip.
+    final sourceSize = await probeService.readFrameSize(
+      project.canvasSourcePath,
+    );
     final frame = computeCanvasFrameSize(
       sourceWidth: sourceSize.width,
       sourceHeight: sourceSize.height,

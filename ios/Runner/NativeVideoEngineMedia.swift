@@ -23,6 +23,11 @@ enum NativeVideoEngineMedia {
       let size = video.naturalSize.applying(video.preferredTransform)
       width = Int(abs(size.width).rounded())
       height = Int(abs(size.height).rounded())
+    } else if let image = UIImage(contentsOfFile: path) {
+      // Stills: UIImage.size already applies EXIF orientation, so a portrait
+      // photo reports portrait (the canvas may follow a first-clip photo).
+      width = Int((image.size.width * image.scale).rounded())
+      height = Int((image.size.height * image.scale).rounded())
     }
     let durationMs = Int((CMTimeGetSeconds(asset.duration) * 1000).rounded())
     return [
@@ -1593,7 +1598,20 @@ func makeTimelinePreviewItem(args: [String: Any]) throws -> (item: AVPlayerItem,
     fallbackSourcePath: sourcePath
   )
 
-  let natural = sourceVideo.naturalSize.applying(sourceVideo.preferredTransform)
+  // Canvas follows the first timeline clip, photo or video: later clips are
+  // fitted (letterboxed) into it by the compositor.
+  var canvasVideo = sourceVideo
+  if let first = segments.first,
+     (first["kind"] as? String)?.lowercased() == "image",
+     let imagePath = first["sourcePath"] as? String, !imagePath.isEmpty,
+     let still = ensureStillVideoTrack(
+       imagePath: imagePath,
+       holdMs: max((first["durationMs"] as? Int) ?? 1000, 1),
+       assetCache: &retainedAssets
+     ) {
+    canvasVideo = still
+  }
+  let natural = canvasVideo.naturalSize.applying(canvasVideo.preferredTransform)
   let oriented = CGSize(width: abs(natural.width), height: abs(natural.height))
   let fit = min(1.0, 720.0 / max(oriented.width, 1))
   let renderSize = CGSize(
@@ -2523,7 +2541,9 @@ private final class ExportFrameRenderer {
   private func placed(_ buffer: CVPixelBuffer, _ transform: CGAffineTransform, _ canvas: CGRect) -> CIImage {
     // preferredTransform is defined for AVFoundation's top-left buffer.
     // CIImage is bottom-left, so conjugate by a Y flip or a 90° phone
-    // recording lands upside down. Then fit the oriented picture to the canvas.
+    // recording lands upside down. Then fit the oriented picture inside the
+    // canvas: a clip with another aspect is letterboxed on black, never
+    // cropped (matches Android's LAYOUT_SCALE_TO_FIT).
     let flip = CGAffineTransform(scaleX: 1, y: -1)
     var img = CIImage(cvPixelBuffer: buffer).transformed(
       by: flip.concatenating(transform).concatenating(flip)
@@ -2531,13 +2551,14 @@ private final class ExportFrameRenderer {
     var extent = img.extent
     img = img.transformed(by: CGAffineTransform(translationX: -extent.origin.x, y: -extent.origin.y))
     extent = img.extent
-    let scale = max(canvas.width / max(extent.width, 1), canvas.height / max(extent.height, 1))
+    let scale = min(canvas.width / max(extent.width, 1), canvas.height / max(extent.height, 1))
     img = img.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
     extent = img.extent
     let tx = (canvas.width - extent.width) / 2 - extent.origin.x
     let ty = (canvas.height - extent.height) / 2 - extent.origin.y
     return img
       .transformed(by: CGAffineTransform(translationX: tx, y: ty))
+      .composited(over: CIImage(color: .black).cropped(to: canvas))
       .cropped(to: canvas)
   }
 

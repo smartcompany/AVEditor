@@ -916,6 +916,20 @@ class _EditorScreenState extends State<EditorScreen>
         avEditorLog('load: exoplayer path=$probePath');
       }
 
+      // Original canvas follows the first timeline clip, which may be a photo
+      // ahead of the first video (later clips are letterboxed into it).
+      final canvasPath = playable.canvasSourcePath;
+      if (canvasPath != probePath) {
+        try {
+          final info = await NativeVideoEngine.instance.probe(canvasPath);
+          if (info.width > 0 && info.height > 0) {
+            sourceAspect = info.width / info.height;
+          }
+        } catch (e) {
+          avEditorLog('load: canvas size probe failed: $e');
+        }
+      }
+
       if (!mounted) {
         await controller?.dispose();
         return;
@@ -1588,7 +1602,7 @@ class _EditorScreenState extends State<EditorScreen>
     }
     if (project.segments.isEmpty) return;
     try {
-      final size = await _probe.readFrameSize(project.primaryVideoPath);
+      final size = await _probe.readFrameSize(project.canvasSourcePath);
       if (!mounted || size.width <= 0 || size.height <= 0) return;
       final next = size.width / size.height;
       if ((next - _sourceAspect).abs() < 0.0001) return;

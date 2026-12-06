@@ -3,6 +3,7 @@ package com.smartcompany.aveditor.nativevideo
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.ExifInterface
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -54,6 +55,11 @@ object NativeVideoEngineMedia {
   }
 
   fun probe(path: String): Map<String, Any> {
+    // Stills: the canvas may follow a first-clip photo, so report its
+    // EXIF-oriented size (MediaMetadataRetriever cannot read images).
+    imageOrientedSize(path)?.let { (w, h) ->
+      return mapOf("hasAudio" to false, "durationMs" to 0, "width" to w, "height" to h)
+    }
     val retriever = MediaMetadataRetriever()
     try {
       retriever.setDataSource(path)
@@ -174,7 +180,7 @@ object NativeVideoEngineMedia {
     segments: List<*>,
     mix: TimelineMix? = null,
   ): TimelinePreview {
-    val probePath = firstVideoPath(segments, sourcePath) ?: sourcePath
+    val probePath = canvasSourcePath(segments, sourcePath) ?: sourcePath
     val oriented = probeFrameSize(probePath)
     val longSide = max(oriented.first, oriented.second).coerceAtLeast(1)
     val fit = min(1.0, 720.0 / longSide)
@@ -249,21 +255,22 @@ object NativeVideoEngineMedia {
     return fillDecoderGaps(packed)
   }
 
-  /** First timeline video file for canvas size (skip stills / blank paths). */
-  internal fun firstVideoPath(segments: List<*>, fallback: String): String? {
+  /**
+   * Canvas source: the first timeline clip, photo or video (skip blank
+   * paths). Later clips with another aspect are letterboxed into it.
+   */
+  internal fun canvasSourcePath(segments: List<*>, fallback: String): String? {
     for (raw in segments) {
       val segment = raw as? Map<*, *> ?: continue
-      val kind = (segment["kind"] as? String)?.lowercase(Locale.US) ?: "video"
-      if (kind == "image") continue
       val path = segment["sourcePath"] as? String
       if (!path.isNullOrBlank()) return path
     }
     return fallback.takeIf { it.isNotBlank() }
   }
 
-  private fun probeFrameSize(path: String): Triple<Int, Int, Boolean> {
+  private fun isImagePath(path: String): Boolean {
     val lower = path.lowercase(Locale.US)
-    if (lower.endsWith(".jpg") ||
+    return lower.endsWith(".jpg") ||
       lower.endsWith(".jpeg") ||
       lower.endsWith(".png") ||
       lower.endsWith(".webp") ||
@@ -271,11 +278,34 @@ object NativeVideoEngineMedia {
       lower.endsWith(".heif") ||
       lower.endsWith(".bmp") ||
       lower.endsWith(".gif")
-    ) {
-      val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-      android.graphics.BitmapFactory.decodeFile(path, opts)
-      val w = opts.outWidth.takeIf { it > 0 } ?: 1080
-      val h = opts.outHeight.takeIf { it > 0 } ?: 1920
+  }
+
+  /** Image size with EXIF rotation applied, or null when [path] is not a readable image. */
+  private fun imageOrientedSize(path: String): Pair<Int, Int>? {
+    if (!isImagePath(path)) return null
+    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, opts)
+    val w = opts.outWidth
+    val h = opts.outHeight
+    if (w <= 0 || h <= 0) return null
+    val orientation = try {
+      ExifInterface(path).getAttributeInt(
+        ExifInterface.TAG_ORIENTATION,
+        ExifInterface.ORIENTATION_NORMAL,
+      )
+    } catch (e: Exception) {
+      ExifInterface.ORIENTATION_NORMAL
+    }
+    val quarterTurn = orientation == ExifInterface.ORIENTATION_ROTATE_90 ||
+      orientation == ExifInterface.ORIENTATION_ROTATE_270 ||
+      orientation == ExifInterface.ORIENTATION_TRANSPOSE ||
+      orientation == ExifInterface.ORIENTATION_TRANSVERSE
+    return if (quarterTurn) Pair(h, w) else Pair(w, h)
+  }
+
+  private fun probeFrameSize(path: String): Triple<Int, Int, Boolean> {
+    if (isImagePath(path)) {
+      val (w, h) = imageOrientedSize(path) ?: Pair(1080, 1920)
       return Triple(w, h, false)
     }
     val retriever = MediaMetadataRetriever()
