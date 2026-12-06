@@ -35,6 +35,7 @@ class TikTokUploadScreen extends StatefulWidget {
     super.key,
     required this.videoPath,
     this.project,
+    this.onFinishInApp,
     this.auth,
     this.posts,
   });
@@ -44,6 +45,9 @@ class TikTokUploadScreen extends StatefulWidget {
 
   /// Optional project for YouTube cross-post (reuses export metadata).
   final VideoProject? project;
+
+  /// Optional fallback: hand the video to the TikTok app (Share Kit).
+  final Future<void> Function()? onFinishInApp;
 
   final TikTokAuthService? auth;
   final TikTokPostService? posts;
@@ -56,9 +60,6 @@ const _musicPolicyUrl =
     'https://www.tiktok.com/legal/page/global/music-usage-confirmation/en';
 const _brandPolicyUrl = 'https://www.tiktok.com/legal/page/global/bc-policy/en';
 const _selfOnly = 'SELF_ONLY';
-
-/// Universal link: opens the TikTok app (inbox lives there) or the website.
-const _tiktokHomeUrl = 'https://www.tiktok.com/';
 
 /// Maps a failure to a message key; exposed for tests.
 @visibleForTesting
@@ -130,11 +131,6 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
   _TikTokBusyPhase _busyPhase = _TikTokBusyPhase.idle;
   double _busyProgress = 0;
   TikTokPublishStatus? _done;
-
-  /// "Finish in the TikTok app": inbox (draft) upload via `video.upload`.
-  bool _inboxBusy = false;
-  double _inboxProgress = 0;
-  bool _doneInbox = false;
   String? _crossPostNote;
 
   /// YouTube watch URL after a successful cross-post (done screen).
@@ -289,7 +285,6 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
 
   bool get _canPost =>
       !_busy &&
-      !_inboxBusy &&
       _creator != null &&
       _privacy != null &&
       !_tooLong &&
@@ -340,8 +335,9 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
   Future<VideoProject> _projectForYouTube() async {
     final existing = widget.project;
     if (existing != null) return existing;
-    var duration =
-        await const VideoProbeService().readDuration(widget.videoPath) ??
+    var duration = await const VideoProbeService().readDuration(
+          widget.videoPath,
+        ) ??
         Duration.zero;
     if (duration <= Duration.zero) {
       duration = _duration > Duration.zero
@@ -371,14 +367,12 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
   String _busyStatusText(AppLocalizations l10n) {
     final percent = (_busyProgress * 100).round();
     return switch (_busyPhase) {
-      _TikTokBusyPhase.uploadingTikTok =>
-        _alsoYouTube
-            ? l10n.crossPostUploadingTikTok(percent)
-            : l10n.tiktokUploading(percent),
+      _TikTokBusyPhase.uploadingTikTok => _alsoYouTube
+          ? l10n.crossPostUploadingTikTok(percent)
+          : l10n.tiktokUploading(percent),
       _TikTokBusyPhase.processingTikTok => l10n.tiktokProcessing,
-      _TikTokBusyPhase.uploadingYouTube => l10n.crossPostUploadingYouTube(
-        percent,
-      ),
+      _TikTokBusyPhase.uploadingYouTube =>
+        l10n.crossPostUploadingYouTube(percent),
       _TikTokBusyPhase.finishingYouTube => l10n.youtubeFinishing,
       _TikTokBusyPhase.idle => l10n.tiktokUploading(0),
     };
@@ -483,7 +477,8 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
     });
     await _preview?.pause();
     try {
-      final maxCoverMs = (_duration.inMilliseconds - 1).clamp(0, 1 << 30);
+      final maxCoverMs =
+          (_duration.inMilliseconds - 1).clamp(0, 1 << 30);
       final coverMs = _coverTimestampMs.clamp(0, maxCoverMs);
       final info = TikTokPostInfo(
         title: _captionController.text.trim(),
@@ -552,67 +547,6 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
         });
       }
     }
-  }
-
-  /// Sends the video to the creator's TikTok inbox; they finish editing and
-  /// post in the TikTok app. Re-authorizes once when the saved session
-  /// predates the `video.upload` scope.
-  Future<void> _sendToInbox() async {
-    if (_busy || _inboxBusy) return;
-    var session = _session;
-    if (session == null || !session.canUploadToInbox) {
-      await _connect();
-      session = _session;
-    }
-    if (session == null || !mounted) return;
-    if (!session.canUploadToInbox) {
-      // Consent screen let the user drop the scope, or the server config
-      // does not request it yet.
-      await _showError(
-        TikTokAuthException('access_denied', 'granted: ${session.scope}'),
-        offerSwitch: false,
-      );
-      return;
-    }
-    setState(() {
-      _inboxBusy = true;
-      _inboxProgress = 0;
-    });
-    await _preview?.pause();
-    try {
-      final publishId = await _posts.uploadToInbox(
-        accessToken: session.accessToken,
-        file: File(widget.videoPath),
-        onProgress: _setInboxProgress,
-      );
-      final status = await _posts.waitForPublish(
-        session.accessToken,
-        publishId,
-      );
-      if (status.state == TikTokPublishState.failed) {
-        throw TikTokApiException('publish_failed', message: status.failReason);
-      }
-      AnalyticsService.instance.log('tiktok_inbox_upload_completed');
-      if (!mounted) return;
-      setState(() {
-        _done = status;
-        _doneInbox = true;
-      });
-    } catch (error, stack) {
-      debugPrint('[TikTokUpload] inbox upload failed: $error\n$stack');
-      if (!mounted) return;
-      setState(() => _inboxBusy = false);
-      await _showError(error);
-    } finally {
-      if (mounted) setState(() => _inboxBusy = false);
-    }
-  }
-
-  void _setInboxProgress(double progress) {
-    final next = progress.clamp(0.0, 1.0);
-    if ((next * 100).round() == (_inboxProgress * 100).round()) return;
-    if (!mounted) return;
-    setState(() => _inboxProgress = next);
   }
 
   String _errorMessage(AppLocalizations l10n, TikTokErrorKind kind, Object e) {
@@ -727,7 +661,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
     final privacyOptions = creator?.privacyOptions ?? const <String>[];
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope(
-      canPop: !_busy && !_inboxBusy,
+      canPop: !_busy,
       child: UploadAmbientScaffold(
         title: l10n.tiktokUploadTitle,
         bottom: keyboardOpen ? _buildKeyboardDismissBar(l10n) : null,
@@ -776,9 +710,8 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
                         setState(() {
                           _privacy = value;
                           if (_alsoYouTube) {
-                            _youtubePrivacy = CrossPostPrivacy.tikTokToYouTube(
-                              value,
-                            );
+                            _youtubePrivacy =
+                                CrossPostPrivacy.tikTokToYouTube(value);
                           }
                         });
                       },
@@ -987,22 +920,24 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
                 busyLabel: UploadBusyStatusLabel(_busyStatusText(l10n)),
               ),
             ),
-            const SizedBox(height: 4),
-            TextButton(
-              key: const Key('tiktok-finish-in-app'),
-              onPressed: _busy || _inboxBusy || _accountLoading
-                  ? null
-                  : _sendToInbox,
-              child: Text(
-                _inboxBusy
-                    ? l10n.tiktokInboxSending((_inboxProgress * 100).round())
-                    : l10n.tiktokFinishInApp,
-                style: GoogleFonts.dmSans(
-                  color: AppTheme.muted,
-                  fontWeight: FontWeight.w600,
+            if (widget.onFinishInApp != null) ...[
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        Navigator.of(context).pop();
+                        await widget.onFinishInApp!();
+                      },
+                child: Text(
+                  l10n.tiktokFinishInApp,
+                  style: GoogleFonts.dmSans(
+                    color: AppTheme.muted,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -1209,7 +1144,9 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
           else
             TextButton(
               key: const Key('tiktok-account-change'),
-              onPressed: _busy ? null : () => _connect(fresh: creator != null),
+              onPressed: _busy
+                  ? null
+                  : () => _connect(fresh: creator != null),
               child: Text(
                 creator == null
                     ? l10n.uploadAccountConnect
@@ -1393,7 +1330,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
     final username = _creator?.username ?? '';
     final postId = status.postIds?.firstOrNull;
     final url = username.isEmpty
-        ? _tiktokHomeUrl
+        ? 'https://www.tiktok.com/'
         : postId == null
         ? 'https://www.tiktok.com/@$username'
         : 'https://www.tiktok.com/@$username/video/$postId';
@@ -1419,7 +1356,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
           const Center(child: UploadCheckBadge()),
           const SizedBox(height: 18),
           Text(
-            _doneInbox ? l10n.tiktokInboxDoneTitle : l10n.tiktokDoneTitle,
+            l10n.tiktokDoneTitle,
             textAlign: TextAlign.center,
             style: GoogleFonts.spaceGrotesk(
               fontSize: 22,
@@ -1428,7 +1365,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          if (!_doneInbox && _privacy != null)
+          if (_privacy != null)
             Text(
               l10n.uploadDoneVisibility(_privacyLabel(l10n, _privacy!)),
               textAlign: TextAlign.center,
@@ -1444,15 +1381,15 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
           ],
           const SizedBox(height: 12),
           Text(
-            _doneInbox ? l10n.tiktokInboxDoneBody : l10n.tiktokDoneProcessing,
+            l10n.tiktokDoneProcessing,
             textAlign: TextAlign.center,
             style: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 12),
           ),
           const SizedBox(height: 28),
           UploadGradientButton(
-            label: _doneInbox ? l10n.tiktokOpenApp : l10n.tiktokOpen,
+            label: l10n.tiktokOpen,
             onPressed: () => launchUrl(
-              Uri.parse(_doneInbox ? _tiktokHomeUrl : url),
+              Uri.parse(url),
               mode: LaunchMode.externalApplication,
             ),
           ),

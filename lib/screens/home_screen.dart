@@ -626,6 +626,8 @@ class _ProjectTile extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback onToggleSelect;
 
+  static const double _accentBarWidth = 4;
+
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -647,59 +649,59 @@ class _ProjectTile extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: IntrinsicHeight(
-              child: Stack(
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(
-                        width: 4,
-                        decoration: BoxDecoration(
-                          borderRadius: const BorderRadius.horizontal(
-                            left: Radius.circular(16),
-                          ),
-                          gradient: AppTheme.brandGradient,
-                        ),
-                      ),
-                      Expanded(
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          leading: _ProjectCover(cover: cover),
-                          title: Text(
-                            title,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: selecting
-                              ? Checkbox(
-                                  value: selected,
-                                  onChanged: enabled
-                                      ? (_) => onToggleSelect()
-                                      : null,
-                                  activeColor: AppTheme.accent,
-                                )
-                              : const Icon(Icons.chevron_right),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (opening)
-                    const Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: LinearProgressIndicator(
-                        minHeight: 3,
-                        backgroundColor: Color(0x22FFFFFF),
-                        color: AppTheme.accent,
-                      ),
+            // No IntrinsicHeight: ListTile's intrinsic height measures the
+            // title at full width (ignoring leading/trailing), so a title
+            // that wraps on narrow phones got clipped.
+            child: Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(left: _accentBarWidth),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
                     ),
-                ],
-              ),
+                    leading: _ProjectCover(cover: cover),
+                    title: Text(
+                      title,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: selecting
+                        ? Checkbox(
+                            value: selected,
+                            onChanged: enabled ? (_) => onToggleSelect() : null,
+                            activeColor: AppTheme.accent,
+                          )
+                        : const Icon(Icons.chevron_right),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: _accentBarWidth,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: const BorderRadius.horizontal(
+                        left: Radius.circular(16),
+                      ),
+                      gradient: AppTheme.brandGradient,
+                    ),
+                  ),
+                ),
+                if (opening)
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: LinearProgressIndicator(
+                      minHeight: 3,
+                      backgroundColor: Color(0x22FFFFFF),
+                      color: AppTheme.accent,
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

@@ -113,38 +113,6 @@ void main() {
     },
   );
 
-  test('uploadToInbox inits the inbox endpoint without post_info', () async {
-    final dir = await Directory.systemTemp.createTemp('tiktok_inbox');
-    addTearDown(() => dir.delete(recursive: true));
-    final file = File('${dir.path}/v.mp4')
-      ..writeAsBytesSync(List.filled(1000, 7));
-    String? initPath;
-    Map<String, dynamic>? initBody;
-    final client = MockClient.streaming((request, body) async {
-      if (request.url.path.endsWith('/video/init/')) {
-        initPath = request.url.path;
-        initBody =
-            jsonDecode(await utf8.decodeStream(body)) as Map<String, dynamic>;
-        final payload = jsonEncode({
-          'data': {'publish_id': 'i1', 'upload_url': 'https://upload.test/u'},
-          'error': {'code': 'ok'},
-        });
-        return http.StreamedResponse(Stream.value(utf8.encode(payload)), 200);
-      }
-      await body.drain<void>();
-      return http.StreamedResponse(const Stream.empty(), 201);
-    });
-    final id = await TikTokPostService(client: client).uploadToInbox(
-      accessToken: 't',
-      file: file,
-    );
-    expect(id, 'i1');
-    expect(initPath, '/v2/post/publish/inbox/video/init/');
-    expect(initBody!.containsKey('post_info'), isFalse);
-    expect(initBody!['source_info']['source'], 'FILE_UPLOAD');
-    expect(initBody!['source_info']['video_size'], 1000);
-  });
-
   test('creator info parses options and limits', () {
     final info = TikTokCreatorInfo.fromJson({
       'creator_nickname': 'N',

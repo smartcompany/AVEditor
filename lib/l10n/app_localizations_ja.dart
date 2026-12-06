@@ -1592,21 +1592,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tiktokFinishInApp => 'TikTokアプリで仕上げる';
 
   @override
-  String tiktokInboxSending(int percent) {
-    return 'TikTokに送信中 $percent%';
-  }
-
-  @override
-  String get tiktokInboxDoneTitle => 'TikTokの受信トレイに送信しました';
-
-  @override
-  String get tiktokInboxDoneBody =>
-      'TikTokアプリを開き、受信トレイの通知をタップして動画を編集・投稿してください。';
-
-  @override
-  String get tiktokOpenApp => 'TikTokアプリを開く';
-
-  @override
   String tiktokTooLong(int max) {
     return 'このアカウントは$max秒までの動画を投稿できます。';
   }

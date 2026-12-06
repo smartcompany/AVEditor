@@ -1575,20 +1575,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tiktokFinishInApp => '改在 TikTok 应用中完成';
 
   @override
-  String tiktokInboxSending(int percent) {
-    return '正在发送到 TikTok $percent%';
-  }
-
-  @override
-  String get tiktokInboxDoneTitle => '已发送到你的 TikTok 收件箱';
-
-  @override
-  String get tiktokInboxDoneBody => '打开 TikTok 应用，点击收件箱中的通知即可编辑并发布视频。';
-
-  @override
-  String get tiktokOpenApp => '打开 TikTok 应用';
-
-  @override
   String tiktokTooLong(int max) {
     return '此账号最多可发布 $max 秒的视频。';
   }

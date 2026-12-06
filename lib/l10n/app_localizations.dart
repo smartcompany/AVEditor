@@ -2988,30 +2988,6 @@ abstract class AppLocalizations {
   /// **'Finish in the TikTok app instead'**
   String get tiktokFinishInApp;
 
-  /// No description provided for @tiktokInboxSending.
-  ///
-  /// In en, this message translates to:
-  /// **'Sending to TikTok {percent}%'**
-  String tiktokInboxSending(int percent);
-
-  /// No description provided for @tiktokInboxDoneTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Sent to your TikTok inbox'**
-  String get tiktokInboxDoneTitle;
-
-  /// No description provided for @tiktokInboxDoneBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Open TikTok and tap the notification in your inbox to edit and post the video.'**
-  String get tiktokInboxDoneBody;
-
-  /// No description provided for @tiktokOpenApp.
-  ///
-  /// In en, this message translates to:
-  /// **'Open TikTok app'**
-  String get tiktokOpenApp;
-
   /// No description provided for @tiktokTooLong.
   ///
   /// In en, this message translates to:

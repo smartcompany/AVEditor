@@ -148,8 +148,7 @@ class TikTokPublishStatus {
   final List<String>? postIds;
 }
 
-/// Content Posting API (Direct Post and inbox upload, FILE_UPLOAD) with the
-/// user's token.
+/// Content Posting API (Direct Post, FILE_UPLOAD) with the user's token.
 class TikTokPostService {
   TikTokPostService({http.Client? client}) : _client = client ?? http.Client();
 
@@ -166,51 +165,17 @@ class TikTokPostService {
     return TikTokCreatorInfo.fromJson(data);
   }
 
-  /// Uploads [file] and starts publishing (Direct Post, `video.publish`).
-  /// Returns the publish id.
+  /// Uploads [file] and starts publishing. Returns the publish id.
   Future<String> publish({
     required String accessToken,
     required File file,
     required TikTokPostInfo info,
     void Function(double progress)? onProgress,
-  }) {
-    return _initAndUpload(
-      accessToken: accessToken,
-      initUrl: '$_base/video/init/',
-      file: file,
-      extraBody: {'post_info': info.toJson()},
-      onProgress: onProgress,
-    );
-  }
-
-  /// Uploads [file] to the creator's TikTok inbox as a draft
-  /// (`video.upload`). The user finishes editing and posts in the TikTok app
-  /// from the inbox notification. Returns the publish id.
-  Future<String> uploadToInbox({
-    required String accessToken,
-    required File file,
-    void Function(double progress)? onProgress,
-  }) {
-    return _initAndUpload(
-      accessToken: accessToken,
-      initUrl: '$_base/inbox/video/init/',
-      file: file,
-      extraBody: const {},
-      onProgress: onProgress,
-    );
-  }
-
-  Future<String> _initAndUpload({
-    required String accessToken,
-    required String initUrl,
-    required File file,
-    required Map<String, dynamic> extraBody,
-    void Function(double progress)? onProgress,
   }) async {
     final size = await file.length();
     final plan = TikTokChunkPlan.forSize(size);
-    final data = await _post(accessToken, initUrl, {
-      ...extraBody,
+    final data = await _post(accessToken, '$_base/video/init/', {
+      'post_info': info.toJson(),
       'source_info': {
         'source': 'FILE_UPLOAD',
         'video_size': plan.videoSize,

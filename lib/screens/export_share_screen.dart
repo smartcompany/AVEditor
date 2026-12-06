@@ -135,13 +135,13 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
       _error = null;
     });
     try {
-      final path = await _import.pickSingleVideoFromGallery();
+      final picked = await _import.pickSingleVideoFromGallery(context);
       if (!mounted) return;
-      if (path == null || path.isEmpty) {
+      if (picked == null) {
         setState(() => _pickingAlbum = false);
         return;
       }
-      final project = await _projectForOriginalVideo(path);
+      final project = await _projectForOriginalVideo(picked.path);
       if (!mounted) return;
       setState(() {
         _pickingAlbum = false;
@@ -149,8 +149,10 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
         _exportedPath = null;
         _error = null;
         _project = project;
+        // Same hand-off as after export: SNS targets use the Photos asset.
+        _photosAssetId = picked.libraryAssetId;
       });
-      await _openPrepared(path);
+      await _openPrepared(picked.path);
     } catch (error, stack) {
       debugPrint('[ExportShare] album pick failed: $error\n$stack');
       if (!mounted) return;
@@ -417,7 +419,8 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
     final path = _exportedPath;
     if (path == null || _savingToAlbum) return false;
     if (_savedToAlbum) return true;
-    // Album-picked videos are already in Photos; sharing uses the file path.
+    // Album-picked videos are already in Photos; the picker supplied their
+    // asset id, so there is nothing to save.
     if (_fromAlbumPick) return true;
     setState(() => _savingToAlbum = true);
     try {
@@ -472,12 +475,13 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
     }
     if (target.kind == ShareTargetKind.tiktok) {
       if (!mounted) return;
-      // Direct Post form; "Finish in the TikTok app" sends to the inbox.
+      // Direct Post form; the TikTok app hand-off stays as a fallback.
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => TikTokUploadScreen(
             videoPath: path,
             project: _project,
+            onFinishInApp: () => _shareToTikTokApp(path),
           ),
         ),
       );
@@ -498,6 +502,16 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
       ),
       ShareTargetKind.youtube => false,
     };
+    if (!opened && mounted) {
+      showLoggedSnackBar(context, context.l10n.shareAppMissing);
+    }
+  }
+
+  Future<void> _shareToTikTokApp(String path) async {
+    final opened = await _share.shareToTikTok(
+      path,
+      photosAssetId: _photosAssetId,
+    );
     if (!opened && mounted) {
       showLoggedSnackBar(context, context.l10n.shareAppMissing);
     }

@@ -29,7 +29,10 @@ class VideoImportService {
   /// Gallery library picks are **referenced** (no temp/Documents byte copy).
   /// Background templates and camera/file picks still materialize copies.
   Future<MediaPickBatch> pickFromGallery(BuildContext context) async {
-    final result = await GalleryPickerScreen.open(context);
+    final result = await GalleryPickerScreen.open(
+      context,
+      mode: GalleryPickerMode.editorImport,
+    );
     if (result == null || result.isEmpty) {
       return const MediaPickBatch(items: []);
     }
@@ -154,13 +157,25 @@ class VideoImportService {
     return ThumbnailSize((width * scale).round(), (height * scale).round());
   }
 
-  /// Single video from the system gallery picker (share / re-post flows).
-  /// Null when the user cancels.
-  Future<String?> pickSingleVideoFromGallery() async {
+  /// One library video for the share flow ("Share my content"). Keeps the
+  /// Photos / MediaStore id so Instagram / Facebook get the asset exactly like
+  /// after an export. Null when the user cancels.
+  Future<({String path, String libraryAssetId})?> pickSingleVideoFromGallery(
+    BuildContext context,
+  ) async {
     if (Platform.isMacOS) return null;
-    final file = await _picker.pickVideo(source: ImageSource.gallery);
-    if (file == null) return null;
-    return materializeImport(file);
+    final result = await GalleryPickerScreen.open(
+      context,
+      mode: GalleryPickerMode.singleVideo,
+    );
+    final asset = result?.assets.firstOrNull;
+    if (asset == null) return null;
+    final resolved = await _resolveGalleryFile(asset);
+    if (resolved == null) {
+      avEditorLog('share pick unresolved id=${asset.id}');
+      throw StateError('empty_video');
+    }
+    return (path: resolved.file.path, libraryAssetId: asset.id);
   }
 
   /// Camera still returns a single video path list.

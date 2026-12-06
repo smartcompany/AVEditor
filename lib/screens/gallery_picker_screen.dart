@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/background_template.dart';
 import 'package:aveditor/models/media_asset.dart';
@@ -34,18 +35,32 @@ class GalleryPickerResult {
   bool get isEmpty => assets.isEmpty && backgroundPaths.isEmpty;
 }
 
+/// What the picker is for.
+enum GalleryPickerMode {
+  /// Editor import: photos + videos, multi-select, plus the backgrounds tab.
+  editorImport,
+
+  /// Share flow: exactly one library video, so the Photos id travels with it.
+  singleVideo,
+}
+
 /// Custom multi-select gallery: tap media to preview/play; select via a
 /// separate control so preview is never confused with picking.
 /// Also hosts a server-driven **배경** tab for prologue / epilogue stills.
 class GalleryPickerScreen extends StatefulWidget {
-  const GalleryPickerScreen({super.key});
+  const GalleryPickerScreen({super.key, required this.mode});
+
+  final GalleryPickerMode mode;
 
   /// Opens the picker and returns a [GalleryPickerResult], or null if cancelled.
-  static Future<GalleryPickerResult?> open(BuildContext context) {
+  static Future<GalleryPickerResult?> open(
+    BuildContext context, {
+    required GalleryPickerMode mode,
+  }) {
     return Navigator.of(context).push<GalleryPickerResult>(
       MaterialPageRoute<GalleryPickerResult>(
         fullscreenDialog: true,
-        builder: (_) => const GalleryPickerScreen(),
+        builder: (_) => GalleryPickerScreen(mode: mode),
       ),
     );
   }
@@ -78,6 +93,11 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
 
   final _bgService = BackgroundCatalogService.instance;
 
+  bool get _singleVideo => widget.mode == GalleryPickerMode.singleVideo;
+
+  RequestType get _requestType =>
+      _singleVideo ? RequestType.video : RequestType.common;
+
   @override
   void initState() {
     super.initState();
@@ -103,10 +123,10 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
     });
 
     final permission = await PhotoManager.requestPermissionExtend(
-      requestOption: const PermissionRequestOption(
+      requestOption: PermissionRequestOption(
         iosAccessLevel: IosAccessLevel.readWrite,
         androidPermission: AndroidPermission(
-          type: RequestType.common,
+          type: _requestType,
           mediaLocation: false,
         ),
       ),
@@ -123,7 +143,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
     }
 
     final albums = await PhotoManager.getAssetPathList(
-      type: RequestType.common,
+      type: _requestType,
       onlyAll: false,
       hasAll: true,
     );
@@ -245,9 +265,11 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
       final index = _selected.indexWhere((e) => e.id == asset.id);
       if (index >= 0) {
         _selected.removeAt(index);
-      } else {
-        _selected.add(asset);
+        return;
       }
+      // Single-video mode: a new pick replaces the previous one.
+      if (_singleVideo) _selected.clear();
+      _selected.add(asset);
     });
   }
 
@@ -362,28 +384,12 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
         leading: const SizedBox.shrink(),
         leadingWidth: 0,
         titleSpacing: 12,
-        title: Row(
-          children: [
-            _tabChip(
-              icon: Icons.photo_library_outlined,
-              label: l10n.galleryTabGallery,
-              selected: _tab == _PickerTab.gallery,
-              onTap: () => setState(() => _tab = _PickerTab.gallery),
-            ),
-            const SizedBox(width: 8),
-            _tabChip(
-              icon: Icons.wallpaper_outlined,
-              label: l10n.galleryTabBackgrounds,
-              selected: onBackgrounds,
-              onTap: () => setState(() => _tab = _PickerTab.backgrounds),
-            ),
-          ],
-        ),
+        title: _singleVideo ? _singleVideoTitle(l10n) : _tabChips(l10n),
         actions: [
           if (!onBackgrounds && _permission.isLimited)
             TextButton(
               onPressed: () async {
-                await PhotoManager.presentLimited(type: RequestType.common);
+                await PhotoManager.presentLimited(type: _requestType);
                 await _bootstrap();
               },
               child: Text(l10n.galleryManageAccess),
@@ -455,6 +461,38 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  /// Share flow: no backgrounds tab, just the screen title.
+  Widget _singleVideoTitle(AppLocalizations l10n) {
+    return Text(
+      l10n.galleryPickerTitle,
+      style: GoogleFonts.dmSans(
+        color: AppTheme.ink,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+  }
+
+  Widget _tabChips(AppLocalizations l10n) {
+    final onBackgrounds = _tab == _PickerTab.backgrounds;
+    return Row(
+      children: [
+        _tabChip(
+          icon: Icons.photo_library_outlined,
+          label: l10n.galleryTabGallery,
+          selected: _tab == _PickerTab.gallery,
+          onTap: () => setState(() => _tab = _PickerTab.gallery),
+        ),
+        const SizedBox(width: 8),
+        _tabChip(
+          icon: Icons.wallpaper_outlined,
+          label: l10n.galleryTabBackgrounds,
+          selected: onBackgrounds,
+          onTap: () => setState(() => _tab = _PickerTab.backgrounds),
+        ),
+      ],
     );
   }
 
