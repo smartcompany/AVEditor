@@ -1597,6 +1597,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tiktokFinishInApp => 'TikTok 앱에서 마무리하기';
 
   @override
+  String tiktokInboxSending(int percent) {
+    return 'TikTok으로 보내는 중 $percent%';
+  }
+
+  @override
+  String get tiktokInboxDoneTitle => 'TikTok 받은편지함으로 보냈어요';
+
+  @override
+  String get tiktokInboxDoneBody => 'TikTok 앱을 열고 받은편지함 알림을 눌러 영상을 편집하고 게시하세요.';
+
+  @override
+  String get tiktokOpenApp => 'TikTok 앱 열기';
+
+  @override
   String tiktokTooLong(int max) {
     return '이 계정은 $max초까지 올릴 수 있어요.';
   }

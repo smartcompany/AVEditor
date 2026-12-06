@@ -777,6 +777,17 @@
   "tiktokDoneProcessing": "It may take a few minutes to appear on your profile.",
   "tiktokOpen": "Open TikTok",
   "tiktokFinishInApp": "Finish in the TikTok app instead",
+  "tiktokInboxSending": "Sending to TikTok {percent}%",
+  "@tiktokInboxSending": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "tiktokInboxDoneTitle": "Sent to your TikTok inbox",
+  "tiktokInboxDoneBody": "Open TikTok and tap the notification in your inbox to edit and post the video.",
+  "tiktokOpenApp": "Open TikTok app",
   "tiktokTooLong": "This account can post videos up to {max} seconds.",
   "tiktokConnectHelp": "Connect your TikTok account to post directly from here.",
   "tiktokErrServer": "TikTok isn't set up on our server yet. Please try again later.",

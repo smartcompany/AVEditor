@@ -63,8 +63,12 @@ class TikTokSession {
   final String scope;
 
   /// TikTok returns granted scopes comma-separated; accept spaces too.
-  bool get canPublish =>
-      scope.split(RegExp(r'[,\s]+')).contains('video.publish');
+  bool get canPublish => _granted.contains('video.publish');
+
+  /// Inbox (draft) upload for "Finish in the TikTok app".
+  bool get canUploadToInbox => _granted.contains('video.upload');
+
+  Set<String> get _granted => scope.split(RegExp(r'[,\s]+')).toSet();
 
   Map<String, dynamic> toStorage() => {
     'accessToken': accessToken,

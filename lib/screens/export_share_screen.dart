@@ -472,13 +472,12 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
     }
     if (target.kind == ShareTargetKind.tiktok) {
       if (!mounted) return;
-      // Direct Post form; the TikTok app hand-off stays as a fallback.
+      // Direct Post form; "Finish in the TikTok app" sends to the inbox.
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => TikTokUploadScreen(
             videoPath: path,
             project: _project,
-            onFinishInApp: () => _shareToTikTokApp(path),
           ),
         ),
       );
@@ -499,16 +498,6 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
       ),
       ShareTargetKind.youtube => false,
     };
-    if (!opened && mounted) {
-      showLoggedSnackBar(context, context.l10n.shareAppMissing);
-    }
-  }
-
-  Future<void> _shareToTikTokApp(String path) async {
-    final opened = await _share.shareToTikTok(
-      path,
-      photosAssetId: _photosAssetId,
-    );
     if (!opened && mounted) {
       showLoggedSnackBar(context, context.l10n.shareAppMissing);
     }

@@ -1647,6 +1647,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tiktokFinishInApp => 'Finish in the TikTok app instead';
 
   @override
+  String tiktokInboxSending(int percent) {
+    return 'Sending to TikTok $percent%';
+  }
+
+  @override
+  String get tiktokInboxDoneTitle => 'Sent to your TikTok inbox';
+
+  @override
+  String get tiktokInboxDoneBody =>
+      'Open TikTok and tap the notification in your inbox to edit and post the video.';
+
+  @override
+  String get tiktokOpenApp => 'Open TikTok app';
+
+  @override
   String tiktokTooLong(int max) {
     return 'This account can post videos up to $max seconds.';
   }
