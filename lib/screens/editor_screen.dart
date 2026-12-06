@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
@@ -839,6 +840,11 @@ class _EditorScreenState extends State<EditorScreen>
     );
   }
 
+  /// Playback without a [VideoPlayerController]: ffmpeg fallback, or the
+  /// native compositor for photo-only timelines.
+  bool get _hasControllerlessTransport =>
+      _ffmpegPlayback || NativeVideoEngine.instance.isTimelineActive;
+
   bool get _ownsEngine => NativeVideoEngine.instance.generation == _engineClaim;
 
   Future<void> _initVideo() async {
@@ -875,19 +881,40 @@ class _EditorScreenState extends State<EditorScreen>
       VideoPlayerController? controller;
       var duration = playable.duration;
       var sourceAspect = 9 / 16;
-      controller = await _openPlayableController(probePath);
-      if (controller == null) {
-        throw StateError('video open failed');
+      if (MediaConcatService.isImagePath(probePath)) {
+        // Photo-only timeline: no video to decode (AVPlayer rejects stills
+        // with -12847). The native compositor renders the pictures; size the
+        // canvas from the first image instead.
+        if (duration == Duration.zero) {
+          duration = exportTimelineDuration(playable.segments);
+        }
+        try {
+          final buffer = await ui.ImmutableBuffer.fromFilePath(probePath);
+          final descriptor = await ui.ImageDescriptor.encoded(buffer);
+          if (descriptor.width > 0 && descriptor.height > 0) {
+            sourceAspect = descriptor.width / descriptor.height;
+          }
+          descriptor.dispose();
+          buffer.dispose();
+        } catch (e) {
+          avEditorLog('load: photo size probe failed: $e');
+        }
+        avEditorLog('load: photo-only path=$probePath');
+      } else {
+        controller = await _openPlayableController(probePath);
+        if (controller == null) {
+          throw StateError('video open failed');
+        }
+        controller.setLooping(false);
+        controller.addListener(_onVideoTick);
+        if (duration == Duration.zero) {
+          duration = controller.value.duration;
+        }
+        if (controller.value.aspectRatio != 0) {
+          sourceAspect = controller.value.aspectRatio;
+        }
+        avEditorLog('load: exoplayer path=$probePath');
       }
-      controller.setLooping(false);
-      controller.addListener(_onVideoTick);
-      if (duration == Duration.zero) {
-        duration = controller.value.duration;
-      }
-      if (controller.value.aspectRatio != 0) {
-        sourceAspect = controller.value.aspectRatio;
-      }
-      avEditorLog('load: exoplayer path=$probePath');
 
       if (!mounted) {
         await controller?.dispose();
@@ -2860,7 +2887,8 @@ class _EditorScreenState extends State<EditorScreen>
   void _seek(Duration position, {bool seekVideo = true}) {
     final controller = _controller;
     final project = _project;
-    if (project == null || (controller == null && !_ffmpegPlayback)) return;
+    if (project == null || (controller == null && !_hasControllerlessTransport))
+      return;
 
     _wantPlayback = false;
     if (_sequenceTailPlaying) {
@@ -2938,7 +2966,8 @@ class _EditorScreenState extends State<EditorScreen>
   void _onEdgeFramePreview(Duration? sourceTime) {
     final controller = _controller;
     final project = _project;
-    if (project == null || (controller == null && !_ffmpegPlayback)) return;
+    if (project == null || (controller == null && !_hasControllerlessTransport))
+      return;
 
     if (sourceTime == null) {
       final land = _lastEdgePreviewSeek ?? _scrubPlayhead ?? _playhead;
@@ -3009,7 +3038,8 @@ class _EditorScreenState extends State<EditorScreen>
     final gen = ++_musicSyncGen;
     final project = _project;
     final controller = _controller;
-    if (project == null || (controller == null && !_ffmpegPlayback)) {
+    if (project == null ||
+        (controller == null && !_hasControllerlessTransport)) {
       _syncedMusicId = null;
       await _musicSafe(_musicPlayer.pause);
       return;
@@ -3066,7 +3096,8 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _syncMusicOnTick() async {
     final project = _project;
     final controller = _controller;
-    if (project == null || (controller == null && !_ffmpegPlayback)) return;
+    if (project == null || (controller == null && !_hasControllerlessTransport))
+      return;
 
     final playhead = _playhead;
     final music = musicClipAtTime(project.musicTracks, playhead);
@@ -3088,7 +3119,8 @@ class _EditorScreenState extends State<EditorScreen>
   void _togglePlay() {
     final controller = _controller;
     final project = _project;
-    if (project == null || (controller == null && !_ffmpegPlayback)) return;
+    if (project == null || (controller == null && !_hasControllerlessTransport))
+      return;
 
     // Manual transport cancels a bounded transition preview.
     _transitionPreviewUntil = null;
@@ -3923,7 +3955,8 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _previewTransitionAtCut(int cutIndex) async {
     final controller = _controller;
     final project = _project;
-    if (project == null || (controller == null && !_ffmpegPlayback)) return;
+    if (project == null || (controller == null && !_hasControllerlessTransport))
+      return;
     final seq = _sequenceDuration;
     final includeEnd = hasPictureBlackPad(
       segments: project.segments,
@@ -4374,7 +4407,8 @@ class _EditorScreenState extends State<EditorScreen>
   void _placeNewStickerOverlay(GiphyStickerPick pick) {
     final project = _project;
     final controller = _controller;
-    if (project == null || (controller == null && !_ffmpegPlayback)) return;
+    if (project == null || (controller == null && !_hasControllerlessTransport))
+      return;
 
     if (_transportPlaying) {
       if (NativeVideoEngine.instance.isTimelineActive) {
@@ -4440,7 +4474,8 @@ class _EditorScreenState extends State<EditorScreen>
   void _placeNewTextOverlay() {
     final project = _project;
     final controller = _controller;
-    if (project == null || (controller == null && !_ffmpegPlayback)) return;
+    if (project == null || (controller == null && !_hasControllerlessTransport))
+      return;
 
     // Hangul hint uses DM Sans + CJK fallback; warm Noto KR for first paint.
     unawaited(OverlayFonts.ensureLoaded(OverlayFonts.defaultId));
@@ -5183,7 +5218,9 @@ class _EditorScreenState extends State<EditorScreen>
 
     if (_errorMessage != null ||
         project == null ||
-        (controller == null && !_ffmpegPlayback)) {
+        // Photo-only timelines have no decoder; the native compositor
+        // renders the stills.
+        (controller == null && !_hasControllerlessTransport)) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.editorTitle)),
         body: Center(
