@@ -19,7 +19,7 @@ Options:
   --android-meta    Upload Google Play metadata
   --ios-build       Build iOS release
   --android-build   Build Android release
-  --ios-bump        Bump iOS build number before build
+  --ios-bump        Bump the iOS app version by one (1.0.1 → 1.0.2) before build
   --dry-run         Pass dry-run to metadata uploads
   -h, --help        Show help
 

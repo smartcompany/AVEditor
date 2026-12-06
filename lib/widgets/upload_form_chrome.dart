@@ -416,6 +416,82 @@ class UploadGradientButton extends StatelessWidget {
   }
 }
 
+/// Full-width secondary action under [UploadGradientButton]: outlined, same
+/// size, with a strong pressed highlight so taps read in screen recordings.
+class UploadOutlinedButton extends StatelessWidget {
+  const UploadOutlinedButton({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  static const _radius = 14.0;
+  static const _height = 52.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 20),
+        // Large system text (e.g. 1.35× on a 13 mini) must shrink to fit the
+        // button instead of being clipped.
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: GoogleFonts.spaceGrotesk(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(Size.fromHeight(_height)),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? AppTheme.muted.withValues(alpha: 0.5)
+                : AppTheme.ink,
+          ),
+          side: WidgetStateProperty.resolveWith(
+            (states) => BorderSide(
+              color: states.contains(WidgetState.disabled)
+                  ? AppTheme.muted.withValues(alpha: 0.2)
+                  : AppTheme.accentCyan.withValues(alpha: 0.6),
+              width: 1.2,
+            ),
+          ),
+          overlayColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.pressed)) {
+              return AppTheme.accentCyan.withValues(alpha: 0.3);
+            }
+            if (states.contains(WidgetState.hovered) ||
+                states.contains(WidgetState.focused)) {
+              return AppTheme.accentCyan.withValues(alpha: 0.08);
+            }
+            return null;
+          }),
+          shape: const WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(_radius)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _BusyFill extends StatelessWidget {
   const _BusyFill({required this.progress, required this.child});
 

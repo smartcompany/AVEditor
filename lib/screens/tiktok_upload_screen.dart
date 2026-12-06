@@ -921,21 +921,17 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
               ),
             ),
             if (widget.onFinishInApp != null) ...[
-              const SizedBox(height: 4),
-              TextButton(
+              const SizedBox(height: 12),
+              UploadOutlinedButton(
+                key: const Key('tiktok-finish-in-app'),
+                label: l10n.tiktokFinishInApp,
+                icon: Icons.open_in_new_rounded,
                 onPressed: _busy
                     ? null
                     : () async {
                         Navigator.of(context).pop();
                         await widget.onFinishInApp!();
                       },
-                child: Text(
-                  l10n.tiktokFinishInApp,
-                  style: GoogleFonts.dmSans(
-                    color: AppTheme.muted,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
               ),
             ],
           ],
