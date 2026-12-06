@@ -24,53 +24,92 @@ class VideoImportService {
   ];
 
   /// Custom gallery multi-select (library + background templates).
-  /// Empty [MediaPickBatch.paths] when cancelled.
+  /// Empty [MediaPickBatch.items] when cancelled.
+  ///
+  /// Gallery library picks are **referenced** (no temp/Documents byte copy).
+  /// Background templates and camera/file picks still materialize copies.
   Future<MediaPickBatch> pickFromGallery(BuildContext context) async {
     final result = await GalleryPickerScreen.open(context);
     if (result == null || result.isEmpty) {
-      return const MediaPickBatch(paths: []);
+      return const MediaPickBatch(items: []);
     }
 
     if (result.backgroundPaths.isNotEmpty) {
-      return MediaPickBatch(
-        paths: List<String>.from(result.backgroundPaths),
+      return MediaPickBatch.paths(
+        result.backgroundPaths,
         imageHoldDuration: result.imageHoldDuration,
       );
     }
 
-    final files = <XFile>[];
+    final items = <MediaPickItem>[];
     for (final asset in result.assets) {
-      final file = await resolveGalleryAsset(asset);
-      if (file == null) {
-        avEditorLog('gallery asset unresolved id=${asset.id}');
-        throw StateError('empty_video');
-      }
-      files.add(file);
+      items.add(await _galleryReference(asset));
     }
-    final paths = await _materializeAll(files);
-    return MediaPickBatch(paths: paths);
+    return MediaPickBatch(items: items);
+  }
+
+  /// Resolve a Photos asset to a session-playable path without copying into
+  /// app Documents. Prefers the local playable file over a full original export.
+  Future<MediaPickItem> _galleryReference(AssetEntity asset) async {
+    final resolved = await _resolveGalleryFile(asset);
+    if (resolved == null) {
+      avEditorLog('gallery asset unresolved id=${asset.id}');
+      throw StateError('empty_video');
+    }
+    final (:file, :rendered) = resolved;
+
+    Duration? duration;
+    if (asset.type == AssetType.video && asset.duration > 0) {
+      duration = Duration(seconds: asset.duration);
+    }
+
+    avEditorLog(
+      'gallery reference id=${asset.id} bytes=${await File(file.path).length()} '
+      'durationMs=${duration?.inMilliseconds ?? -1} rendered=$rendered '
+      'path=${file.path}',
+    );
+    if (rendered) {
+      // Temp JPEG render (no exportable file): the library id can't reopen
+      // it, so copy the bytes into the project like other imports.
+      return MediaPickItem(path: file.path, duration: duration);
+    }
+    return MediaPickItem(
+      path: file.path,
+      libraryAssetId: asset.id,
+      duration: duration,
+      copyIntoProject: false,
+    );
   }
 
   /// File for a picked library asset, trying in order:
-  /// 1. the original (best quality; can throw for iCloud-optimized or some
-  ///    simulator photos — "Failed to export asset … [photo]"),
-  /// 2. the current rendition (edited version, already exported by Photos),
+  /// 1. the current rendition (local playable file; fast, CapCut-style —
+  ///    avoids a slow full original export),
+  /// 2. the original (can throw for iCloud-optimized or some simulator
+  ///    photos — "Failed to export asset … [photo]"),
   /// 3. for photos, a full-size JPEG render through the image manager, which
   ///    works when no file export is possible.
   /// Null only when all of these fail.
   @visibleForTesting
-  Future<XFile?> resolveGalleryAsset(AssetEntity asset) async {
+  Future<XFile?> resolveGalleryAsset(AssetEntity asset) async =>
+      (await _resolveGalleryFile(asset))?.file;
+
+  Future<({XFile file, bool rendered})?> _resolveGalleryFile(
+    AssetEntity asset,
+  ) async {
     for (final load in <Future<File?> Function()>[
-      () => asset.originFile,
       () => asset.file,
+      () => asset.originFile,
     ]) {
       try {
         final file = await load();
         if (file != null && await file.exists() && await file.length() > 0) {
-          return XFile(
-            file.path,
-            mimeType: asset.mimeType,
-            name: asset.title ?? p.basename(file.path),
+          return (
+            file: XFile(
+              file.path,
+              mimeType: asset.mimeType,
+              name: asset.title ?? p.basename(file.path),
+            ),
+            rendered: false,
           );
         }
       } catch (error) {
@@ -95,7 +134,10 @@ class VideoImportService {
       avEditorLog(
         'gallery photo rendered id=${asset.id} bytes=${bytes.length}',
       );
-      return XFile(path, mimeType: 'image/jpeg', name: p.basename(path));
+      return (
+        file: XFile(path, mimeType: 'image/jpeg', name: p.basename(path)),
+        rendered: true,
+      );
     } catch (error) {
       avEditorLog('gallery photo render failed id=${asset.id}: $error');
       return null;
@@ -158,8 +200,9 @@ class VideoImportService {
 
   /// Copies the picker result into an app-owned temp file.
   ///
-  /// Gallery/camera paths are often ephemeral (Photos export, content URIs).
-  /// Reusing them directly leads to intermittent "could not open video" errors.
+  /// Camera / file-picker / share paths can be ephemeral (content URIs).
+  /// Gallery library picks skip this and use [MediaPickItem.copyIntoProject]
+  /// false instead.
   Future<String> materializeImport(XFile file) async {
     final dir = await getTemporaryDirectory();
     final ext = _extensionFor(file);
