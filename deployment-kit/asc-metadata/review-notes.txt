@@ -4,23 +4,36 @@ Bundle ID: com.smartcompany.aveditor
 1) CORE FLOW
 • Launch → Home.
 • Import a video (Gallery / Files / Camera). Allow Photos / Camera / Mic if prompted.
-• Editor: scrub timeline, split/cut, add text overlay, optional music.
-• Export → save to album and/or share. YouTube Shorts upload is optional (sign-in).
+• Editor: scrub timeline, split/cut, add text overlay, optional music / stickers / voiceover.
+• Export → save to album and/or share.
+• Optional uploads: YouTube Shorts (Google Sign-In) and/or TikTok (TikTok login).
 
 2) ACCESS
 • No account required for basic edit/export.
+• Sign-in (Apple / Google / Kakao where available) is required to subscribe, restore purchases, and sync credits.
 • YouTube Sign-In is only needed for Shorts upload.
-• Demo account: N/A for local editing.
+• TikTok login is only needed for TikTok posting.
+• Demo account: N/A for local editing. Use a sandbox Apple ID to test subscriptions.
 
-3) PERMISSIONS
+3) ACCOUNT DELETION (Guideline 5.1.1v)
+• Settings → Delete account.
+• Removes server profile, credit-account link, and push registration for that account.
+• Does not auto-cancel App Store / Google Play subscriptions (manage in store settings).
+
+4) TIKTOK NOTE
+• If TikTok posting is still pending TikTok’s app review, posting may be limited (e.g. private / Only me). YouTube upload and local export still work without TikTok.
+
+5) PERMISSIONS
 • Photo Library: pick videos / save exports.
-• Camera & Microphone: record video.
-• Network: YouTube upload and optional online catalogs.
+• Camera & Microphone: record video / voiceovers.
+• Network: uploads, catalogs, stickers (Giphy), music search, push registration.
+• Notifications: optional (Settings can disable categories).
 
-4) DEVICES TESTED
+6) DEVICES TESTED
 • Current iPhone / iOS SDK used for this binary.
 
 Privacy: https://easyclip.coinpang.org/privacy
+Data deletion: https://easyclip.coinpang.org/data-deletion
 Support: https://smartcompany.github.io
 
 Thank you for reviewing EasyClip.

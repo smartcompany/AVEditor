@@ -454,6 +454,12 @@
       "name": { "type": "String" }
     }
   },
+  "accountDelete": "删除账户",
+  "accountDeleteTitle": "要删除账户吗？",
+  "accountDeleteBody": "这将永久删除我们服务器上的 EasyClip 账户数据（个人资料、积分关联与推送注册）。App Store / Google Play 订阅不会自动取消，请在商店中管理。此操作无法撤销。",
+  "accountDeleteConfirm": "删除账户",
+  "accountDeleteFailed": "无法删除账户。请重新登录后再试。",
+  "accountDeleteNeedsRelogin": "出于安全考虑，删除账户前请重新登录。",
   "creditsBalanceLabel": "积分 {balance}",
   "@creditsBalanceLabel": {
     "placeholders": {
@@ -482,7 +488,7 @@
   "@planPlusSubtitle": {
     "placeholders": { "credits": { "type": "int" } }
   },
-  "planProSubtitle": "每月 {credits} 积分，并解锁 AI 工具。",
+  "planProSubtitle": "每月 {credits} 积分，解锁 Pro 效果。",
   "@planProSubtitle": {
     "placeholders": { "credits": { "type": "int" } }
   },
@@ -501,14 +507,14 @@
     "placeholders": { "credits": { "type": "int" } }
   },
   "planProBenefit2": "全部高级转场与文字效果",
-  "planProBenefit3": "解锁 AI 工具",
+  "planProBenefit3": "比 Plus 更多的每月积分",
   "planProBenefit4": "导出消耗积分 · 不足时可看广告补充",
   "planStudioBenefit1": "每月发放 {credits} 积分",
   "@planStudioBenefit1": {
     "placeholders": { "credits": { "type": "int" } }
   },
   "planStudioBenefit2": "全部高级转场与文字效果",
-  "planStudioBenefit3": "解锁 AI 工具",
+  "planStudioBenefit3": "比 Plus 更多的每月积分",
   "planStudioBenefit4": "Studio 创作扩展与新工具优先体验",
   "planStudioBenefit5": "导出消耗积分 · 不足时可看广告补充",
   "planSubscribeCta": "订阅 {plan}",
@@ -519,10 +525,10 @@
   "planCompareTitle": "方案对比",
   "planComparePlusEffects": "Plus 效果",
   "planCompareProEffects": "Pro 效果",
-  "planCompareAi": "AI 工具",
-  "planCompareCredits": "每月 AI 积分",
+  "planCompareAi": "更高积分档位",
+  "planCompareCredits": "每月积分",
   "planCompareStudioExtras": "Studio 附加功能",
-  "proBenefitAi": "Pro 与 Studio 可使用 AI 工具",
+  "proBenefitAi": "Pro 与 Studio 提供更多每月积分",
   "uploadAccountTitle": "上传到的 YouTube 账号",
   "uploadAccountNone": "尚未连接账号",
   "uploadAccountConnect": "连接",

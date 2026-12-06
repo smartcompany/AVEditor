@@ -1,6 +1,6 @@
 {
-  "ko": "• EasyClip 첫 출시\n• 타임라인 컷·텍스트 오버레이\n• Shorts용 내보내기·공유",
-  "en-US": "• Initial release of EasyClip\n• Timeline cuts and text overlays\n• Export and share for Shorts",
-  "ja": "• EasyClip 初回リリース\n• タイムラインのカットとテロップ\n• ショート向け書き出し・共有",
-  "zh-Hans": "• EasyClip 首次发布\n• 时间轴裁剪与文字叠加\n• Shorts 导出与分享"
+  "ko": "• 설정에서 계정 삭제 지원\n• 개인정보 처리방침 보완 (TikTok·Giphy·푸시·계정)\n• 구독 안내에서 미제공 AI 기능 문구 제거",
+  "en-US": "• Account deletion in Settings\n• Privacy policy updates (TikTok, Giphy, push, account)\n• Removed non-shipping AI claims from subscription copy",
+  "ja": "• 設定からアカウント削除に対応\n• プライバシーポリシー更新（TikTok・Giphy・プッシュ・アカウント）\n• 未提供のAI表記を購読案内から削除",
+  "zh-Hans": "• 设置中支持删除账户\n• 更新隐私政策（TikTok、Giphy、推送、账户）\n• 移除订阅文案中未上线的 AI 表述"
 }

@@ -59,7 +59,7 @@ class CreditService extends ChangeNotifier {
   int get studioMonthlyCredits => monthlyCreditsFor('studio');
 
   /// Paid plan (Plus / Pro / Studio). Effects are unlocked by plan tier;
-  /// monthly credits are for AI tools only.
+  /// monthly credits are spent on premium exports / unlocks.
   bool get editingUnlocked {
     if (ProService.instance.isPro) return true;
     return _planTier == 'plus' ||

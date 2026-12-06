@@ -10,6 +10,7 @@ import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/auth_helper.dart';
 import 'package:aveditor/widgets/notification_preference_sheet.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -117,6 +118,59 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _signOut() async {
     await AppAuthProvider.shared.logout();
+  }
+
+  Future<void> _deleteAccount() async {
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.accountDeleteTitle),
+        content: Text(l10n.accountDeleteBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            child: Text(l10n.accountDeleteConfirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await AppAuthProvider.shared.deleteAccountAndClearLocal();
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'requires-recent-login') {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.accountDeleteNeedsRelogin)),
+        );
+        final ok = await AuthHelper.requireAuth(context);
+        if (!ok || !mounted) return;
+        try {
+          await AppAuthProvider.shared.deleteAccountAndClearLocal();
+        } catch (_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.accountDeleteFailed)),
+          );
+        }
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.accountDeleteFailed)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.accountDeleteFailed)),
+      );
+    }
   }
 
   String _tierLabel(BuildContext context) {
@@ -251,6 +305,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: loggedIn ? null : _signIn,
                     ),
                   ),
+                  if (loggedIn) ...[
+                    const SizedBox(height: 10),
+                    _SettingsCard(
+                      child: _SettingsRow(
+                        leading: const _LeadingGlyph(
+                          icon: Icons.delete_forever_rounded,
+                          gradient: false,
+                        ),
+                        title: l10n.accountDelete,
+                        subtitle: Text(
+                          l10n.accountDeleteTitle,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: AppTheme.muted),
+                        ),
+                        trailing: Icon(
+                          Icons.chevron_right,
+                          color: AppTheme.ink.withValues(alpha: 0.7),
+                        ),
+                        onTap: _deleteAccount,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 22),
                   _SectionLabel(l10n.proSection),
                   const SizedBox(height: 10),

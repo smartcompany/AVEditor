@@ -79,6 +79,23 @@ class ApiService implements AuthServiceInterface {
     return AppUser.fromJson(data);
   }
 
+  /// Deletes server account data + Firebase Auth user for the signed-in account.
+  Future<void> deleteAccountOnServer() async {
+    final ok = await ensureAuthToken();
+    if (!ok || _token == null || _token!.isEmpty) {
+      throw StateError('not_signed_in');
+    }
+    final response = await http.delete(
+      Uri.parse('$baseUrl/api/users/me'),
+      headers: _headers,
+    );
+    if (response.statusCode != 200) {
+      throw Exception(
+        'deleteAccountOnServer ${response.statusCode} ${_utf8Body(response)}',
+      );
+    }
+  }
+
   @override
   Future<Map<String, String>> loginWithKakao(String accessToken) async {
     final response = await http.post(

@@ -1193,6 +1193,25 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get accountDelete => '删除账户';
+
+  @override
+  String get accountDeleteTitle => '要删除账户吗？';
+
+  @override
+  String get accountDeleteBody =>
+      '这将永久删除我们服务器上的 EasyClip 账户数据（个人资料、积分关联与推送注册）。App Store / Google Play 订阅不会自动取消，请在商店中管理。此操作无法撤销。';
+
+  @override
+  String get accountDeleteConfirm => '删除账户';
+
+  @override
+  String get accountDeleteFailed => '无法删除账户。请重新登录后再试。';
+
+  @override
+  String get accountDeleteNeedsRelogin => '出于安全考虑，删除账户前请重新登录。';
+
+  @override
   String creditsBalanceLabel(int balance) {
     return '积分 $balance';
   }
@@ -1237,7 +1256,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String planProSubtitle(int credits) {
-    return '每月 $credits 积分，并解锁 AI 工具。';
+    return '每月 $credits 积分，解锁 Pro 效果。';
   }
 
   @override
@@ -1265,7 +1284,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get planProBenefit2 => '全部高级转场与文字效果';
 
   @override
-  String get planProBenefit3 => '解锁 AI 工具';
+  String get planProBenefit3 => '比 Plus 更多的每月积分';
 
   @override
   String get planProBenefit4 => '导出消耗积分 · 不足时可看广告补充';
@@ -1279,7 +1298,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get planStudioBenefit2 => '全部高级转场与文字效果';
 
   @override
-  String get planStudioBenefit3 => '解锁 AI 工具';
+  String get planStudioBenefit3 => '比 Plus 更多的每月积分';
 
   @override
   String get planStudioBenefit4 => 'Studio 创作扩展与新工具优先体验';
@@ -1305,16 +1324,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get planCompareProEffects => 'Pro 效果';
 
   @override
-  String get planCompareAi => 'AI 工具';
+  String get planCompareAi => '更高积分档位';
 
   @override
-  String get planCompareCredits => '每月 AI 积分';
+  String get planCompareCredits => '每月积分';
 
   @override
   String get planCompareStudioExtras => 'Studio 附加功能';
 
   @override
-  String get proBenefitAi => 'Pro 与 Studio 可使用 AI 工具';
+  String get proBenefitAi => 'Pro 与 Studio 提供更多每月积分';
 
   @override
   String get uploadAccountTitle => '上传到的 YouTube 账号';

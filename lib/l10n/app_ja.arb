@@ -454,6 +454,12 @@
       "name": { "type": "String" }
     }
   },
+  "accountDelete": "アカウント削除",
+  "accountDeleteTitle": "アカウントを削除しますか？",
+  "accountDeleteBody": "サーバー上の EasyClip アカウントデータ（プロフィール、クレジット連携、プッシュ登録）が完全に削除されます。App Store / Google Play のサブスクリプションは自動解約されません。ストア側で管理してください。この操作は元に戻せません。",
+  "accountDeleteConfirm": "アカウントを削除",
+  "accountDeleteFailed": "アカウントを削除できませんでした。再ログインしてからお試しください。",
+  "accountDeleteNeedsRelogin": "セキュリティのため、削除するには再ログインが必要です。",
   "creditsBalanceLabel": "クレジット {balance}",
   "@creditsBalanceLabel": {
     "placeholders": {
@@ -482,7 +488,7 @@
   "@planPlusSubtitle": {
     "placeholders": { "credits": { "type": "int" } }
   },
-  "planProSubtitle": "毎月クレジット {credits} と AI ツール。",
+  "planProSubtitle": "Pro効果向け毎月クレジット {credits}。",
   "@planProSubtitle": {
     "placeholders": { "credits": { "type": "int" } }
   },
@@ -501,14 +507,14 @@
     "placeholders": { "credits": { "type": "int" } }
   },
   "planProBenefit2": "すべてのプレミアム遷移・テキスト効果",
-  "planProBenefit3": "AIツールを利用可能",
+  "planProBenefit3": "Plusより多い毎月クレジット",
   "planProBenefit4": "書き出しでクレジット消費 · 不足時は広告で補充",
   "planStudioBenefit1": "毎月クレジット {credits} 付与",
   "@planStudioBenefit1": {
     "placeholders": { "credits": { "type": "int" } }
   },
   "planStudioBenefit2": "すべてのプレミアム遷移・テキスト効果",
-  "planStudioBenefit3": "AIツールを利用可能",
+  "planStudioBenefit3": "Plusより多い毎月クレジット",
   "planStudioBenefit4": "Studio向けクリエイティブ機能と新機能の優先アクセス",
   "planStudioBenefit5": "書き出しでクレジット消費 · 不足時は広告で補充",
   "planSubscribeCta": "{plan}に登録",
@@ -519,10 +525,10 @@
   "planCompareTitle": "プラン比較",
   "planComparePlusEffects": "Plus効果",
   "planCompareProEffects": "Pro効果",
-  "planCompareAi": "AIツール",
-  "planCompareCredits": "月間AIクレジット",
+  "planCompareAi": "上位クレジット枠",
+  "planCompareCredits": "月間クレジット",
   "planCompareStudioExtras": "Studio追加機能",
-  "proBenefitAi": "Pro・StudioでAIツールが使えます",
+  "proBenefitAi": "Pro・Studioはより多い毎月クレジット",
   "uploadAccountTitle": "アップロード先のYouTubeアカウント",
   "uploadAccountNone": "まだアカウントが接続されていません",
   "uploadAccountConnect": "接続",

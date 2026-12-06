@@ -2322,6 +2322,42 @@ abstract class AppLocalizations {
   /// **'Signed in as {name}'**
   String accountSignedInAs(String name);
 
+  /// No description provided for @accountDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get accountDelete;
+
+  /// No description provided for @accountDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your account?'**
+  String get accountDeleteTitle;
+
+  /// No description provided for @accountDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This permanently deletes your EasyClip account data on our servers (profile, credits link, and push registration). Subscriptions are managed in your App Store or Google Play account and are not canceled automatically. This cannot be undone.'**
+  String get accountDeleteBody;
+
+  /// No description provided for @accountDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get accountDeleteConfirm;
+
+  /// No description provided for @accountDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t delete the account. Sign in again and retry.'**
+  String get accountDeleteFailed;
+
+  /// No description provided for @accountDeleteNeedsRelogin.
+  ///
+  /// In en, this message translates to:
+  /// **'For security, sign in again to delete your account.'**
+  String get accountDeleteNeedsRelogin;
+
   /// No description provided for @creditsBalanceLabel.
   ///
   /// In en, this message translates to:
@@ -2391,7 +2427,7 @@ abstract class AppLocalizations {
   /// No description provided for @planProSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'{credits} credits each month, plus AI tools.'**
+  /// **'{credits} credits each month for Pro effects.'**
   String planProSubtitle(int credits);
 
   /// No description provided for @planStudioSubtitle.
@@ -2433,7 +2469,7 @@ abstract class AppLocalizations {
   /// No description provided for @planProBenefit3.
   ///
   /// In en, this message translates to:
-  /// **'AI tools unlocked'**
+  /// **'More monthly credits than Plus'**
   String get planProBenefit3;
 
   /// No description provided for @planProBenefit4.
@@ -2457,7 +2493,7 @@ abstract class AppLocalizations {
   /// No description provided for @planStudioBenefit3.
   ///
   /// In en, this message translates to:
-  /// **'AI tools unlocked'**
+  /// **'More monthly credits than Plus'**
   String get planStudioBenefit3;
 
   /// No description provided for @planStudioBenefit4.
@@ -2505,13 +2541,13 @@ abstract class AppLocalizations {
   /// No description provided for @planCompareAi.
   ///
   /// In en, this message translates to:
-  /// **'AI tools'**
+  /// **'Higher credit tier'**
   String get planCompareAi;
 
   /// No description provided for @planCompareCredits.
   ///
   /// In en, this message translates to:
-  /// **'AI credits / month'**
+  /// **'Credits / month'**
   String get planCompareCredits;
 
   /// No description provided for @planCompareStudioExtras.
@@ -2523,7 +2559,7 @@ abstract class AppLocalizations {
   /// No description provided for @proBenefitAi.
   ///
   /// In en, this message translates to:
-  /// **'Pro & Studio unlock AI tools'**
+  /// **'Pro & Studio include higher monthly credits'**
   String get proBenefitAi;
 
   /// No description provided for @uploadAccountTitle.

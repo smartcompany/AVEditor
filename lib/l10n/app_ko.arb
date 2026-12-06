@@ -454,6 +454,12 @@
       "name": { "type": "String" }
     }
   },
+  "accountDelete": "계정 삭제",
+  "accountDeleteTitle": "계정을 삭제할까요?",
+  "accountDeleteBody": "서버에 저장된 EasyClip 계정 데이터(프로필, 크레딧 연결, 푸시 등록)가 영구 삭제됩니다. App Store/Google Play 구독은 자동 해지되지 않으니 스토어에서 관리하세요. 이 작업은 되돌릴 수 없습니다.",
+  "accountDeleteConfirm": "계정 삭제",
+  "accountDeleteFailed": "계정을 삭제하지 못했습니다. 다시 로그인한 뒤 시도해 주세요.",
+  "accountDeleteNeedsRelogin": "보안을 위해 계정을 삭제하려면 다시 로그인해 주세요.",
   "creditsBalanceLabel": "크레딧 {balance}",
   "@creditsBalanceLabel": {
     "placeholders": {
@@ -482,7 +488,7 @@
   "@planPlusSubtitle": {
     "placeholders": { "credits": { "type": "int" } }
   },
-  "planProSubtitle": "매월 크레딧 {credits}과 AI 도구를 함께.",
+  "planProSubtitle": "Pro 효과와 매월 크레딧 {credits}.",
   "@planProSubtitle": {
     "placeholders": { "credits": { "type": "int" } }
   },
@@ -501,14 +507,14 @@
     "placeholders": { "credits": { "type": "int" } }
   },
   "planProBenefit2": "모든 프리미엄 전환·텍스트 효과",
-  "planProBenefit3": "AI 도구 사용",
+  "planProBenefit3": "Plus보다 많은 월간 크레딧",
   "planProBenefit4": "저장 시 크레딧 사용 · 부족하면 광고로 충전",
   "planStudioBenefit1": "매월 크레딧 {credits} 지급",
   "@planStudioBenefit1": {
     "placeholders": { "credits": { "type": "int" } }
   },
   "planStudioBenefit2": "모든 프리미엄 전환·텍스트 효과",
-  "planStudioBenefit3": "AI 도구 사용",
+  "planStudioBenefit3": "Plus보다 많은 월간 크레딧",
   "planStudioBenefit4": "Studio 크리에이티브 추가 기능과 새 도구 우선 이용",
   "planStudioBenefit5": "저장 시 크레딧 사용 · 부족하면 광고로 충전",
   "planSubscribeCta": "{plan} 구독하기",
@@ -519,10 +525,10 @@
   "planCompareTitle": "요금제 비교",
   "planComparePlusEffects": "Plus 효과",
   "planCompareProEffects": "Pro 효과",
-  "planCompareAi": "AI 도구",
-  "planCompareCredits": "월 AI 크레딧",
+  "planCompareAi": "더 높은 크레딧 등급",
+  "planCompareCredits": "월 크레딧",
   "planCompareStudioExtras": "Studio 추가 기능",
-  "proBenefitAi": "Pro·Studio에서 AI 도구 사용",
+  "proBenefitAi": "Pro·Studio는 더 많은 월간 크레딧",
   "uploadAccountTitle": "업로드할 YouTube 계정",
   "uploadAccountNone": "아직 연결된 계정이 없어요",
   "uploadAccountConnect": "계정 연결",

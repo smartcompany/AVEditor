@@ -1209,6 +1209,25 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get accountDelete => 'アカウント削除';
+
+  @override
+  String get accountDeleteTitle => 'アカウントを削除しますか？';
+
+  @override
+  String get accountDeleteBody =>
+      'サーバー上の EasyClip アカウントデータ（プロフィール、クレジット連携、プッシュ登録）が完全に削除されます。App Store / Google Play のサブスクリプションは自動解約されません。ストア側で管理してください。この操作は元に戻せません。';
+
+  @override
+  String get accountDeleteConfirm => 'アカウントを削除';
+
+  @override
+  String get accountDeleteFailed => 'アカウントを削除できませんでした。再ログインしてからお試しください。';
+
+  @override
+  String get accountDeleteNeedsRelogin => 'セキュリティのため、削除するには再ログインが必要です。';
+
+  @override
   String creditsBalanceLabel(int balance) {
     return 'クレジット $balance';
   }
@@ -1253,7 +1272,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planProSubtitle(int credits) {
-    return '毎月クレジット $credits と AI ツール。';
+    return 'Pro効果向け毎月クレジット $credits。';
   }
 
   @override
@@ -1281,7 +1300,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planProBenefit2 => 'すべてのプレミアム遷移・テキスト効果';
 
   @override
-  String get planProBenefit3 => 'AIツールを利用可能';
+  String get planProBenefit3 => 'Plusより多い毎月クレジット';
 
   @override
   String get planProBenefit4 => '書き出しでクレジット消費 · 不足時は広告で補充';
@@ -1295,7 +1314,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planStudioBenefit2 => 'すべてのプレミアム遷移・テキスト効果';
 
   @override
-  String get planStudioBenefit3 => 'AIツールを利用可能';
+  String get planStudioBenefit3 => 'Plusより多い毎月クレジット';
 
   @override
   String get planStudioBenefit4 => 'Studio向けクリエイティブ機能と新機能の優先アクセス';
@@ -1321,16 +1340,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planCompareProEffects => 'Pro効果';
 
   @override
-  String get planCompareAi => 'AIツール';
+  String get planCompareAi => '上位クレジット枠';
 
   @override
-  String get planCompareCredits => '月間AIクレジット';
+  String get planCompareCredits => '月間クレジット';
 
   @override
   String get planCompareStudioExtras => 'Studio追加機能';
 
   @override
-  String get proBenefitAi => 'Pro・StudioでAIツールが使えます';
+  String get proBenefitAi => 'Pro・Studioはより多い毎月クレジット';
 
   @override
   String get uploadAccountTitle => 'アップロード先のYouTubeアカウント';

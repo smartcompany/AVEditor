@@ -69,6 +69,15 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:video_player/video_player.dart';
 
+/// One frame at 30 fps; the end-of-picture tolerance.
+const _pastPictureTolerance = Duration(milliseconds: 34);
+
+/// Whether [playhead] is beyond the picture (black cover), not merely on its
+/// last frame at [videoEnd].
+@visibleForTesting
+bool playheadPastPicture(Duration playhead, Duration videoEnd) =>
+    playhead > videoEnd + _pastPictureTolerance;
+
 class EditorScreen extends StatefulWidget {
   const EditorScreen({super.key, required this.projectId, this.onReady});
 
@@ -393,10 +402,17 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   /// True when the playhead is past the last video frame (show black).
+  ///
+  /// Playback stops with the playhead exactly on the video end, where the
+  /// last frame must stay visible; only time more than a frame beyond it
+  /// (music / text running past the picture) is black.
   bool get _playheadPastPicture {
     final project = _project;
     if (project == null || project.segments.isEmpty) return false;
-    return _playhead >= exportTimelineDuration(project.segments);
+    return playheadPastPicture(
+      _playhead,
+      exportTimelineDuration(project.segments),
+    );
   }
 
   /// Native timeline clock → UI playhead time.
@@ -5899,199 +5915,201 @@ class _EditorScreenState extends State<EditorScreen>
     return KeyedSubtree(
       key: _onboardTimelineKey,
       child: TimelineWidget(
-      key: _timelineKey,
-      duration: project.duration,
-      trimStart: project.trim.start,
-      trimEnd: project.trim.end,
-      segments: project.segments,
-      mediaAssets: project.mediaAssets,
-      overlays: project.overlays,
-      musicTracks: project.musicTracks,
-      musicWaveforms: _musicWaveforms,
-      sourceAudioWaveforms: _sourceAudioWaveforms,
-      sourceAudioDurations: _sourceAudioDurations,
-      hasSourceAudio: _hasSourceAudio,
-      filmstripFrames: _filmstripFrames,
-      playhead: _timelinePlayhead,
-      isPlaying: _transportPlaying,
-      onTogglePlay: _togglePlay,
-      onHandleDragUpdate: _onChromeDragUpdate,
-      onHandleDragEnd: _onChromeDragEnd,
-      expandToFill: expandToFill,
-      onAddMedia: _appendingMedia || _exporting ? null : _addTimelineMedia,
-      addMediaTooltip: context.l10n.addTimelineMedia,
-      selectedOverlayId: _selectedOverlayId,
-      selectedSegmentId: _selectedSegmentId,
-      selectedMusicId: _selectedMusicId,
-      selectedTransitionAfterIndex: _selectedTransitionAfterIndex,
-      onPlayheadChanged: _seek,
-      onPlayheadTimelineOnly: (position) => _seek(position, seekVideo: false),
-      onEdgeFramePreview: _onEdgeFramePreview,
-      onTrimStartChanged: (start) {
-        setState(() {
-          project.setTrimStart(start);
-          _ensureHealthySegments(project);
-        });
-        _scheduleSave();
-      },
-      onTrimEndChanged: (end) {
-        setState(() {
-          project.setTrimEnd(end);
-          _ensureHealthySegments(project);
-        });
-        _scheduleSave();
-      },
-      onOverlayChanged: _updateOverlay,
-      onOverlaySelected: (overlay) {
-        setState(() {
-          _selectedOverlayId = overlay.id;
-          _selectedSegmentId = null;
-          _selectedMusicId = null;
-          _selectedTransitionAfterIndex = null;
-          _retargetStickerStudioIfNeeded(overlay);
-        });
-      },
-      onMusicChanged: _replaceMusicClip,
-      onSegmentChanged: (segment) {
-        _mutate((p) {
-          final i = p.segments.indexWhere((s) => s.id == segment.id);
-          if (i >= 0) p.segments[i] = segment;
-          _syncPackedDuration(p);
-        });
-        _syncVideoAudioVolume();
-        // Packed edge preview/rebuild is driven by [onEdgeFramePreview] after
-        // this mutation so seeks use the already-dragged duration.
-      },
-      onSegmentsReordered: (segments) {
-        _mutate((p) {
-          p.segments
-            ..clear()
-            ..addAll(segments);
-          _selectedTransitionAfterIndex = null;
-          _syncPackedDuration(p);
-        });
-      },
-      onMusicSelected: (music) {
-        setState(() {
-          _selectedMusicId = music.id;
-          _selectedOverlayId = null;
-          _selectedSegmentId = null;
-          _selectedTransitionAfterIndex = null;
-        });
-      },
-      onSegmentSelected: (segment) {
-        setState(() {
-          _selectedSegmentId = segment.id;
-          _selectedOverlayId = null;
-          _selectedMusicId = null;
-          _selectedTransitionAfterIndex = null;
-        });
-      },
-      onTransitionSelected: (index) {
-        setState(() {
-          _selectedTransitionAfterIndex = index;
-          if (index != null) {
+        key: _timelineKey,
+        duration: project.duration,
+        trimStart: project.trim.start,
+        trimEnd: project.trim.end,
+        segments: project.segments,
+        mediaAssets: project.mediaAssets,
+        overlays: project.overlays,
+        musicTracks: project.musicTracks,
+        musicWaveforms: _musicWaveforms,
+        sourceAudioWaveforms: _sourceAudioWaveforms,
+        sourceAudioDurations: _sourceAudioDurations,
+        hasSourceAudio: _hasSourceAudio,
+        filmstripFrames: _filmstripFrames,
+        playhead: _timelinePlayhead,
+        isPlaying: _transportPlaying,
+        onTogglePlay: _togglePlay,
+        onHandleDragUpdate: _onChromeDragUpdate,
+        onHandleDragEnd: _onChromeDragEnd,
+        expandToFill: expandToFill,
+        onAddMedia: _appendingMedia || _exporting ? null : _addTimelineMedia,
+        addMediaTooltip: context.l10n.addTimelineMedia,
+        selectedOverlayId: _selectedOverlayId,
+        selectedSegmentId: _selectedSegmentId,
+        selectedMusicId: _selectedMusicId,
+        selectedTransitionAfterIndex: _selectedTransitionAfterIndex,
+        onPlayheadChanged: _seek,
+        onPlayheadTimelineOnly: (position) => _seek(position, seekVideo: false),
+        onEdgeFramePreview: _onEdgeFramePreview,
+        onTrimStartChanged: (start) {
+          setState(() {
+            project.setTrimStart(start);
+            _ensureHealthySegments(project);
+          });
+          _scheduleSave();
+        },
+        onTrimEndChanged: (end) {
+          setState(() {
+            project.setTrimEnd(end);
+            _ensureHealthySegments(project);
+          });
+          _scheduleSave();
+        },
+        onOverlayChanged: _updateOverlay,
+        onOverlaySelected: (overlay) {
+          setState(() {
+            _selectedOverlayId = overlay.id;
             _selectedSegmentId = null;
+            _selectedMusicId = null;
+            _selectedTransitionAfterIndex = null;
+            _retargetStickerStudioIfNeeded(overlay);
+          });
+        },
+        onMusicChanged: _replaceMusicClip,
+        onSegmentChanged: (segment) {
+          _mutate((p) {
+            final i = p.segments.indexWhere((s) => s.id == segment.id);
+            if (i >= 0) p.segments[i] = segment;
+            _syncPackedDuration(p);
+          });
+          _syncVideoAudioVolume();
+          // Packed edge preview/rebuild is driven by [onEdgeFramePreview] after
+          // this mutation so seeks use the already-dragged duration.
+        },
+        onSegmentsReordered: (segments) {
+          _mutate((p) {
+            p.segments
+              ..clear()
+              ..addAll(segments);
+            _selectedTransitionAfterIndex = null;
+            _syncPackedDuration(p);
+          });
+        },
+        onMusicSelected: (music) {
+          setState(() {
+            _selectedMusicId = music.id;
+            _selectedOverlayId = null;
+            _selectedSegmentId = null;
+            _selectedTransitionAfterIndex = null;
+          });
+        },
+        onSegmentSelected: (segment) {
+          setState(() {
+            _selectedSegmentId = segment.id;
             _selectedOverlayId = null;
             _selectedMusicId = null;
+            _selectedTransitionAfterIndex = null;
+          });
+        },
+        onTransitionSelected: (index) {
+          setState(() {
+            _selectedTransitionAfterIndex = index;
+            if (index != null) {
+              _selectedSegmentId = null;
+              _selectedOverlayId = null;
+              _selectedMusicId = null;
+            }
+          });
+          if (index != null && !_exporting) {
+            unawaited(_openTransitionPicker(cutIndex: index));
           }
-        });
-        if (index != null && !_exporting) {
-          unawaited(_openTransitionPicker(cutIndex: index));
-        }
-      },
-      onSelectionCleared: () {
-        if (_selectedOverlayId == null &&
-            _selectedSegmentId == null &&
-            _selectedMusicId == null &&
-            _selectedTransitionAfterIndex == null) {
-          return;
-        }
-        setState(() {
-          _selectedOverlayId = null;
-          _selectedSegmentId = null;
-          _selectedMusicId = null;
-          _selectedTransitionAfterIndex = null;
-        });
-      },
-    ),
+        },
+        onSelectionCleared: () {
+          if (_selectedOverlayId == null &&
+              _selectedSegmentId == null &&
+              _selectedMusicId == null &&
+              _selectedTransitionAfterIndex == null) {
+            return;
+          }
+          setState(() {
+            _selectedOverlayId = null;
+            _selectedSegmentId = null;
+            _selectedMusicId = null;
+            _selectedTransitionAfterIndex = null;
+          });
+        },
+      ),
     );
   }
 
   List<EditorOnboardingStep> _coachSteps(AppLocalizations l10n) {
     return switch (_coach) {
       _EditorCoachKind.firstRun => [
-          EditorOnboardingStep(
-            targetKey: _onboardSplitKey,
-            title: l10n.onboardingSplitTitle,
-            body: l10n.onboardingSplitBody,
-          ),
-          // Transition tip is shown after the first cut (splitTransition), not here.
-          EditorOnboardingStep(
-            targetKey: _onboardTextKey,
-            title: l10n.onboardingTextTitle,
-            body: l10n.onboardingTextBody,
-          ),
-          EditorOnboardingStep(
-            targetKey: _onboardDockKey,
-            title: l10n.onboardingDockTitle,
-            body: l10n.onboardingDockBody,
-          ),
-        ],
+        EditorOnboardingStep(
+          targetKey: _onboardSplitKey,
+          title: l10n.onboardingSplitTitle,
+          body: l10n.onboardingSplitBody,
+        ),
+        // Transition tip is shown after the first cut (splitTransition), not here.
+        EditorOnboardingStep(
+          targetKey: _onboardTextKey,
+          title: l10n.onboardingTextTitle,
+          body: l10n.onboardingTextBody,
+        ),
+        EditorOnboardingStep(
+          targetKey: _onboardDockKey,
+          title: l10n.onboardingDockTitle,
+          body: l10n.onboardingDockBody,
+        ),
+      ],
       _EditorCoachKind.splitTransition => [
-          EditorOnboardingStep(
-            resolveHole: _firstCutMarkerHole,
-            title: l10n.onboardingCutTransitionTitle,
-            body: l10n.onboardingCutTransitionBody,
-          ),
-        ],
+        EditorOnboardingStep(
+          resolveHole: _firstCutMarkerHole,
+          title: l10n.onboardingCutTransitionTitle,
+          body: l10n.onboardingCutTransitionBody,
+        ),
+      ],
       _EditorCoachKind.splitReorder => [
-          EditorOnboardingStep(
-            targetKey: _onboardTimelineKey,
-            title: l10n.onboardingReorderTitle,
-            body: l10n.onboardingReorderBody,
-          ),
-        ],
+        EditorOnboardingStep(
+          targetKey: _onboardTimelineKey,
+          title: l10n.onboardingReorderTitle,
+          body: l10n.onboardingReorderBody,
+        ),
+      ],
       _EditorCoachKind.textChrome => [
-          EditorOnboardingStep(
-            resolveHole: (box) =>
-                _chromeKnobHole(box, OverlayChromeKnobKind.delete),
-            title: l10n.onboardingTextDeleteTitle,
-            body: l10n.onboardingTextDeleteBody,
+        EditorOnboardingStep(
+          resolveHole: (box) =>
+              _chromeKnobHole(box, OverlayChromeKnobKind.delete),
+          title: l10n.onboardingTextDeleteTitle,
+          body: l10n.onboardingTextDeleteBody,
+        ),
+        EditorOnboardingStep(
+          resolveHole: (box) =>
+              _chromeKnobHole(box, OverlayChromeKnobKind.edit),
+          title: l10n.onboardingTextEditTitle,
+          body: l10n.onboardingTextEditBody,
+        ),
+        EditorOnboardingStep(
+          resolveHole: (box) =>
+              _chromeKnobHole(box, OverlayChromeKnobKind.duplicate),
+          title: l10n.onboardingTextDuplicateTitle,
+          body: l10n.onboardingTextDuplicateBody,
+        ),
+        EditorOnboardingStep(
+          resolveHole: (box) =>
+              _chromeKnobHole(box, OverlayChromeKnobKind.resizeRotate),
+          title: l10n.onboardingTextResizeTitle,
+          body: l10n.onboardingTextResizeBody,
+        ),
+        EditorOnboardingStep(
+          targetKey: _onboardTextTabKey,
+          onEnter: () => _textStudioPanelKey.currentState?.selectTab(
+            TextStudioTab.templates,
           ),
-          EditorOnboardingStep(
-            resolveHole: (box) =>
-                _chromeKnobHole(box, OverlayChromeKnobKind.edit),
-            title: l10n.onboardingTextEditTitle,
-            body: l10n.onboardingTextEditBody,
+          title: l10n.onboardingTextStudioTextTitle,
+          body: l10n.onboardingTextStudioTextBody,
+        ),
+        EditorOnboardingStep(
+          targetKey: _onboardTextTemplatesTabKey,
+          onEnter: () => _textStudioPanelKey.currentState?.selectTab(
+            TextStudioTab.textTemplates,
           ),
-          EditorOnboardingStep(
-            resolveHole: (box) =>
-                _chromeKnobHole(box, OverlayChromeKnobKind.duplicate),
-            title: l10n.onboardingTextDuplicateTitle,
-            body: l10n.onboardingTextDuplicateBody,
-          ),
-          EditorOnboardingStep(
-            resolveHole: (box) =>
-                _chromeKnobHole(box, OverlayChromeKnobKind.resizeRotate),
-            title: l10n.onboardingTextResizeTitle,
-            body: l10n.onboardingTextResizeBody,
-          ),
-          EditorOnboardingStep(
-            targetKey: _onboardTextTabKey,
-            onEnter: () =>
-                _textStudioPanelKey.currentState?.selectTab(TextStudioTab.templates),
-            title: l10n.onboardingTextStudioTextTitle,
-            body: l10n.onboardingTextStudioTextBody,
-          ),
-          EditorOnboardingStep(
-            targetKey: _onboardTextTemplatesTabKey,
-            onEnter: () => _textStudioPanelKey.currentState
-                ?.selectTab(TextStudioTab.textTemplates),
-            title: l10n.onboardingTextStudioTemplatesTitle,
-            body: l10n.onboardingTextStudioTemplatesBody,
-          ),
-        ],
+          title: l10n.onboardingTextStudioTemplatesTitle,
+          body: l10n.onboardingTextStudioTemplatesBody,
+        ),
+      ],
       _EditorCoachKind.none => const [],
     };
   }
@@ -6101,10 +6119,7 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   Rect? _chromeKnobHole(RenderBox overlayBox, OverlayChromeKnobKind kind) {
-    return _previewKey.currentState?.chromeKnobRectIn(
-      overlayBox,
-      kind: kind,
-    );
+    return _previewKey.currentState?.chromeKnobRectIn(overlayBox, kind: kind);
   }
 
   Future<void> _maybeStartOnboarding() async {
@@ -6764,8 +6779,10 @@ class _ExportDockBusyOverlayState extends State<_ExportDockBusyOverlay>
             final bounceAmp = showLabel ? 7.0 : (maxH >= 48 ? 3.0 : 0.0);
             final gap = showLabel ? 10.0 : 0.0;
             final labelH = showLabel ? 24.0 : 0.0;
-            final budget =
-                (maxH - gap - labelH - bounceAmp * 2).clamp(16.0, maxH);
+            final budget = (maxH - gap - labelH - bounceAmp * 2).clamp(
+              16.0,
+              maxH,
+            );
             final mascot = showLabel
                 ? (maxH * 0.48).clamp(36.0, math.min(78.0, budget)).toDouble()
                 : (maxH * 0.55).clamp(16.0, math.min(56.0, budget)).toDouble();
@@ -6787,8 +6804,7 @@ class _ExportDockBusyOverlayState extends State<_ExportDockBusyOverlay>
                         animation: _motion,
                         builder: (context, _) {
                           final t = _motion.value;
-                          final bounce =
-                              math.sin(t * math.pi * 2) * bounceAmp;
+                          final bounce = math.sin(t * math.pi * 2) * bounceAmp;
                           final wobble = math.sin(t * math.pi * 4) * 0.18;
                           return Transform.translate(
                             offset: Offset(0, bounce),

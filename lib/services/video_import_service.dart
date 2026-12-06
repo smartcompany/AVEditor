@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:photo_manager/photo_manager.dart';
 
 /// Picks videos and images from gallery, camera, or filesystem.
 class VideoImportService {
@@ -39,22 +40,76 @@ class VideoImportService {
 
     final files = <XFile>[];
     for (final asset in result.assets) {
-      var file = await asset.originFile;
-      file ??= await asset.file;
-      if (file == null || !await file.exists() || await file.length() == 0) {
+      final file = await resolveGalleryAsset(asset);
+      if (file == null) {
         avEditorLog('gallery asset unresolved id=${asset.id}');
         throw StateError('empty_video');
       }
-      files.add(
-        XFile(
-          file.path,
-          mimeType: asset.mimeType,
-          name: asset.title ?? p.basename(file.path),
-        ),
-      );
+      files.add(file);
     }
     final paths = await _materializeAll(files);
     return MediaPickBatch(paths: paths);
+  }
+
+  /// File for a picked library asset, trying in order:
+  /// 1. the original (best quality; can throw for iCloud-optimized or some
+  ///    simulator photos — "Failed to export asset … [photo]"),
+  /// 2. the current rendition (edited version, already exported by Photos),
+  /// 3. for photos, a full-size JPEG render through the image manager, which
+  ///    works when no file export is possible.
+  /// Null only when all of these fail.
+  @visibleForTesting
+  Future<XFile?> resolveGalleryAsset(AssetEntity asset) async {
+    for (final load in <Future<File?> Function()>[
+      () => asset.originFile,
+      () => asset.file,
+    ]) {
+      try {
+        final file = await load();
+        if (file != null && await file.exists() && await file.length() > 0) {
+          return XFile(
+            file.path,
+            mimeType: asset.mimeType,
+            name: asset.title ?? p.basename(file.path),
+          );
+        }
+      } catch (error) {
+        avEditorLog('gallery asset export failed id=${asset.id}: $error');
+      }
+    }
+    if (asset.type != AssetType.image) return null;
+    try {
+      final bytes = await asset.thumbnailDataWithSize(
+        _renderSize(asset.orientatedWidth, asset.orientatedHeight),
+        format: ThumbnailFormat.jpeg,
+        quality: 92,
+      );
+      if (bytes == null || bytes.isEmpty) return null;
+      final dir = await getTemporaryDirectory();
+      _materializeSeq += 1;
+      final path = p.join(
+        dir.path,
+        'gallery_render_${DateTime.now().millisecondsSinceEpoch}_$_materializeSeq.jpg',
+      );
+      await File(path).writeAsBytes(bytes, flush: true);
+      avEditorLog(
+        'gallery photo rendered id=${asset.id} bytes=${bytes.length}',
+      );
+      return XFile(path, mimeType: 'image/jpeg', name: p.basename(path));
+    } catch (error) {
+      avEditorLog('gallery photo render failed id=${asset.id}: $error');
+      return null;
+    }
+  }
+
+  /// Full size, capped so huge panoramas don't exhaust memory.
+  static ThumbnailSize _renderSize(int width, int height) {
+    const maxSide = 4096;
+    if (width <= 0 || height <= 0) return const ThumbnailSize(2048, 2048);
+    final longest = width > height ? width : height;
+    if (longest <= maxSide) return ThumbnailSize(width, height);
+    final scale = maxSide / longest;
+    return ThumbnailSize((width * scale).round(), (height * scale).round());
   }
 
   /// Single video from the system gallery picker (share / re-post flows).

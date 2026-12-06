@@ -487,8 +487,20 @@ final class NativeVideoEngineSession: NSObject {
     player.volume = max(0, min(1, volume))
   }
 
+  /// Seeking to exactly the item's end lands after the last frame and shows
+  /// nothing (black); stay 1 ms inside so the last frame is displayed.
+  private func clampedTarget(ms: Int) -> CMTime {
+    let target = CMTime(value: CMTimeValue(max(0, ms)), timescale: 1000)
+    guard let duration = player.currentItem?.duration,
+          duration.isValid, duration.isNumeric, duration > .zero
+    else { return target }
+    let lastShown = CMTimeSubtract(duration, CMTime(value: 1, timescale: 1000))
+    return CMTimeCompare(target, lastShown) > 0 ? CMTimeMaximum(.zero, lastShown) : target
+  }
+
   func seek(toMs ms: Int, completion: @escaping (Bool) -> Void) {
-    let t = CMTime(value: CMTimeValue(max(0, ms)), timescale: 1000)
+    didComplete = false
+    let t = clampedTarget(ms: ms)
     player.pause()
     player.seek(to: t, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
       guard let self else {
@@ -502,7 +514,8 @@ final class NativeVideoEngineSession: NSObject {
   }
 
   func preroll(toMs ms: Int, completion: @escaping (Bool) -> Void) {
-    let target = CMTime(value: CMTimeValue(max(0, ms)), timescale: 1000)
+    didComplete = false
+    let target = clampedTarget(ms: ms)
     player.pause()
     player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
       guard let self, finished else {
@@ -556,13 +569,21 @@ final class NativeVideoEngineSession: NSObject {
 
   @discardableResult
   private func pullFrameOnce() -> Bool {
+    // At end of item the output only yields empty (black) buffers; keep the
+    // last real frame on screen instead of replacing it.
+    if didComplete { return false }
     let itemTime = player.currentTime()
     guard itemTime.isValid, !itemTime.isIndefinite else { return false }
+    let end = player.currentItem?.duration ?? .invalid
+    let hasEnd = end.isValid && end.isNumeric && end > .zero
+    func beforeEnd(_ t: CMTime) -> Bool {
+      !hasEnd || CMTimeCompare(t, end) < 0
+    }
     // Prefer exact item time after seek; fall back to host-mapped time while playing.
     let candidates: [CMTime] = [
       itemTime,
       videoOutput.itemTime(forHostTime: CACurrentMediaTime()),
-    ]
+    ].filter { $0.isValid && beforeEnd($0) }
     for t in candidates {
       if videoOutput.hasNewPixelBuffer(forItemTime: t),
          let buffer = videoOutput.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil) {
@@ -572,7 +593,8 @@ final class NativeVideoEngineSession: NSObject {
       }
     }
     // Force a copy even without the "new" flag after seek (compositor may already have the frame).
-    if let buffer = videoOutput.copyPixelBuffer(forItemTime: itemTime, itemTimeForDisplay: nil) {
+    if beforeEnd(itemTime),
+       let buffer = videoOutput.copyPixelBuffer(forItemTime: itemTime, itemTimeForDisplay: nil) {
       texture.pixelBuffer = buffer
       registrar.textures().textureFrameAvailable(textureId)
       return true

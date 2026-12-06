@@ -551,6 +551,12 @@
       "name": { "type": "String" }
     }
   },
+  "accountDelete": "Delete account",
+  "accountDeleteTitle": "Delete your account?",
+  "accountDeleteBody": "This permanently deletes your EasyClip account data on our servers (profile, credits link, and push registration). Subscriptions are managed in your App Store or Google Play account and are not canceled automatically. This cannot be undone.",
+  "accountDeleteConfirm": "Delete account",
+  "accountDeleteFailed": "Couldn’t delete the account. Sign in again and retry.",
+  "accountDeleteNeedsRelogin": "For security, sign in again to delete your account.",
   "creditsBalanceLabel": "{balance} credits",
   "@creditsBalanceLabel": {
     "placeholders": {
@@ -579,7 +585,7 @@
   "@planPlusSubtitle": {
     "placeholders": { "credits": { "type": "int" } }
   },
-  "planProSubtitle": "{credits} credits each month, plus AI tools.",
+  "planProSubtitle": "{credits} credits each month for Pro effects.",
   "@planProSubtitle": {
     "placeholders": { "credits": { "type": "int" } }
   },
@@ -598,14 +604,14 @@
     "placeholders": { "credits": { "type": "int" } }
   },
   "planProBenefit2": "All premium transitions and text effects",
-  "planProBenefit3": "AI tools unlocked",
+  "planProBenefit3": "More monthly credits than Plus",
   "planProBenefit4": "Spend credits to export — top up with ads anytime",
   "planStudioBenefit1": "{credits} credits every month",
   "@planStudioBenefit1": {
     "placeholders": { "credits": { "type": "int" } }
   },
   "planStudioBenefit2": "All premium transitions and text effects",
-  "planStudioBenefit3": "AI tools unlocked",
+  "planStudioBenefit3": "More monthly credits than Plus",
   "planStudioBenefit4": "Studio creative extras and priority access to new tools",
   "planStudioBenefit5": "Spend credits to export — top up with ads anytime",
   "planSubscribeCta": "Subscribe to {plan}",
@@ -616,10 +622,10 @@
   "planCompareTitle": "Compare plans",
   "planComparePlusEffects": "Plus effects",
   "planCompareProEffects": "Pro effects",
-  "planCompareAi": "AI tools",
-  "planCompareCredits": "AI credits / month",
+  "planCompareAi": "Higher credit tier",
+  "planCompareCredits": "Credits / month",
   "planCompareStudioExtras": "Studio extras",
-  "proBenefitAi": "Pro & Studio unlock AI tools",
+  "proBenefitAi": "Pro & Studio include higher monthly credits",
   "@proTitle": {
     "placeholders": {
       "appName": {

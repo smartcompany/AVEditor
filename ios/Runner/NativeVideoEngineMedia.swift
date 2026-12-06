@@ -344,7 +344,9 @@ private func exportReencode(
     ? CMTime(value: CMTimeValue(request.durationMs), timescale: 1000)
     : videoEnd
   // Music/text past picture: pad black frames so export length = requested.
-  let needsBlackPad = CMTimeCompare(requested, videoEnd) > 0
+  // Sub-frame gaps (ms rounding of the probed length) must not pad: that
+  // left a black last frame.
+  let needsBlackPad = needsBlackPadding(requested: requested, videoEnd: videoEnd)
   if needsBlackPad {
     let pad = CMTimeSubtract(requested, videoEnd)
     let trackIndex = placements.last?.trackIndex ?? 0
@@ -899,16 +901,25 @@ private func insertScaledClip(
   }
 }
 
+/// Track length in whole ms, rounded **down** so clamped clip ranges never
+/// reach past the last real sample (29.2067s must be 29206, not 29207).
 private func trackDurationMs(_ track: AVAssetTrack) -> Int {
   let seconds = CMTimeGetSeconds(track.timeRange.duration)
   if seconds.isFinite && seconds > 0 {
-    return max(1, Int((seconds * 1000).rounded()))
+    return max(1, Int((seconds * 1000).rounded(.down)))
   }
   let assetSeconds = CMTimeGetSeconds(track.asset?.duration ?? .zero)
   if assetSeconds.isFinite && assetSeconds > 0 {
-    return max(1, Int((assetSeconds * 1000).rounded()))
+    return max(1, Int((assetSeconds * 1000).rounded(.down)))
   }
   return 1000
+}
+
+/// Black padding is only for real extra length (music / text past the
+/// picture), i.e. more than one frame; smaller gaps are rounding noise.
+func needsBlackPadding(requested: CMTime, videoEnd: CMTime) -> Bool {
+  let oneFrame = CMTime(value: 1, timescale: 30)
+  return CMTimeCompare(requested, CMTimeAdd(videoEnd, oneFrame)) > 0
 }
 
 /// Returns a video track for a still image (cached H.264 beside the image).
@@ -1606,7 +1617,7 @@ func makeTimelinePreviewItem(args: [String: Any]) throws -> (item: AVPlayerItem,
   let requested = requestedMs > 0
     ? CMTime(value: CMTimeValue(requestedMs), timescale: 1000)
     : videoEnd
-  if CMTimeCompare(requested, videoEnd) > 0 {
+  if needsBlackPadding(requested: requested, videoEnd: videoEnd) {
     let pad = CMTimeSubtract(requested, videoEnd)
     let trackIndex = placements.last?.trackIndex ?? 0
     if trackIndex >= 0, trackIndex < videoTracks.count {

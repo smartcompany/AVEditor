@@ -1248,6 +1248,27 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get accountDelete => 'Delete account';
+
+  @override
+  String get accountDeleteTitle => 'Delete your account?';
+
+  @override
+  String get accountDeleteBody =>
+      'This permanently deletes your EasyClip account data on our servers (profile, credits link, and push registration). Subscriptions are managed in your App Store or Google Play account and are not canceled automatically. This cannot be undone.';
+
+  @override
+  String get accountDeleteConfirm => 'Delete account';
+
+  @override
+  String get accountDeleteFailed =>
+      'Couldn’t delete the account. Sign in again and retry.';
+
+  @override
+  String get accountDeleteNeedsRelogin =>
+      'For security, sign in again to delete your account.';
+
+  @override
   String creditsBalanceLabel(int balance) {
     return '$balance credits';
   }
@@ -1292,7 +1313,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String planProSubtitle(int credits) {
-    return '$credits credits each month, plus AI tools.';
+    return '$credits credits each month for Pro effects.';
   }
 
   @override
@@ -1321,7 +1342,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planProBenefit2 => 'All premium transitions and text effects';
 
   @override
-  String get planProBenefit3 => 'AI tools unlocked';
+  String get planProBenefit3 => 'More monthly credits than Plus';
 
   @override
   String get planProBenefit4 =>
@@ -1336,7 +1357,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planStudioBenefit2 => 'All premium transitions and text effects';
 
   @override
-  String get planStudioBenefit3 => 'AI tools unlocked';
+  String get planStudioBenefit3 => 'More monthly credits than Plus';
 
   @override
   String get planStudioBenefit4 =>
@@ -1364,16 +1385,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get planCompareProEffects => 'Pro effects';
 
   @override
-  String get planCompareAi => 'AI tools';
+  String get planCompareAi => 'Higher credit tier';
 
   @override
-  String get planCompareCredits => 'AI credits / month';
+  String get planCompareCredits => 'Credits / month';
 
   @override
   String get planCompareStudioExtras => 'Studio extras';
 
   @override
-  String get proBenefitAi => 'Pro & Studio unlock AI tools';
+  String get proBenefitAi => 'Pro & Studio include higher monthly credits';
 
   @override
   String get uploadAccountTitle => 'YouTube account';
