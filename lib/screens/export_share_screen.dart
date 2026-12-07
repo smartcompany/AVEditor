@@ -112,6 +112,9 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
         unawaited(_openPrepared(prepared!));
       } else if (_fromAlbumPick) {
         unawaited(_warmCatalog());
+        // Home “share my content”: open Photos right away instead of making
+        // the user tap an empty placeholder first.
+        unawaited(_pickAlbumVideo(closeOnCancel: true));
       } else {
         unawaited(_run());
       }
@@ -128,7 +131,9 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
     }
   }
 
-  Future<void> _pickAlbumVideo() async {
+  /// [closeOnCancel]: the automatic first pick from home — if the user
+  /// backs out of Photos without choosing, leave this (still empty) screen.
+  Future<void> _pickAlbumVideo({bool closeOnCancel = false}) async {
     if (_pickingAlbum) return;
     setState(() {
       _pickingAlbum = true;
@@ -139,6 +144,9 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
       if (!mounted) return;
       if (picked == null) {
         setState(() => _pickingAlbum = false);
+        if (closeOnCancel && _exportedPath == null) {
+          unawaited(Navigator.of(context).maybePop());
+        }
         return;
       }
       final project = await _projectForOriginalVideo(picked.path);
