@@ -314,6 +314,7 @@ private func exportReencode(
     fallbackSourcePath: request.sourcePath
   )
 
+  var musicTracks: [(track: AVMutableCompositionTrack, clip: [String: Any])] = []
   for clip in request.music {
     guard let path = clip["path"] as? String else { continue }
     let musicAsset = AVURLAsset(url: URL(fileURLWithPath: path))
@@ -332,14 +333,10 @@ private func exportReencode(
     )
     let at = CMTime(value: CMTimeValue(timelineMs), timescale: 1000)
     try? dest.insertTimeRange(srcRange, of: musicTrack, at: at)
+    musicTracks.append((track: dest, clip: clip))
   }
 
   let renderSize = CGSize(width: request.width, height: request.height)
-  let layerTransform = exportFitTransform(
-    track: sourceVideo,
-    renderSize: renderSize,
-    rotationDegrees: request.rotationDegrees
-  )
 
   let videoComp = AVMutableVideoComposition()
   videoComp.renderSize = renderSize
@@ -352,21 +349,45 @@ private func exportReencode(
   // Sub-frame gaps (ms rounding of the probed length) must not pad: that
   // left a black last frame.
   let needsBlackPad = needsBlackPadding(requested: requested, videoEnd: videoEnd)
+  // Keeps the black still's asset alive until the export finishes.
+  var padAssets: [String: AVURLAsset] = [:]
   if needsBlackPad {
     let pad = CMTimeSubtract(requested, videoEnd)
     let trackIndex = placements.last?.trackIndex ?? 0
     if trackIndex >= 0, trackIndex < videoTracks.count {
-      videoTracks[trackIndex].insertEmptyTimeRange(
-        CMTimeRange(start: videoEnd, duration: pad)
-      )
+      // A trailing empty edit does not count toward composition.duration, so
+      // a text-only tail (no music) was cut at picture EOF. Real black frames
+      // make the export reach the requested length.
+      let padMs = Int((CMTimeGetSeconds(pad) * 1000).rounded())
+      let videoEndMs = Int((CMTimeGetSeconds(videoEnd) * 1000).rounded())
+      if let blackPath = blackStillImagePath(),
+         let still = ensureStillVideoTrack(
+           imagePath: blackPath,
+           holdMs: padMs,
+           assetCache: &padAssets
+         ) {
+        try insertScaledClip(
+          into: videoTracks[trackIndex],
+          from: still,
+          srcStartMs: 0,
+          srcDurMs: padMs,
+          atMs: videoEndMs,
+          compDurMs: padMs,
+          availableMs: trackDurationMs(still),
+          stretchShortSource: true
+        )
+      } else {
+        videoTracks[trackIndex].insertEmptyTimeRange(
+          CMTimeRange(start: videoEnd, duration: pad)
+        )
+      }
     }
   }
-  // Core Animation export crashes in the simulator (IOSurface / xpc_shmem)
-  // while burning text. The frame compositor already paints those images.
-  let needsCompositor = placements.contains { $0.transitionMs > 0 }
-    || !request.overlays.isEmpty
-    || needsBlackPad
-  if needsCompositor {
+  // Every export goes through the frame compositor: it letterboxes each clip
+  // into the canvas on its own (a layer-instruction export applied the first
+  // clip's transform to all of them) and burns text without Core Animation,
+  // which crashes in the simulator (IOSurface / xpc_shmem).
+  do {
     ExportOverlayStore.set(request.overlays)
     videoComp.customVideoCompositorClass = ExportFrameCompositor.self
     // Global rotation is applied on top of each clip's own orientation —
@@ -407,14 +428,6 @@ private func exportReencode(
       )
     }
     videoComp.instructions = instructions
-  } else {
-    ExportOverlayStore.clear()
-    videoComp.instructions = buildExportInstructions(
-      placements: placements,
-      videoTracks: videoTracks,
-      baseTransform: layerTransform,
-      renderSize: renderSize
-    )
   }
 
   try? FileManager.default.removeItem(atPath: request.outputPath)
@@ -429,6 +442,11 @@ private func exportReencode(
   session.outputURL = URL(fileURLWithPath: request.outputPath)
   session.outputFileType = .mp4
   session.videoComposition = videoComp
+  session.audioMix = buildExportAudioMix(
+    segments: request.segments,
+    clipAudio: compAudio,
+    music: musicTracks
+  )
   // Prefer requested (video ∪ music ∪ text). Never clamp to picture EOF —
   // black pad + music may extend past placements.last.end.
   let exportDuration = CMTimeMinimum(
@@ -447,13 +465,12 @@ private func exportReencode(
     )
   }
   NSLog(
-    "NativeVideoEngine export start segments=%d composition=%.3fs video=%.3fs requestedMs=%d instructions=%d compositor=%@",
+    "NativeVideoEngine export start segments=%d composition=%.3fs video=%.3fs requestedMs=%d instructions=%d",
     request.segments.count,
     CMTimeGetSeconds(composition.duration),
     CMTimeGetSeconds(videoEnd),
     request.durationMs,
-    videoComp.instructions.count,
-    needsCompositor ? "custom" : "layer"
+    videoComp.instructions.count
   )
 
   let timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { t in
@@ -461,6 +478,7 @@ private func exportReencode(
     if session.status != .exporting { t.invalidate() }
   }
   session.exportAsynchronously {
+    withExtendedLifetime(padAssets) {}
     timer.invalidate()
     ExportOverlayStore.clear()
     if activeExportSession === session { activeExportSession = nil }
@@ -493,34 +511,6 @@ private func describeExportError(_ error: Error) -> String {
     parts.append("underlying \(underlying.domain)(\(underlying.code)): \(underlying.localizedDescription)")
   }
   return parts.joined(separator: " | ")
-}
-
-private func trackHasMedia(_ track: AVAssetTrack, during range: CMTimeRange) -> Bool {
-  let compositionTrack = track as? AVCompositionTrack
-  let segments = compositionTrack?.segments ?? []
-  for segment in segments where !segment.isEmpty {
-    let intersection = CMTimeRangeGetIntersection(segment.timeMapping.target, otherRange: range)
-    if CMTimeCompare(intersection.duration, .zero) > 0 {
-      return true
-    }
-  }
-  return false
-}
-
-private func exportLayerInstructions(
-  tracks: [AVMutableCompositionTrack],
-  timeRange: CMTimeRange,
-  baseTransform: CGAffineTransform,
-  opacity: Float
-) -> [AVVideoCompositionLayerInstruction] {
-  var layers: [AVVideoCompositionLayerInstruction] = []
-  for track in tracks where trackHasMedia(track, during: timeRange) {
-    let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: track)
-    layer.setTransform(baseTransform, at: timeRange.start)
-    layer.setOpacity(opacity, at: timeRange.start)
-    layers.append(layer)
-  }
-  return layers
 }
 
 func exportFitTransform(
@@ -927,6 +917,114 @@ func needsBlackPadding(requested: CMTime, videoEnd: CMTime) -> Bool {
   return CMTimeCompare(requested, CMTimeAdd(videoEnd, oneFrame)) > 0
 }
 
+/// Small black PNG used to fill the export past picture EOF.
+private func blackStillImagePath() -> String? {
+  let path = (NSTemporaryDirectory() as NSString)
+    .appendingPathComponent("aveditor_black_pad.png")
+  if FileManager.default.fileExists(atPath: path) { return path }
+  let format = UIGraphicsImageRendererFormat.default()
+  format.scale = 1
+  format.opaque = true
+  let size = CGSize(width: 64, height: 64)
+  let image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+    UIColor.black.setFill()
+    ctx.fill(CGRect(origin: .zero, size: size))
+  }
+  guard let data = image.pngData() else { return nil }
+  return FileManager.default.createFile(atPath: path, contents: data) ? path : nil
+}
+
+/// Clip volume / fades and music volume / fades, the same envelope the
+/// preview plays (AudioEnvelope.volumeAt in Dart). Without this the export
+/// ignored muted clips and music fades.
+private func buildExportAudioMix(
+  segments: [[String: Any]],
+  clipAudio: AVMutableCompositionTrack?,
+  music: [(track: AVMutableCompositionTrack, clip: [String: Any])]
+) -> AVAudioMix? {
+  var inputs = [AVMutableAudioMixInputParameters]()
+  if let clipAudio {
+    let params = AVMutableAudioMixInputParameters(track: clipAudio)
+    var cursorMs = 0
+    for segment in segments {
+      let durationMs = max(0, segment["durationMs"] as? Int ?? 0)
+      applyAudioEnvelope(
+        params,
+        startMs: cursorMs,
+        durationMs: durationMs,
+        volume: exportOptionalNumber(segment["volume"]) ?? 1,
+        fadeInMs: segment["fadeInMs"] as? Int ?? 0,
+        fadeOutMs: segment["fadeOutMs"] as? Int ?? 0
+      )
+      cursorMs += durationMs
+    }
+    inputs.append(params)
+  }
+  for entry in music {
+    let params = AVMutableAudioMixInputParameters(track: entry.track)
+    applyAudioEnvelope(
+      params,
+      startMs: entry.clip["timelineStartMs"] as? Int ?? 0,
+      durationMs: entry.clip["durationMs"] as? Int ?? 0,
+      volume: exportOptionalNumber(entry.clip["volume"]) ?? 1,
+      fadeInMs: entry.clip["fadeInMs"] as? Int ?? 0,
+      fadeOutMs: entry.clip["fadeOutMs"] as? Int ?? 0
+    )
+    inputs.append(params)
+  }
+  guard !inputs.isEmpty else { return nil }
+  let mix = AVMutableAudioMix()
+  mix.inputParameters = inputs
+  return mix
+}
+
+/// Cubic ease-out (AudioEnvelope.fadeGain) as short linear ramps.
+private func applyAudioEnvelope(
+  _ params: AVMutableAudioMixInputParameters,
+  startMs: Int,
+  durationMs: Int,
+  volume: CGFloat,
+  fadeInMs: Int,
+  fadeOutMs: Int
+) {
+  guard durationMs > 0 else { return }
+  let level = Float(min(max(volume, 0), 1))
+  var fadeIn = max(0, min(fadeInMs, durationMs))
+  var fadeOut = max(0, min(fadeOutMs, durationMs))
+  if fadeIn + fadeOut > durationMs {
+    let scale = Double(durationMs) / Double(fadeIn + fadeOut)
+    fadeIn = Int(Double(fadeIn) * scale)
+    fadeOut = durationMs - fadeIn
+  }
+  params.setVolume(level, at: cmTimeMs(startMs))
+
+  func gain(_ t: Double) -> Float {
+    let u = 1 - min(max(t, 0), 1)
+    return Float(1 - u * u * u) * level
+  }
+  let steps = 8
+  func ramp(fromMs: Int, lengthMs: Int, rising: Bool) {
+    guard lengthMs > 0 else { return }
+    for k in 0..<steps {
+      let a = Double(k) / Double(steps)
+      let b = Double(k + 1) / Double(steps)
+      let stepStart = fromMs + Int(Double(lengthMs) * a)
+      let stepEnd = fromMs + Int(Double(lengthMs) * b)
+      guard stepEnd > stepStart else { continue }
+      params.setVolumeRamp(
+        fromStartVolume: rising ? gain(a) : gain(1 - a),
+        toEndVolume: rising ? gain(b) : gain(1 - b),
+        timeRange: CMTimeRange(
+          start: cmTimeMs(stepStart),
+          duration: cmTimeMs(stepEnd - stepStart)
+        )
+      )
+    }
+  }
+  ramp(fromMs: startMs, lengthMs: fadeIn, rising: true)
+  ramp(fromMs: startMs + durationMs - fadeOut, lengthMs: fadeOut, rising: false)
+}
+
 /// Returns a video track for a still image (cached H.264 beside the image).
 ///
 /// [assetCache] retains the still's AVURLAsset for the whole pack — tracks
@@ -1069,104 +1167,6 @@ private func writeStillVideo(imagePath: String, outputPath: String, durationMs: 
     return false
   }
   return true
-}
-
-private func buildExportInstructions(
-  placements: [ExportPlacement],
-  videoTracks: [AVMutableCompositionTrack],
-  baseTransform: CGAffineTransform,
-  renderSize: CGSize
-) -> [AVVideoCompositionInstructionProtocol] {
-  var instructions: [AVMutableVideoCompositionInstruction] = []
-
-  for (index, placement) in placements.enumerated() {
-    let tdMs = max(0, placement.transitionMs)
-    let td = cmTimeMs(tdMs)
-    // Last segment may outro into black pad (no next placement).
-    let hasTransition = tdMs > 0
-    let endCut = hasTransition && index >= placements.count - 1
-    // Duration-preserving: placement includes ±td/2 handles.
-    // Solo is the body outside the centered blend [end−td, end) relative to placement.
-    let incomingMs = index > 0 ? placements[index - 1].transitionMs : 0
-    let soloStart = CMTimeAdd(placement.start, cmTimeMs(incomingMs))
-    let soloEnd = hasTransition
-      ? CMTimeSubtract(placement.end, td)
-      : placement.end
-
-    if CMTimeCompare(soloEnd, soloStart) > 0 {
-      let instr = AVMutableVideoCompositionInstruction()
-      instr.timeRange = CMTimeRange(
-        start: soloStart,
-        duration: CMTimeSubtract(soloEnd, soloStart)
-      )
-      // Only include tracks that actually have media in this range.
-      // An empty track layer instruction makes AVAssetExportSession abort
-      // ("The operation was interrupted").
-      let range = instr.timeRange
-      instr.layerInstructions = exportLayerInstructions(
-        tracks: videoTracks,
-        timeRange: range,
-        baseTransform: baseTransform,
-        opacity: 1
-      )
-      if instr.layerInstructions.isEmpty {
-        let layer = AVMutableVideoCompositionLayerInstruction(
-          assetTrack: videoTracks[placement.trackIndex]
-        )
-        layer.setTransform(baseTransform, at: range.start)
-        layer.setOpacity(1, at: range.start)
-        instr.layerInstructions = [layer]
-      }
-      instructions.append(instr)
-    }
-
-    if hasTransition {
-      let overlap = CMTimeRange(start: soloEnd, duration: td)
-      if endCut {
-        // Layer compositor cannot paint a synthetic black incoming — fade the
-        // outgoing track out over the blend window (outro into pad).
-        let instr = AVMutableVideoCompositionInstruction()
-        instr.timeRange = overlap
-        let layer = AVMutableVideoCompositionLayerInstruction(
-          assetTrack: videoTracks[placement.trackIndex]
-        )
-        layer.setTransform(baseTransform, at: overlap.start)
-        layer.setOpacityRamp(
-          fromStartOpacity: 1,
-          toEndOpacity: 0,
-          timeRange: overlap
-        )
-        instr.layerInstructions = [layer]
-        instructions.append(instr)
-        continue
-      }
-      let next = placements[index + 1]
-      if exportMotionSteps(
-        motion: placement.motion,
-        fromTrack: videoTracks[placement.trackIndex],
-        toTrack: videoTracks[next.trackIndex],
-        timeRange: overlap,
-        baseTransform: baseTransform,
-        renderSize: renderSize,
-        into: &instructions
-      ) {
-        continue
-      }
-      let instr = AVMutableVideoCompositionInstruction()
-      instr.timeRange = overlap
-      instr.layerInstructions = exportTransitionLayers(
-        effect: placement.effect,
-        fromTrack: videoTracks[placement.trackIndex],
-        toTrack: videoTracks[next.trackIndex],
-        timeRange: overlap,
-        baseTransform: baseTransform,
-        renderSize: renderSize
-      )
-      instructions.append(instr)
-    }
-  }
-
-  return instructions
 }
 
 struct ExportMotion {
@@ -1598,18 +1598,28 @@ func makeTimelinePreviewItem(args: [String: Any]) throws -> (item: AVPlayerItem,
     fallbackSourcePath: sourcePath
   )
 
-  // Canvas follows the first timeline clip, photo or video: later clips are
-  // fitted (letterboxed) into it by the compositor.
+  // Canvas follows the clip Dart pinned at load (`canvasSource`), else the
+  // first clip — never list position after a reorder. Other clips are fitted
+  // (letterboxed) into it by the compositor.
   var canvasVideo = sourceVideo
-  if let first = segments.first,
-     (first["kind"] as? String)?.lowercased() == "image",
-     let imagePath = first["sourcePath"] as? String, !imagePath.isEmpty,
-     let still = ensureStillVideoTrack(
-       imagePath: imagePath,
-       holdMs: max((first["durationMs"] as? Int) ?? 1000, 1),
-       assetCache: &retainedAssets
-     ) {
-    canvasVideo = still
+  let canvasSegment = segments.first { ($0["canvasSource"] as? Bool) == true } ?? segments.first
+  if let canvasSegment,
+     let canvasPath = canvasSegment["sourcePath"] as? String, !canvasPath.isEmpty {
+    if (canvasSegment["kind"] as? String)?.lowercased() == "image" {
+      if let still = ensureStillVideoTrack(
+        imagePath: canvasPath,
+        holdMs: max((canvasSegment["durationMs"] as? Int) ?? 1000, 1),
+        assetCache: &retainedAssets
+      ) {
+        canvasVideo = still
+      }
+    } else {
+      let canvasAsset = retainedAssets[canvasPath] ?? loadLocalAsset(path: canvasPath)
+      retainedAssets[canvasPath] = canvasAsset
+      if let track = canvasAsset.tracks(withMediaType: .video).first {
+        canvasVideo = track
+      }
+    }
   }
   let natural = canvasVideo.naturalSize.applying(canvasVideo.preferredTransform)
   let oriented = CGSize(width: abs(natural.width), height: abs(natural.height))

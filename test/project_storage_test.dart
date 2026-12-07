@@ -361,6 +361,21 @@ void main() {
       expect(list.every((s) => s.sourceExists), isTrue);
     });
 
+    test('overlapping saves never leave a truncated index', () async {
+      final source = File('${tempRoot.path}/s.mp4');
+      await source.writeAsBytes(List<int>.filled(512, 5));
+      final id = await service.createFromImport(
+        source.path,
+        concat: _FakeMediaConcat(),
+      );
+      final project = (await service.load(id))!;
+
+      await Future.wait([for (var i = 0; i < 20; i++) service.save(project)]);
+
+      expect((await service.loadLastSummary())?.id, id);
+      expect(await service.load(id), isNotNull);
+    });
+
     test('summary cover time follows the first clip start', () async {
       final source = File('${tempRoot.path}/c.mp4');
       await source.writeAsBytes(List<int>.filled(512, 3));

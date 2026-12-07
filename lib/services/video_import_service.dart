@@ -44,6 +44,10 @@ class VideoImportService {
       );
     }
 
+    if (result.files.isNotEmpty) {
+      return MediaPickBatch.paths(await _pickerFilePaths(result.files));
+    }
+
     final items = <MediaPickItem>[];
     for (final asset in result.assets) {
       items.add(await _galleryReference(asset));
@@ -160,10 +164,19 @@ class VideoImportService {
   /// One library video for the share flow ("Share my content"). Keeps the
   /// Photos / MediaStore id so Instagram / Facebook get the asset exactly like
   /// after an export. Null when the user cancels.
-  Future<({String path, String libraryAssetId})?> pickSingleVideoFromGallery(
+  Future<({String path, String? libraryAssetId})?> pickSingleVideoFromGallery(
     BuildContext context,
   ) async {
     if (Platform.isMacOS) return null;
+    if (GalleryPickerScreen.usesSystemPicker) {
+      // Android: system picker, no library id (no READ_MEDIA_* permission).
+      final file = await _picker.pickVideo(source: ImageSource.gallery);
+      if (file == null) return null;
+      return (
+        path: (await _pickerFilePaths([file])).single,
+        libraryAssetId: null,
+      );
+    }
     final result = await GalleryPickerScreen.open(
       context,
       mode: GalleryPickerMode.singleVideo,
@@ -201,6 +214,23 @@ class VideoImportService {
     final files = await openFiles(acceptedTypeGroups: [group]);
     if (files.isEmpty) return const [];
     return _materializeAll(files);
+  }
+
+  /// System picker results are already app-cache files; content URIs or empty
+  /// paths are copied out first.
+  Future<List<String>> _pickerFilePaths(List<XFile> files) async {
+    final paths = <String>[];
+    for (final file in files) {
+      final local = File(file.path);
+      if (file.path.isNotEmpty &&
+          await local.exists() &&
+          await local.length() > 0) {
+        paths.add(file.path);
+      } else {
+        paths.add(await materializeImport(file));
+      }
+    }
+    return paths;
   }
 
   Future<List<String>> _materializeAll(List<XFile> files) async {

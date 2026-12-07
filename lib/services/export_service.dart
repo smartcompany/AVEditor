@@ -10,6 +10,7 @@ import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/models/applied_transition.dart';
 import 'package:aveditor/models/transition_item.dart';
 import 'package:aveditor/services/composition_segments.dart';
+import 'package:aveditor/services/export_audio_mixdown.dart';
 import 'package:aveditor/services/export_save_service.dart';
 import 'package:aveditor/services/music_storage_service.dart';
 import 'package:aveditor/services/native_video_engine.dart';
@@ -35,10 +36,15 @@ class ExportService {
   const ExportService({
     this.rasterService = const OverlayRasterService(),
     this.probeService = const VideoProbeService(),
+    this.audioMixdown = const ExportAudioMixdown(),
   });
 
   final OverlayRasterService rasterService;
   final VideoProbeService probeService;
+
+  /// Android only: its native engine writes picture without sound, so the
+  /// clip audio and music are mixed in afterwards.
+  final ExportAudioMixdown audioMixdown;
 
   Future<String> exportForPreset(
     VideoProject project, {
@@ -85,14 +91,13 @@ class ExportService {
 
     final outputDir = await getTemporaryDirectory();
     final stamp = DateTime.now().millisecondsSinceEpoch;
-    final workDir = Directory(p.join(outputDir.path, 'aveditor_overlays_$stamp'));
+    final workDir = Directory(
+      p.join(outputDir.path, 'aveditor_overlays_$stamp'),
+    );
     await workDir.create(recursive: true);
 
     final visibleOverlays = project.overlays
-        .where(
-          (overlay) =>
-              overlay.isSticker || overlay.text.trim().isNotEmpty,
-        )
+        .where((overlay) => overlay.isSticker || overlay.text.trim().isNotEmpty)
         .toList(growable: false);
     final rasters = await rasterService.renderAll(
       visibleOverlays,
@@ -127,17 +132,40 @@ class ExportService {
 
     onProgress?.call(0.25);
 
+    final totalMs = request['durationMs'] as int;
+    final audioInputs = Platform.isAndroid
+        ? await audioMixdown.inputsFor(project, totalMs: totalMs)
+        : const <AudioMixInput>[];
+    // Share of the bar left for the audio pass (Android with sound only).
+    final nativeShare = audioInputs.isEmpty ? 0.74 : 0.64;
+
     try {
       // Native 1.0 used to map to UI 0.95, so hard-cut (strip-premium) exports
       // raced to 95% then sat there through mux/finalize with no updates.
-      final exportedPath = await NativeVideoEngine.instance.export(
+      var exportedPath = await NativeVideoEngine.instance.export(
         request: request,
         onProgress: (p) {
           final native = p.clamp(0.0, 1.0);
           // Leave a thin tail for file checks → 1.0 after return.
-          onProgress?.call(0.25 + native * 0.74);
+          onProgress?.call(0.25 + native * nativeShare);
         },
       );
+
+      if (audioInputs.isNotEmpty) {
+        final pictureOnly = exportedPath;
+        exportedPath = p.join(
+          outputDir.path,
+          'aveditor_export_${stamp}_av.mp4',
+        );
+        await audioMixdown.mux(
+          videoPath: pictureOnly,
+          outputPath: exportedPath,
+          inputs: audioInputs,
+          totalMs: totalMs,
+          onProgress: (p) => onProgress?.call(0.25 + nativeShare + p * 0.1),
+        );
+        await File(pictureOnly).delete().catchError((_) => File(pictureOnly));
+      }
 
       final exported = File(exportedPath);
       if (!await exported.exists()) {
@@ -187,7 +215,8 @@ class ExportService {
       // Same rules as timeline playback: show the title on frames where
       // isOverlayVisibleAt is true, and run entrance from the title's own start.
       final animation = resolveOverlayAnimation(raster.overlay);
-      final entranceMs = raster.sequenceDurationMs ??
+      final entranceMs =
+          raster.sequenceDurationMs ??
           resolvedEntranceDuration(
             overlay: raster.overlay,
             animation: animation,

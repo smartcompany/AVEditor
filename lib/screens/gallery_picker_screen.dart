@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:video_player/video_player.dart';
 
@@ -20,11 +21,16 @@ import 'package:video_player/video_player.dart';
 class GalleryPickerResult {
   const GalleryPickerResult({
     this.assets = const [],
+    this.files = const [],
     this.backgroundPaths = const [],
     this.imageHoldDuration,
   });
 
   final List<AssetEntity> assets;
+
+  /// Android: files from the system photo picker, in selection order. The app
+  /// holds no photo/video read permission there, so they are copied in.
+  final List<XFile> files;
 
   /// Local file paths for selected background templates (ready to import).
   final List<String> backgroundPaths;
@@ -32,7 +38,8 @@ class GalleryPickerResult {
   /// Hold length for stills in [backgroundPaths] (typically 5s).
   final Duration? imageHoldDuration;
 
-  bool get isEmpty => assets.isEmpty && backgroundPaths.isEmpty;
+  bool get isEmpty =>
+      assets.isEmpty && files.isEmpty && backgroundPaths.isEmpty;
 }
 
 /// What the picker is for.
@@ -51,6 +58,10 @@ class GalleryPickerScreen extends StatefulWidget {
   const GalleryPickerScreen({super.key, required this.mode});
 
   final GalleryPickerMode mode;
+
+  /// Android lists no library itself (no READ_MEDIA_* permission, Play photo
+  /// policy): the gallery tab hands off to the system photo picker.
+  static bool get usesSystemPicker => Platform.isAndroid;
 
   /// Opens the picker and returns a [GalleryPickerResult], or null if cancelled.
   static Future<GalleryPickerResult?> open(
@@ -95,13 +106,24 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
 
   bool get _singleVideo => widget.mode == GalleryPickerMode.singleVideo;
 
+  bool get usesSystemPicker => GalleryPickerScreen.usesSystemPicker;
+
+  bool _openingSystemPicker = false;
+
   RequestType get _requestType =>
       _singleVideo ? RequestType.video : RequestType.common;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_bootstrap());
+    if (usesSystemPicker) {
+      // Straight to the picker; cancelling leaves the backgrounds tab here.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_openSystemPicker()),
+      );
+    } else {
+      unawaited(_bootstrap());
+    }
     unawaited(_bgService.ensureInitialized());
     _bgService.addListener(_onBgCatalog);
   }
@@ -289,11 +311,23 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
     }
   }
 
+  Future<void> _openSystemPicker() async {
+    if (_openingSystemPicker) return;
+    setState(() => _openingSystemPicker = true);
+    try {
+      final files = await ImagePicker().pickMultipleMedia();
+      if (!mounted || files.isEmpty) return;
+      Navigator.of(context).pop(GalleryPickerResult(files: files));
+    } finally {
+      if (mounted) setState(() => _openingSystemPicker = false);
+    }
+  }
+
   void _confirmGallery() {
     if (_selected.isEmpty) return;
-    Navigator.of(context).pop(
-      GalleryPickerResult(assets: List<AssetEntity>.from(_selected)),
-    );
+    Navigator.of(
+      context,
+    ).pop(GalleryPickerResult(assets: List<AssetEntity>.from(_selected)));
   }
 
   Future<void> _confirmBackgrounds() async {
@@ -308,16 +342,15 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
       }
       if (!mounted) return;
       Navigator.of(context).pop(
-        GalleryPickerResult(
-          backgroundPaths: paths,
-          imageHoldDuration: hold,
-        ),
+        GalleryPickerResult(backgroundPaths: paths, imageHoldDuration: hold),
       );
     } catch (e) {
       if (!mounted) return;
       setState(() => _confirmingBackgrounds = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.galleryBackgroundsLoadFailed('$e'))),
+        SnackBar(
+          content: Text(context.l10n.galleryBackgroundsLoadFailed('$e')),
+        ),
       );
     }
   }
@@ -386,7 +419,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
         titleSpacing: 12,
         title: _singleVideo ? _singleVideoTitle(l10n) : _tabChips(l10n),
         actions: [
-          if (!onBackgrounds && _permission.isLimited)
+          if (!onBackgrounds && !usesSystemPicker && _permission.isLimited)
             TextButton(
               onPressed: () async {
                 await PhotoManager.presentLimited(type: _requestType);
@@ -399,7 +432,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
             child: Text(l10n.cancel),
           ),
         ],
-        bottom: onBackgrounds
+        bottom: onBackgrounds || usesSystemPicker
             ? null
             : PreferredSize(
                 preferredSize: const Size.fromHeight(40),
@@ -454,7 +487,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
                   : () => unawaited(_confirmBackgrounds()),
               busy: _confirmingBackgrounds,
             )
-          else
+          else if (!usesSystemPicker)
             _SelectionBar(
               count: _selected.length,
               onConfirm: _selected.isEmpty ? null : _confirmGallery,
@@ -564,8 +597,9 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
       itemCount: items.length,
       itemBuilder: (context, index) {
         final item = items[index];
-        final selectedIndex =
-            _selectedBackgrounds.indexWhere((e) => e.id == item.id);
+        final selectedIndex = _selectedBackgrounds.indexWhere(
+          (e) => e.id == item.id,
+        );
         final selected = selectedIndex >= 0;
         final src = _bgService.catalog.resolveUrl(item.previewOrImage);
         final isAsset = src.isEmpty
@@ -643,8 +677,41 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
     );
   }
 
+  Widget _buildSystemPickerBody(AppLocalizations l10n) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.photo_library_outlined,
+              size: 48,
+              color: AppTheme.muted,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              l10n.gallerySystemPickerHint,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 15),
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: _openingSystemPicker
+                  ? null
+                  : () => unawaited(_openSystemPicker()),
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              label: Text(l10n.gallerySystemPickerOpen),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildBody() {
     final l10n = context.l10n;
+    if (usesSystemPicker) return _buildSystemPickerBody(l10n);
     if (_loading && _assets.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -758,9 +825,7 @@ class _GalleryTile extends StatelessWidget {
                   color: AppTheme.surfaceElevated,
                   child: Center(
                     child: Icon(
-                      isVideo
-                          ? Icons.videocam_outlined
-                          : Icons.image_outlined,
+                      isVideo ? Icons.videocam_outlined : Icons.image_outlined,
                       color: AppTheme.muted,
                       size: 28,
                     ),
@@ -1125,10 +1190,7 @@ class _MediaPreviewScreenState extends State<_MediaPreviewScreen> {
         appBar: AppBar(
           backgroundColor: Colors.black,
           foregroundColor: Colors.white,
-          leading: IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: _pop,
-          ),
+          leading: IconButton(icon: const Icon(Icons.close), onPressed: _pop),
           title: Text(
             isVideo ? l10n.galleryVideoPreview : l10n.galleryPhotoPreview,
           ),

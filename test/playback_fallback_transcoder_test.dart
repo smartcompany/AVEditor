@@ -52,6 +52,9 @@ void main() {
     expect(args, isNot(contains('colorspace=ispace')));
     expect(args.first, '-y');
     expect(args.last, '/clips/.source.transcode.mp4');
+    final keyframes = args.indexOf('-force_key_frames');
+    expect(keyframes, isNot(-1));
+    expect(args[keyframes + 1], 'expr:gte(t,n_forced*0.5)');
   });
 
   test('HLG files are tagged bt709 without the colorspace filter', () {

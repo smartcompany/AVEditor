@@ -29,7 +29,9 @@ deployment-kit/
 # iOS 전체 (메타 + 빌드)
 ./deployment-kit/release_ios_all.sh
 
-# Android 전체 (빌드 + 메타)
+# Android 전체 (빌드 → AAB 업로드 → 메타)
+#   기본: 비공개 테스트(alpha) 트랙에 draft 로 올림 → Play Console 에서 출시 시작
+#   ANDROID_TRACK=internal|alpha|beta|production, ANDROID_RELEASE_STATUS=draft|completed
 ./deployment-kit/release_android_all.sh
 
 # 개별 실행
@@ -37,6 +39,7 @@ deployment-kit/
 ./deployment-kit/upload_android_metadata.sh --dry-run
 ./deployment-kit/build_ios.sh --bump
 ./deployment-kit/build_android.sh
+./deployment-kit/upload_android_bundle.sh --dry-run   # AAB만 업로드
 ```
 
 ## 설정 파일

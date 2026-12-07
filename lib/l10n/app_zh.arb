@@ -610,5 +610,7 @@
   "tiktokErrBanned": "此 TikTok 账号目前无法发布，请换一个账号。",
   "tiktokErrPrivacyMismatch": "此账号不能使用该公开范围，请选择其他范围。",
   "tiktokErrFailed": "TikTok 无法处理该视频。",
-  "tiktokSwitchAccount": "使用其他账号"
+  "tiktokSwitchAccount": "使用其他账号",
+  "gallerySystemPickerHint": "从相册选择照片和视频，将按选择顺序添加。",
+  "gallerySystemPickerOpen": "打开相册"
 }

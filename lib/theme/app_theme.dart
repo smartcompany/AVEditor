@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Visual language aligned with the app icon:
@@ -9,6 +10,19 @@ abstract final class AppTheme {
   static const surfaceElevated = Color(0xFF1E1628);
   static const ink = Color(0xFFF4F1EA);
   static const muted = Color(0xFFA89BB0);
+
+  /// Status / navigation bars drawn over the dark app background: transparent,
+  /// light icons, and no system scrim behind the 3-button navigation bar
+  /// (Android otherwise lays a black band there, edge-to-edge since API 35).
+  static const systemOverlay = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.light,
+    systemNavigationBarContrastEnforced: false,
+  );
 
   /// Primary CTA / selection / cursor (icon center magenta).
   static const accent = Color(0xFFE835C1);
@@ -104,6 +118,8 @@ abstract final class AppTheme {
         ),
       ),
       appBarTheme: AppBarTheme(
+        // AppBar re-applies the overlay per route; keep it on ours.
+        systemOverlayStyle: systemOverlay,
         backgroundColor: background,
         foregroundColor: ink,
         elevation: 0,

@@ -37,8 +37,29 @@ NEW_VERSION="$VERSION_NAME+$NEW_BUILD_NUMBER"
 echo "Updating version from $CURRENT_VERSION to $NEW_VERSION"
 echo "Using JAVA_HOME=${JAVA_HOME:-"(unset)"}"
 
-flutter pub get
-flutter build appbundle --release --build-number="$NEW_BUILD_NUMBER"
+LOG_DIR="$(mktemp -d)"
+
+# pub get lists every outdated package; show it only when it fails.
+if ! flutter pub get >"$LOG_DIR/pub.log" 2>&1; then
+  cat "$LOG_DIR/pub.log"
+  exit 1
+fi
+
+# Known noise: Flutter's built-in Kotlin migration notice (third-party plugins
+# still apply KGP, so android.builtInKotlin stays false) and the icon
+# tree-shake note. The full log is printed when the build fails.
+set +e
+flutter build appbundle --release --build-number="$NEW_BUILD_NUMBER" >"$LOG_DIR/build.log" 2>&1
+build_status=$?
+set -e
+if [[ $build_status -ne 0 ]]; then
+  cat "$LOG_DIR/build.log"
+  exit $build_status
+fi
+grep -v -E 'Kotlin Gradle Plugin|KGP|Built-in Kotlin|built-in-kotlin|migrate your (app|plugin)|changelogs of these plugins|report the issue to the plugin|filing $|^an issue against a plugin|located at: .*build.gradle|Future versions of Flutter will fail|tree-shaken|^\s*$' "$LOG_DIR/build.log" || true
+if grep -q 'KGP' "$LOG_DIR/build.log"; then
+  echo "(note) Built-in Kotlin migration notice hidden — plugins still apply KGP. Full log: $LOG_DIR/build.log"
+fi
 
 if sed --version >/dev/null 2>&1; then
   sed -i "s/^version: .*/version: $NEW_VERSION/" "$PUBSPEC_FILE"

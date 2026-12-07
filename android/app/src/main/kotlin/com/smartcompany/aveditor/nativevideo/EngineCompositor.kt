@@ -1,6 +1,10 @@
 package com.smartcompany.aveditor.nativevideo
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.graphics.SurfaceTexture
+import android.media.ExifInterface
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
@@ -9,6 +13,7 @@ import android.opengl.EGLExt
 import android.opengl.EGLSurface
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
+import android.opengl.GLUtils
 import android.view.Surface
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -39,6 +44,15 @@ internal class EngineCompositor {
     .asFloatBuffer()
     .put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
   private var ready = false
+  private val matA = FloatArray(16).also { android.opengl.Matrix.setIdentityM(it, 0) }
+  private val matB = FloatArray(16).also { android.opengl.Matrix.setIdentityM(it, 0) }
+  // Clip each track last showed; kept through rounding gaps between pieces.
+  private val lastLayer = arrayOfNulls<EngineLayer>(2)
+  // Photo clips: GL textures by path (a timeline rarely shows more than two at once).
+  private val imageTextures = LinkedHashMap<String, Int>(4, 0.75f, true)
+
+  /** Export only: text / stickers drawn over each frame (preview uses Flutter). */
+  var overlays: EngineOverlayLayer? = null
 
   fun init(output: Surface, width: Int, height: Int) {
     eglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
@@ -86,18 +100,30 @@ internal class EngineCompositor {
    * are on screen; null draws whichever single track [mask] names.
    * [presentationNs] stamps the frame for an encoder input surface; without it
    * EGL uses the wall clock, so an export would last as long as it took to run.
+   * [overlayMs] is the timeline time [overlays] are drawn for.
    */
-  fun draw(mask: Int, blend: BlendDraw?, presentationNs: Long? = null) {
+  fun draw(
+    mask: Int,
+    blend: BlendDraw?,
+    presentationNs: Long? = null,
+    overlayMs: Long? = null,
+    layerA: EngineLayer? = null,
+    layerB: EngineLayer? = null,
+  ) {
     if (!ready) return
     EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
     try {
       stA?.updateTexImage()
+      stA?.getTransformMatrix(matA)
     } catch (_: Exception) {
     }
     try {
       stB?.updateTexImage()
+      stB?.getTransformMatrix(matB)
     } catch (_: Exception) {
     }
+    if (layerA != null) lastLayer[0] = layerA
+    if (layerB != null) lastLayer[1] = layerB
     val w = IntArray(1)
     val h = IntArray(1)
     EGL14.eglQuerySurface(eglDisplay, eglSurface, EGL14.EGL_WIDTH, w, 0)
@@ -107,6 +133,7 @@ internal class EngineCompositor {
     GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
     // No picture (music/text past video EOF) → leave the clear black.
     if (mask == 0) {
+      if (overlayMs != null) overlays?.draw(overlayMs)
       if (presentationNs != null) {
         EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, presentationNs)
       }
@@ -132,6 +159,12 @@ internal class EngineCompositor {
     GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, if (swap) texA else texB)
     u1i("uTex", 0)
     u1i("uIncoming", 1)
+    // Per-clip fit (letterbox), decoder orientation and photo textures.
+    // Side 0 of the shader is texture unit 0, which holds track B when swapped.
+    val canvasAspect = w[0].coerceAtLeast(1).toFloat() / h[0].coerceAtLeast(1).toFloat()
+    val side0 = if (swap) 1 else 0
+    bindSide("A", lastLayer[side0], if (swap) matB else matA, GLES20.GL_TEXTURE3, 3, canvasAspect)
+    bindSide("B", lastLayer[1 - side0], if (swap) matA else matB, GLES20.GL_TEXTURE4, 4, canvasAspect)
     u1i("uMode", if (dual || toBlack) d.mode else 0)
     u1f("uAspect", w[0].coerceAtLeast(1).toFloat() / h[0].coerceAtLeast(1).toFloat())
     u1f("uT", d.t.coerceIn(0f, 1f))
@@ -179,10 +212,113 @@ internal class EngineCompositor {
     GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 0, quad)
     GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
     GLES20.glDisableVertexAttribArray(aPos)
+    if (overlayMs != null) overlays?.draw(overlayMs)
     if (presentationNs != null) {
       EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, presentationNs)
     }
     EGL14.eglSwapBuffers(eglDisplay, eglSurface)
+  }
+
+  private fun bindSide(
+    side: String,
+    layer: EngineLayer?,
+    oesMatrix: FloatArray,
+    unit: Int,
+    unitIndex: Int,
+    canvasAspect: Float,
+  ) {
+    var fx = 1f
+    var fy = 1f
+    if (layer != null && layer.width > 0 && layer.height > 0) {
+      val clipAspect = layer.width.toFloat() / layer.height.toFloat()
+      if (clipAspect > canvasAspect) fy = canvasAspect / clipAspect else fx = clipAspect / canvasAspect
+    }
+    u2f("uFit$side", fx, fy)
+    GLES20.glUniformMatrix4fv(loc("uMat$side"), 1, false, oesMatrix, 0)
+    val tex = if (layer?.isImage == true) imageTexture(layer.path) else 0
+    u1f("uIsImg$side", if (tex != 0) 1f else 0f)
+    GLES20.glActiveTexture(unit)
+    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex)
+    u1i("uImg$side", unitIndex)
+  }
+
+  fun hasImage(path: String): Boolean = imageTextures.containsKey(path)
+
+  /** Uploads a photo decoded off the GL thread ahead of its cut (GL thread). */
+  fun uploadImage(path: String, bitmap: Bitmap) {
+    if (!ready || imageTextures.containsKey(path)) {
+      bitmap.recycle()
+      return
+    }
+    EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+    upload(path, bitmap)
+  }
+
+  private fun imageTexture(path: String): Int {
+    imageTextures[path]?.let { return it }
+    val bitmap = decodeOriented(path) ?: return 0
+    return upload(path, bitmap)
+  }
+
+  private fun upload(path: String, bitmap: Bitmap): Int {
+    val ids = IntArray(1)
+    GLES20.glGenTextures(1, ids, 0)
+    GLES20.glActiveTexture(GLES20.GL_TEXTURE5)
+    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[0])
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+    GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+    bitmap.recycle()
+    imageTextures[path] = ids[0]
+    while (imageTextures.size > 4) {
+      val eldest = imageTextures.entries.iterator().next()
+      GLES20.glDeleteTextures(1, intArrayOf(eldest.value), 0)
+      imageTextures.remove(eldest.key)
+    }
+    return ids[0]
+  }
+
+  /** Photo decoded at most [MAX_IMAGE_SIDE] on its long side, EXIF rotation applied. */
+  fun decodeOriented(path: String): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_IMAGE_SIDE) sample *= 2
+    val decoded = BitmapFactory.decodeFile(
+      path,
+      BitmapFactory.Options().apply { inSampleSize = sample },
+    ) ?: return null
+    val orientation = try {
+      ExifInterface(path).getAttributeInt(
+        ExifInterface.TAG_ORIENTATION,
+        ExifInterface.ORIENTATION_NORMAL,
+      )
+    } catch (_: Exception) {
+      ExifInterface.ORIENTATION_NORMAL
+    }
+    val m = Matrix()
+    when (orientation) {
+      ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+      ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+      ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+      ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+      ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+      ExifInterface.ORIENTATION_TRANSPOSE -> {
+        m.postRotate(90f)
+        m.postScale(-1f, 1f)
+      }
+      ExifInterface.ORIENTATION_TRANSVERSE -> {
+        m.postRotate(270f)
+        m.postScale(-1f, 1f)
+      }
+      else -> return decoded
+    }
+    val rotated = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true)
+    if (rotated != decoded) decoded.recycle()
+    return rotated
   }
 
   private fun loc(name: String): Int =
@@ -195,6 +331,14 @@ internal class EngineCompositor {
   private fun u2f(name: String, x: Float, y: Float) = GLES20.glUniform2f(loc(name), x, y)
 
   fun release() {
+    if (ready) {
+      EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+      overlays?.release()
+      for (tex in imageTextures.values) GLES20.glDeleteTextures(1, intArrayOf(tex), 0)
+    }
+    imageTextures.clear()
+    lastLayer.fill(null)
+    overlays = null
     surfaceA?.release()
     surfaceB?.release()
     surfaceA = null
@@ -273,7 +417,41 @@ internal class EngineCompositor {
         vTex = aPos.xy * 0.5 + 0.5;
       }
     """
+    private const val MAX_IMAGE_SIDE = 1920
+
+    // Like TransitionBlendGlsl.SAMPLE_OES, plus what a multi-clip timeline
+    // needs per side: letterbox fit into the canvas, the decoder's
+    // SurfaceTexture transform (orientation), and photo clips as 2D textures.
+    private const val SAMPLE_ENGINE = """
+      uniform vec2 uFitA;
+      uniform vec2 uFitB;
+      uniform mat4 uMatA;
+      uniform mat4 uMatB;
+      uniform float uIsImgA;
+      uniform float uIsImgB;
+      uniform sampler2D uImgA;
+      uniform sampler2D uImgB;
+
+      vec4 take(vec2 uv, float side) {
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0);
+        if (side > 0.5 && uIncomingBlack > 0.5) return vec4(0.0, 0.0, 0.0, 1.0);
+        vec2 fit = side > 0.5 ? uFitB : uFitA;
+        vec2 f = (uv - vec2(0.5)) / fit + vec2(0.5);
+        if (f.x < 0.0 || f.x > 1.0 || f.y < 0.0 || f.y > 1.0) return vec4(0.0, 0.0, 0.0, 1.0);
+        if (side > 0.5) {
+          if (uIsImgB > 0.5) return texture2D(uImgB, vec2(f.x, 1.0 - f.y));
+          return texture2D(uIncoming, (uMatB * vec4(f, 0.0, 1.0)).xy);
+        }
+        if (uIsImgA > 0.5) return texture2D(uImgA, vec2(f.x, 1.0 - f.y));
+        return texture2D(uTex, (uMatA * vec4(f, 0.0, 1.0)).xy);
+      }
+
+      vec4 sampleRaw(vec2 uv) {
+        return take(uv, 0.0);
+      }
+
+"""
     private const val FRAGMENT = TransitionBlendGlsl.HEAD_OES + TransitionBlendGlsl.UNIFORMS +
-      TransitionBlendGlsl.SAMPLE_OES + TransitionBlendGlsl.BODY
+      SAMPLE_ENGINE + TransitionBlendGlsl.BODY
   }
 }

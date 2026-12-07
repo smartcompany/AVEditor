@@ -40,25 +40,35 @@ final class NativeVideoEnginePlugin: NSObject, FlutterPlugin {
         result(FlutterError(code: "bad_args", message: "prepareTimeline", details: nil))
         return
       }
+      // Same canvas size → cheap item swap on the live texture. A size change
+      // (basis clip deleted, empty timeline refilled with another aspect)
+      // needs a new session, or the old render size stretches the new frame.
+      var prebuilt: (item: AVPlayerItem, width: Int, height: Int)?
       if let session {
         do {
           let built = try makeTimelinePreviewItem(args: args)
-          session.replaceItem(built.item)
-          let durationMs = Int((CMTimeGetSeconds(built.item.duration) * 1000).rounded())
-          result([
-            "textureId": session.textureId,
-            "width": session.renderWidth,
-            "height": session.renderHeight,
-            "durationMs": max(0, durationMs),
-          ])
+          if built.width == session.renderWidth, built.height == session.renderHeight {
+            session.replaceItem(built.item)
+            let durationMs = Int((CMTimeGetSeconds(built.item.duration) * 1000).rounded())
+            result([
+              "textureId": session.textureId,
+              "width": session.renderWidth,
+              "height": session.renderHeight,
+              "durationMs": max(0, durationMs),
+            ])
+            return
+          }
+          session.dispose()
+          self.session = nil
+          prebuilt = built
         } catch {
           NSLog("NativeVideoEngine prepareTimeline failed: %@", error.localizedDescription)
           result(FlutterError(code: "prepare_failed", message: error.localizedDescription, details: String(describing: error)))
+          return
         }
-        return
       }
       do {
-        let built = try makeTimelinePreviewItem(args: args)
+        let built = try prebuilt ?? makeTimelinePreviewItem(args: args)
         let session = NativeVideoEngineSession(
           registrar: registrar,
           item: built.item,

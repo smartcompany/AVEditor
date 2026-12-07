@@ -23,6 +23,9 @@ class PlaybackFallbackTranscoder {
 
   static const outputFileName = 'source.mp4';
 
+  /// Seconds between forced keyframes in the converted file.
+  static const keyframeIntervalSeconds = 0.5;
+
   /// Codecs ExoPlayer does not play on Android. H.264 is not in this set.
   static const directTranscodeCodecs = {'hevc', 'h265', 'prores'};
 
@@ -140,6 +143,10 @@ class PlaybackFallbackTranscoder {
       'bt709',
       '-color_range',
       'tv',
+      // A keyframe every 0.5 s: a seek decodes at most ~15 frames from the
+      // previous keyframe, so the editor's scrub lands fast on slow phones.
+      '-force_key_frames',
+      'expr:gte(t,n_forced*$keyframeIntervalSeconds)',
       '-x264-params',
       'colorprim=bt709:transfer=bt709:colormatrix=bt709',
       '-c:a',

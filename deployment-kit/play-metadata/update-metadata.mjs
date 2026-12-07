@@ -4,11 +4,13 @@
  *
  * Listings: title, shortDescription, fullDescription (per locale)
  * Details:  defaultLanguage, contactWebsite, contactEmail, contactPhone
+ * Images:   icon (512×512) and featureGraphic (1024×500) from ./images/, per locale
  *
  * Privacy policy URL is NOT available via this API — set manually in Play Console
  * (App content → Privacy policy). URL is printed from app-config.json as a reminder.
  */
 
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,7 +29,38 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const LISTING_FIELDS = ['title', 'shortDescription', 'fullDescription'];
-const ALL_FIELDS = [...LISTING_FIELDS, 'details'];
+const ALL_FIELDS = [...LISTING_FIELDS, 'details', 'images'];
+
+/** Play image type → file in ./images/. Missing files are skipped. */
+const IMAGE_FILES = {
+  icon: 'icon.png',
+  featureGraphic: 'feature-graphic.png',
+};
+
+/** Play image type → folder of PNGs uploaded in file-name order (1.png, 2.png …). */
+const IMAGE_DIRS = {
+  phoneScreenshots: 'phone-screenshots',
+};
+
+/** [{ imageType, files }] — each type is replaced as a whole. */
+function imageUploads() {
+  const uploads = [];
+  for (const [imageType, file] of Object.entries(IMAGE_FILES)) {
+    const full = path.join(__dirname, 'images', file);
+    if (fs.existsSync(full)) uploads.push({ imageType, files: [full] });
+  }
+  for (const [imageType, dir] of Object.entries(IMAGE_DIRS)) {
+    const full = path.join(__dirname, 'images', dir);
+    if (!fs.existsSync(full)) continue;
+    const files = fs
+      .readdirSync(full)
+      .filter((name) => name.toLowerCase().endsWith('.png'))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      .map((name) => path.join(full, name));
+    if (files.length > 0) uploads.push({ imageType, files });
+  }
+  return uploads;
+}
 
 function parseArgs(argv) {
   const args = {
@@ -72,6 +105,10 @@ function wantsDetails(only) {
   return only.has('details');
 }
 
+function wantsImages(only) {
+  return only.has('images');
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
@@ -80,11 +117,13 @@ async function main() {
 Options:
   --dry-run              Preview only
   --listings FILE        Default: ./listings.mjs
-  --only title,shortDescription,fullDescription,details
+  --only title,shortDescription,fullDescription,details,images
 
 Fields:
   title, shortDescription, fullDescription  Per-locale store listing (API)
   details                                   contactWebsite/email/phone + defaultLanguage (API)
+  images                                    images/icon.png, images/feature-graphic.png,
+                                            images/phone-screenshots/*.png (API, replaces)
   privacyPolicyUrl                          NOT via API — printed for manual Play Console setup
 `);
     process.exit(0);
@@ -122,6 +161,13 @@ Fields:
       console.log('\n=== app details (edits.details) ===');
       for (const [k, v] of Object.entries(appDetails)) {
         console.log(`  ${k}: ${v}`);
+      }
+    }
+
+    if (wantsImages(args.only)) {
+      console.log('\n=== images (edits.images, every locale) ===');
+      for (const { imageType, files } of imageUploads()) {
+        console.log(`  ${imageType} (${files.length}): ${files.map((f) => path.basename(f)).join(', ')}`);
       }
     }
 
@@ -164,6 +210,29 @@ Fields:
         requestBody: appDetails,
       });
       console.log('✓ app details');
+    }
+
+    if (wantsImages(args.only)) {
+      for (const locale of locales) {
+        for (const { imageType, files } of imageUploads()) {
+          await androidpublisher.edits.images.deleteall({
+            editId,
+            packageName,
+            language: locale,
+            imageType,
+          });
+          for (const file of files) {
+            await androidpublisher.edits.images.upload({
+              editId,
+              packageName,
+              language: locale,
+              imageType,
+              media: { mimeType: 'image/png', body: fs.createReadStream(file) },
+            });
+          }
+          console.log(`✓ ${imageType} ${locale} (${files.length})`);
+        }
+      }
     }
   });
 

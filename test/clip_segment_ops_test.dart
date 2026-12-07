@@ -1,3 +1,4 @@
+import 'package:aveditor/models/applied_transition.dart';
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/utils/clip_segment_ops.dart';
@@ -685,5 +686,26 @@ void main() {
       sourceVolumeAtPlayhead(segments, const Duration(seconds: 14)),
       closeTo(0.8, 0.001),
     );
+  });
+
+  test('a moved clip drops its transition; others keep theirs', () {
+    const fade = AppliedTransition(
+      id: 'fade',
+      version: 1,
+      duration: Duration(milliseconds: 500),
+    );
+    ClipSegment seg(String id) => ClipSegment(
+          id: id,
+          mediaId: id,
+          start: Duration.zero,
+          end: const Duration(seconds: 2),
+          transition: fade,
+        );
+    final reordered = moveSegmentToIndex([seg('a'), seg('b'), seg('c')], 0, 3);
+    final result = dropMovedSegmentTransition(reordered, 'a');
+    expect(result.map((s) => s.id), ['b', 'c', 'a']);
+    expect(result.firstWhere((s) => s.id == 'a').hasTransition, isFalse);
+    expect(result.firstWhere((s) => s.id == 'b').hasTransition, isTrue);
+    expect(result.firstWhere((s) => s.id == 'c').hasTransition, isTrue);
   });
 }

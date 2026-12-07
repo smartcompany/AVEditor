@@ -1687,4 +1687,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tiktokSwitchAccount => 'Use another account';
+
+  @override
+  String get gallerySystemPickerHint =>
+      'Pick photos and videos from your gallery. They are added in the order you select them.';
+
+  @override
+  String get gallerySystemPickerOpen => 'Open gallery';
 }

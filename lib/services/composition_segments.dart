@@ -113,6 +113,8 @@ List<Map<String, dynamic>> encodeCompositionSegments(
     segments: segments,
     sequenceDuration: seq,
   );
+  // Native sizes the Original canvas from this clip, not list position.
+  final canvasSegmentId = project?.canvasSegment?.id;
   final encoded = <Map<String, dynamic>>[];
   for (var i = 0; i < segments.length; i++) {
     final segment = segments[i];
@@ -145,6 +147,7 @@ List<Map<String, dynamic>> encodeCompositionSegments(
       if (segment.mediaId != null) 'mediaId': segment.mediaId,
       if (path != null) 'sourcePath': path,
       'kind': kind,
+      if (segment.id == canvasSegmentId) 'canvasSource': true,
       if (effect != null) ...{
         'transitionEffect': effect,
         'transitionDurationMs': td.inMilliseconds,

@@ -610,5 +610,7 @@
   "tiktokErrBanned": "이 TikTok 계정은 지금 게시할 수 없어요. 다른 계정으로 연결해 주세요.",
   "tiktokErrPrivacyMismatch": "이 계정에서는 그 공개 범위를 쓸 수 없어요. 다른 범위를 선택해 주세요.",
   "tiktokErrFailed": "TikTok이 영상을 처리하지 못했어요.",
-  "tiktokSwitchAccount": "다른 계정으로 연결"
+  "tiktokSwitchAccount": "다른 계정으로 연결",
+  "gallerySystemPickerHint": "갤러리에서 사진과 동영상을 고르세요. 선택한 순서대로 추가됩니다.",
+  "gallerySystemPickerOpen": "갤러리 열기"
 }

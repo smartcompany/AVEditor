@@ -1,5 +1,7 @@
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/av_editor_log.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -19,6 +21,15 @@ void showLoggedSnackBar(
   avEditorLog(buf.toString());
   if (stackTrace != null) {
     debugPrint(stackTrace.toString());
+  }
+  // Errors shown to the user (export / import / upload failures) are
+  // non-fatal reports, so failures in the field are visible.
+  if (error != null && Firebase.apps.isNotEmpty) {
+    FirebaseCrashlytics.instance.recordError(
+      error,
+      stackTrace,
+      reason: message,
+    );
   }
 
   final messenger = ScaffoldMessenger.of(context);

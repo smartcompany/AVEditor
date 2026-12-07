@@ -50,6 +50,9 @@ internal object EngineExporter {
                 mask,
                 exportPlan?.blendDrawAt(positionMs, mask),
                 presentationNs = positionMs * 1_000_000L,
+                overlayMs = positionMs,
+                layerA = exportPlan?.layerAt(positionMs, 0),
+                layerB = exportPlan?.layerAt(positionMs, 1),
               )
               recorder?.drain(end = false)
             } finally {
@@ -81,15 +84,9 @@ internal object EngineExporter {
           requestedDurationMs = requestedMs,
         )
         exportPlan = plan
+        // Text / stickers are drawn here; sound is mixed in afterwards by
+        // the Dart ExportAudioMixdown pass (this encoder writes video only).
         val overlays = args["overlays"] as? List<*> ?: emptyList<Any>()
-        val music = args["music"] as? List<*> ?: emptyList<Any>()
-        if (overlays.isNotEmpty() || music.isNotEmpty()) {
-          Log.i(
-            "NativeVideoEngine",
-            "engine export overlays=${overlays.size} music=${music.size} " +
-              "(composited in a later pass; video+transitions only for now)",
-          )
-        }
 
         handle = bridge.nativeCreate()
         activeHandle = handle
@@ -101,6 +98,7 @@ internal object EngineExporter {
           try {
             val comp = EngineCompositor()
             comp.init(recorder!!.inputSurface, width, height)
+            comp.overlays = EngineOverlayLayer(overlays).takeIf { !it.isEmpty }
             compositor = comp
             bridge.nativeSetDecoderSurface(handle, 0, comp.surfaceA)
             bridge.nativeSetDecoderSurface(handle, 1, comp.surfaceB)

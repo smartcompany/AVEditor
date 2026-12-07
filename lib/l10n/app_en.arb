@@ -808,5 +808,9 @@
         "type": "int"
       }
     }
-  }
+  },
+  "gallerySystemPickerHint": "Pick photos and videos from your gallery. They are added in the order you select them.",
+  "@gallerySystemPickerHint": { "description": "Android gallery tab: the system photo picker replaces the in-app grid." },
+  "gallerySystemPickerOpen": "Open gallery",
+  "@gallerySystemPickerOpen": { "description": "Button that opens the Android system photo picker." }
 }

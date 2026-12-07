@@ -189,8 +189,10 @@ class ProjectStorageService {
         : project.withSourcePath(anchored);
 
     onProgress?.call(items.length / (items.length + 1));
-    final playable =
-        await ensurePlayableSource(withSource, onProgress: onProgress);
+    final playable = await ensurePlayableSource(
+      withSource,
+      onProgress: onProgress,
+    );
     await save(playable);
     onProgress?.call(1);
     return playable;
@@ -210,7 +212,8 @@ class ProjectStorageService {
 
     final isImage = MediaConcatService.isImagePath(pickedPath);
     final assetId = const Uuid().v4();
-    final reference = !item.copyIntoProject &&
+    final reference =
+        !item.copyIntoProject &&
         item.libraryAssetId != null &&
         item.libraryAssetId!.trim().isNotEmpty;
 
@@ -322,8 +325,9 @@ class ProjectStorageService {
     if (!changed) return project;
     final dir = await _projectDir(project.id);
     final anchored = await _anchorSourcePath(dir, mediaAssets: nextAssets);
-    final updated =
-        project.copyWith(mediaAssets: nextAssets).withSourcePath(anchored);
+    final updated = project
+        .copyWith(mediaAssets: nextAssets)
+        .withSourcePath(anchored);
     // Persist new session paths without bumping updatedAt (not a user edit).
     await _writeProjectJson(updated);
     return updated;
@@ -387,18 +391,16 @@ class ProjectStorageService {
           ? p.relative(output, from: project.projectDir)
           : output;
       nextAssets.add(
-        asset.copyWith(
-          fileName: relative,
-          clearLibraryAssetId: true,
-        ),
+        asset.copyWith(fileName: relative, clearLibraryAssetId: true),
       );
       changed = true;
     }
     if (!changed) return project;
     final dir = await _projectDir(project.id);
     final anchored = await _anchorSourcePath(dir, mediaAssets: nextAssets);
-    final updated =
-        project.copyWith(mediaAssets: nextAssets).withSourcePath(anchored);
+    final updated = project
+        .copyWith(mediaAssets: nextAssets)
+        .withSourcePath(anchored);
     await save(updated);
     return updated;
   }
@@ -506,7 +508,8 @@ class ProjectStorageService {
     if (project == null) return null;
 
     final primary = project.primaryVideoPath;
-    final sourceExists = await File(primary).exists() &&
+    final sourceExists =
+        await File(primary).exists() &&
         await File(primary).length() > 0 &&
         p.basename(primary) != kProjectAnchorFileName;
 
@@ -531,15 +534,11 @@ class ProjectStorageService {
     final project = await load(projectId);
     if (project == null) return;
     final when = at ?? DateTime.now();
-    project.lastExportedAt =
-        project.updatedAt.isAfter(when) ? project.updatedAt : when;
-    final file = await _projectFile(project.id);
-    await file.writeAsString(
-      const JsonEncoder.withIndent('  ').convert(project.toJson()),
-      flush: true,
-    );
+    project.lastExportedAt = project.updatedAt.isAfter(when)
+        ? project.updatedAt
+        : when;
+    await _writeJsonAtomic(await _projectFile(project.id), project.toJson());
   }
-
 
   /// Cover thumbnail for the home list: one frame at the start of the first
   /// clip, cached as `cover_<ms>.jpg` in the project folder. Trimming the
@@ -557,7 +556,7 @@ class ProjectStorageService {
     final coverPath = project.segments.isEmpty
         ? project.primaryVideoPath
         : (project.pathForSegment(project.segments.first) ??
-            project.primaryVideoPath);
+              project.primaryVideoPath);
     final source = File(coverPath);
     if (!await source.exists()) return null;
     final sourceSize = await source.length();
@@ -579,8 +578,7 @@ class ProjectStorageService {
     }
 
     final first = project.segments.isEmpty ? null : project.segments.first;
-    final firstAsset =
-        first == null ? null : project.assetById(first.mediaId);
+    final firstAsset = first == null ? null : project.assetById(first.mediaId);
     final generated = firstAsset != null && firstAsset.isImage
         ? coverPath // still: use the image file itself as cover when possible
         : await grab.jpegFile(
@@ -622,11 +620,7 @@ class ProjectStorageService {
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
-    final file = await _projectFile(project.id);
-    await file.writeAsString(
-      const JsonEncoder.withIndent('  ').convert(project.toJson()),
-      flush: true,
-    );
+    await _writeJsonAtomic(await _projectFile(project.id), project.toJson());
   }
 
   Future<void> delete(String projectId) async {
@@ -681,11 +675,23 @@ class ProjectStorageService {
   }
 
   Future<void> _writeIndex(Map<String, dynamic> index) async {
-    final file = await _indexFile();
-    await file.writeAsString(
-      const JsonEncoder.withIndent('  ').convert(index),
+    await _writeJsonAtomic(await _indexFile(), index);
+  }
+
+  /// Writes to a unique temp file, then renames over [target]. A plain
+  /// writeAsString truncates first, so an overlapping save (or a kill
+  /// mid-write) would read or leave an empty/partial JSON file.
+  static int _tempSeq = 0;
+
+  Future<void> _writeJsonAtomic(File target, Map<String, dynamic> json) async {
+    final temp = File(
+      '${target.path}.${DateTime.now().microsecondsSinceEpoch}-${_tempSeq++}.tmp',
+    );
+    await temp.writeAsString(
+      const JsonEncoder.withIndent('  ').convert(json),
       flush: true,
     );
+    await temp.rename(target.path);
   }
 
   Future<void> _setLastProjectId(String projectId) async {

@@ -3053,6 +3053,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use another account'**
   String get tiktokSwitchAccount;
+
+  /// Android gallery tab: the system photo picker replaces the in-app grid.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick photos and videos from your gallery. They are added in the order you select them.'**
+  String get gallerySystemPickerHint;
+
+  /// Button that opens the Android system photo picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Open gallery'**
+  String get gallerySystemPickerOpen;
 }
 
 class _AppLocalizationsDelegate

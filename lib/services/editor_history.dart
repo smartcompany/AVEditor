@@ -11,6 +11,7 @@ class EditorSnapshot {
     required this.overlays,
     required this.rotation,
     required this.canvas,
+    required this.canvasMediaId,
     required this.musicTracks,
     this.selectedSegmentId,
     this.selectedOverlayId,
@@ -21,6 +22,7 @@ class EditorSnapshot {
   final List<TextOverlay> overlays;
   final double rotation;
   final CanvasRatio canvas;
+  final String? canvasMediaId;
   final List<ProjectMusic> musicTracks;
   final String? selectedSegmentId;
   final String? selectedOverlayId;
@@ -39,6 +41,7 @@ class EditorSnapshot {
       overlays: _cloneOverlays(project.overlays),
       rotation: project.rotation,
       canvas: project.canvas,
+      canvasMediaId: project.canvasMediaId,
       musicTracks: project.musicTracks
           .map((m) => m.copyWith())
           .toList(growable: false),
@@ -60,6 +63,7 @@ class EditorSnapshot {
       ..addAll(musicTracks.map((m) => m.copyWith()));
     project.rotation = rotation;
     project.canvas = canvas;
+    project.canvasMediaId = canvasMediaId;
     project.touch();
   }
 

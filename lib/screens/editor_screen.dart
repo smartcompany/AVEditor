@@ -81,9 +81,19 @@ bool playheadPastPicture(Duration playhead, Duration videoEnd) =>
     playhead > videoEnd + _pastPictureTolerance;
 
 class EditorScreen extends StatefulWidget {
-  const EditorScreen({super.key, required this.projectId, this.onReady});
+  const EditorScreen({
+    super.key,
+    required this.projectId,
+    this.onReady,
+    this.importService,
+  });
 
   final String projectId;
+
+  /// Media picker for the timeline + button. Integration tests inject one
+  /// that returns fixture files instead of opening the photo library.
+  @visibleForTesting
+  final VideoImportService? importService;
 
   /// Fired once when the editor UI is ready to show (home can clear open progress).
   final VoidCallback? onReady;
@@ -233,7 +243,7 @@ class _EditorScreenState extends State<EditorScreen>
   double? _exportProgress;
   final _exportService = ExportService();
   final _appSettings = const AppSettingsService();
-  final _import = VideoImportService();
+  late final _import = widget.importService ?? VideoImportService();
   final _musicStorage = MusicStorageService();
   final _voiceRecorder = VoiceRecordService();
 
@@ -1122,6 +1132,9 @@ class _EditorScreenState extends State<EditorScreen>
         },
       );
       if (!mounted) return;
+      // Media added to an empty timeline becomes the canvas basis; otherwise
+      // the existing basis stays and the new media is letterboxed.
+      updated.pinCanvasSource();
       _project = updated;
       _selectedSegmentId = updated.segments.isEmpty
           ? null
@@ -1268,7 +1281,10 @@ class _EditorScreenState extends State<EditorScreen>
     final rollback = _snapshot();
     _history.record(rollback);
     try {
+      // Pin before the edit so a reorder can never become the canvas basis.
+      project.pinCanvasSource();
       apply(project);
+      project.pinCanvasSource();
       setState(() {});
       _scheduleSave();
     } catch (error) {
@@ -4950,7 +4966,7 @@ class _EditorScreenState extends State<EditorScreen>
 
   Future<void> _presentExport() async {
     final project = _project;
-    if (project == null || _exporting) return;
+    if (project == null || _exporting || project.segments.isEmpty) return;
     // Block share immediately so a slow premium sheet can't double-fire.
     setState(() {
       _exporting = true;
@@ -5303,7 +5319,10 @@ class _EditorScreenState extends State<EditorScreen>
               Padding(
                 padding: const EdgeInsets.only(right: 10),
                 child: FilledButton(
-                  onPressed: _exporting ? null : _presentExport,
+                  // Nothing to export once every clip is deleted.
+                  onPressed: _exporting || (_project?.segments.isEmpty ?? true)
+                      ? null
+                      : _presentExport,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppTheme.accent,
                     foregroundColor: Colors.white,

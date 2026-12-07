@@ -1609,4 +1609,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tiktokSwitchAccount => '使用其他账号';
+
+  @override
+  String get gallerySystemPickerHint => '从相册选择照片和视频，将按选择顺序添加。';
+
+  @override
+  String get gallerySystemPickerOpen => '打开相册';
 }

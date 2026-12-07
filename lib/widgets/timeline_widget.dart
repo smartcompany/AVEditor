@@ -522,6 +522,11 @@ class TimelineWidgetState extends State<TimelineWidget>
     zoom: _zoom,
   );
 
+  /// Pixels per timeline millisecond, for integration tests that aim
+  /// gestures at clip edges and cuts.
+  @visibleForTesting
+  double get debugPxPerMs => 1 / _msPerPx;
+
   /// Stable ms/px from the zoom scale (ignores trailing pad length).
   double get _msPerPx {
     final pxPerMs = timelinePxPerMs(
@@ -2955,7 +2960,9 @@ class TimelineWidgetState extends State<TimelineWidget>
   void _commitSegmentReorderIfNeeded() {
     final onReorder = widget.onSegmentsReordered;
     final preview = _segmentReorderPreview;
+    final draggingId = _segmentReorderDraggingId;
     if (!_segmentReorderActive || onReorder == null || preview == null) return;
+    if (draggingId == null) return;
     if (preview.length != widget.segments.length) return;
     var changed = false;
     for (var i = 0; i < preview.length; i++) {
@@ -2965,7 +2972,7 @@ class TimelineWidgetState extends State<TimelineWidget>
       }
     }
     if (!changed) return;
-    onReorder(List<ClipSegment>.of(preview));
+    onReorder(dropMovedSegmentTransition(preview, draggingId));
   }
 
   void _announceSelection() {

@@ -297,10 +297,48 @@ class NativeVideoEngine {
   Future<void> seek(Duration position, {bool resume = false}) async {
     if (!_active) return;
     final ms = _clampPositionMs(position.inMilliseconds);
-    await _channel.invokeMethod<void>('seek', {'positionMs': ms});
-    _position = Duration(milliseconds: ms);
-    if (!_positionController.isClosed) _positionController.add(_position);
+    await _seekLatest(ms);
     if (resume) await play();
+  }
+
+  int? _queuedSeekMs;
+  Completer<void>? _queuedSeek;
+  bool _seekInFlight = false;
+
+  /// A drag sends a seek per frame. Only one goes over the channel at a time;
+  /// while it is in flight newer targets replace each other and the last one
+  /// is sent next, so the decoder is never handed a backlog of stale seeks.
+  Future<void> _seekLatest(int ms) {
+    if (_seekInFlight) {
+      _queuedSeekMs = ms;
+      return (_queuedSeek ??= Completer<void>()).future;
+    }
+    _seekInFlight = true;
+    return _sendSeek(ms);
+  }
+
+  Future<void> _sendSeek(int ms) async {
+    try {
+      await _channel.invokeMethod<void>('seek', {'positionMs': ms});
+      _position = Duration(milliseconds: ms);
+      if (!_positionController.isClosed) _positionController.add(_position);
+    } finally {
+      final next = _queuedSeekMs;
+      final waiter = _queuedSeek;
+      _queuedSeekMs = null;
+      _queuedSeek = null;
+      if (next == null || !_active) {
+        _seekInFlight = false;
+        waiter?.complete();
+      } else {
+        unawaited(
+          _sendSeek(next).then(
+            (_) => waiter?.complete(),
+            onError: (Object e, StackTrace st) => waiter?.completeError(e, st),
+          ),
+        );
+      }
+    }
   }
 
   /// Decode and publish one composited frame before showing the Texture.

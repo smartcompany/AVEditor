@@ -30,8 +30,17 @@ internal class TimelineEngineSession(
   private var handle = 0L
   private var compositor: EngineCompositor? = null
   private var outputSurface: Surface? = null
-  private var audioPlayer: MediaPlayer? = null
   private var audioVolume = 1f
+  // Preview sound runs on its own thread: MediaPlayer.prepare() takes
+  // hundreds of ms on slow phones and must never stall the video pump.
+  private val audioThread = HandlerThread("aveditor-engine-audio").also { it.start() }
+  private val audioHandler = Handler(audioThread.looper)
+  // Photo clips are decoded here, then only uploaded on the GL thread.
+  private val photoThread = HandlerThread("aveditor-engine-photo").also { it.start() }
+  private val photoHandler = Handler(photoThread.looper)
+  private val photosLoading = java.util.Collections.synchronizedSet(HashSet<String>())
+  private val audioSyncPending = java.util.concurrent.atomic.AtomicBoolean(false)
+  @Volatile private var audioSyncPos = 0L
   private val released = AtomicBoolean(false)
   private var lastDrawnMs = -1L
 
@@ -42,9 +51,16 @@ internal class TimelineEngineSession(
 
   override fun onEngineFrame(positionMs: Long, mask: Int, t: Float, effect: String?) {
     val draw = plan.blendDrawAt(positionMs, mask)
+    val layerA = plan.layerAt(positionMs, 0)
+    val layerB = plan.layerAt(positionMs, 1)
+    val nextPhoto = plan.layers.firstOrNull {
+      it.isImage && it.compStartMs > positionMs &&
+        it.compStartMs - positionMs <= AUDIO_PREWARM_MS
+    }?.path
     glHandler.post {
       if (released.get()) return@post
-      compositor?.draw(mask, draw)
+      compositor?.draw(mask, draw, layerA = layerA, layerB = layerB)
+      if (nextPhoto != null) preloadPhoto(nextPhoto)
       lastDrawnMs = positionMs
       main.post {
         onEvent(mapOf("type" to "position", "positionMs" to positionMs.toInt()))
@@ -91,9 +107,13 @@ internal class TimelineEngineSession(
           if (nativeIsPlaying(handle)) {
             val pos = nativePositionMs(handle)
             main.post {
-              onEvent(mapOf("type" to "position", "positionMs" to pos.toInt()))
+              // pause() runs on main: a tick queued before it must not move
+              // the needle past where pause parked it.
+              if (handle != 0L && nativeIsPlaying(handle)) {
+                onEvent(mapOf("type" to "position", "positionMs" to pos.toInt()))
+              }
             }
-            syncAudio(pos)
+            requestAudioSync(pos)
             if (pos >= plan.durationMs) {
               nativePause(handle)
               main.post {
@@ -111,53 +131,147 @@ internal class TimelineEngineSession(
     })
   }
 
+  // Preview sound follows the clip under the playhead: a MediaPlayer per
+  // clip file, positioned at its source time (trims and order apply). The
+  // next clip's player is prepared ahead so a cut does not wait for it.
+  // Touched only on the audio thread.
+  private val audioPlayers = LinkedHashMap<String, MediaPlayer>(4, 0.75f, true)
+  private var audioPath: String? = null
+  private var audioWanted = false
+
+  /** Prepares the player for the clip at the playhead so play starts at once. */
   private fun prepareAudio() {
-    if (!plan.hasAudio) return
+    audioHandler.post {
+      if (handle == 0L) return@post
+      val pos = nativePositionMs(handle)
+      val keep = setOfNotNull(plan.audioLayerAt(pos)?.takeUnless { it.isImage }?.path)
+      // Plan changed: drop players for files no longer under the playhead.
+      for (path in audioPlayers.keys.toList()) {
+        if (path !in keep) releasePlayer(path)
+      }
+      for (path in keep) audioPlayerFor(path)
+      if (audioWanted) syncAudio(pos)
+    }
+  }
+
+  private fun releasePlayer(path: String) {
     try {
-      audioPlayer?.release()
-      audioPlayer = MediaPlayer().apply {
-        setDataSource(plan.sourcePath)
+      audioPlayers.remove(path)?.release()
+    } catch (_: Exception) {
+    }
+    if (audioPath == path) audioPath = null
+  }
+
+  private fun releaseAllAudio() {
+    for (path in audioPlayers.keys.toList()) releasePlayer(path)
+  }
+
+  private fun audioPlayerFor(path: String): MediaPlayer? {
+    audioPlayers[path]?.let { return it }
+    val player = try {
+      MediaPlayer().apply {
+        setDataSource(path)
         setVolume(audioVolume, audioVolume)
         prepare()
       }
     } catch (e: Exception) {
-      Log.e("NativeVideoEngine", "audio prepare failed", e)
-      audioPlayer = null
+      Log.e("NativeVideoEngine", "audio prepare failed $path", e)
+      return null
+    }
+    audioPlayers[path] = player
+    while (audioPlayers.size > 3) {
+      val eldest = audioPlayers.keys.first { it != path && it != audioPath }
+      releasePlayer(eldest)
+    }
+    return player
+  }
+
+  /** GL thread: start decoding [path] unless it is uploaded or on its way. */
+  private fun preloadPhoto(path: String) {
+    val comp = compositor ?: return
+    if (comp.hasImage(path) || !photosLoading.add(path)) return
+    photoHandler.post {
+      val bitmap = comp.decodeOriented(path)
+      glHandler.post {
+        photosLoading.remove(path)
+        if (released.get() || bitmap == null) {
+          bitmap?.recycle()
+          return@post
+        }
+        compositor?.uploadImage(path, bitmap)
+      }
+    }
+  }
+
+  /** Called from the pump each frame while playing; only the latest position is used. */
+  private fun requestAudioSync(posMs: Long) {
+    audioSyncPos = posMs
+    if (!audioSyncPending.compareAndSet(false, true)) return
+    audioHandler.post {
+      audioSyncPending.set(false)
+      syncAudio(audioSyncPos)
     }
   }
 
   override fun setVolume(volume: Float) {
     audioVolume = volume.coerceIn(0f, 1f)
-    try {
-      audioPlayer?.setVolume(audioVolume, audioVolume)
-    } catch (_: Exception) {
+    audioHandler.post {
+      for (player in audioPlayers.values) {
+        try {
+          player.setVolume(audioVolume, audioVolume)
+        } catch (_: Exception) {
+        }
+      }
     }
   }
 
   private fun syncAudio(posMs: Long) {
-    val player = audioPlayer ?: return
-    try {
-      if (kotlin.math.abs(player.currentPosition - posMs.toInt()) > 120) {
-        player.seekTo(posMs.toInt().coerceAtLeast(0))
+    if (!audioWanted || handle == 0L) return
+    val layer = plan.audioLayerAt(posMs)?.takeUnless { it.isImage }
+    val current = layer?.path
+    if (audioPath != null && audioPath != current) {
+      try {
+        audioPlayers[audioPath!!]?.takeIf { it.isPlaying }?.pause()
+      } catch (_: Exception) {
       }
-    } catch (_: Exception) {
     }
+    audioPath = current
+    if (layer != null) {
+      val player = audioPlayerFor(layer.path)
+      if (player != null) {
+        try {
+          val src = layer.sourceMsAt(posMs).toInt().coerceAtLeast(0)
+          if (kotlin.math.abs(player.currentPosition - src) > 120) player.seekTo(src)
+          if (!player.isPlaying) player.start()
+        } catch (_: Exception) {
+        }
+      }
+    }
+    // Prepare the next clip's file before its cut.
+    plan.layers
+      .firstOrNull {
+        !it.isImage && it.path != current &&
+          it.compStartMs > posMs && it.compStartMs - posMs <= AUDIO_PREWARM_MS
+      }
+      ?.let { audioPlayerFor(it.path) }
   }
 
   private fun pauseAudio() {
-    try {
-      audioPlayer?.pause()
-    } catch (_: Exception) {
+    audioHandler.post {
+      audioWanted = false
+      for (player in audioPlayers.values) {
+        try {
+          if (player.isPlaying) player.pause()
+        } catch (_: Exception) {
+        }
+      }
     }
   }
 
   private fun playAudio() {
-    val player = audioPlayer ?: return
-    try {
-      player.seekTo(nativePositionMs(handle).toInt().coerceAtLeast(0))
-      player.start()
-    } catch (e: Exception) {
-      Log.e("NativeVideoEngine", "audio play failed", e)
+    audioHandler.post {
+      audioWanted = true
+      syncAudio(nativePositionMs(handle))
     }
   }
 
@@ -206,6 +320,8 @@ internal class TimelineEngineSession(
     if (handle == 0L) return
     nativePause(handle)
     pauseAudio()
+    // Native parks on the frame on screen; move the timeline needle there too.
+    onEvent(mapOf("type" to "position", "positionMs" to nativePositionMs(handle).toInt()))
     onEvent(mapOf("type" to "playing", "playing" to false))
   }
 
@@ -217,6 +333,10 @@ internal class TimelineEngineSession(
     nativeSeek(handle, land)
     pumpHandler.post {
       repeat(8) { nativePump(handle) }
+    }
+    // Have the sound of the clip under the playhead ready before play.
+    audioHandler.post {
+      plan.audioLayerAt(land)?.takeUnless { it.isImage }?.let { audioPlayerFor(it.path) }
     }
     onEvent(mapOf("type" to "position", "positionMs" to land.toInt()))
   }
@@ -247,12 +367,12 @@ internal class TimelineEngineSession(
     if (!released.compareAndSet(false, true)) return
     if (handle != 0L) nativeCancelExport(handle)
     pauseAudio()
-    try {
-      audioPlayer?.release()
-    } catch (_: Exception) {
-    }
-    audioPlayer = null
     pumpHandler.removeCallbacksAndMessages(null)
+    audioHandler.removeCallbacksAndMessages(null)
+    audioHandler.post { releaseAllAudio() }
+    audioThread.quitSafely()
+    photoHandler.removeCallbacksAndMessages(null)
+    photoThread.quitSafely()
     glHandler.removeCallbacksAndMessages(null)
     val h = handle
     handle = 0L
@@ -272,5 +392,10 @@ internal class TimelineEngineSession(
     pumpThread.quitSafely()
     glThread.quitSafely()
     surfaceTextureEntry.release()
+  }
+
+  private companion object {
+    // How far ahead the next clip's sound and photo are prepared.
+    const val AUDIO_PREWARM_MS = 1500L
   }
 }

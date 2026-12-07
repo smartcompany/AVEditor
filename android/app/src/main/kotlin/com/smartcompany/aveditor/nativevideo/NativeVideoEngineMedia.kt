@@ -256,10 +256,17 @@ object NativeVideoEngineMedia {
   }
 
   /**
-   * Canvas source: the first timeline clip, photo or video (skip blank
-   * paths). Later clips with another aspect are letterboxed into it.
+   * Canvas source: the clip Dart pinned at load (`canvasSource`), else the
+   * first timeline clip, photo or video (skip blank paths). Reordering never
+   * moves it. Other clips with another aspect are letterboxed into it.
    */
   internal fun canvasSourcePath(segments: List<*>, fallback: String): String? {
+    for (raw in segments) {
+      val segment = raw as? Map<*, *> ?: continue
+      if (segment["canvasSource"] != true) continue
+      val path = segment["sourcePath"] as? String
+      if (!path.isNullOrBlank()) return path
+    }
     for (raw in segments) {
       val segment = raw as? Map<*, *> ?: continue
       val path = segment["sourcePath"] as? String

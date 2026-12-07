@@ -49,6 +49,7 @@ class VideoProject {
     this.name,
     DateTime? updatedAt,
     this.lastExportedAt,
+    this.canvasMediaId,
   })  : mediaAssets = mediaAssets ?? [],
         segments = segments ??
             segmentsFromTrim(
@@ -58,7 +59,9 @@ class VideoProject {
         overlays = overlays ?? [],
         musicTracks = musicTracks ??
             (backgroundMusic == null ? <ProjectMusic>[] : [backgroundMusic]),
-        updatedAt = updatedAt ?? DateTime.now();
+        updatedAt = updatedAt ?? DateTime.now() {
+    pinCanvasSource();
+  }
 
   final String id;
 
@@ -84,6 +87,11 @@ class VideoProject {
 
   /// Clockwise rotation of the video frame about its centre, in radians.
   double rotation;
+
+  /// Media that fixes the Original canvas aspect. Pinned to the first clip
+  /// when the project is created, so reordering clips never changes the
+  /// frame. Re-pinned only when that media leaves the timeline.
+  String? canvasMediaId;
 
   DateTime updatedAt;
 
@@ -166,11 +174,32 @@ class VideoProject {
     return sourcePath;
   }
 
-  /// Media that sets the Original canvas: the first *timeline* clip, photo or
-  /// video. Later clips with another aspect are letterboxed into it.
+  /// Timeline segment whose media sets the Original canvas: the pinned
+  /// [canvasMediaId], else the first clip. Other clips are letterboxed into it.
+  ClipSegment? get canvasSegment {
+    if (segments.isEmpty) return null;
+    final pinned = canvasMediaId;
+    if (pinned != null) {
+      for (final segment in segments) {
+        if (segment.mediaId == pinned) return segment;
+      }
+    }
+    return segments.first;
+  }
+
+  /// Keep [canvasMediaId] while its media is on the timeline; otherwise pin
+  /// the current first clip (initial load, or the pinned clip was removed).
+  void pinCanvasSource() {
+    final pinned = canvasMediaId;
+    if (pinned != null && segments.any((s) => s.mediaId == pinned)) return;
+    canvasMediaId = segments.isEmpty ? null : segments.first.mediaId;
+  }
+
+  /// Media that sets the Original canvas (see [canvasSegment]).
   String get canvasSourcePath {
-    if (segments.isNotEmpty) {
-      final asset = assetById(segments.first.mediaId);
+    final segment = canvasSegment;
+    if (segment != null) {
+      final asset = assetById(segment.mediaId);
       if (asset != null) return absoluteMediaPath(asset);
     }
     return primaryVideoPath;
@@ -229,6 +258,7 @@ class VideoProject {
       name: name,
       updatedAt: updatedAt,
       lastExportedAt: lastExportedAt,
+      canvasMediaId: canvasMediaId,
     );
   }
 
@@ -264,6 +294,7 @@ class VideoProject {
       lastExportedAt: clearLastExportedAt
           ? null
           : (lastExportedAt ?? this.lastExportedAt),
+      canvasMediaId: canvasMediaId,
     );
   }
 
@@ -284,6 +315,7 @@ class VideoProject {
         'rotation': rotation,
         'preset': preset.name,
         'canvas': canvas.name,
+        if (canvasMediaId != null) 'canvasMediaId': canvasMediaId,
         'overlays': overlays.map((overlay) => overlay.toJson()).toList(),
         'musicTracks': musicTracks.map((m) => m.toJson()).toList(),
       };
@@ -397,6 +429,7 @@ class VideoProject {
       lastExportedAt: json['lastExportedAt'] == null
           ? null
           : DateTime.parse(json['lastExportedAt'] as String),
+      canvasMediaId: json['canvasMediaId'] as String?,
     );
   }
 }

@@ -16,7 +16,18 @@ internal object EnginePlanBuilder {
     val sourcePath: String,
     val hasAudio: Boolean,
     val blends: List<BlendWindow> = emptyList(),
+    val layers: List<EngineLayer> = emptyList(),
   ) {
+    /** Clip track [track] shows at [positionMs], or null between pieces. */
+    fun layerAt(positionMs: Long, track: Int): EngineLayer? = layers.firstOrNull {
+      it.track == track && positionMs >= it.compStartMs && positionMs < it.compEndMs
+    }
+
+    /** Clip whose sound plays at [positionMs]: the newest one that has started. */
+    fun audioLayerAt(positionMs: Long): EngineLayer? = layers
+      .filter { positionMs >= it.compStartMs && positionMs < it.compEndMs }
+      .maxByOrNull { it.compStartMs }
+
     /**
      * Transition pose at composition time [positionMs].
      * Mid-cuts need both tracks ([mask] == 3); end-cut → black only needs the
@@ -45,7 +56,7 @@ internal object EnginePlanBuilder {
     /** Video ∪ music ∪ text end; past picture is black (no pieces). */
     requestedDurationMs: Int = 0,
   ): EngineTimeline {
-    // Canvas size follows the first timeline clip (photo or video), not a
+    // Canvas size follows the pinned canvas clip (else the first), not a
     // stale project sourcePath left behind after clips were replaced.
     val probePath =
       NativeVideoEngineMedia.canvasSourcePath(segments, sourcePath) ?: sourcePath
@@ -53,9 +64,33 @@ internal object EnginePlanBuilder {
     val packed = NativeVideoEngineMedia.packSegmentsForEngine(segments, sourcePath)
     val totalMs = maxOf(packed.totalMs, requestedDurationMs.toLong().coerceAtLeast(0L))
     val pieces = JSONArray()
+    val layers = ArrayList<EngineLayer>()
+    val sizes = HashMap<String, Pair<Int, Int>>()
     for (track in 0..1) {
       for (piece in packed.tracks[track]) {
         if (piece.hidden) continue
+        val path = piece.sourcePath.ifBlank { sourcePath }
+        val size = sizes.getOrPut(path) {
+          val probed = try {
+            NativeVideoEngineMedia.probe(path)
+          } catch (_: Exception) {
+            emptyMap()
+          }
+          Pair((probed["width"] as? Int) ?: meta.width, (probed["height"] as? Int) ?: meta.height)
+        }
+        layers.add(
+          EngineLayer(
+            track = track,
+            compStartMs = piece.compStartMs,
+            compEndMs = piece.compStartMs + piece.compDurMs,
+            srcStartMs = piece.srcStartMs,
+            srcDurMs = piece.srcDurMs,
+            path = path,
+            isImage = piece.isImage,
+            width = size.first,
+            height = size.second,
+          ),
+        )
         pieces.put(
           JSONObject()
             .put("track", track)
@@ -101,6 +136,26 @@ internal object EnginePlanBuilder {
       sourcePath = sourcePath,
       hasAudio = meta.hasAudio,
       blends = packed.blends.toList(),
+      layers = layers,
     )
   }
+}
+
+/** One clip as the compositor draws it: its file, kind and oriented size. */
+internal data class EngineLayer(
+  val track: Int,
+  val compStartMs: Long,
+  val compEndMs: Long,
+  val srcStartMs: Long,
+  val srcDurMs: Long,
+  val path: String,
+  val isImage: Boolean,
+  val width: Int,
+  val height: Int,
+)
+
+/** Source time of [layer] at composition time [positionMs] (speed-aware). */
+internal fun EngineLayer.sourceMsAt(positionMs: Long): Long {
+  val span = (compEndMs - compStartMs).coerceAtLeast(1L)
+  return srcStartMs + (positionMs - compStartMs) * srcDurMs / span
 }

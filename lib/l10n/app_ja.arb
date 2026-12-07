@@ -610,5 +610,7 @@
   "tiktokErrBanned": "このTikTokアカウントは現在投稿できません。別のアカウントをお試しください。",
   "tiktokErrPrivacyMismatch": "このアカウントではその公開範囲は使えません。別の範囲を選んでください。",
   "tiktokErrFailed": "TikTokで動画を処理できませんでした。",
-  "tiktokSwitchAccount": "別のアカウントで接続"
+  "tiktokSwitchAccount": "別のアカウントで接続",
+  "gallerySystemPickerHint": "ギャラリーから写真と動画を選んでください。選んだ順に追加されます。",
+  "gallerySystemPickerOpen": "ギャラリーを開く"
 }

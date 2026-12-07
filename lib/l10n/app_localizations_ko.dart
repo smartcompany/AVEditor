@@ -1632,4 +1632,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tiktokSwitchAccount => '다른 계정으로 연결';
+
+  @override
+  String get gallerySystemPickerHint => '갤러리에서 사진과 동영상을 고르세요. 선택한 순서대로 추가됩니다.';
+
+  @override
+  String get gallerySystemPickerOpen => '갤러리 열기';
 }

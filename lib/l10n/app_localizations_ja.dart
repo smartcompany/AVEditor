@@ -1626,4 +1626,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tiktokSwitchAccount => '別のアカウントで接続';
+
+  @override
+  String get gallerySystemPickerHint => 'ギャラリーから写真と動画を選んでください。選んだ順に追加されます。';
+
+  @override
+  String get gallerySystemPickerOpen => 'ギャラリーを開く';
 }

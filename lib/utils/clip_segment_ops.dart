@@ -251,6 +251,20 @@ List<ClipSegment> moveSegmentToIndex(
   return next;
 }
 
+/// Reorder result with the dragged clip's transition dropped: a transition
+/// belongs to the cut it was set on, so it does not travel with a moved clip.
+List<ClipSegment> dropMovedSegmentTransition(
+  List<ClipSegment> reordered,
+  String movedId,
+) {
+  return [
+    for (final segment in reordered)
+      segment.id == movedId && segment.hasTransition
+          ? segment.copyWith(clearTransition: true)
+          : segment,
+  ];
+}
+
 /// True when dropping at [insertIndex] would change order for [fromIndex].
 bool segmentReorderWouldMove(int fromIndex, int insertIndex) {
   return insertIndex != fromIndex && insertIndex != fromIndex + 1;

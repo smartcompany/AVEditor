@@ -38,6 +38,10 @@ struct Piece {
   int64_t src_start_ms = 0;
   int64_t src_dur_ms = 0;
   bool hidden = false;
+  // File this piece decodes from (multi-clip projects mix several files).
+  std::string path;
+  // Photo clip: drawn by the compositor from a bitmap, never decoded here.
+  bool image = false;
 };
 
 struct Blend {
@@ -62,9 +66,13 @@ struct DecoderSlot {
   AMediaExtractor *extractor = nullptr;
   AMediaCodec *codec = nullptr;
   ANativeWindow *window = nullptr;
+  // File the codec is open on, and a file that failed to open (not retried).
+  std::string open_path;
+  std::string failed_path;
+  // Photo piece last composed on this slot (paused: compose once per change).
+  std::string shown_image;
   int video_track = -1;
   bool configured = false;
-  bool open_failed = false;
   bool input_eos = false;
   bool output_eos = false;
   int64_t pending_src_ms = -1;
@@ -72,6 +80,8 @@ struct DecoderSlot {
   // Decoded frame whose pts is still ahead of the clock (playback only).
   ssize_t held_index = -1;
   int64_t held_pts_us = -1;
+  // Pts of the newest frame taken out of the codec, rendered or dropped.
+  int64_t decoded_pts_us = -1;
   // Set by an explicit seek so the next pump re-positions the decoder.
   bool force_seek = true;
 };
@@ -102,6 +112,9 @@ Plan parse_plan(const char *json) {
     p.src_start_ms = jsonmini::read_i64(obj.c_str(), "srcStartMs");
     p.src_dur_ms = jsonmini::read_i64(obj.c_str(), "srcDurMs");
     p.hidden = jsonmini::read_int(obj.c_str(), "hidden", 0) != 0;
+    p.path = jsonmini::read_string(obj.c_str(), "sourcePath");
+    if (p.path.empty()) p.path = plan.source_path;
+    p.image = jsonmini::read_string(obj.c_str(), "kind") == "image";
     if (p.comp_dur_ms > 0 && p.src_dur_ms > 0) plan.pieces.push_back(p);
   }
   for (const auto &obj : jsonmini::read_object_array(json, "blends")) {
@@ -126,6 +139,15 @@ const Piece *piece_covering(const Plan &plan, int track, int64_t comp_ms) {
   return nullptr;
 }
 
+int64_t picture_end_ms(const Plan &plan) {
+  int64_t end = 0;
+  for (const auto &p : plan.pieces) {
+    if (p.hidden) continue;
+    end = std::max(end, p.comp_start_ms + p.comp_dur_ms);
+  }
+  return end;
+}
+
 int64_t source_ms_at(const Piece &p, int64_t comp_ms) {
   if (p.comp_dur_ms <= 0) return p.src_start_ms;
   double t = static_cast<double>(comp_ms - p.comp_start_ms) / static_cast<double>(p.comp_dur_ms);
@@ -145,6 +167,7 @@ void release_slot(DecoderSlot &slot) {
     slot.extractor = nullptr;
   }
   slot.configured = false;
+  slot.open_path.clear();
   slot.input_eos = false;
   slot.output_eos = false;
   slot.video_track = -1;
@@ -152,6 +175,7 @@ void release_slot(DecoderSlot &slot) {
   slot.last_pts_us = -1;
   slot.held_index = -1;
   slot.held_pts_us = -1;
+  slot.decoded_pts_us = -1;
   slot.force_seek = true;
 }
 
@@ -181,10 +205,10 @@ bool open_slot(DecoderSlot &slot, const std::string &path, ANativeWindow *window
   if (st != AMEDIA_OK) {
     LOGE("setDataSource failed %d path=%s", st, path.c_str());
     release_slot(slot);
-    slot.open_failed = true;
+    slot.failed_path = path;
     return false;
   }
-  slot.open_failed = false;
+  slot.failed_path.clear();
   const size_t tracks = AMediaExtractor_getTrackCount(slot.extractor);
   for (size_t i = 0; i < tracks; ++i) {
     AMediaFormat *fmt = AMediaExtractor_getTrackFormat(slot.extractor, i);
@@ -213,12 +237,24 @@ bool open_slot(DecoderSlot &slot, const std::string &path, ANativeWindow *window
         return false;
       }
       slot.configured = true;
+      slot.open_path = path;
       return true;
     }
     AMediaFormat_delete(fmt);
   }
   release_slot(slot);
   return false;
+}
+
+/** Opens [path] on [slot] unless it is already open there. False if unusable. */
+bool slot_on_path(DecoderSlot &slot, const std::string &path) {
+  if (slot.configured && slot.open_path == path) return true;
+  if (!slot.window || path.empty() || slot.failed_path == path) return false;
+  if (!open_slot(slot, path, slot.window)) {
+    LOGE("open_slot failed path=%s", path.c_str());
+    return false;
+  }
+  return true;
 }
 
 void seek_slot(DecoderSlot &slot, int64_t src_ms) {
@@ -233,6 +269,7 @@ void seek_slot(DecoderSlot &slot, int64_t src_ms) {
   slot.last_pts_us = -1;
   slot.held_index = -1;
   slot.held_pts_us = -1;
+  slot.decoded_pts_us = -1;
   slot.force_seek = false;
 }
 
@@ -244,6 +281,35 @@ bool slot_needs_seek(const DecoderSlot &slot, int64_t src_ms) {
   if (slot.held_pts_us >= 0) at = std::min(at, slot.held_pts_us / 1000);
   if (at < 0) return true;
   return src_ms + 100 < at || src_ms > at + 1000;
+}
+
+/**
+ * Paused scrub: re-seek (flush) only when decoding forward cannot reach
+ * [src_ms]. A drag that keeps moving forward keeps the decoder running toward
+ * the newest target instead of restarting from the keyframe on every tick.
+ */
+bool slot_needs_scrub_seek(const DecoderSlot &slot, int64_t src_ms) {
+  if (slot.force_seek) return true;
+  const int64_t src_us = src_ms * 1000;
+  // Already on screen.
+  if (slot.last_pts_us >= 0 && std::llabs(src_us - slot.last_pts_us) <= kEarlyToleranceUs) {
+    return false;
+  }
+  // Earliest pts the codec can still hand out.
+  int64_t floor_us = -1;
+  if (slot.held_pts_us >= 0) {
+    floor_us = slot.held_pts_us;
+  } else if (slot.decoded_pts_us >= 0) {
+    floor_us = slot.decoded_pts_us + 1;
+  } else if (slot.pending_src_ms >= 0) {
+    // Just seeked: the codec restarts at the keyframe before pending_src_ms.
+    return src_ms < slot.pending_src_ms || src_ms > slot.pending_src_ms + 1000;
+  } else {
+    return true;
+  }
+  if (src_us + kEarlyToleranceUs < floor_us) return true;  // target frame already passed
+  const int64_t ahead_us = std::max(floor_us, slot.pending_src_ms * 1000);
+  return src_us > ahead_us + 1000 * 1000;  // a fresh keyframe is closer
 }
 
 void feed_slot(DecoderSlot &slot) {
@@ -283,6 +349,7 @@ ssize_t dequeue_frame(DecoderSlot &slot, int64_t *pts_us) {
       return -1;
     }
     *pts_us = info.presentationTimeUs;
+    slot.decoded_pts_us = info.presentationTimeUs;
     return ox;
   }
   return -1;
@@ -335,6 +402,71 @@ bool pump_slot_paced(DecoderSlot &slot, int64_t target_src_ms) {
     slot.last_pts_us = slot.held_pts_us;
     slot.held_index = -1;
     slot.held_pts_us = -1;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Paused scrub: render only the frame on screen at [target_src_ms] — the
+ * newest frame at or before it — never the frames decoded on the way there
+ * from the keyframe. The candidate is held until the next frame proves it is
+ * the newest (next pts is past the target) or the stream ends.
+ */
+bool pump_slot_scrub(DecoderSlot &slot, int64_t target_src_ms) {
+  if (!slot.configured) return false;
+  feed_slot(slot);
+  const int64_t due_us = target_src_ms * 1000 + kEarlyToleranceUs;
+  for (int i = 0; i < 32; ++i) {
+    if (slot.held_index < 0) {
+      int64_t pts = 0;
+      const ssize_t ox = dequeue_frame(slot, &pts);
+      if (ox < 0) {
+        feed_slot(slot);
+        return false;
+      }
+      slot.held_index = ox;
+      slot.held_pts_us = pts;
+    }
+    if (slot.held_pts_us > due_us) {
+      // First decoded frame is already past the target (seek landed late):
+      // show it once rather than leaving the previous picture up.
+      // After a render, held is simply the frame after the one on screen.
+      if (slot.last_pts_us >= 0) return false;
+      AMediaCodec_releaseOutputBuffer(slot.codec, slot.held_index, true);
+      slot.last_pts_us = slot.held_pts_us;
+      slot.held_index = -1;
+      slot.held_pts_us = -1;
+      return true;
+    }
+    int64_t next_pts = 0;
+    const ssize_t next = dequeue_frame(slot, &next_pts);
+    if (next < 0) {
+      if (!slot.output_eos) {
+        feed_slot(slot);
+        return false;  // wait: the next frame decides whether held is the target
+      }
+      // Stream ended: held is the last frame.
+      AMediaCodec_releaseOutputBuffer(slot.codec, slot.held_index, true);
+      slot.last_pts_us = slot.held_pts_us;
+      slot.held_index = -1;
+      slot.held_pts_us = -1;
+      return true;
+    }
+    if (next_pts <= due_us) {
+      // Still on the way from the keyframe: drop silently.
+      AMediaCodec_releaseOutputBuffer(slot.codec, slot.held_index, false);
+      slot.held_index = next;
+      slot.held_pts_us = next_pts;
+      feed_slot(slot);
+      continue;
+    }
+    // held is the newest frame at or before the target.
+    AMediaCodec_releaseOutputBuffer(slot.codec, slot.held_index, true);
+    slot.last_pts_us = slot.held_pts_us;
+    slot.held_index = next;
+    slot.held_pts_us = next_pts;
+    feed_slot(slot);
     return true;
   }
   return false;
@@ -403,6 +535,9 @@ struct AveditorEngine {
   int64_t anchor_pos_ms = 0;
   int64_t anchor_us = 0;
   bool has_anchor = false;
+  // Composition time of the picture last put on screen. A slow decoder
+  // trails the clock, so pause parks here instead of at the clock.
+  int64_t shown_pos_ms = -1;
 };
 
 static void ensure_slots_for_position(AveditorEngine *engine, int64_t pos) {
@@ -418,16 +553,13 @@ static void ensure_slots_for_position(AveditorEngine *engine, int64_t pos) {
       if (engine->slots[slot].configured) release_slot(engine->slots[slot]);
       continue;
     }
-    if (!engine->slots[slot].window) continue;
-    if (engine->slots[slot].open_failed) continue;
-    if (!engine->slots[slot].configured) {
-      if (!open_slot(engine->slots[slot], engine->plan.source_path, engine->slots[slot].window)) {
-        LOGE("open_slot %d failed", slot);
-        continue;
-      }
-    }
     const Piece *piece = piece_covering(engine->plan, slot, pos);
     if (!piece) continue;
+    if (piece->image) {
+      if (engine->slots[slot].configured) release_slot(engine->slots[slot]);
+      continue;
+    }
+    if (!slot_on_path(engine->slots[slot], piece->path)) continue;
     const int64_t src = source_ms_at(*piece, pos);
     if (engine->slots[slot].pending_src_ms < 0 ||
         std::llabs(engine->slots[slot].pending_src_ms - src) > 80) {
@@ -441,10 +573,10 @@ static void ensure_slots_for_position(AveditorEngine *engine, int64_t pos) {
  * on screen now, or the start of its next piece when that begins within
  * [kPrewarmMs] (so the blend's incoming picture is ready on time).
  */
-static bool playback_target(const Plan &plan, int slot, int64_t pos, int64_t *src_ms) {
+static const Piece *playback_target(const Plan &plan, int slot, int64_t pos, int64_t *src_ms) {
   if (const Piece *piece = piece_covering(plan, slot, pos)) {
     *src_ms = source_ms_at(*piece, pos);
-    return true;
+    return piece;
   }
   const Piece *next = nullptr;
   for (const auto &p : plan.pieces) {
@@ -452,27 +584,42 @@ static bool playback_target(const Plan &plan, int slot, int64_t pos, int64_t *sr
     if (p.comp_start_ms - pos > kPrewarmMs) continue;
     if (!next || p.comp_start_ms < next->comp_start_ms) next = &p;
   }
-  if (!next) return false;
+  if (!next) return nullptr;
   *src_ms = next->src_start_ms;
-  return true;
+  return next;
 }
 
 /** Playback: both decoders stay open; each one decodes toward its target. */
 static int pump_playback_slots(AveditorEngine *engine, int64_t pos) {
+  const bool scrub = !engine->playing.load();
   int framed = 0;
   for (int slot = 0; slot < 2; ++slot) {
     DecoderSlot &s = engine->slots[slot];
     int64_t src = 0;
-    if (!playback_target(engine->plan, slot, pos, &src)) continue;
-    if (!s.configured) {
-      if (!s.window || s.open_failed) continue;
-      if (!open_slot(s, engine->plan.source_path, s.window)) {
-        LOGE("open_slot %d failed", slot);
-        continue;
-      }
+    const Piece *piece = playback_target(engine->plan, slot, pos, &src);
+    if (!piece) continue;
+    if (piece->image) {
+      // The compositor draws photos itself; free the decoder for the next video.
+      if (s.configured) release_slot(s);
+      if (!piece_covering(engine->plan, slot, pos)) continue;  // prewarm: nothing to do
+      if (!scrub || s.shown_image != piece->path) framed = 1;
+      s.shown_image = piece->path;
+      continue;
+    }
+    s.shown_image.clear();
+    // A piece from another file reopens the decoder on that file.
+    if (!slot_on_path(s, piece->path)) continue;
+    if (scrub) {
+      if (slot_needs_scrub_seek(s, src)) seek_slot(s, src);
+      if (pump_slot_scrub(s, src)) framed = 1;
+      continue;
     }
     if (slot_needs_seek(s, src)) seek_slot(s, src);
-    if (pump_slot_paced(s, src)) framed = 1;
+    if (pump_slot_paced(s, src)) {
+      framed = 1;
+      const int64_t lag_ms = std::max<int64_t>(0, src - s.last_pts_us / 1000);
+      engine->shown_pos_ms = std::max<int64_t>(0, pos - lag_ms);
+    }
   }
   return framed;
 }
@@ -510,8 +657,10 @@ int aveditor_engine_set_plan(AveditorEngine *engine, const char *json_utf8) {
   std::lock_guard<std::mutex> lock(engine->mu);
   release_slot(engine->slots[0]);
   release_slot(engine->slots[1]);
-  engine->slots[0].open_failed = false;
-  engine->slots[1].open_failed = false;
+  for (auto &slot : engine->slots) {
+    slot.failed_path.clear();
+    slot.shown_image.clear();
+  }
   engine->plan = parse_plan(json_utf8);
   engine->position_ms = 0;
   engine->has_anchor = false;
@@ -556,6 +705,7 @@ int aveditor_engine_set_decoder_surface(
 void aveditor_engine_play(AveditorEngine *engine) {
   if (!engine) return;
   std::lock_guard<std::mutex> lock(engine->mu);
+  engine->shown_pos_ms = -1;
   engine->playing = true;
   engine->anchor_pos_ms = engine->position_ms;
   engine->anchor_us = now_us();
@@ -566,7 +716,11 @@ void aveditor_engine_pause(AveditorEngine *engine) {
   if (!engine) return;
   std::lock_guard<std::mutex> lock(engine->mu);
   if (engine->playing && engine->has_anchor) {
-    engine->position_ms = engine->anchor_pos_ms + (now_us() - engine->anchor_us) / 1000;
+    const int64_t clock_ms = engine->anchor_pos_ms + (now_us() - engine->anchor_us) / 1000;
+    // Stop on the frame the user sees, not where the clock ran ahead to.
+    const bool trailing = engine->shown_pos_ms >= engine->anchor_pos_ms &&
+                          engine->shown_pos_ms <= clock_ms;
+    engine->position_ms = trailing ? engine->shown_pos_ms : clock_ms;
   }
   engine->playing = false;
   engine->has_anchor = false;
@@ -579,8 +733,15 @@ void aveditor_engine_seek(AveditorEngine *engine, int64_t position_ms) {
   engine->anchor_pos_ms = engine->position_ms;
   engine->anchor_us = now_us();
   engine->has_anchor = engine->playing.load();
-  engine->slots[0].force_seek = true;
-  engine->slots[1].force_seek = true;
+  // A photo under the new playhead is composed again (the plan may have changed).
+  engine->slots[0].shown_image.clear();
+  engine->slots[1].shown_image.clear();
+  // Paused scrubs let slot_needs_scrub_seek decide; a flush per drag tick
+  // restarted decoding from the keyframe and the target was never reached.
+  if (engine->playing.load()) {
+    engine->slots[0].force_seek = true;
+    engine->slots[1].force_seek = true;
+  }
 }
 
 int64_t aveditor_engine_position_ms(AveditorEngine *engine) {
@@ -645,9 +806,11 @@ void aveditor_engine_active_slots(
     if (out_a) *out_a = 1;
   } else if (piece_covering(engine->plan, 1, pos)) {
     if (out_b) *out_b = 1;
-  } else if (out_a) {
-    *out_a = 1;
+  } else if (pos < picture_end_ms(engine->plan)) {
+    // Rounding gap between pieces: keep the last frame up.
+    if (out_a) *out_a = 1;
   }
+  // Past the picture (music / text tail): no track → black frame.
 }
 
 int aveditor_engine_pump(AveditorEngine *engine) {
@@ -709,7 +872,7 @@ int aveditor_engine_export(AveditorEngine *engine, const char *path_utf8, int wi
     for (int slot = 0; slot < 2; ++slot) {
       if (!engine->slots[slot].configured) continue;
       const Piece *piece = piece_covering(engine->plan, slot, pos);
-      if (!piece) continue;
+      if (!piece || piece->image) continue;
       seek_slot(engine->slots[slot], source_ms_at(*piece, pos));
       for (int tries = 0; tries < 32; ++tries) {
         if (pump_slot(engine->slots[slot], source_ms_at(*piece, pos), true)) break;
