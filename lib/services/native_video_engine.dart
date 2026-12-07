@@ -11,6 +11,7 @@ import 'package:aveditor/services/export_service.dart';
 import 'package:aveditor/services/transition_engine.dart';
 import 'package:aveditor/utils/debug_agent_log.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -392,6 +393,22 @@ class NativeVideoEngine {
     _duration = Duration.zero;
   }
 
+  bool _positionFlushScheduled = false;
+
+  /// Native sends a position every frame; each one rebuilds the editor. On a
+  /// busy device (first load: thumbnails, waveforms) they queue up, the
+  /// timeline lags the picture and keeps moving after pause while the queue
+  /// drains. Hand listeners at most the latest position once per frame.
+  void _schedulePositionFlush() {
+    if (_positionFlushScheduled) return;
+    _positionFlushScheduled = true;
+    SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _positionFlushScheduled = false;
+      if (!_positionController.isClosed) _positionController.add(_position);
+    });
+    SchedulerBinding.instance.scheduleFrame();
+  }
+
   void _onEvent(dynamic event) {
     if (event is! Map) return;
     final map = Map<String, dynamic>.from(event);
@@ -416,7 +433,7 @@ class NativeVideoEngine {
     if (type == 'position') {
       final ms = map['positionMs'] as int? ?? 0;
       _position = Duration(milliseconds: ms);
-      if (!_positionController.isClosed) _positionController.add(_position);
+      _schedulePositionFlush();
       return;
     }
     if (type == 'playing') {

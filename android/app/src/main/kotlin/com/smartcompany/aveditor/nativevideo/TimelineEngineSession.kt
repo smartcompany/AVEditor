@@ -69,8 +69,12 @@ internal class TimelineEngineSession(
       compose()
       if (nextPhoto != null) preloadPhoto(nextPhoto)
       lastDrawnMs = positionMs
-      main.post {
-        onEvent(mapOf("type" to "position", "positionMs" to positionMs.toInt()))
+      // While playing the pump reports the position; a second report per
+      // frame only doubles the load on the editor.
+      if (handle != 0L && !nativeIsPlaying(handle)) {
+        main.post {
+          onEvent(mapOf("type" to "position", "positionMs" to positionMs.toInt()))
+        }
       }
     }
   }
@@ -118,6 +122,9 @@ internal class TimelineEngineSession(
     Log.i("NativeVideoEngine", "timeline player=aveditor_engine")
   }
 
+  @Volatile private var pumpPos = 0L
+  private val pumpPosPending = java.util.concurrent.atomic.AtomicBoolean(false)
+
   private fun schedulePump() {
     pumpHandler.post(object : Runnable {
       override fun run() {
@@ -126,11 +133,17 @@ internal class TimelineEngineSession(
           nativePump(handle)
           if (nativeIsPlaying(handle)) {
             val pos = nativePositionMs(handle)
-            main.post {
-              // pause() runs on main: a tick queued before it must not move
-              // the needle past where pause parked it.
-              if (handle != 0L && nativeIsPlaying(handle)) {
-                onEvent(mapOf("type" to "position", "positionMs" to pos.toInt()))
+            pumpPos = pos
+            // One report in flight at most: a busy main thread gets the
+            // latest position, not a queue of old ones.
+            if (pumpPosPending.compareAndSet(false, true)) {
+              main.post {
+                pumpPosPending.set(false)
+                // pause() runs on main: a tick queued before it must not move
+                // the needle past where pause parked it.
+                if (handle != 0L && nativeIsPlaying(handle)) {
+                  onEvent(mapOf("type" to "position", "positionMs" to pumpPos.toInt()))
+                }
               }
             }
             requestAudioSync(pos)
