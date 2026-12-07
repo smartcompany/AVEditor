@@ -333,9 +333,12 @@ void main() {
         );
         final loaded = await converting.load(projectId);
 
-        expect(loaded!.sourcePath, endsWith('/source.mp4'));
+        // Named after its own asset, so a second converted clip cannot
+        // overwrite it.
+        final asset = loaded!.mediaAssets.single;
+        expect(loaded.sourcePath, endsWith('/${asset.id}.mp4'));
         expect(await File(loaded.sourcePath).readAsString(), 'h264-sdr');
-        expect(loaded.mediaAssets.single.fileName, contains('source.mp4'));
+        expect(asset.fileName, endsWith('${asset.id}.mp4'));
         expect(await picked.readAsString(), 'hevc-original');
       },
     );

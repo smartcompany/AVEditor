@@ -69,6 +69,90 @@ class Fixtures {
     return out;
   }
 
+  /// 4 s video: [first] colour for 2 s, then [second] for 2 s. A frame's
+  /// colour then tells which half of which clip it came from.
+  Future<String> twoToneVideo(
+    String name, {
+    required String first,
+    required String second,
+    required int width,
+    required int height,
+  }) async {
+    final out = p.join(_dir.path, name);
+    if (File(out).existsSync()) return out;
+    await _run([
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=$first:s=${width}x$height:r=30:d=2',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=$second:s=${width}x$height:r=30:d=2',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=f=440:d=4',
+      '-filter_complex',
+      '[0:v][1:v]concat=n=2:v=1:a=0[v]',
+      '-map',
+      '[v]',
+      '-map',
+      '2:a',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-shortest',
+      out,
+    ]);
+    return out;
+  }
+
+  /// 3 s video, top half red and bottom half blue: shows a flipped picture.
+  Future<String> topRedBottomBlueVideo(
+    String name, {
+    required int width,
+    required int height,
+  }) async {
+    final out = p.join(_dir.path, name);
+    if (File(out).existsSync()) return out;
+    final half = height ~/ 2;
+    await _run([
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=red:s=${width}x$half:r=30:d=3',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=blue:s=${width}x$half:r=30:d=3',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=f=440:d=3',
+      '-filter_complex',
+      '[0:v][1:v]vstack=inputs=2[v]',
+      '-map',
+      '[v]',
+      '-map',
+      '2:a',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-shortest',
+      out,
+    ]);
+    return out;
+  }
+
   /// Solid-colour photo (no grid), for frame colour checks.
   Future<String> solidPhoto(
     String name, {
@@ -89,6 +173,39 @@ class Fixtures {
       out,
     ]);
     return out;
+  }
+
+  /// Mean luma difference (0–255) between two pictures after scaling both
+  /// to a small grid: near 0 for the same picture, large for another frame,
+  /// a flipped or rotated one, or a colour cast.
+  static double pictureDiff(img.Image a, img.Image b) {
+    const w = 36;
+    const h = 64;
+    final x = img.copyResize(a, width: w, height: h);
+    final y = img.copyResize(b, width: w, height: h);
+    var sum = 0.0;
+    for (var j = 0; j < h; j++) {
+      for (var i = 0; i < w; i++) {
+        final p = x.getPixel(i, j);
+        final q = y.getPixel(i, j);
+        double luma(img.Pixel v) =>
+            (0.299 * v.r + 0.587 * v.g + 0.114 * v.b) / v.maxChannelValue * 255;
+        sum += (luma(p) - luma(q)).abs();
+      }
+    }
+    return sum / (w * h);
+  }
+
+  /// Region of [png] given in fractions of its size.
+  static img.Image crop(Uint8List png, double l, double t, double w, double h) {
+    final image = img.decodePng(png)!;
+    return img.copyCrop(
+      image,
+      x: (image.width * l).round(),
+      y: (image.height * t).round(),
+      width: (image.width * w).round(),
+      height: (image.height * h).round(),
+    );
   }
 
   /// Pixel size of [png] as `WxH`.

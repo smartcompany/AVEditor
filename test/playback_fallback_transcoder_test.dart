@@ -122,4 +122,19 @@ void main() {
     );
     expect(await source.readAsString(), 'original');
   });
+
+  test('two clips in one folder convert to two files', () {
+    expect(
+      PlaybackFallbackTranscoder.outputPathFor('/p/media/a1.mov'),
+      '/p/media/a1.mp4',
+    );
+    expect(
+      PlaybackFallbackTranscoder.outputPathFor('/p/media/b2.MOV'),
+      '/p/media/b2.mp4',
+    );
+    expect(
+      PlaybackFallbackTranscoder.outputPathFor('/p/media/c3.mp4'),
+      '/p/media/c3.mp4',
+    );
+  });
 }

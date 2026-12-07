@@ -18,6 +18,7 @@ internal class EngineExportRecorder(
   private var track = -1
   private var muxerStarted = false
   private val bufferInfo = MediaCodec.BufferInfo()
+  private var samples = 0
 
   init {
     val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
@@ -65,6 +66,7 @@ internal class EngineExportRecorder(
             buf.position(bufferInfo.offset)
             buf.limit(bufferInfo.offset + bufferInfo.size)
             muxer.writeSampleData(track, buf, bufferInfo)
+            samples++
           }
           encoder.releaseOutputBuffer(out, false)
           if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return
@@ -75,6 +77,10 @@ internal class EngineExportRecorder(
 
   fun finish() {
     drain(end = true)
+    android.util.Log.i(
+      "NativeVideoEngine",
+      "export recorder finish samples=$samples muxerStarted=$muxerStarted",
+    )
     try {
       encoder.stop()
     } catch (_: Exception) {

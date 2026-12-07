@@ -49,6 +49,9 @@ internal class TimelineEngineSession(
   override val width: Int get() = plan.width
   override val height: Int get() = plan.height
 
+  // Last compose request, replayed when a decoder frame lands after it.
+  private var lastCompose: (() -> Unit)? = null
+
   override fun onEngineFrame(positionMs: Long, mask: Int, t: Float, effect: String?) {
     val draw = plan.blendDrawAt(positionMs, mask)
     val layerA = plan.layerAt(positionMs, 0)
@@ -59,7 +62,11 @@ internal class TimelineEngineSession(
     }?.path
     glHandler.post {
       if (released.get()) return@post
-      compositor?.draw(mask, draw, layerA = layerA, layerB = layerB)
+      val compose: () -> Unit = {
+        compositor?.draw(mask, draw, layerA = layerA, layerB = layerB)
+      }
+      lastCompose = compose
+      compose()
       if (nextPhoto != null) preloadPhoto(nextPhoto)
       lastDrawnMs = positionMs
       main.post {
@@ -80,6 +87,19 @@ internal class TimelineEngineSession(
         outputSurface = out
         val comp = EngineCompositor()
         comp.init(out, plan.width, plan.height)
+        // Runs on the GL thread (init ran here): redraw with the frame that landed.
+        // While playing the pump composes every frame anyway; skip the extra
+        // draw so a slow phone's GPU is not loaded twice.
+        comp.onFirstFrame = {
+          glHandler.postDelayed({
+            if (!released.get()) lastCompose?.invoke()
+          }, 50L)
+        }
+        comp.onDecoderFrame = {
+          if (!released.get() && handle != 0L && !nativeIsPlaying(handle)) {
+            lastCompose?.invoke()
+          }
+        }
         compositor = comp
         nativeSetOutputSurface(handle, out)
         nativeSetDecoderSurface(handle, 0, comp.surfaceA)
@@ -138,6 +158,10 @@ internal class TimelineEngineSession(
   private val audioPlayers = LinkedHashMap<String, MediaPlayer>(4, 0.75f, true)
   private var audioPath: String? = null
   private var audioWanted = false
+  // A seek is in flight on the current player; its position is stale until done.
+  private var audioSeeking = false
+  // Until this uptime, the player's reported position is still settling.
+  private var audioSettleUntil = 0L
 
   /** Prepares the player for the clip at the playhead so play starts at once. */
   private fun prepareAudio() {
@@ -172,6 +196,12 @@ internal class TimelineEngineSession(
       MediaPlayer().apply {
         setDataSource(path)
         setVolume(audioVolume, audioVolume)
+        setOnSeekCompleteListener {
+          audioHandler.post {
+            audioSeeking = false
+            audioSettleUntil = android.os.SystemClock.uptimeMillis() + AUDIO_SETTLE_MS
+          }
+        }
         prepare()
       }
     } catch (e: Exception) {
@@ -235,15 +265,38 @@ internal class TimelineEngineSession(
       } catch (_: Exception) {
       }
     }
+    val switched = audioPath != current
     audioPath = current
     if (layer != null) {
       val player = audioPlayerFor(layer.path)
       if (player != null) {
         try {
           val src = layer.sourceMsAt(posMs).toInt().coerceAtLeast(0)
-          if (kotlin.math.abs(player.currentPosition - src) > 120) player.seekTo(src)
-          if (!player.isPlaying) player.start()
+          val starting = switched || !player.isPlaying
+          val now = android.os.SystemClock.uptimeMillis()
+          // MediaPlayer reports its position late and unevenly; correcting
+          // every small gap re-seeks constantly and the sound stutters.
+          // Re-seek only on a start or cut, or on a real drift once settled.
+          val drift = kotlin.math.abs(player.currentPosition - src)
+          val needsSeek = if (starting) {
+            drift > AUDIO_START_TOLERANCE_MS
+          } else {
+            !audioSeeking && now >= audioSettleUntil && drift > AUDIO_DRIFT_MS
+          }
+          if (needsSeek) {
+            audioSeeking = true
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+              player.seekTo(src.toLong(), MediaPlayer.SEEK_CLOSEST)
+            } else {
+              player.seekTo(src)
+            }
+          }
+          if (!player.isPlaying) {
+            player.start()
+            audioSettleUntil = now + AUDIO_SETTLE_MS
+          }
         } catch (_: Exception) {
+          audioSeeking = false
         }
       }
     }
@@ -397,5 +450,11 @@ internal class TimelineEngineSession(
   private companion object {
     // How far ahead the next clip's sound and photo are prepared.
     const val AUDIO_PREWARM_MS = 1500L
+    // Gap from the picture clock tolerated when sound (re)starts.
+    const val AUDIO_START_TOLERANCE_MS = 40
+    // Gap that triggers a correction while playing (well above position jitter).
+    const val AUDIO_DRIFT_MS = 300
+    // Time after start/seek before the reported position is trusted.
+    const val AUDIO_SETTLE_MS = 500L
   }
 }

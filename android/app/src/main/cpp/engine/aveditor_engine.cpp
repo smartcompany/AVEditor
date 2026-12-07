@@ -472,48 +472,23 @@ bool pump_slot_scrub(DecoderSlot &slot, int64_t target_src_ms) {
   return false;
 }
 
-/** Export: seek per frame, render the first frame at or near the target. */
-bool pump_slot(DecoderSlot &slot, int64_t target_src_ms, bool render) {
-  if (!slot.configured) return false;
-  bool framed = false;
+/** Export: true once the frame on screen is the one for [src_ms]. */
+bool export_frame_ready(const DecoderSlot &slot, int64_t src_ms) {
+  const int64_t due_us = src_ms * 1000 + kEarlyToleranceUs;
+  if (slot.last_pts_us < 0 || slot.last_pts_us > due_us) return false;
+  if (slot.held_index >= 0) return slot.held_pts_us > due_us;
+  return slot.output_eos;
+}
 
-  for (int i = 0; i < 4; ++i) {
-    ssize_t ix = AMediaCodec_dequeueInputBuffer(slot.codec, 0);
-    if (ix < 0) break;
-    size_t size = 0;
-    uint8_t *buf = AMediaCodec_getInputBuffer(slot.codec, ix, &size);
-    if (!buf) break;
-    ssize_t sample = AMediaExtractor_readSampleData(slot.extractor, buf, size);
-    if (sample < 0) {
-      AMediaCodec_queueInputBuffer(
-          slot.codec, ix, 0, 0, 0, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
-      slot.input_eos = true;
-      break;
-    }
-    const int64_t pts = AMediaExtractor_getSampleTime(slot.extractor);
-    AMediaCodec_queueInputBuffer(slot.codec, ix, 0, sample, pts, 0);
-    AMediaExtractor_advance(slot.extractor);
+/** Export: decode until the frame for [src_ms] is rendered, at most ~2 s. */
+void export_wait_for_frame(DecoderSlot &slot, int64_t src_ms) {
+  for (int i = 0; i < 2000; ++i) {
+    if (export_frame_ready(slot, src_ms)) return;
+    if (pump_slot_scrub(slot, src_ms)) return;
+    if (slot.output_eos && slot.held_index < 0) return;
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
-
-  for (int i = 0; i < 8; ++i) {
-    AMediaCodecBufferInfo info;
-    ssize_t ox = AMediaCodec_dequeueOutputBuffer(slot.codec, &info, 0);
-    if (ox == AMEDIACODEC_INFO_TRY_AGAIN_LATER) break;
-    if (ox == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) continue;
-    if (ox == AMEDIACODEC_INFO_OUTPUT_BUFFERS_CHANGED) continue;
-    if (ox < 0) break;
-    const int64_t pts_ms = info.presentationTimeUs / 1000;
-    const bool past = pts_ms + 20 >= target_src_ms;
-    const bool do_render = render && past;
-    AMediaCodec_releaseOutputBuffer(slot.codec, ox, do_render);
-    if (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) slot.output_eos = true;
-    if (do_render) {
-      slot.last_pts_us = info.presentationTimeUs;
-      framed = true;
-      break;
-    }
-  }
-  return framed;
+  LOGE("export frame timeout src=%lld", (long long)src_ms);
 }
 
 }  // namespace
@@ -539,34 +514,6 @@ struct AveditorEngine {
   // trails the clock, so pause parks here instead of at the clock.
   int64_t shown_pos_ms = -1;
 };
-
-static void ensure_slots_for_position(AveditorEngine *engine, int64_t pos) {
-  int want_a = 0;
-  int want_b = 0;
-  float t = 0.f;
-  char effect[32] = {};
-  aveditor_engine_active_slots(engine, &want_a, &want_b, &t, effect, 32);
-
-  for (int slot = 0; slot < 2; ++slot) {
-    const bool want = (slot == 0 && want_a) || (slot == 1 && want_b);
-    if (!want) {
-      if (engine->slots[slot].configured) release_slot(engine->slots[slot]);
-      continue;
-    }
-    const Piece *piece = piece_covering(engine->plan, slot, pos);
-    if (!piece) continue;
-    if (piece->image) {
-      if (engine->slots[slot].configured) release_slot(engine->slots[slot]);
-      continue;
-    }
-    if (!slot_on_path(engine->slots[slot], piece->path)) continue;
-    const int64_t src = source_ms_at(*piece, pos);
-    if (engine->slots[slot].pending_src_ms < 0 ||
-        std::llabs(engine->slots[slot].pending_src_ms - src) > 80) {
-      seek_slot(engine->slots[slot], src);
-    }
-  }
-}
 
 /**
  * Source time [slot] should be decoding at composition time [pos]: the piece
@@ -866,17 +813,22 @@ int aveditor_engine_export(AveditorEngine *engine, const char *path_utf8, int wi
   for (int64_t pos = 0; pos <= engine->plan.total_ms; pos += frame_ms) {
     if (engine->cancel_export.load()) return -2;
     engine->position_ms = pos;
-    engine->slots[0].pending_src_ms = -1;
-    engine->slots[1].pending_src_ms = -1;
-    ensure_slots_for_position(engine, pos);
+    // Decode each clip forward, frame after frame (re-seek only on a cut or
+    // jump), and wait for the exact frame. Seeking from the keyframe on every
+    // frame and giving up after a few polls left a hardware decoder that is
+    // slow to open (a phone's, not the emulator's) with no frame at all.
     for (int slot = 0; slot < 2; ++slot) {
-      if (!engine->slots[slot].configured) continue;
+      DecoderSlot &s = engine->slots[slot];
       const Piece *piece = piece_covering(engine->plan, slot, pos);
-      if (!piece || piece->image) continue;
-      seek_slot(engine->slots[slot], source_ms_at(*piece, pos));
-      for (int tries = 0; tries < 32; ++tries) {
-        if (pump_slot(engine->slots[slot], source_ms_at(*piece, pos), true)) break;
+      if (!piece) continue;
+      if (piece->image) {
+        if (s.configured) release_slot(s);
+        continue;
       }
+      if (!slot_on_path(s, piece->path)) continue;
+      const int64_t src = source_ms_at(*piece, pos);
+      if (slot_needs_scrub_seek(s, src)) seek_slot(s, src);
+      export_wait_for_frame(s, src);
     }
     if (engine->vm && engine->j_engine && engine->on_progress) {
       JNIEnv *env = nullptr;

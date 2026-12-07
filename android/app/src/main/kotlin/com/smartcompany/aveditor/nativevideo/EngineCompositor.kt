@@ -44,8 +44,18 @@ internal class EngineCompositor {
     .asFloatBuffer()
     .put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
   private var ready = false
-  private val matA = FloatArray(16).also { android.opengl.Matrix.setIdentityM(it, 0) }
-  private val matB = FloatArray(16).also { android.opengl.Matrix.setIdentityM(it, 0) }
+  // Until a decoder frame lands, assume the usual decoder transform (a
+  // vertical flip); identity drew the very first picture upside down.
+  private val matA = FLIP_Y.copyOf()
+  private val matB = FLIP_Y.copyOf()
+
+  /**
+   * Preview only: called (on the thread that created this compositor) when a
+   * decoder frame reaches its texture. A paused preview composes once per
+   * seek, and that compose can run before the frame lands — then nothing
+   * redraws it and a half-initialised picture stays up.
+   */
+  var onDecoderFrame: (() -> Unit)? = null
   // Clip each track last showed; kept through rounding gaps between pieces.
   private val lastLayer = arrayOfNulls<EngineLayer>(2)
   // Photo clips: GL textures by path (a timeline rarely shows more than two at once).
@@ -58,7 +68,18 @@ internal class EngineCompositor {
     eglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
     val ver = IntArray(2)
     EGL14.eglInitialize(eglDisplay, ver, 0, ver, 1)
-    val attrib = intArrayOf(
+    // RECORDABLE: an encoder input surface (export) only receives frames
+    // from a recordable config on many devices (Exynos/Mali among them);
+    // emulators accept any config, which hid this.
+    val recordable = intArrayOf(
+      EGL14.EGL_RED_SIZE, 8,
+      EGL14.EGL_GREEN_SIZE, 8,
+      EGL14.EGL_BLUE_SIZE, 8,
+      EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+      EGL_RECORDABLE_ANDROID, 1,
+      EGL14.EGL_NONE,
+    )
+    val plain = intArrayOf(
       EGL14.EGL_RED_SIZE, 8,
       EGL14.EGL_GREEN_SIZE, 8,
       EGL14.EGL_BLUE_SIZE, 8,
@@ -67,13 +88,20 @@ internal class EngineCompositor {
     )
     val configs = arrayOfNulls<EGLConfig>(1)
     val num = IntArray(1)
-    EGL14.eglChooseConfig(eglDisplay, attrib, 0, configs, 0, 1, num, 0)
+    EGL14.eglChooseConfig(eglDisplay, recordable, 0, configs, 0, 1, num, 0)
+    if (num[0] < 1 || configs[0] == null) {
+      android.util.Log.w("NativeVideoEngine", "no recordable EGL config; using plain")
+      EGL14.eglChooseConfig(eglDisplay, plain, 0, configs, 0, 1, num, 0)
+    }
     val ctxAttr = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE)
     eglContext = EGL14.eglCreateContext(
       eglDisplay, configs[0], EGL14.EGL_NO_CONTEXT, ctxAttr, 0,
     )
     val surfAttr = intArrayOf(EGL14.EGL_NONE)
     eglSurface = EGL14.eglCreateWindowSurface(eglDisplay, configs[0], output, surfAttr, 0)
+    if (eglSurface == EGL14.EGL_NO_SURFACE) {
+      throw IllegalStateException("eglCreateWindowSurface 0x${Integer.toHexString(EGL14.eglGetError())}")
+    }
     EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
     EGL14.eglSurfaceAttrib(
       eglDisplay, eglSurface, EGL14.EGL_SWAP_BEHAVIOR, EGL14.EGL_BUFFER_PRESERVED,
@@ -81,12 +109,16 @@ internal class EngineCompositor {
 
     texA = genOesTex()
     texB = genOesTex()
+    val looper = android.os.Looper.myLooper()
+    val handler = if (looper != null) android.os.Handler(looper) else null
     stA = SurfaceTexture(texA).also {
       it.setDefaultBufferSize(width, height)
+      it.setOnFrameAvailableListener({ onDecoderFrame?.invoke() }, handler)
       surfaceA = Surface(it)
     }
     stB = SurfaceTexture(texB).also {
       it.setDefaultBufferSize(width, height)
+      it.setOnFrameAvailableListener({ onDecoderFrame?.invoke() }, handler)
       surfaceB = Surface(it)
     }
     program = link(VERTEX, FRAGMENT)
@@ -124,6 +156,7 @@ internal class EngineCompositor {
     }
     if (layerA != null) lastLayer[0] = layerA
     if (layerB != null) lastLayer[1] = layerB
+
     val w = IntArray(1)
     val h = IntArray(1)
     EGL14.eglQuerySurface(eglDisplay, eglSurface, EGL14.EGL_WIDTH, w, 0)
@@ -216,8 +249,26 @@ internal class EngineCompositor {
     if (presentationNs != null) {
       EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, presentationNs)
     }
-    EGL14.eglSwapBuffers(eglDisplay, eglSurface)
+    if (!EGL14.eglSwapBuffers(eglDisplay, eglSurface) && !swapErrorLogged) {
+      swapErrorLogged = true
+      android.util.Log.e(
+        "NativeVideoEngine",
+        "eglSwapBuffers failed 0x${Integer.toHexString(EGL14.eglGetError())}",
+      )
+    }
+    // The preview's first buffer is shown with red and blue swapped on some
+    // devices (Galaxy A30), and a paused preview posts nothing after it.
+    // Ask for the same picture again shortly so that buffer is replaced.
+    // Swapping twice back to back blocked this thread there, so it is
+    // scheduled. Export frames (presentationNs set) are never repeated.
+    if (presentationNs == null && ++framesPosted == 1) onFirstFrame?.invoke()
   }
+
+  /** Preview only: run after the first picture is posted (see draw). */
+  var onFirstFrame: (() -> Unit)? = null
+
+  private var swapErrorLogged = false
+  private var framesPosted = 0
 
   private fun bindSide(
     side: String,
@@ -339,6 +390,10 @@ internal class EngineCompositor {
     imageTextures.clear()
     lastLayer.fill(null)
     overlays = null
+    onDecoderFrame = null
+    onFirstFrame = null
+    stA?.setOnFrameAvailableListener(null)
+    stB?.setOnFrameAvailableListener(null)
     surfaceA?.release()
     surfaceB?.release()
     surfaceA = null
@@ -418,6 +473,8 @@ internal class EngineCompositor {
       }
     """
     private const val MAX_IMAGE_SIDE = 1920
+    private const val EGL_RECORDABLE_ANDROID = 0x3142
+    private val FLIP_Y = floatArrayOf(1f, 0f, 0f, 0f, 0f, -1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 1f, 0f, 1f)
 
     // Like TransitionBlendGlsl.SAMPLE_OES, plus what a multi-clip timeline
     // needs per side: letterbox fit into the canvas, the decoder's

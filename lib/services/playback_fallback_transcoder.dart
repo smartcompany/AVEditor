@@ -23,6 +23,15 @@ class PlaybackFallbackTranscoder {
 
   static const outputFileName = 'source.mp4';
 
+  /// Where the H.264 copy of [sourcePath] is written: beside it, named after
+  /// it (`media/<asset>.mov` → `media/<asset>.mp4`). One fixed name for
+  /// every clip made two converted clips share — and overwrite — one file.
+  static String outputPathFor(String sourcePath) {
+    final stem = p.basenameWithoutExtension(sourcePath);
+    final name = stem.isEmpty ? outputFileName : '$stem.mp4';
+    return p.join(p.dirname(sourcePath), name);
+  }
+
   /// Seconds between forced keyframes in the converted file.
   static const keyframeIntervalSeconds = 0.5;
 
@@ -167,8 +176,11 @@ class PlaybackFallbackTranscoder {
     void Function(double progress)? onProgress,
   }) async {
     final directory = p.dirname(sourcePath);
-    final outputPath = p.join(directory, outputFileName);
-    final tempPath = p.join(directory, '.source.transcode.mp4');
+    final outputPath = outputPathFor(sourcePath);
+    final tempPath = p.join(
+      directory,
+      '.${p.basenameWithoutExtension(sourcePath)}.transcode.mp4',
+    );
     final probed = run == null ? await _probe(sourcePath) : null;
     onProgress?.call(0);
     final succeeded = await (run ??

@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:aveditor/services/export_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -125,5 +123,136 @@ void main() {
       if (i == 1) blueEdge = at(0.05);
     }
     expectClips('preview', centres, blueEdge!);
+  });
+
+  testWidgets('H4 filmstrip and preview agree with the playhead time', (
+    tester,
+  ) async {
+    // red→yellow (clip 1), blue→green (clip 2); each half is 2 s.
+    final id = await createProject([
+      await fixtures.twoToneVideo(
+        'mc_tone_a.mp4',
+        first: 'red',
+        second: 'yellow',
+        width: 1280,
+        height: 720,
+      ),
+      await fixtures.twoToneVideo(
+        'mc_tone_b.mp4',
+        first: 'blue',
+        second: 'lime',
+        width: 1280,
+        height: 720,
+      ),
+    ]);
+    final project = await loadSaved(id);
+    final clipMs = [for (final s in project.segments) s.duration.inMilliseconds];
+    // Colour expected at sequence time [ms] (null near a colour change).
+    String? expectedAt(int ms) {
+      var start = 0;
+      for (var i = 0; i < clipMs.length; i++) {
+        final local = ms - start;
+        if (local >= 0 && local < clipMs[i]) {
+          if ((local - 2000).abs() < 400 || local < 200 || clipMs[i] - local < 200) {
+            return null;
+          }
+          return [
+            ['red', 'yellow'],
+            ['blue', 'green'],
+          ][i][local < 2000 ? 0 : 1];
+        }
+        start += clipMs[i];
+      }
+      return null;
+    }
+
+    String name((int, int, int) c) {
+      final (r, g, b) = c;
+      if (r > 150 && g > 150 && b < 90) return 'yellow';
+      if (r > 150 && g < 90 && b < 90) return 'red';
+      if (b > 150 && r < 90 && g < 90) return 'blue';
+      if (g > 150 && r < 90 && b < 90) return 'green';
+      if (r < 40 && g < 40 && b < 40) return 'black';
+      return 'other$c';
+    }
+
+    await openSavedProject(tester, id);
+    final mismatches = <String>[];
+    for (final target in [1000, 3000, 5000, 7000, 3000, 1000]) {
+      await panPlayheadTo(tester, target);
+      await settle(tester, const Duration(milliseconds: 1500));
+      final at = timelinePlayhead(tester).inMilliseconds;
+      final view = tester.view.physicalSize / tester.view.devicePixelRatio;
+      var previewColor = '';
+      var stripColor = '';
+      // Slow phones fill the filmstrip over several seconds: wait for a tile.
+      for (var tries = 0; tries < 10; tries++) {
+        final shot = await screenshotBytes(tester, 'H4_at_$target');
+        expect(shot, isNotNull);
+        final preview = tester.getRect(find.byType(Texture).first);
+        final surface = trackSurface(tester);
+        previewColor = name(
+          Fixtures.colorAt(
+            shot!,
+            preview.center.dx / view.width,
+            preview.center.dy / view.height,
+          ),
+        );
+        // Just right of the playhead line, in the filmstrip row.
+        stripColor = name(
+          Fixtures.colorAt(
+            shot,
+            (surface.center.dx + 8) / view.width,
+            filmstripY(tester) / view.height,
+          ),
+        );
+        if (stripColor != 'black') break;
+        await settle(tester, const Duration(seconds: 1));
+      }
+      final expected = expectedAt(at);
+      final line =
+          'target=$target playhead=$at expected=$expected '
+          'preview=$previewColor strip=$stripColor';
+      debugPrint('[H4] $line');
+      if (expected == null) continue;
+      if (previewColor != expected || stripColor != expected) {
+        mismatches.add(line);
+      }
+    }
+    expect(mismatches, isEmpty, reason: mismatches.join('\n'));
+  });
+
+  testWidgets('H5 first picture on open is right way up, without a scrub', (
+    tester,
+  ) async {
+    final id = await createProject([
+      await fixtures.topRedBottomBlueVideo(
+        'mc_split.mp4',
+        width: 1280,
+        height: 720,
+      ),
+      await fixtures.solidVideo(
+        'mc_blue_portrait.mp4',
+        color: 'blue',
+        width: 720,
+        height: 1280,
+      ),
+    ]);
+    await openSavedProject(tester, id);
+    await settle(tester, const Duration(seconds: 2));
+    final shot = await screenshotBytes(tester, 'H5_first_picture');
+    expect(shot, isNotNull);
+    final view = tester.view.physicalSize / tester.view.devicePixelRatio;
+    final rect = tester.getRect(find.byType(Texture).first);
+    (int, int, int) at(double fy) => Fixtures.colorAt(
+      shot!,
+      rect.center.dx / view.width,
+      (rect.top + rect.height * fy) / view.height,
+    );
+    final top = at(0.25);
+    final bottom = at(0.75);
+    debugPrint('[H5] top=$top bottom=$bottom');
+    expect(isRed(top), isTrue, reason: 'top half red: $top');
+    expect(isBlue(bottom), isTrue, reason: 'bottom half blue: $bottom');
   });
 }
