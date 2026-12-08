@@ -6,35 +6,19 @@ class BackgroundTemplate {
   const BackgroundTemplate({
     required this.id,
     required this.title,
-    this.titles = const {},
     required this.imageUrl,
     this.previewUrl,
     this.defaultDurationMs = 5000,
   });
 
   final String id;
-
-  /// Korean name (older catalogs only had this).
   final String title;
-
-  /// Per-language names: `en`, `ko`, `ja`, `zh`.
-  final Map<String, String> titles;
-
   final String imageUrl;
   final String? previewUrl;
   final int defaultDurationMs;
 
   Duration get defaultDuration =>
       Duration(milliseconds: defaultDurationMs.clamp(500, 300000));
-
-  /// Name in [languageCode], falling back to English, then [title].
-  String localizedTitle(String languageCode) {
-    final exact = titles[languageCode]?.trim();
-    if (exact != null && exact.isNotEmpty) return exact;
-    final en = titles['en']?.trim();
-    if (en != null && en.isNotEmpty && languageCode != 'ko') return en;
-    return title;
-  }
 
   String get previewOrImage =>
       (previewUrl != null && previewUrl!.isNotEmpty) ? previewUrl! : imageUrl;
@@ -43,11 +27,6 @@ class BackgroundTemplate {
     return BackgroundTemplate(
       id: json['id'] as String,
       title: json['title'] as String? ?? json['id'] as String,
-      titles: {
-        if (json['titles'] case final Map<String, dynamic> map)
-          for (final entry in map.entries)
-            if (entry.value case final String value) entry.key: value,
-      },
       imageUrl: json['imageUrl'] as String? ?? '',
       previewUrl: json['previewUrl'] as String?,
       defaultDurationMs: (json['defaultDurationMs'] as num?)?.toInt() ?? 5000,

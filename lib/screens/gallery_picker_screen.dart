@@ -557,6 +557,31 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
   }
 
   Widget _buildBackgroundsBody() {
+    if (_bgService.failed) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.wifi_off, size: 40, color: AppTheme.muted),
+              const SizedBox(height: 12),
+              Text(
+                context.l10n.backgroundsOffline,
+                key: const Key('backgrounds-offline'),
+                textAlign: TextAlign.center,
+                style: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 15),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () => unawaited(_bgService.refresh()),
+                child: Text(context.l10n.retry),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     if (!_bgService.isReady) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -585,12 +610,6 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
         );
         final selected = selectedIndex >= 0;
         final src = _bgService.catalog.resolveUrl(item.previewOrImage);
-        final isAsset = src.isEmpty
-            ? false
-            : !(src.startsWith('http://') || src.startsWith('https://'));
-        final assetPath = isAsset
-            ? 'assets/${item.previewOrImage.replaceFirst(RegExp(r'^/+'), '')}'
-            : null;
         return GestureDetector(
           onTap: () => _toggleBackground(item),
           child: Column(
@@ -602,19 +621,12 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(10),
-                      child: assetPath != null
-                          ? Image.asset(
-                              assetPath,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) =>
-                                  Container(color: Colors.black),
-                            )
-                          : Image.network(
-                              src,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) =>
-                                  Container(color: Colors.black),
-                            ),
+                      child: Image.network(
+                        src,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            Container(color: Colors.black),
+                      ),
                     ),
                     if (selected)
                       Positioned(
@@ -643,9 +655,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                item.localizedTitle(
-                  Localizations.localeOf(context).languageCode,
-                ),
+                item.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,

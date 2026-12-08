@@ -84,7 +84,6 @@ flutter:
     - assets/text_packs/lottie/
     - assets/text_packs/journal/
     - assets/transitions/catalog.json
-    - assets/backgrounds/
   fonts:
     # Pinned so overlay text lays out identically in the preview and the export.
     # Do not ship Apple system faces (e.g. Arial) — ITMS-91198.

@@ -915,5 +915,9 @@
   "addMediaSourceBackgroundsHint": "Stills for an intro or outro",
   "shareCatalogOffline": "No network connection — couldn't load share options.",
   "adNeedsNetwork": "An internet connection is needed to watch the ad. Check your connection and try again.",
-  "adNeedsNetworkTitle": "No connection"
+  "adNeedsNetworkTitle": "No connection",
+  "backgroundsOffline": "No network connection — couldn't load backgrounds.",
+  "@backgroundsOffline": {
+    "description": "Backgrounds screen when the server list can't load"
+  }
 }

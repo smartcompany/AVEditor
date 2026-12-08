@@ -3131,6 +3131,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No connection'**
   String get adNeedsNetworkTitle;
+
+  /// Backgrounds screen when the server list can't load
+  ///
+  /// In en, this message translates to:
+  /// **'No network connection — couldn\'t load backgrounds.'**
+  String get backgroundsOffline;
 }
 
 class _AppLocalizationsDelegate

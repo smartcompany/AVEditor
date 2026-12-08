@@ -711,5 +711,6 @@
   "addMediaSourceBackgroundsHint": "イントロ・アウトロ用の背景画像",
   "shareCatalogOffline": "ネットワークに接続されていないため、共有先を読み込めませんでした。",
   "adNeedsNetwork": "広告を見るにはインターネット接続が必要です。接続を確認して再試行してください。",
-  "adNeedsNetworkTitle": "ネットワーク未接続"
+  "adNeedsNetworkTitle": "ネットワーク未接続",
+  "backgroundsOffline": "ネットワークに接続されていないため、背景を読み込めませんでした。"
 }

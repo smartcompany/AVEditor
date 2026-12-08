@@ -1729,4 +1729,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adNeedsNetworkTitle => 'No connection';
+
+  @override
+  String get backgroundsOffline =>
+      'No network connection — couldn\'t load backgrounds.';
 }

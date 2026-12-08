@@ -1648,4 +1648,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get adNeedsNetworkTitle => '无网络连接';
+
+  @override
+  String get backgroundsOffline => '未连接网络，无法加载背景。';
 }
