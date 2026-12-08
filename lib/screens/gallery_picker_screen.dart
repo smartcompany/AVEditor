@@ -69,8 +69,11 @@ class _PreviewResult {
 
 /// What the picker is for.
 enum GalleryPickerMode {
-  /// Editor import: photos + videos, multi-select, plus the backgrounds tab.
+  /// Editor import from the photo library: photos + videos, multi-select.
   editorImport,
+
+  /// Server-driven background stills only (timeline + → 배경).
+  backgrounds,
 
   /// Share flow: exactly one library video, so the Photos id travels with it.
   singleVideo,
@@ -78,19 +81,12 @@ enum GalleryPickerMode {
 
 /// Custom multi-select gallery: tap media to preview/play; select via a
 /// separate control so preview is never confused with picking.
-/// Also hosts a server-driven **배경** tab for prologue / epilogue stills.
+/// [GalleryPickerMode.backgrounds] shows the server-driven background
+/// stills instead — the two are separate screens, never tabs of one.
 class GalleryPickerScreen extends StatefulWidget {
-  const GalleryPickerScreen({
-    super.key,
-    required this.mode,
-    this.startOnBackgrounds = false,
-  });
+  const GalleryPickerScreen({super.key, required this.mode});
 
   final GalleryPickerMode mode;
-
-  /// Open on the backgrounds tab (Android's add-media sheet chose it), and
-  /// do not jump into the system photo picker.
-  final bool startOnBackgrounds;
 
   /// Android lists no library itself (no READ_MEDIA_* permission, Play photo
   /// policy): the gallery tab hands off to the system photo picker.
@@ -100,15 +96,11 @@ class GalleryPickerScreen extends StatefulWidget {
   static Future<GalleryPickerResult?> open(
     BuildContext context, {
     required GalleryPickerMode mode,
-    bool startOnBackgrounds = false,
   }) {
     return Navigator.of(context).push<GalleryPickerResult>(
       MaterialPageRoute<GalleryPickerResult>(
         fullscreenDialog: true,
-        builder: (_) => GalleryPickerScreen(
-          mode: mode,
-          startOnBackgrounds: startOnBackgrounds,
-        ),
+        builder: (_) => GalleryPickerScreen(mode: mode),
       ),
     );
   }
@@ -116,8 +108,6 @@ class GalleryPickerScreen extends StatefulWidget {
   @override
   State<GalleryPickerScreen> createState() => _GalleryPickerScreenState();
 }
-
-enum _PickerTab { gallery, backgrounds }
 
 class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
   static const _pageSize = 80;
@@ -137,14 +127,13 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
   bool _hasMore = true;
   int _page = 0;
   String? _error;
-  late _PickerTab _tab = widget.startOnBackgrounds
-      ? _PickerTab.backgrounds
-      : _PickerTab.gallery;
   bool _confirmingBackgrounds = false;
 
   final _bgService = BackgroundCatalogService.instance;
 
   bool get _singleVideo => widget.mode == GalleryPickerMode.singleVideo;
+
+  bool get _backgroundsOnly => widget.mode == GalleryPickerMode.backgrounds;
 
   bool get usesSystemPicker => GalleryPickerScreen.usesSystemPicker;
 
@@ -156,8 +145,9 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
   @override
   void initState() {
     super.initState();
-    if (usesSystemPicker && !widget.startOnBackgrounds) {
-      // Straight to the picker; cancelling leaves the backgrounds tab here.
+    if (_backgroundsOnly) {
+      // No photo library here — no permission prompt either.
+    } else if (usesSystemPicker) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => unawaited(_openSystemPicker()),
       );
@@ -356,8 +346,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
       }
     });
     // Trimming a clip means using it: pick it if it is not picked yet.
-    final changed =
-        before?.start != trim?.start || before?.end != trim?.end;
+    final changed = before?.start != trim?.start || before?.end != trim?.end;
     if (trim != null && changed && _selectionIndex(asset) == null) {
       _toggleSelect(asset);
     }
@@ -377,9 +366,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
 
   void _confirmGallery() {
     if (_selected.isEmpty) return;
-    Navigator.of(
-      context,
-    ).pop(
+    Navigator.of(context).pop(
       GalleryPickerResult(
         assets: List<AssetEntity>.from(_selected),
         trims: {
@@ -468,7 +455,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final onBackgrounds = _tab == _PickerTab.backgrounds;
+    final onBackgrounds = _backgroundsOnly;
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
@@ -477,7 +464,9 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
         leading: const SizedBox.shrink(),
         leadingWidth: 0,
         titleSpacing: 12,
-        title: _singleVideo ? _singleVideoTitle(l10n) : _tabChips(l10n),
+        title: _screenTitle(
+          onBackgrounds ? l10n.galleryTabBackgrounds : l10n.galleryPickerTitle,
+        ),
         actions: [
           if (!onBackgrounds && !usesSystemPicker && _permission.isLimited)
             TextButton(
@@ -557,78 +546,12 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
     );
   }
 
-  /// Share flow: no backgrounds tab, just the screen title.
-  Widget _singleVideoTitle(AppLocalizations l10n) {
+  Widget _screenTitle(String text) {
     return Text(
-      l10n.galleryPickerTitle,
+      text,
       style: GoogleFonts.dmSans(
         color: AppTheme.ink,
         fontWeight: FontWeight.w600,
-      ),
-    );
-  }
-
-  Widget _tabChips(AppLocalizations l10n) {
-    final onBackgrounds = _tab == _PickerTab.backgrounds;
-    return Row(
-      children: [
-        _tabChip(
-          icon: Icons.photo_library_outlined,
-          label: l10n.galleryTabGallery,
-          selected: _tab == _PickerTab.gallery,
-          onTap: () => setState(() => _tab = _PickerTab.gallery),
-        ),
-        const SizedBox(width: 8),
-        _tabChip(
-          icon: Icons.wallpaper_outlined,
-          label: l10n.galleryTabBackgrounds,
-          selected: onBackgrounds,
-          onTap: () => setState(() => _tab = _PickerTab.backgrounds),
-        ),
-      ],
-    );
-  }
-
-  Widget _tabChip({
-    required IconData icon,
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final fg = selected ? AppTheme.accentCyan : AppTheme.ink;
-    return Material(
-      color: selected
-          ? AppTheme.accentCyan.withValues(alpha: 0.22)
-          : AppTheme.surfaceElevated,
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: selected
-              ? AppTheme.accentCyan.withValues(alpha: 0.85)
-              : AppTheme.ink.withValues(alpha: 0.35),
-          width: selected ? 1.4 : 1,
-        ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const StadiumBorder(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: fg),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: GoogleFonts.dmSans(
-                  color: fg,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -1125,7 +1048,6 @@ class _PermissionOrError extends StatelessWidget {
     );
   }
 }
-
 
 /// Full-screen look at one library item. Videos play on open and loop over
 /// the kept range; the trim bar under them sets that range. Picking happens

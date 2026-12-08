@@ -25,56 +25,68 @@ class VideoImportService {
     ...MediaConcatService.imageExtensions,
   ];
 
-  /// Custom gallery multi-select (library + background templates).
-  /// Empty [MediaPickBatch.items] when cancelled.
+  /// Adds media to a project. Empty [MediaPickBatch.items] when cancelled.
+  ///
+  /// The photo library and the background stills are separate screens:
+  /// - [askSource] false (home screen "갤러리에서 선택"): library only.
+  /// - [askSource] true (timeline +): a sheet asks 갤러리 or 배경 first, then
+  ///   opens just that one. Same on iOS and Android.
   ///
   /// Gallery library picks are **referenced** (no temp/Documents byte copy).
   /// Background templates and camera/file picks still materialize copies.
-  ///
-  /// [askSource]: on Android (system photo picker), first ask whether to add
-  /// from the gallery or the backgrounds, then open just that one.
   Future<MediaPickBatch> pickFromGallery(
     BuildContext context, {
     bool askSource = false,
   }) async {
-    var startOnBackgrounds = false;
-    if (askSource && GalleryPickerScreen.usesSystemPicker) {
-      final source = await showAddMediaSourceSheet(context);
-      if (source == null || !context.mounted) {
-        return const MediaPickBatch(items: []);
-      }
-      if (source == AddMediaSource.gallery) {
-        final files = await _picker.pickMultipleMedia();
-        if (files.isEmpty) return const MediaPickBatch(items: []);
-        return MediaPickBatch.paths(await _pickerFilePaths(files));
-      }
-      startOnBackgrounds = true;
+    if (!askSource) return _pickFromLibrary(context);
+    final source = await showAddMediaSourceSheet(context);
+    if (source == null || !context.mounted) {
+      return const MediaPickBatch(items: []);
+    }
+    return switch (source) {
+      AddMediaSource.gallery => _pickFromLibrary(context),
+      AddMediaSource.backgrounds => _pickBackgrounds(context),
+    };
+  }
+
+  /// Photo library only. Android: the system photo picker directly (no
+  /// READ_MEDIA_* permission, Play photo policy). iOS: the custom grid.
+  Future<MediaPickBatch> _pickFromLibrary(BuildContext context) async {
+    if (GalleryPickerScreen.usesSystemPicker) {
+      final files = await _picker.pickMultipleMedia();
+      if (files.isEmpty) return const MediaPickBatch(items: []);
+      return MediaPickBatch.paths(await _pickerFilePaths(files));
     }
     final result = await GalleryPickerScreen.open(
       context,
       mode: GalleryPickerMode.editorImport,
-      startOnBackgrounds: startOnBackgrounds,
     );
     if (result == null || result.isEmpty) {
       return const MediaPickBatch(items: []);
     }
-
-    if (result.backgroundPaths.isNotEmpty) {
-      return MediaPickBatch.paths(
-        result.backgroundPaths,
-        imageHoldDuration: result.imageHoldDuration,
-      );
-    }
-
     if (result.files.isNotEmpty) {
       return MediaPickBatch.paths(await _pickerFilePaths(result.files));
     }
-
     final items = <MediaPickItem>[];
     for (final asset in result.assets) {
       items.add(await _galleryReference(asset, trim: result.trims[asset.id]));
     }
     return MediaPickBatch(items: items);
+  }
+
+  /// Background stills only (timeline + → 배경).
+  Future<MediaPickBatch> _pickBackgrounds(BuildContext context) async {
+    final result = await GalleryPickerScreen.open(
+      context,
+      mode: GalleryPickerMode.backgrounds,
+    );
+    if (result == null || result.backgroundPaths.isEmpty) {
+      return const MediaPickBatch(items: []);
+    }
+    return MediaPickBatch.paths(
+      result.backgroundPaths,
+      imageHoldDuration: result.imageHoldDuration,
+    );
   }
 
   /// Resolve a Photos asset to a session-playable path without copying into
@@ -346,7 +358,7 @@ class VideoImportService {
   }
 }
 
-/// Where Android's add-media sheet sends the user.
+/// Where the timeline + sheet sends the user.
 enum AddMediaSource { gallery, backgrounds }
 
 /// Bottom sheet: gallery (system photo picker) or background stills.
