@@ -643,7 +643,9 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                item.title,
+                item.localizedTitle(
+                  Localizations.localeOf(context).languageCode,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
