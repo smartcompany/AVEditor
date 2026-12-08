@@ -598,8 +598,21 @@ AveditorEngine *aveditor_engine_create(JNIEnv *env, jobject j_engine) {
   env->GetJavaVM(&engine->vm);
   engine->j_engine = env->NewGlobalRef(j_engine);
   jclass cls = env->GetObjectClass(j_engine);
+  // A missing callback (e.g. stripped by R8) must not abort the process:
+  // clear the NoSuchMethodError and skip the call instead.
   engine->on_progress = env->GetMethodID(cls, "nativeOnExportProgress", "(D)V");
+  if (env->ExceptionCheck()) {
+    env->ExceptionClear();
+    engine->on_progress = nullptr;
+    LOGE("nativeOnExportProgress not found");
+  }
   engine->on_need_compose = env->GetMethodID(cls, "nativeOnFrame", "(JIFLjava/lang/String;)V");
+  if (env->ExceptionCheck()) {
+    env->ExceptionClear();
+    engine->on_need_compose = nullptr;
+    LOGE("nativeOnFrame not found");
+  }
+  env->DeleteLocalRef(cls);
   return engine;
 }
 
@@ -803,7 +816,7 @@ int aveditor_engine_pump(AveditorEngine *engine) {
     if (engine->vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK) {
       if (engine->vm->AttachCurrentThread(&env, nullptr) == JNI_OK) attached = true;
     }
-    if (env) {
+    if (env && engine->on_need_compose) {
       int a = 0, b = 0;
       float t = 0.f;
       char effect[64] = {};
@@ -811,6 +824,7 @@ int aveditor_engine_pump(AveditorEngine *engine) {
       const int mask = (a ? 1 : 0) | (b ? 2 : 0);
       jstring jEffect = env->NewStringUTF(effect);
       env->CallVoidMethod(engine->j_engine, engine->on_need_compose, (jlong)pos, mask, t, jEffect);
+      if (env->ExceptionCheck()) env->ExceptionClear();
       env->DeleteLocalRef(jEffect);
       if (attached) engine->vm->DetachCurrentThread();
     }
@@ -880,7 +894,10 @@ int aveditor_engine_export(AveditorEngine *engine, const char *path_utf8, int wi
       if (env) {
         const double p =
             engine->plan.total_ms > 0 ? static_cast<double>(pos) / engine->plan.total_ms : 1.0;
-        env->CallVoidMethod(engine->j_engine, engine->on_progress, p);
+        if (engine->on_progress) {
+          env->CallVoidMethod(engine->j_engine, engine->on_progress, p);
+          if (env->ExceptionCheck()) env->ExceptionClear();
+        }
         if (engine->on_need_compose) {
           int a = 0, b = 0;
           float t = 0.f;
