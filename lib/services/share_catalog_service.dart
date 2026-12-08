@@ -20,7 +20,12 @@ class ShareTarget {
   }
 }
 
-/// Ordered share destinations from the server catalog. Empty when unavailable.
+/// Ordered share destinations from the server catalog.
+///
+/// No built-in fallback: the list is server-driven, and sharing needs the
+/// network anyway. [load] returns null when the server can't be reached so the
+/// screen can show "no connection" + retry instead of a guessed list.
+/// A successful response is kept in memory for the rest of the session.
 class ShareCatalogService {
   ShareCatalogService({http.Client? client})
     : _client = client ?? http.Client();
@@ -28,9 +33,25 @@ class ShareCatalogService {
   static const catalogUrl =
       'https://aveditorserver.vercel.app/share/catalog.json';
 
+  static List<ShareTarget>? _memo;
+
+  /// Server list already fetched this session, else null.
+  static List<ShareTarget>? get current => _memo;
+
   final http.Client _client;
 
-  Future<List<ShareTarget>> load() async {
+  static Future<List<ShareTarget>?>? _inFlight;
+
+  /// Server list, or null when offline / server error. Concurrent callers
+  /// (app-start prefetch + share screen) share one request.
+  Future<List<ShareTarget>?> load() {
+    final pending = _inFlight;
+    if (pending != null) return pending;
+    final request = _fetch().whenComplete(() => _inFlight = null);
+    return _inFlight = request;
+  }
+
+  Future<List<ShareTarget>?> _fetch() async {
     try {
       final response = await _client
           .get(Uri.parse(catalogUrl))
@@ -38,16 +59,16 @@ class ShareCatalogService {
       if (response.statusCode == 200) {
         final targets = _parse(response.body);
         debugPrint('[ExportShare] 공유 목록 ${targets.length}개 (서버)');
-        return targets;
+        return _memo = targets;
       }
       debugPrint('[ExportShare] 공유 목록 응답 ${response.statusCode}');
-    } catch (error, stack) {
-      debugPrint('[ExportShare] 공유 목록 실패: $error\n$stack');
+    } catch (error) {
+      debugPrint('[ExportShare] 공유 목록 실패: $error');
     }
-    return const [];
+    return null;
   }
 
-  List<ShareTarget> _parse(String body) {
+  static List<ShareTarget> _parse(String body) {
     final decoded = jsonDecode(body);
     if (decoded is! Map) return const [];
     final raw = decoded['targets'];
@@ -63,7 +84,7 @@ class ShareCatalogService {
     return targets;
   }
 
-  ShareTargetKind? _kind(Object? value) {
+  static ShareTargetKind? _kind(Object? value) {
     return switch (value) {
       'youtube' => ShareTargetKind.youtube,
       'instagram' => ShareTargetKind.instagram,
@@ -73,7 +94,7 @@ class ShareCatalogService {
     };
   }
 
-  Map<String, String> _labels(Object? value) {
+  static Map<String, String> _labels(Object? value) {
     if (value is! Map) return const {};
     return {
       for (final entry in value.entries)

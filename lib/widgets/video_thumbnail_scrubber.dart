@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:aveditor/services/video_filmstrip_cache.dart';
@@ -6,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 /// Filmstrip of frames from [videoPath] with a playhead. Tap or drag to seek
-/// [player]; playback pauses while dragging and resumes afterwards.
+/// [player]; playback pauses on touch and stays paused after release.
 ///
 /// Frames come from [VideoFilmstripCache] so the YouTube thumbnail strip can
 /// reuse tiles already decoded on this scrubber.
@@ -25,7 +26,6 @@ class VideoThumbnailScrubber extends StatefulWidget {
   final double height;
 
   /// Position for a touch at [dx] on a strip [width] wide.
-  @visibleForTesting
   static Duration positionAt(double dx, double width, Duration duration) {
     if (width <= 0 || duration <= Duration.zero) return Duration.zero;
     final fraction = (dx / width).clamp(0.0, 1.0);
@@ -33,7 +33,6 @@ class VideoThumbnailScrubber extends StatefulWidget {
   }
 
   /// Times to grab, one at the middle of each equal slice.
-  @visibleForTesting
   static List<int> frameTimesMs(Duration duration, int count) {
     if (count <= 0 || duration <= Duration.zero) return const [];
     final ms = duration.inMilliseconds;
@@ -47,7 +46,6 @@ class VideoThumbnailScrubber extends StatefulWidget {
 class _VideoThumbnailScrubberState extends State<VideoThumbnailScrubber> {
   late List<Uint8List?> _frames = List.filled(widget.frameCount, null);
   bool _dragging = false;
-  bool _resumeAfterDrag = false;
   var _loadGen = 0;
 
   /// Shown while dragging so the handle follows the finger even before the
@@ -84,9 +82,18 @@ class _VideoThumbnailScrubberState extends State<VideoThumbnailScrubber> {
   void _onPlayer() {
     if (!mounted) return;
     if (widget.player.value.duration <= Duration.zero) return;
-    if (_frames.any((frame) => frame != null)) return;
+    // Only kicks off the first load once the duration is known. The player
+    // ticks many times a second while playing: restarting a full decode on
+    // every tick spawned dozens of MediaMetadataRetrievers on Android, which
+    // starved the hardware decoder (black tiles + frozen playback).
+    if (_loadStartedFor == _loadKey) return;
     _loadFrames();
   }
+
+  String get _loadKey => '${widget.videoPath}|${widget.frameCount}';
+
+  /// Key of the load already started (or finished) for this video.
+  String? _loadStartedFor;
 
   Future<void> _loadFrames() async {
     final path = widget.videoPath;
@@ -96,6 +103,8 @@ class _VideoThumbnailScrubberState extends State<VideoThumbnailScrubber> {
       widget.frameCount,
     );
     if (times.isEmpty) return;
+    if (_loadStartedFor == _loadKey) return;
+    _loadStartedFor = _loadKey;
 
     final gen = ++_loadGen;
     const maxHeight = VideoFilmstripCache.stripMaxHeight;
@@ -120,7 +129,8 @@ class _VideoThumbnailScrubberState extends State<VideoThumbnailScrubber> {
       timesMs: times,
       maxHeight: maxHeight,
       quality: quality,
-      concurrency: 4,
+      // Leave hardware decoder headroom for the playing preview on Android.
+      concurrency: Platform.isAndroid ? 2 : 4,
       onFrame: (index, bytes) {
         if (!mounted || gen != _loadGen || path != widget.videoPath) return;
         setState(() => _frames[index] = bytes);
@@ -140,14 +150,12 @@ class _VideoThumbnailScrubberState extends State<VideoThumbnailScrubber> {
 
   Future<void> _startDrag() async {
     _dragging = true;
-    _resumeAfterDrag = widget.player.value.isPlaying;
-    if (_resumeAfterDrag) await widget.player.pause();
+    if (widget.player.value.isPlaying) await widget.player.pause();
   }
 
+  /// Release stays paused on the chosen frame (play button shows).
   Future<void> _endDrag() async {
     _dragging = false;
-    if (_resumeAfterDrag) await widget.player.play();
-    _resumeAfterDrag = false;
     if (mounted) setState(() => _dragPosition = null);
   }
 
@@ -179,8 +187,13 @@ class _VideoThumbnailScrubberState extends State<VideoThumbnailScrubber> {
                 return GestureDetector(
                   key: const Key('video-thumbnail-scrubber'),
                   behavior: HitTestBehavior.opaque,
-                  onTapDown: (details) =>
-                      _seekTo(details.localPosition.dx, width),
+                  onTapDown: (details) async {
+                    // A tap is a one-point scrub: land paused, like a drag.
+                    if (widget.player.value.isPlaying) {
+                      await widget.player.pause();
+                    }
+                    await _seekTo(details.localPosition.dx, width);
+                  },
                   onHorizontalDragStart: (details) async {
                     await _startDrag();
                     await _seekTo(details.localPosition.dx, width);

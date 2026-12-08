@@ -26,6 +26,9 @@ class NativeVideoEnginePlugin :
   private var textureRegistry: TextureRegistry? = null
   private var appContext: Context? = null
   private var timeline: TimelineSession? = null
+  // Set while a screen over the editor (share / upload) needs the hardware
+  // decoders for its own players; export must not hand them back meanwhile.
+  private var previewDecodersHeld = false
 
   companion object {
     const val CHANNEL = "com.smartcompany.aveditor/native_video_engine"
@@ -224,6 +227,35 @@ class NativeVideoEnginePlugin :
         }
       }
 
+      "holdPreviewDecoders" -> {
+        val hold = (call.arguments as? Map<*, *>)?.get("hold") as? Boolean ?: false
+        previewDecodersHeld = hold
+        (timeline as? TimelineEngineSession)?.setDecodersSuspended(hold)
+        result.success(null)
+      }
+
+      "grabFrames" -> {
+        val args = call.arguments as? Map<*, *>
+        val path = args?.get("path") as? String
+        val times = (args?.get("timesMs") as? List<*>)?.mapNotNull { (it as? Number)?.toLong() }
+        if (path == null || times == null) {
+          result.error("bad_args", "grabFrames", null)
+          return
+        }
+        FrameStripDecoder.grabAsync(
+          path = path,
+          timesMs = times,
+          maxWidth = (args["maxWidth"] as? Number)?.toInt() ?: 0,
+          maxHeight = (args["maxHeight"] as? Number)?.toInt() ?: 0,
+          quality = (args["quality"] as? Number)?.toInt() ?: 70,
+          exact = args["exact"] as? Boolean ?: false,
+        ) { frames, error ->
+          Handler(Looper.getMainLooper()).post {
+            if (frames != null) result.success(frames) else result.error("grab_failed", error, null)
+          }
+        }
+      }
+
       "decodeWaveform" -> {
         val args = call.arguments as? Map<*, *>
         val path = args?.get("path") as? String
@@ -257,6 +289,9 @@ class NativeVideoEnginePlugin :
           result.error("bad_args", "export", null)
           return
         }
+        // Free the editor preview's hardware decoders for the export engine.
+        val preview = timeline as? TimelineEngineSession
+        preview?.setDecodersSuspended(true)
         EngineExporter.export(
           context = context,
           args = args,
@@ -272,6 +307,7 @@ class NativeVideoEnginePlugin :
           },
           onComplete = { exportResult ->
             Handler(Looper.getMainLooper()).post {
+              if (!previewDecodersHeld) preview?.setDecodersSuspended(false)
               exportResult.fold(
                 onSuccess = { path -> result.success(mapOf("outputPath" to path)) },
                 onFailure = { e ->

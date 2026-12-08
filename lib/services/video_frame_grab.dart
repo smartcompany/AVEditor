@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:aveditor/services/native_video_engine.dart';
 import 'package:aveditor/services/playback_fallback_transcoder.dart';
 import 'package:aveditor/utils/av_editor_log.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_kit.dart';
@@ -26,6 +27,7 @@ class VideoFrameGrab {
     int maxWidth = 0,
     int timeMs = 0,
     int quality = 75,
+
     /// Prefer ffmpeg decode seek (accurate on concat / multi-import sources).
     bool accurate = false,
   }) async {
@@ -74,6 +76,7 @@ class VideoFrameGrab {
     int maxWidth = 0,
     int timeMs = 0,
     int quality = 75,
+
     /// YouTube/export scrubber: force the hardened ffmpeg seek path.
     bool accurate = false,
   }) async {
@@ -126,6 +129,48 @@ class VideoFrameGrab {
     return bytes.isEmpty ? null : bytes;
   }
 
+  /// Many stills from ONE native decoder session (Android MediaCodec /
+  /// iOS AVAssetImageGenerator), visiting times in order and only moving
+  /// forward. [exact] false snaps to keyframes — what filmstrips want.
+  ///
+  /// Returns null when the native path doesn't apply (stills, ffmpeg-only
+  /// codecs, unsupported platform); null entries are tiles the caller should
+  /// fetch one by one.
+  Future<List<Uint8List?>?> nativeBatch({
+    required String video,
+    required List<int> timesMs,
+    int maxHeight = 0,
+    int maxWidth = 0,
+    int quality = 75,
+    bool exact = false,
+  }) async {
+    if (timesMs.isEmpty || _isStillPath(video)) return null;
+    if (!NativeVideoEngine.instance.isPlatformSupported) return null;
+    if (await _usesFfmpeg(video)) return null;
+    return NativeVideoEngine.instance.grabFrames(
+      video,
+      timesMs,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
+      quality: quality,
+      exact: exact,
+    );
+  }
+
+  static bool _isStillPath(String video) {
+    final lower = video.toLowerCase();
+    return const [
+      '.jpg',
+      '.jpeg',
+      '.png',
+      '.webp',
+      '.heic',
+      '.heif',
+      '.bmp',
+      '.gif',
+    ].any(lower.endsWith);
+  }
+
   Future<bool> _usesFfmpeg(String video) async {
     final cached = _ffmpegByPath[video];
     if (cached != null) return cached;
@@ -145,7 +190,8 @@ class VideoFrameGrab {
     required int quality,
     bool accurate = false,
   }) async {
-    final output = thumbnailPath ??
+    final output =
+        thumbnailPath ??
         p.join(
           (await getTemporaryDirectory()).path,
           'aveditor_thumb_${video.hashCode}_$timeMs.jpg',
@@ -260,18 +306,8 @@ class VideoFrameGrab {
       if (inputSeek) arguments.addAll(['-ss', seek]);
       arguments.addAll(['-i', video]);
       if (!inputSeek) arguments.addAll(['-ss', seek]);
-      arguments.addAll([
-        '-frames:v',
-        '1',
-        '-update',
-        '1',
-        '-q:v',
-        q,
-      ]);
-      final vf = [
-        if (scale != null) scale,
-        'format=yuv420p',
-      ].join(',');
+      arguments.addAll(['-frames:v', '1', '-update', '1', '-q:v', q]);
+      final vf = [if (scale != null) scale, 'format=yuv420p'].join(',');
       arguments.addAll(['-vf', vf, output]);
 
       final session = await FFmpegKit.executeWithArguments(arguments);
@@ -285,8 +321,9 @@ class VideoFrameGrab {
       if (await file.exists()) await file.delete();
       if (!inputSeek) {
         final text = await session.getOutput() ?? '';
-        final tail =
-            text.length > 400 ? text.substring(text.length - 400) : text;
+        final tail = text.length > 400
+            ? text.substring(text.length - 400)
+            : text;
         avEditorLog(
           'thumbnail ffmpeg failed timeMs=$timeMs code=${code?.getValue()} $tail',
         );

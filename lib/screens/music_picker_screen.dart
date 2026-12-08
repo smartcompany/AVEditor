@@ -17,11 +17,7 @@ import 'package:path/path.dart' as p;
 
 /// CapCut-style music / SFX browser: search → preview → download into the project.
 class MusicPickerScreen extends StatefulWidget {
-  const MusicPickerScreen({
-    super.key,
-    required this.projectDir,
-    this.current,
-  });
+  const MusicPickerScreen({super.key, required this.projectDir, this.current});
 
   final String projectDir;
   final ProjectMusic? current;
@@ -365,10 +361,7 @@ class _MusicPickerScreenState extends State<MusicPickerScreen>
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1A0A18),
-                AppTheme.background,
-              ],
+              colors: [Color(0xFF1A0A18), AppTheme.background],
             ),
           ),
         ),
@@ -395,226 +388,223 @@ class _MusicPickerScreenState extends State<MusicPickerScreen>
             const Positioned(
               top: -40,
               left: -60,
-              child: _AmbientBlob(
-                diameter: 220,
-                color: Color(0x38E835C1),
-              ),
+              child: _AmbientBlob(diameter: 220, color: Color(0x38E835C1)),
             ),
             const Positioned(
               top: 80,
               right: -50,
-              child: _AmbientBlob(
-                diameter: 200,
-                color: Color(0x2E5B9DFF),
-              ),
+              child: _AmbientBlob(diameter: 200, color: Color(0x2E5B9DFF)),
             ),
             const Positioned(
               bottom: 40,
               left: 40,
-              child: _AmbientBlob(
-                diameter: 180,
-                color: Color(0x22FF8A3D),
-              ),
+              child: _AmbientBlob(diameter: 180, color: Color(0x22FF8A3D)),
             ),
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: Column(
-                    children: [
-                      TextField(
-                        controller: _searchController,
-                        focusNode: _searchFocus,
-                        enabled: _catalogConfigured || _loading,
-                        style: const TextStyle(color: AppTheme.ink),
-                        cursorColor: AppTheme.accent,
-                        decoration: InputDecoration(
-                          hintText: isSfx
-                              ? l10n.searchSfxHint
-                              : l10n.searchMusicHint,
-                          hintStyle: const TextStyle(color: AppTheme.muted),
-                          prefixIcon: const Icon(
-                            Icons.search,
-                            color: AppTheme.muted,
-                          ),
-                          suffixIcon: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_searchController.text.isNotEmpty)
-                                IconButton(
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() {
-                                      _suggestions = [];
-                                      _showSuggestions = false;
-                                    });
-                                    unawaited(_runSearch());
-                                  },
-                                  icon: const Icon(
-                                    Icons.clear,
-                                    color: AppTheme.muted,
+            // Edge-to-edge: keep the list clear of the system nav bar.
+            SafeArea(
+              top: false,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Column(
+                      children: [
+                        TextField(
+                          controller: _searchController,
+                          focusNode: _searchFocus,
+                          enabled: _catalogConfigured || _loading,
+                          style: const TextStyle(color: AppTheme.ink),
+                          cursorColor: AppTheme.accent,
+                          decoration: InputDecoration(
+                            hintText: isSfx
+                                ? l10n.searchSfxHint
+                                : l10n.searchMusicHint,
+                            hintStyle: const TextStyle(color: AppTheme.muted),
+                            prefixIcon: const Icon(
+                              Icons.search,
+                              color: AppTheme.muted,
+                            ),
+                            suffixIcon: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_searchController.text.isNotEmpty)
+                                  IconButton(
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() {
+                                        _suggestions = [];
+                                        _showSuggestions = false;
+                                      });
+                                      unawaited(_runSearch());
+                                    },
+                                    icon: const Icon(
+                                      Icons.clear,
+                                      color: AppTheme.muted,
+                                    ),
                                   ),
-                                ),
-                              Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(10),
-                                    onTap: _loading
-                                        ? null
-                                        : () {
-                                            setState(
-                                              () => _showSuggestions = false,
-                                            );
-                                            unawaited(_runSearch());
-                                          },
-                                    child: Ink(
-                                      width: 34,
-                                      height: 34,
-                                      decoration:
-                                          AppTheme.brandGradientDecoration(
-                                        borderRadius: 10,
-                                      ),
-                                      child: const Icon(
-                                        Icons.arrow_forward,
-                                        size: 18,
-                                        color: Colors.white,
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(10),
+                                      onTap: _loading
+                                          ? null
+                                          : () {
+                                              setState(
+                                                () => _showSuggestions = false,
+                                              );
+                                              unawaited(_runSearch());
+                                            },
+                                      child: Ink(
+                                        width: 34,
+                                        height: 34,
+                                        decoration:
+                                            AppTheme.brandGradientDecoration(
+                                              borderRadius: 10,
+                                            ),
+                                        child: const Icon(
+                                          Icons.arrow_forward,
+                                          size: 18,
+                                          color: Colors.white,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
+                              ],
+                            ),
+                            filled: true,
+                            fillColor: AppTheme.surfaceElevated.withValues(
+                              alpha: 0.72,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: AppTheme.muted.withValues(alpha: 0.22),
                               ),
-                            ],
-                          ),
-                          filled: true,
-                          fillColor: AppTheme.surfaceElevated.withValues(
-                            alpha: 0.72,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide(
-                              color: AppTheme.muted.withValues(alpha: 0.22),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: AppTheme.accent.withValues(alpha: 0.55),
+                              ),
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide.none,
                             ),
                           ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide(
-                              color: AppTheme.accent.withValues(alpha: 0.55),
-                            ),
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide.none,
-                          ),
+                          textInputAction: TextInputAction.search,
+                          onTap: () {
+                            if (_suggestions.isNotEmpty) {
+                              setState(() => _showSuggestions = true);
+                            }
+                          },
+                          onChanged: (_) {
+                            setState(() {});
+                            _scheduleSearch();
+                          },
+                          onSubmitted: (_) {
+                            setState(() => _showSuggestions = false);
+                            unawaited(_runSearch());
+                          },
                         ),
-                        textInputAction: TextInputAction.search,
-                        onTap: () {
-                          if (_suggestions.isNotEmpty) {
-                            setState(() => _showSuggestions = true);
-                          }
-                        },
-                        onChanged: (_) {
-                          setState(() {});
-                          _scheduleSearch();
-                        },
-                        onSubmitted: (_) {
-                          setState(() => _showSuggestions = false);
-                          unawaited(_runSearch());
-                        },
-                      ),
-                      if (_showSuggestions && _suggestions.isNotEmpty)
-                        Material(
-                          color: AppTheme.surfaceElevated,
-                          elevation: 2,
-                          borderRadius: BorderRadius.circular(12),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxHeight: 220),
-                            child: ListView.builder(
-                              shrinkWrap: true,
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              itemCount: _suggestions.length,
-                              itemBuilder: (context, index) {
-                                final s = _suggestions[index];
-                                final icon = s.kind == 'genre'
-                                    ? Icons.category_outlined
-                                    : s.kind == 'tag'
-                                        ? Icons.tag
-                                        : Icons.music_note_outlined;
-                                return ListTile(
-                                  dense: true,
-                                  leading: Icon(icon, size: 20),
-                                  title: Text(s.text),
-                                  onTap: () =>
-                                      unawaited(_applySuggestion(s.text)),
-                                );
-                              },
+                        if (_showSuggestions && _suggestions.isNotEmpty)
+                          Material(
+                            color: AppTheme.surfaceElevated,
+                            elevation: 2,
+                            borderRadius: BorderRadius.circular(12),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 220),
+                              child: ListView.builder(
+                                shrinkWrap: true,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 4,
+                                ),
+                                itemCount: _suggestions.length,
+                                itemBuilder: (context, index) {
+                                  final s = _suggestions[index];
+                                  final icon = s.kind == 'genre'
+                                      ? Icons.category_outlined
+                                      : s.kind == 'tag'
+                                      ? Icons.tag
+                                      : Icons.music_note_outlined;
+                                  return ListTile(
+                                    dense: true,
+                                    leading: Icon(icon, size: 20),
+                                    title: Text(s.text),
+                                    onTap: () =>
+                                        unawaited(_applySuggestion(s.text)),
+                                  );
+                                },
+                              ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                SizedBox(
-                  height: 44,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: _GenreChip(
-                          label: l10n.musicGenreAll,
-                          selected: _selectedGenreId == null,
-                          onTap: () => unawaited(_selectGenre(null)),
-                        ),
-                      ),
-                      for (final genre in _genres)
+                  SizedBox(
+                    height: 44,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      children: [
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: _GenreChip(
-                            label: _genreLabel(l10n, genre),
-                            selected: _selectedGenreId == genre.id,
-                            onTap: () => unawaited(
-                              _selectGenre(
-                                _selectedGenreId == genre.id ? null : genre,
+                            label: l10n.musicGenreAll,
+                            selected: _selectedGenreId == null,
+                            onTap: () => unawaited(_selectGenre(null)),
+                          ),
+                        ),
+                        for (final genre in _genres)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: _GenreChip(
+                              label: _genreLabel(l10n, genre),
+                              selected: _selectedGenreId == genre.id,
+                              onTap: () => unawaited(
+                                _selectGenre(
+                                  _selectedGenreId == genre.id ? null : genre,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: _GradientOutlineButton(
-                    onPressed: _busyTrackId == null ? _pickLocalFile : null,
-                    icon: Icons.folder_open_outlined,
-                    label: l10n.importMusicFile,
-                  ),
-                ),
-                if (widget.current != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Chip(
-                        backgroundColor: AppTheme.surfaceElevated,
-                        side: BorderSide(
-                          color: AppTheme.accent.withValues(alpha: 0.35),
-                        ),
-                        avatar: Icon(
-                          isSfx ? Icons.graphic_eq : Icons.music_note,
-                          size: 18,
-                          color: AppTheme.accent,
-                        ),
-                        label: Text(widget.current!.title),
-                      ),
+                      ],
                     ),
                   ),
-                Expanded(child: _buildBody(l10n)),
-              ],
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: _GradientOutlineButton(
+                      onPressed: _busyTrackId == null ? _pickLocalFile : null,
+                      icon: Icons.folder_open_outlined,
+                      label: l10n.importMusicFile,
+                    ),
+                  ),
+                  if (widget.current != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Chip(
+                          backgroundColor: AppTheme.surfaceElevated,
+                          side: BorderSide(
+                            color: AppTheme.accent.withValues(alpha: 0.35),
+                          ),
+                          avatar: Icon(
+                            isSfx ? Icons.graphic_eq : Icons.music_note,
+                            size: 18,
+                            color: AppTheme.accent,
+                          ),
+                          label: Text(widget.current!.title),
+                        ),
+                      ),
+                    ),
+                  Expanded(child: _buildBody(l10n)),
+                ],
+              ),
             ),
           ],
         ),
@@ -634,10 +624,7 @@ class _MusicPickerScreenState extends State<MusicPickerScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                l10n.musicCatalogUnavailable,
-                textAlign: TextAlign.center,
-              ),
+              Text(l10n.musicCatalogUnavailable, textAlign: TextAlign.center),
               const SizedBox(height: 12),
               Text(
                 l10n.musicLocalOnlyHint,
@@ -719,9 +706,7 @@ class _TrackTile extends StatelessWidget {
           end: Alignment.bottomCenter,
           colors: [Color(0xFF2A1B3D), Color(0xFF171022)],
         ),
-        border: Border.all(
-          color: AppTheme.muted.withValues(alpha: 0.14),
-        ),
+        border: Border.all(color: AppTheme.muted.withValues(alpha: 0.14)),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
@@ -760,22 +745,16 @@ class _TrackTile extends StatelessWidget {
                               '${track.artist} · ${formatDuration(track.duration)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
+                              style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: AppTheme.muted),
                             ),
                             const SizedBox(height: 6),
-                            _MiniWaveform(
-                              seed: track.id,
-                              active: previewing,
-                            ),
+                            _MiniWaveform(seed: track.id, active: previewing),
                           ],
                         ),
                       ),
                       IconButton(
-                        onPressed:
-                            track.previewUrl.isEmpty ? null : onPreview,
+                        onPressed: track.previewUrl.isEmpty ? null : onPreview,
                         icon: Icon(
                           previewing
                               ? Icons.stop_circle_outlined
@@ -904,7 +883,9 @@ class _GenreChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: selected ? AppTheme.ink : AppTheme.ink.withValues(alpha: 0.9),
+              color: selected
+                  ? AppTheme.ink
+                  : AppTheme.ink.withValues(alpha: 0.9),
             ),
           ),
         ],
@@ -922,10 +903,7 @@ class _GenreChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
           gradient: AppTheme.brandGradientHorizontal,
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(1.4),
-          child: child,
-        ),
+        child: Padding(padding: const EdgeInsets.all(1.4), child: child),
       ),
     );
   }
@@ -1088,10 +1066,7 @@ class _AmbientBlob extends StatelessWidget {
       child: Container(
         width: diameter,
         height: diameter,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: color,
-        ),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
       ),
     );
   }

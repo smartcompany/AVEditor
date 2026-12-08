@@ -1,4 +1,5 @@
 import 'package:aveditor/l10n/app_localizations.dart';
+import 'package:aveditor/widgets/overlay_ink_metrics.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -8,14 +9,25 @@ class OverlayFontOption {
   const OverlayFontOption({
     required this.id,
     required this.label,
-    required this.apply,
+    required this.load,
+    this.remote = true,
   });
 
   final String id;
 
   /// English fallback label (tests / logs). UI should use [localizedLabel].
   final String label;
-  final TextStyle Function(TextStyle base) apply;
+
+  /// Fetched by google_fonts (network on first use) rather than bundled.
+  final bool remote;
+
+  /// Raw face loader; use [apply], which backs off after a failed download.
+  final TextStyle Function(TextStyle base) load;
+
+  /// The face applied to [base]. A remote face whose download just failed
+  /// gives the bundled fallback for a while instead of fetching again.
+  TextStyle apply(TextStyle base) =>
+      remote ? OverlayFonts._guarded(this, base) : load(base);
 
   String localizedLabel(AppLocalizations l10n) {
     return switch (id) {
@@ -50,7 +62,8 @@ class OverlayFonts {
       id: defaultId,
       label: 'Basic',
       // DM Sans for Latin; system/Noto KR fill Hangul so hints are not `????`.
-      apply: (base) => base.copyWith(
+      remote: false,
+      load: (base) => base.copyWith(
         fontFamily: overlayFontFamily,
         fontFamilyFallback: overlayCjkFontFallback,
       ),
@@ -58,54 +71,54 @@ class OverlayFonts {
     OverlayFontOption(
       id: 'jua',
       label: 'Jua',
-      apply: (base) => GoogleFonts.jua(textStyle: base),
+      load: (base) => GoogleFonts.jua(textStyle: base),
     ),
     OverlayFontOption(
       id: 'blackHanSans',
       label: 'Black Han',
-      apply: (base) => GoogleFonts.blackHanSans(textStyle: base),
+      load: (base) => GoogleFonts.blackHanSans(textStyle: base),
     ),
     OverlayFontOption(
       id: 'bagelFatOne',
       label: 'Bagel Fat',
-      apply: (base) => GoogleFonts.bagelFatOne(textStyle: base),
+      load: (base) => GoogleFonts.bagelFatOne(textStyle: base),
     ),
     OverlayFontOption(
       id: 'songMyung',
       label: 'Song Myung',
-      apply: (base) => GoogleFonts.songMyung(textStyle: base),
+      load: (base) => GoogleFonts.songMyung(textStyle: base),
     ),
     OverlayFontOption(
       id: 'hiMelody',
       label: 'Hi Melody',
-      apply: (base) => GoogleFonts.hiMelody(textStyle: base),
+      load: (base) => GoogleFonts.hiMelody(textStyle: base),
     ),
     OverlayFontOption(
       id: 'stylish',
       label: 'Stylish',
-      apply: (base) => GoogleFonts.stylish(textStyle: base),
+      load: (base) => GoogleFonts.stylish(textStyle: base),
     ),
     OverlayFontOption(
       id: 'nanumPenScript',
       label: 'Nanum Pen',
-      apply: (base) => GoogleFonts.nanumPenScript(textStyle: base),
+      load: (base) => GoogleFonts.nanumPenScript(textStyle: base),
     ),
     OverlayFontOption(
       id: 'gasoekOne',
       label: 'Gasoek',
-      apply: (base) => GoogleFonts.gasoekOne(textStyle: base),
+      load: (base) => GoogleFonts.gasoekOne(textStyle: base),
     ),
     OverlayFontOption(
       id: 'gaegu',
       label: 'Gaegu',
-      apply: (base) => GoogleFonts.gaegu(
+      load: (base) => GoogleFonts.gaegu(
         textStyle: base.copyWith(fontWeight: FontWeight.w700),
       ),
     ),
     OverlayFontOption(
       id: 'doHyeon',
       label: 'Do Hyeon',
-      apply: (base) => GoogleFonts.doHyeon(textStyle: base),
+      load: (base) => GoogleFonts.doHyeon(textStyle: base),
     ),
   ];
 
@@ -114,17 +127,17 @@ class OverlayFonts {
     OverlayFontOption(
       id: 'notoSansKr',
       label: 'Noto Sans',
-      apply: (base) => GoogleFonts.notoSansKr(textStyle: base),
+      load: (base) => GoogleFonts.notoSansKr(textStyle: base),
     ),
     OverlayFontOption(
       id: 'gothicA1',
       label: 'Gothic A1',
-      apply: (base) => GoogleFonts.gothicA1(textStyle: base),
+      load: (base) => GoogleFonts.gothicA1(textStyle: base),
     ),
     OverlayFontOption(
       id: 'roboto',
       label: 'Roboto',
-      apply: (base) => GoogleFonts.roboto(textStyle: base),
+      load: (base) => GoogleFonts.roboto(textStyle: base),
     ),
   ];
 
@@ -140,6 +153,45 @@ class OverlayFonts {
 
   static TextStyle resolve(String? id, TextStyle base) => byId(id).apply(base);
 
+  // google_fonts forgets a font whose download failed, so every rebuild that
+  // asks for it fetches again: offline that is several attempts a second, each
+  // one an uncaught error. It kept the editor's main thread busy enough that
+  // the keyboard took seconds to open. Back off after a failure instead.
+  static const _retryAfter = Duration(seconds: 30);
+  static final Map<String, DateTime> _failedUntil = {};
+  static final Set<String> _loaded = {};
+  static final Set<String> _probing = {};
+
+  static TextStyle _fallback(TextStyle base) => base.copyWith(
+    fontFamily: overlayFontFamily,
+    fontFamilyFallback: overlayCjkFontFallback,
+  );
+
+  static TextStyle _guarded(OverlayFontOption option, TextStyle base) {
+    final id = option.id;
+    if (_loaded.contains(id)) return option.load(base);
+    final until = _failedUntil[id];
+    if (until != null && DateTime.now().isBefore(until)) return _fallback(base);
+    final style = option.load(base);
+    if (_probing.add(id)) {
+      // pendingFonts covers every font in flight, so a failure may belong to
+      // another face; the cost of a wrong guess is one back-off period.
+      GoogleFonts.pendingFonts().then(
+        (_) {
+          _probing.remove(id);
+          _loaded.add(id);
+          _failedUntil.remove(id);
+        },
+        onError: (Object error) {
+          _probing.remove(id);
+          _failedUntil[id] = DateTime.now().add(_retryAfter);
+          debugPrint('OverlayFonts: $id unavailable, retry in 30s ($error)');
+        },
+      );
+    }
+    return style;
+  }
+
   /// Never throws: offline (or a failed fetch) leaves the platform fallback
   /// face in place, and callers such as pack selection carry on applying the
   /// rest of the style instead of aborting.
@@ -149,7 +201,7 @@ class OverlayFonts {
       if (option.id == defaultId) {
         // Register Noto Sans KR so the CJK fallback chain resolves in export
         // when the OS face is missing (some Android / simulator images).
-        GoogleFonts.notoSansKr(textStyle: const TextStyle(fontSize: 16));
+        byId('notoSansKr').apply(const TextStyle(fontSize: 16));
         await GoogleFonts.pendingFonts();
         return;
       }
@@ -158,6 +210,12 @@ class OverlayFonts {
       await GoogleFonts.pendingFonts();
     } catch (error) {
       debugPrint('OverlayFonts.ensureLoaded($id) failed: $error');
+    } finally {
+      // Export paints once: have the face's ink measured before it does.
+      // Bounded: a missing measurement only falls back to the metrics nudge.
+      await OverlayInkMetrics.ensure(
+        overlayInkProbeStyle(id),
+      ).timeout(const Duration(seconds: 2), onTimeout: () {});
     }
   }
 }

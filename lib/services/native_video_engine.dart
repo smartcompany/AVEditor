@@ -276,6 +276,19 @@ class NativeVideoEngine {
     }
   }
 
+  /// Android: frees the editor preview's hardware decoders while a screen
+  /// on top of the editor (share, YouTube/TikTok upload) plays video with
+  /// its own players — low-end Exynos phones run out of decoder instances
+  /// otherwise. Call with false when that screen closes.
+  Future<void> holdPreviewDecoders(bool hold) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>('holdPreviewDecoders', {'hold': hold});
+    } catch (e) {
+      debugPrint('NativeVideoEngine.holdPreviewDecoders failed: $e');
+    }
+  }
+
   Future<void> pause() async {
     if (!_active) return;
     _playing = false;
@@ -496,6 +509,40 @@ class NativeVideoEngine {
     if (peaks.isEmpty) return null;
     final durationMs = result['durationMs'] as int? ?? 0;
     return (peaks: peaks, duration: Duration(milliseconds: durationMs));
+  }
+
+  /// JPEG stills for many [timesMs] from one native decoder session.
+  ///
+  /// [exact] false snaps each time to the keyframe at/before it (filmstrips:
+  /// one keyframe decode per tile). Entries are null where a tile failed;
+  /// the whole call returns null when the platform path is unavailable.
+  Future<List<Uint8List?>?> grabFrames(
+    String path,
+    List<int> timesMs, {
+    int maxWidth = 0,
+    int maxHeight = 0,
+    int quality = 70,
+    bool exact = false,
+  }) async {
+    if (!isPlatformSupported || timesMs.isEmpty) return null;
+    try {
+      final raw = await _channel.invokeListMethod<Object?>('grabFrames', {
+        'path': path,
+        'timesMs': timesMs,
+        'maxWidth': maxWidth,
+        'maxHeight': maxHeight,
+        'quality': quality,
+        'exact': exact,
+      });
+      if (raw == null || raw.length != timesMs.length) return null;
+      return [
+        for (final item in raw)
+          item is Uint8List && item.isNotEmpty ? item : null,
+      ];
+    } catch (error) {
+      debugPrint('[NativeVideoEngine] grabFrames failed: $error');
+      return null;
+    }
   }
 
   /// Stops the in-flight encode. The pending [export] future then fails.

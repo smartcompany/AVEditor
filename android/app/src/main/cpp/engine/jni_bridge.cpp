@@ -88,6 +88,13 @@ Java_com_smartcompany_aveditor_nativevideo_EngineNative_nativeCancelExport(
   aveditor_engine_cancel_export(reinterpret_cast<AveditorEngine *>(handle));
 }
 
+JNIEXPORT void JNICALL
+Java_com_smartcompany_aveditor_nativevideo_EngineNative_nativeSetDecodersSuspended(
+    JNIEnv *, jobject, jlong handle, jboolean suspended) {
+  aveditor_engine_set_decoders_suspended(
+      reinterpret_cast<AveditorEngine *>(handle), suspended == JNI_TRUE);
+}
+
 JNIEXPORT jint JNICALL
 Java_com_smartcompany_aveditor_nativevideo_EngineNative_nativeExport(
     JNIEnv *env, jobject, jlong handle, jstring path, jint width, jint height) {

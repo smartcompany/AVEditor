@@ -31,12 +31,22 @@ class YouTubeUploadScreen extends StatefulWidget {
     super.key,
     required this.project,
     this.preparedExportPath,
+    this.previewImagePath,
+    this.videoDuration,
   });
 
   final VideoProject project;
 
   /// Exported file from the share screen. Skips a second encode when set.
   final String? preparedExportPath;
+
+  /// Still frame of the exported file, grabbed by the share screen. When
+  /// set, no video player is opened here — the share screen's player already
+  /// holds a hardware decoder and low-end phones have very few.
+  final String? previewImagePath;
+
+  /// Length of the exported file (from the share screen's player).
+  final Duration? videoDuration;
 
   @override
   State<YouTubeUploadScreen> createState() => _YouTubeUploadScreenState();
@@ -99,7 +109,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
   @override
   void initState() {
     super.initState();
-    _openPreview();
+    if (_stillPreviewPath == null) _openPreview();
     _restoreAccount();
   }
 
@@ -110,9 +120,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
       _tikTokCreator != null &&
       _tikTokPrivacy != null &&
       !_tikTokDisclosureIncomplete &&
-      !(_tikTokDisclose &&
-          _tikTokBranded &&
-          _tikTokPrivacy == _tikTokSelfOnly);
+      !(_tikTokDisclose && _tikTokBranded && _tikTokPrivacy == _tikTokSelfOnly);
 
   String? get _exportVideoPath {
     final prepared = widget.preparedExportPath?.trim();
@@ -234,10 +242,8 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
     final picked = await nav.push<int>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => TikTokCoverPickerScreen(
-          videoPath: path,
-          initialMs: _tikTokCoverMs,
-        ),
+        builder: (_) =>
+            TikTokCoverPickerScreen(videoPath: path, initialMs: _tikTokCoverMs),
       ),
     );
     if (!mounted || picked == null) return;
@@ -261,12 +267,14 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
     final percent = (_busyProgress * 100).round();
     return switch (_busyPhase) {
       _UploadBusyPhase.exporting => l10n.youtubeExporting(percent),
-      _UploadBusyPhase.uploadingYouTube => _alsoTikTok
-          ? l10n.crossPostUploadingYouTube(percent)
-          : l10n.youtubeUploading(percent),
+      _UploadBusyPhase.uploadingYouTube =>
+        _alsoTikTok
+            ? l10n.crossPostUploadingYouTube(percent)
+            : l10n.youtubeUploading(percent),
       _UploadBusyPhase.finishingYouTube => l10n.youtubeFinishing,
-      _UploadBusyPhase.uploadingTikTok =>
-        l10n.crossPostUploadingTikTok(percent),
+      _UploadBusyPhase.uploadingTikTok => l10n.crossPostUploadingTikTok(
+        percent,
+      ),
       _UploadBusyPhase.processingTikTok => l10n.crossPostProcessingTikTok,
       _UploadBusyPhase.idle => l10n.youtubeUploading(0),
     };
@@ -311,8 +319,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
     if (session == null || privacy == null || creator == null) {
       throw StateError('tiktok_not_ready');
     }
-    final maxCover =
-        ((_preview?.value.duration.inMilliseconds ?? 1) - 1).clamp(0, 1 << 30);
+    final maxCover = (_videoDuration.inMilliseconds - 1).clamp(0, 1 << 30);
 
     Future<TikTokPublishStatus> publish(String privacyLevel) async {
       final info = TikTokPostInfo(
@@ -339,10 +346,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
         publishId,
       );
       if (status.state == TikTokPublishState.failed) {
-        throw TikTokApiException(
-          'publish_failed',
-          message: status.failReason,
-        );
+        throw TikTokApiException('publish_failed', message: status.failReason);
       }
       return status;
     }
@@ -357,9 +361,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
           privacy != _tikTokSelfOnly &&
           (creator.privacyOptions.contains(_tikTokSelfOnly) ||
               creator.privacyOptions.isEmpty)) {
-        debugPrint(
-          '[YouTubeUpload] TikTok unaudited — retry as SELF_ONLY',
-        );
+        debugPrint('[YouTubeUpload] TikTok unaudited — retry as SELF_ONLY');
         final status = await publish(_tikTokSelfOnly);
         _tikTokCrossOpenUrl = _tikTokOpenUrl(status);
         if (mounted) {
@@ -451,16 +453,36 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
 
   List<ClipSegment> get _segments => widget.project.segments;
 
+  String? get _stillPreviewPath {
+    final path = widget.previewImagePath?.trim();
+    if (path == null || path.isEmpty || !File(path).existsSync()) return null;
+    return path;
+  }
+
+  Duration get _videoDuration =>
+      _preview?.value.duration ?? widget.videoDuration ?? Duration.zero;
+
   Future<void> _openPreview() async {
-    final controller = VideoPlayerController.file(
-      File(widget.project.sourcePath),
-    );
+    // The file that gets uploaded. sourcePath is only a folder anchor (an
+    // empty file) for gallery / multi-clip projects, so the box showed the
+    // broken-image icon instead of a frame.
+    final prepared = widget.preparedExportPath?.trim();
+    final usePrepared =
+        prepared != null && prepared.isNotEmpty && File(prepared).existsSync();
+    final project = widget.project;
+    final path = usePrepared ? prepared : project.primaryVideoPath;
+    final controller = VideoPlayerController.file(File(path));
     _preview = controller;
     try {
       await controller.initialize();
       await controller.setLooping(false);
-      final start = _segments.isEmpty ? Duration.zero : _segments.first.start;
-      await controller.seekTo(start);
+      // Source file: start where its first clip starts.
+      final firstClip = usePrepared
+          ? null
+          : _segments
+                .where((s) => project.pathForSegment(s) == path)
+                .firstOrNull;
+      await controller.seekTo(firstClip?.start ?? Duration.zero);
       if (!mounted) return;
       setState(() {});
     } catch (error, stack) {
@@ -472,9 +494,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
 
   String _thumbnailDurationLabel() {
     final trimmed = widget.project.trimmedDuration;
-    final duration = trimmed > Duration.zero
-        ? trimmed
-        : (_preview?.value.duration ?? Duration.zero);
+    final duration = trimmed > Duration.zero ? trimmed : _videoDuration;
     final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
     return '${duration.inMinutes}:$seconds';
   }
@@ -614,7 +634,8 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
         } catch (error) {
           debugPrint('[YouTubeUpload] TikTok cross-post failed: $error');
           _tikTokCrossOpenUrl = null;
-          final message = error is TikTokApiException &&
+          final message =
+              error is TikTokApiException &&
                   error.code ==
                       'unaudited_client_can_only_post_to_private_accounts'
               ? l10n.tiktokErrPrivateOnly
@@ -706,9 +727,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
         children: [
           _buildAccountCard(l10n),
           const SizedBox(height: 14),
-          UploadSurfaceCard(
-            child: _buildPreview(l10n, preview),
-          ),
+          UploadSurfaceCard(child: _buildPreview(l10n, preview)),
           const SizedBox(height: 14),
           UploadSurfaceCard(
             child: Column(
@@ -832,10 +851,9 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
                     UploadToggleTile(
                       title: l10n.tiktokAllowComment,
                       value: _tikTokAllowComment,
-                      enabled: !_busy &&
-                          !(_tikTokCreator?.commentDisabled ?? false),
-                      onChanged: (v) =>
-                          setState(() => _tikTokAllowComment = v),
+                      enabled:
+                          !_busy && !(_tikTokCreator?.commentDisabled ?? false),
+                      onChanged: (v) => setState(() => _tikTokAllowComment = v),
                     ),
                     UploadToggleTile(
                       title: l10n.tiktokAllowDuet,
@@ -847,10 +865,9 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
                     UploadToggleTile(
                       title: l10n.tiktokAllowStitch,
                       value: _tikTokAllowStitch,
-                      enabled: !_busy &&
-                          !(_tikTokCreator?.stitchDisabled ?? false),
-                      onChanged: (v) =>
-                          setState(() => _tikTokAllowStitch = v),
+                      enabled:
+                          !_busy && !(_tikTokCreator?.stitchDisabled ?? false),
+                      onChanged: (v) => setState(() => _tikTokAllowStitch = v),
                     ),
                     UploadToggleTile(
                       title: l10n.tiktokDisclose,
@@ -880,9 +897,8 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
                         value: _tikTokYourBrand,
                         onChanged: _busy
                             ? null
-                            : (v) => setState(
-                                  () => _tikTokYourBrand = v ?? false,
-                                ),
+                            : (v) =>
+                                  setState(() => _tikTokYourBrand = v ?? false),
                       ),
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
@@ -898,9 +914,8 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
                         value: _tikTokBranded,
                         onChanged: _busy
                             ? null
-                            : (v) => setState(
-                                  () => _tikTokBranded = v ?? false,
-                                ),
+                            : (v) =>
+                                  setState(() => _tikTokBranded = v ?? false),
                       ),
                     ],
                     TextButton.icon(
@@ -946,9 +961,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
           ),
           const SizedBox(height: 8),
           UploadGradientButton(
-            label: _alsoTikTok
-                ? l10n.uploadShortsAndTikTok
-                : l10n.uploadShorts,
+            label: _alsoTikTok ? l10n.uploadShortsAndTikTok : l10n.uploadShorts,
             onPressed: _busy ? null : _submit,
             busy: _busy,
             busyProgress: _busy ? _overallBusyProgress : null,
@@ -991,8 +1004,8 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
             creator == null
                 ? (_tikTokAccountLoading ? '' : l10n.uploadAccountNone)
                 : (creator.nickname.isEmpty
-                    ? '@${creator.username}'
-                    : creator.nickname),
+                      ? '@${creator.username}'
+                      : creator.nickname),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.dmSans(
@@ -1106,8 +1119,11 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
                         child: SizedBox(
                           width: 45,
                           height: 80,
-                          child: thumbnail != null
-                              ? Image.file(File(thumbnail), fit: BoxFit.cover)
+                          child: (thumbnail ?? _stillPreviewPath) != null
+                              ? Image.file(
+                                  File((thumbnail ?? _stillPreviewPath)!),
+                                  fit: BoxFit.cover,
+                                )
                               : preview != null && preview.value.isInitialized
                               ? FittedBox(
                                   fit: BoxFit.cover,
@@ -1360,8 +1376,9 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
 
   Widget _buildPreview(AppLocalizations l10n, VideoPlayerController? preview) {
     final ready =
-        preview != null && preview.value.isInitialized && !_previewFailed;
-    final showStill = _thumbnailPath != null;
+        _stillPreviewPath != null ||
+        (preview != null && preview.value.isInitialized && !_previewFailed);
+    final showStill = _thumbnailPath != null || _stillPreviewPath != null;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -1443,14 +1460,14 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
         borderRadius: BorderRadius.circular(10),
         child: ColoredBox(
           color: AppTheme.surface,
-          child: ready && preview != null
+          child: ready
               ? Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (showStill)
+                    if (showStill || preview == null)
                       Image.file(
-                        File(_thumbnailPath!),
-                        key: ValueKey(_thumbnailPath),
+                        File((_thumbnailPath ?? _stillPreviewPath)!),
+                        key: ValueKey(_thumbnailPath ?? _stillPreviewPath),
                         fit: BoxFit.cover,
                         gaplessPlayback: false,
                       )

@@ -43,6 +43,7 @@ void aveditor_engine_active_slots(
 /** Offline export to [path]. Blocks; reports progress via JNI callback on j_engine. */
 int aveditor_engine_export(AveditorEngine *engine, const char *path_utf8, int width, int height);
 void aveditor_engine_cancel_export(AveditorEngine *engine);
+void aveditor_engine_set_decoders_suspended(AveditorEngine *engine, bool suspended);
 
 #ifdef __cplusplus
 }

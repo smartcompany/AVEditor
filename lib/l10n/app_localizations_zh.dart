@@ -1615,4 +1615,37 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get gallerySystemPickerOpen => '打开相册';
+
+  @override
+  String get editorExit => '退出';
+
+  @override
+  String get editorExitConfirm => '要结束编辑吗？';
+
+  @override
+  String get editorExitConfirmOk => '确定';
+
+  @override
+  String get addMediaSourceTitle => '添加';
+
+  @override
+  String get addMediaSourceGallery => '相册';
+
+  @override
+  String get addMediaSourceGalleryHint => '手机里的照片和视频';
+
+  @override
+  String get addMediaSourceBackgrounds => '背景';
+
+  @override
+  String get addMediaSourceBackgroundsHint => '片头/片尾用的背景图片';
+
+  @override
+  String get shareCatalogOffline => '未连接网络,无法加载分享选项。';
+
+  @override
+  String get adNeedsNetwork => '观看广告需要网络连接。请检查网络后重试。';
+
+  @override
+  String get adNeedsNetworkTitle => '无网络连接';
 }

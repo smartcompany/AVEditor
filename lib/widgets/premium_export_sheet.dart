@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/services/effect_ad_unlock_service.dart';
@@ -58,13 +59,43 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
 
   bool _isUnlocked(PremiumUse use) => _unlocks.isUnlocked(use);
 
+  Future<bool> _askRetryOffline() async {
+    final l10n = context.l10n;
+    final retry = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('ad-offline-dialog'),
+        icon: const Icon(Icons.wifi_off_rounded),
+        title: Text(l10n.adNeedsNetworkTitle),
+        content: Text(l10n.adNeedsNetwork),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.retry),
+          ),
+        ],
+      ),
+    );
+    return retry ?? false;
+  }
+
   Future<void> _watchAdFor(PremiumUse use) async {
     if (_busyKey != null) return;
     final key = EffectAdUnlockService.keyFor(use);
     setState(() => _busyKey = key);
-    final ok = await watchAdToUnlockEffect();
+    final result = await watchAdToUnlockEffect();
     if (!mounted) return;
-    if (!ok) {
+    if (result == AdUnlockResult.offline) {
+      setState(() => _busyKey = null);
+      final retry = await _askRetryOffline();
+      if (retry && mounted) await _watchAdFor(use);
+      return;
+    }
+    if (result == AdUnlockResult.notFinished) {
       setState(() => _busyKey = null);
       showLoggedSnackBar(context, context.l10n.premiumAdNotFinished);
       return;
@@ -241,7 +272,11 @@ class _EffectUnlockRow extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.check_circle, size: 16, color: AppTheme.accent),
+                const Icon(
+                  Icons.check_circle,
+                  size: 16,
+                  color: AppTheme.accent,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   unlockedLabel,
@@ -274,34 +309,73 @@ class _EffectUnlockRow extends StatelessWidget {
   }
 }
 
+enum AdUnlockResult { unlocked, notFinished, offline }
+
 /// Shows an ad through share_lib's [AdService] to unlock one effect.
 ///
 /// - Rewarded: unlocked only when the reward is earned.
 /// - Interstitial-only: unlocked once shown and closed.
-/// - No ad available: unlocked so a missing ad never hard-blocks.
-Future<bool> watchAdToUnlockEffect() {
-  final completer = Completer<bool>();
+/// - Offline (ad settings / ad can't load and the server is unreachable):
+///   [AdUnlockResult.offline] — caller shows "no connection" + retry; the
+///   effect is NOT unlocked for free.
+/// - Online but no ad to show (no fill / ads off on the server): unlocked so
+///   a missing ad never hard-blocks.
+Future<AdUnlockResult> watchAdToUnlockEffect() async {
+  // Settings are fetched once at launch; if that failed (offline / DNS),
+  // retry now so a reconnected device actually shows the ad.
+  final ads = AdService.shared;
+  bool configured() =>
+      (ads.rewardedAdId?.isNotEmpty ?? false) ||
+      (ads.initialAdId?.isNotEmpty ?? false);
+  if (!configured()) {
+    debugPrint('[ads] settings missing — reloading before showAd');
+    final ok = await ads.loadSettings().timeout(
+      const Duration(seconds: 6),
+      onTimeout: () => false,
+    );
+    debugPrint('[ads] settings reload: $ok');
+    if (!configured() && !await _adNetworkReachable()) {
+      return AdUnlockResult.offline;
+    }
+  }
+  final completer = Completer<bool?>();
   var shown = false;
   var earned = false;
-  void finish(bool value) {
+  void finish(bool? value) {
     if (!completer.isCompleted) completer.complete(value);
   }
 
   unawaited(
-    AdService.shared.showAd(
+    ads.showAd(
       onAdShown: () => shown = true,
       onUserEarnedReward: (_) => earned = true,
       onAdDismissed: () {
         if (!shown) {
-          finish(true);
+          finish(null);
         } else {
-          final rewardedConfigured =
-              AdService.shared.rewardedAdId?.isNotEmpty ?? false;
+          final rewardedConfigured = ads.rewardedAdId?.isNotEmpty ?? false;
           finish(earned || !rewardedConfigured);
         }
       },
-      onAdFailedToShow: () => finish(true),
+      onAdFailedToShow: () => finish(null),
     ),
   );
-  return completer.future;
+  final watched = await completer.future;
+  if (watched != null) {
+    return watched ? AdUnlockResult.unlocked : AdUnlockResult.notFinished;
+  }
+  // No ad was shown: offline → ask to reconnect; online → don't hard-block.
+  if (!await _adNetworkReachable()) return AdUnlockResult.offline;
+  return AdUnlockResult.unlocked;
+}
+
+Future<bool> _adNetworkReachable() async {
+  try {
+    final result = await InternetAddress.lookup(
+      'googleads.g.doubleclick.net',
+    ).timeout(const Duration(seconds: 3));
+    return result.isNotEmpty && result.first.rawAddress.isNotEmpty;
+  } catch (_) {
+    return false;
+  }
 }

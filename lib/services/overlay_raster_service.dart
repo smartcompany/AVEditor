@@ -6,6 +6,7 @@ import 'package:aveditor/models/text_entrance_animation.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/services/sticker_storage_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
+import 'package:aveditor/widgets/overlay_ink_metrics.dart';
 import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:aveditor/widgets/overlay_geometry.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
@@ -346,6 +347,10 @@ class OverlayRasterService {
     required int height,
     TextEntranceState? entrance,
   }) async {
+    // Same nudge on every frame: the face's ink must be measured first.
+    await OverlayInkMetrics.ensure(
+      overlayInkProbeStyle(overlay.fontFamily),
+    ).timeout(const Duration(seconds: 2), onTimeout: () {});
     final box = overlayBoxForFrame(overlay, frameWidth: width.toDouble());
 
     final recorder = ui.PictureRecorder();

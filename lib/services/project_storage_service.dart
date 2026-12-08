@@ -262,12 +262,31 @@ class ProjectStorageService {
       libraryAssetId: reference ? item.libraryAssetId!.trim() : null,
     );
     final imageHold = imageHoldDuration ?? kDefaultImageHoldDuration;
+    final trim = isImage ? null : clampImportTrim(item, assetDuration);
     final segment = ClipSegment(
       mediaId: assetId,
-      start: Duration.zero,
-      end: isImage ? imageHold : assetDuration,
+      start: trim?.start ?? Duration.zero,
+      end: isImage ? imageHold : (trim?.end ?? assetDuration),
     );
     return (asset: asset, segment: segment);
+  }
+
+  /// The gallery trim of [item] inside a clip [duration] long, or null for
+  /// the whole clip (no trim, or one that leaves nothing).
+  @visibleForTesting
+  static ({Duration start, Duration end})? clampImportTrim(
+    MediaPickItem item,
+    Duration duration,
+  ) {
+    final start = item.trimStart;
+    final end = item.trimEnd;
+    if (start == null && end == null) return null;
+    var s = start ?? Duration.zero;
+    var e = end ?? duration;
+    if (s < Duration.zero) s = Duration.zero;
+    if (e > duration) e = duration;
+    if (e <= s) return null;
+    return (start: s, end: e);
   }
 
   /// Project-folder anchor so [VideoProject.projectDir] stays stable when media

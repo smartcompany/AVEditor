@@ -24,6 +24,7 @@ internal abstract class EngineNative {
   external fun nativeIsPlaying(handle: Long): Boolean
   external fun nativePump(handle: Long): Int
   external fun nativeCancelExport(handle: Long)
+  external fun nativeSetDecodersSuspended(handle: Long, suspended: Boolean)
   external fun nativeExport(handle: Long, path: String, width: Int, height: Int): Int
 
   @Suppress("unused")

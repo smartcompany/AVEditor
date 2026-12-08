@@ -42,9 +42,9 @@ class ExportShareScreen extends StatefulWidget {
 
   /// Same destinations as post-export share; user picks the video from album.
   const ExportShareScreen.pickFromAlbum({super.key})
-      : project = null,
-        preparedExportPath = null,
-        pickFromAlbum = true;
+    : project = null,
+      preparedExportPath = null,
+      pickFromAlbum = true;
 
   final VideoProject? project;
 
@@ -72,6 +72,11 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
   var _cancelled = false;
   String? _thumbPath;
   String? _exportedPath;
+
+  /// First frame of [_exportedPath], handed to the upload screens so they
+  /// need no video player of their own (decoders are scarce on low-end
+  /// Android phones).
+  Future<String?>? _coverFrame;
   String? _error;
   var _savedToAlbum = false;
   var _savingToAlbum = false;
@@ -79,7 +84,13 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
 
   /// iOS Photos asset id of the saved export, for handing to Instagram.
   String? _photosAssetId;
-  List<ShareTarget> _targets = const [];
+  // Server-driven; loaded in the background (never blocks the preview).
+  List<ShareTarget> _targets = ShareCatalogService.current ?? const [];
+  bool _catalogLoading = false;
+  bool _catalogFailed = false;
+  // Until the first catalog answer (list or failure) the share UI stays on a
+  // spinner, so the page draws once with the grid instead of popping it in.
+  bool _catalogPending = ShareCatalogService.current == null;
   VideoPlayerController? _player;
 
   /// Project for YouTube / thumbs. Album-pick fills this after a video is chosen.
@@ -93,10 +104,14 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
   @override
   void initState() {
     super.initState();
+    // The editor is hidden: give its decoders to this screen's players
+    // (and the upload screens pushed from here).
+    unawaited(NativeVideoEngine.instance.holdPreviewDecoders(true));
     _share.onFacebookResult = _onFacebookResult;
     _share.onTikTokResult = _onTikTokResult;
     _fromAlbumPick = widget.pickFromAlbum;
-    _project = widget.project ??
+    _project =
+        widget.project ??
         VideoProject(
           id: '_album_share',
           sourcePath: '',
@@ -118,14 +133,29 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
     });
   }
 
+  /// Fetches the share list without blocking the preview. On failure the
+  /// grid area shows "no connection" + retry (see [_buildCatalogOffline]).
   Future<void> _warmCatalog() async {
-    try {
-      final targets = await _catalog.load();
-      if (!mounted) return;
-      setState(() => _targets = targets);
-    } catch (error, stack) {
-      debugPrint('[ExportShare] catalog load failed: $error\n$stack');
+    if (_catalogLoading) return;
+    if (ShareCatalogService.current != null) {
+      setState(() {
+        _targets = ShareCatalogService.current!;
+        _catalogFailed = false;
+        _catalogPending = false;
+      });
+      return;
     }
+    // Retry keeps the offline row visible (its button spins) — no flicker.
+    setState(() => _catalogLoading = true);
+    final targets = await _catalog.load();
+    if (!mounted) return;
+    setState(() {
+      _catalogLoading = false;
+      _catalogPending = false;
+      _catalogFailed = targets == null;
+      if (targets != null) _targets = targets;
+    });
+    _maybeAutoPlay();
   }
 
   Future<void> _pickAlbumVideo() async {
@@ -190,8 +220,8 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
   }
 
   Future<void> _openPrepared(String path) async {
-    final catalogFuture = _catalog.load();
-    final thumbFuture = _loadThumb();
+    unawaited(_warmCatalog());
+    unawaited(_loadThumb());
     try {
       if (!_fromAlbumPick) {
         unawaited(_projects.markExported(_project.id));
@@ -207,11 +237,10 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
           );
         }
       }
-      await thumbFuture;
-      final targets = await catalogFuture;
       final player = VideoPlayerController.file(File(path));
       await player.initialize();
-      await player.setLooping(true);
+      // Play once; at the end the play button returns (tap restarts).
+      await player.setLooping(false);
       if (!mounted) {
         await player.dispose();
         return;
@@ -220,7 +249,8 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
       final played = player.value.duration;
       if (_fromAlbumPick &&
           played > Duration.zero &&
-          (_project.duration - played).abs() > const Duration(milliseconds: 250)) {
+          (_project.duration - played).abs() >
+              const Duration(milliseconds: 250)) {
         _project = VideoProject(
           id: '_album_share',
           sourcePath: path,
@@ -230,7 +260,7 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
       final previous = _player;
       setState(() {
         _exportedPath = path;
-        _targets = targets;
+        _coverFrame = null;
         _player = player;
         _progress = 1;
         _preparingShareUi = false;
@@ -239,6 +269,8 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
         if (_fromAlbumPick) _savedToAlbum = false;
       });
       await previous?.dispose();
+      _autoPlayed = false; // a newly picked album video plays once too
+      _maybeAutoPlay();
       // Gallery save belongs with the share screen so the status line is true.
       if (!_fromAlbumPick) {
         unawaited(_saveToAlbumIfNeeded());
@@ -290,7 +322,25 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
   @override
   void dispose() {
     _player?.dispose();
+    unawaited(NativeVideoEngine.instance.holdPreviewDecoders(false));
     super.dispose();
+  }
+
+  Future<String?> _exportCover() {
+    final path = _exportedPath;
+    if (path == null) return Future.value();
+    return _coverFrame ??= () async {
+      try {
+        return await const VideoFrameGrab().jpegFile(
+          video: path,
+          maxHeight: 640,
+          quality: 85,
+        );
+      } catch (error, stack) {
+        debugPrint('[ExportShare] 커버 프레임 실패: $error\n$stack');
+        return null;
+      }
+    }();
   }
 
   Future<void> _loadThumb() async {
@@ -316,8 +366,8 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
   }
 
   Future<void> _run() async {
-    final catalogFuture = _catalog.load();
-    final thumbFuture = _loadThumb();
+    unawaited(_warmCatalog());
+    unawaited(_loadThumb());
     try {
       final quality = await _settings.getExportQualityProfile();
       debugPrint('[ExportShare] 내보내기 시작 quality=${quality.name}');
@@ -353,21 +403,20 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
         );
       }
       if (_cancelled || !mounted) return;
-      await thumbFuture;
-      final targets = await catalogFuture;
       final player = VideoPlayerController.file(File(path));
       await player.initialize();
-      await player.setLooping(true);
+      // Play once; at the end the play button returns (tap restarts).
+      await player.setLooping(false);
       if (!mounted) {
         await player.dispose();
         return;
       }
       setState(() {
         _exportedPath = path;
-        _targets = targets;
         _player = player;
         _progress = 1;
       });
+      _maybeAutoPlay();
       unawaited(_saveToAlbumIfNeeded());
       unawaited(_maybeAskForReview());
     } catch (error, stack) {
@@ -404,12 +453,29 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
     );
   }
 
+  bool _autoPlayed = false;
+
+  /// Plays once as soon as the share page is actually on screen (player
+  /// ready and the spinner gone). Ends on the play button (no looping).
+  void _maybeAutoPlay() {
+    final player = _player;
+    if (_autoPlayed || !mounted || _catalogPending) return;
+    if (player == null || !player.value.isInitialized) return;
+    _autoPlayed = true;
+    unawaited(player.play());
+  }
+
   Future<void> _togglePlay() async {
     final player = _player;
     if (player == null || !player.value.isInitialized) return;
-    if (player.value.isPlaying) {
+    final value = player.value;
+    if (value.isPlaying) {
       await player.pause();
     } else {
+      final atEnd =
+          value.duration > Duration.zero &&
+          value.position >= value.duration - const Duration(milliseconds: 150);
+      if (atEnd) await player.seekTo(Duration.zero);
       await player.play();
     }
     if (mounted) setState(() {});
@@ -462,12 +528,15 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
     // YouTube: in-app API upload (no iOS share sheet — YouTube has no
     // public scheme to open Shorts create with a local file attached).
     if (target.kind == ShareTargetKind.youtube) {
+      final cover = await _exportCover();
       if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => YouTubeUploadScreen(
             project: _project,
             preparedExportPath: path,
+            previewImagePath: cover,
+            videoDuration: _player?.value.duration,
           ),
         ),
       );
@@ -482,6 +551,7 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
             videoPath: path,
             project: _project,
             onFinishInApp: () => _shareToTikTokApp(path),
+            videoDuration: _player?.value.duration,
           ),
         ),
       );
@@ -555,29 +625,34 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
               ),
           ],
         ),
-        body: _fromAlbumPick
-            ? (_preparingShareUi
-                  ? const Center(
-                      child: SizedBox(
-                        width: 28,
-                        height: 28,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      ),
-                    )
-                  : _buildSaved(l10n))
-            : ready
-            ? _buildSaved(l10n)
-            : _error != null
-            ? _buildError(l10n)
-            : _preparingShareUi
-            ? const Center(
-                child: SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
-                ),
-              )
-            : _buildProgress(),
+        // Edge-to-edge: keep the share list clear of the system nav bar.
+        body: SafeArea(
+          top: false,
+          child: _fromAlbumPick
+              ? (_preparingShareUi || _catalogPending
+                    ? const Center(
+                        child: SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
+                        ),
+                      )
+                    : _buildSaved(l10n))
+              : ready && !_catalogPending
+              ? _buildSaved(l10n)
+              : _error != null
+              ? _buildError(l10n)
+              // Player ready but share list still loading → keep the spinner.
+              : _preparingShareUi || ready
+              ? const Center(
+                  child: SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(strokeWidth: 2.5),
+                  ),
+                )
+              : _buildProgress(),
+        ),
       ),
     );
   }
@@ -666,6 +741,8 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
                 ),
               ],
               const SizedBox(height: 16),
+              if (_targets.isEmpty && _catalogFailed)
+                _buildCatalogOffline(l10n),
               // Equal-weight 2×2 share grid (no YouTube-primary CTA).
               for (var i = 0; i < buttons.length; i += 2) ...[
                 if (i > 0) const SizedBox(height: 10),
@@ -707,7 +784,10 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
               onTap: _pickingAlbum ? null : _pickAlbumVideo,
               borderRadius: BorderRadius.circular(10),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: [
                     Icon(
@@ -737,10 +817,7 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          VideoThumbnailScrubber(
-            player: _player!,
-            videoPath: _exportedPath!,
-          ),
+          VideoThumbnailScrubber(player: _player!, videoPath: _exportedPath!),
         ],
       );
     }
@@ -791,17 +868,24 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
                         onTap: _togglePlay,
                         child: VideoPlayer(player),
                       ),
-                      if (!player.value.isPlaying)
-                        Center(
-                          child: GestureDetector(
-                            onTap: _togglePlay,
-                            child: const Icon(
-                              Icons.play_circle_fill,
-                              size: 64,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
+                      // Rebuild on player changes so the button comes back
+                      // by itself when the single play-through ends.
+                      ValueListenableBuilder<VideoPlayerValue>(
+                        valueListenable: player,
+                        builder: (context, value, _) => value.isPlaying
+                            ? const SizedBox.shrink()
+                            : Center(
+                                child: GestureDetector(
+                                  key: const ValueKey('share-play-button'),
+                                  onTap: _togglePlay,
+                                  child: const Icon(
+                                    Icons.play_circle_fill,
+                                    size: 64,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                      ),
                     ],
                   )
                 : _fromAlbumPick
@@ -854,6 +938,50 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
                   ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Share list needs the server: say so and offer a retry, no guessed list.
+  Widget _buildCatalogOffline(AppLocalizations l10n) {
+    return Container(
+      key: const ValueKey('share-catalog-offline'),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceElevated,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.wifi_off_rounded,
+            size: 22,
+            color: AppTheme.ink.withValues(alpha: 0.7),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              l10n.shareCatalogOffline,
+              style: GoogleFonts.dmSans(
+                fontSize: 13,
+                height: 1.3,
+                color: AppTheme.ink.withValues(alpha: 0.85),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          TextButton.icon(
+            key: const ValueKey('share-catalog-retry'),
+            onPressed: _catalogLoading ? null : () => unawaited(_warmCatalog()),
+            icon: _catalogLoading
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh_rounded, size: 18),
+            label: Text(l10n.retry),
+          ),
+        ],
       ),
     );
   }

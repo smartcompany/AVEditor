@@ -50,6 +50,7 @@ import 'package:aveditor/utils/editor_sheet_metrics.dart';
 import 'package:aveditor/utils/overlay_event_log.dart';
 import 'package:aveditor/utils/timeline_math.dart';
 import 'package:aveditor/widgets/canvas_ratio_sheet.dart';
+import 'package:aveditor/widgets/full_view_controls.dart';
 import 'package:aveditor/widgets/convert_progress_view.dart';
 import 'package:aveditor/widgets/basic_text_edit_toolbar.dart';
 import 'package:aveditor/widgets/text_studio_panel.dart';
@@ -491,7 +492,111 @@ class _EditorScreenState extends State<EditorScreen>
     AnalyticsService.instance.log('editor_open');
     // User opened the draft — drop pending abandon reminders.
     unawaited(RetentionNotificationService.instance.cancelDraftAbandon());
+    FocusManager.instance.addListener(_pauseWhenTyping);
     _initVideo();
+  }
+
+  /// Typing into text while playing: the playhead runs past the text's span,
+  /// the text unmounts and the keyboard drops mid-word. Stop first.
+  void _pauseWhenTyping() {
+    if (!mounted) return;
+    // The node belongs to the Focus inside EditableText.
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused == null ||
+        (focused.widget is! EditableText &&
+            focused.findAncestorWidgetOfExactType<EditableText>() == null)) {
+      return;
+    }
+    _pauseIfPlaying();
+  }
+
+  void _pauseIfPlaying() {
+    if (_transportPlaying) _togglePlay();
+  }
+
+  // Full view (dock lowered all the way): player chrome on tap, hidden again
+  // after a quiet spell — what people expect from a video player.
+  static const _fullViewChromeHold = Duration(seconds: 3);
+  bool _fullViewChrome = false;
+  Timer? _fullViewChromeTimer;
+  bool _fullViewResumeAfterSeek = false;
+  bool _fullViewSeeking = false;
+
+  bool get _inFullView => (_dockHeight.value ?? 1) <= 0.5;
+
+  void _showFullViewChrome() {
+    setState(() => _fullViewChrome = true);
+    _armFullViewChromeHide();
+  }
+
+  void _armFullViewChromeHide() {
+    _fullViewChromeTimer?.cancel();
+    _fullViewChromeTimer = Timer(_fullViewChromeHold, () {
+      if (mounted && !_fullViewSeeking) {
+        setState(() => _fullViewChrome = false);
+      }
+    });
+  }
+
+  void _hideFullViewChrome() {
+    _fullViewChromeTimer?.cancel();
+    if (_fullViewChrome) setState(() => _fullViewChrome = false);
+  }
+
+  void _onFullViewSeek(Duration t) {
+    if (!_fullViewSeeking) {
+      _fullViewSeeking = true;
+      _fullViewResumeAfterSeek = _transportPlaying;
+    }
+    _seek(t);
+  }
+
+  void _onFullViewSeekEnd() {
+    _fullViewSeeking = false;
+    if (_fullViewResumeAfterSeek && !_transportPlaying) _togglePlay();
+    _fullViewResumeAfterSeek = false;
+    _armFullViewChromeHide();
+  }
+
+  /// Ten frames across the sequence for the full-view seek line.
+  List<FullViewFrame> _fullViewFrames(VideoProject project, Duration total) {
+    const count = 10;
+    if (total <= Duration.zero || project.segments.isEmpty) return const [];
+    final frames = <FullViewFrame>[];
+    for (var i = 0; i < count; i++) {
+      final t = Duration(
+        microseconds: ((i + 0.5) * total.inMicroseconds / count).round(),
+      );
+      if (!_usesPackedPlayhead) {
+        frames.add(
+          FullViewFrame(path: project.sourcePath, timeMs: t.inMilliseconds),
+        );
+        continue;
+      }
+      // Packed time: clips back to back; past the picture keep the last one.
+      var rest = t;
+      var seg = project.segments.last;
+      var local = seg.duration;
+      for (final s in project.segments) {
+        if (rest < s.duration) {
+          seg = s;
+          local = rest;
+          break;
+        }
+        rest -= s.duration;
+      }
+      final asset = project.assetById(seg.mediaId);
+      final path = project.pathForSegment(seg);
+      if (path == null) continue;
+      frames.add(
+        FullViewFrame(
+          path: path,
+          timeMs: (seg.start + local).inMilliseconds,
+          isImage: asset?.isImage ?? false,
+        ),
+      );
+    }
+    return frames;
   }
 
   @override
@@ -1096,7 +1201,7 @@ class _EditorScreenState extends State<EditorScreen>
     late final MediaPickBatch batch;
     try {
       if (PlatformHelper.supportsGallery) {
-        batch = await _import.pickFromGallery(context);
+        batch = await _import.pickFromGallery(context, askSource: true);
       } else if (PlatformHelper.supportsFilePicker) {
         batch = MediaPickBatch.paths(await _import.pickFromFiles());
       } else {
@@ -2812,6 +2917,8 @@ class _EditorScreenState extends State<EditorScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    FocusManager.instance.removeListener(_pauseWhenTyping);
+    _fullViewChromeTimer?.cancel();
     _saveDebounce?.cancel();
     _segmentLayoutRebuildDebounce?.cancel();
     _transitionPreviewTimer?.cancel();
@@ -3278,6 +3385,11 @@ class _EditorScreenState extends State<EditorScreen>
     }
     if (_selectedMusicId != null) {
       setState(() => _selectedMusicId = null);
+      return;
+    }
+    if (_inFullView) {
+      // Full view: a tap brings up the player chrome instead of toggling.
+      _fullViewChrome ? _hideFullViewChrome() : _showFullViewChrome();
       return;
     }
     _togglePlay();
@@ -4869,10 +4981,8 @@ class _EditorScreenState extends State<EditorScreen>
 
   void _startInlineEditing(TextOverlay overlay) {
     if (overlay.isSticker) return;
-    final controller = _controller;
-    if (controller != null && controller.value.isPlaying) {
-      controller.pause();
-    }
+    // Native engine included: it drives the timeline, not _controller.
+    _pauseIfPlaying();
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       // On-canvas edit. If the studio is already open, keep it and retarget.
@@ -5169,7 +5279,18 @@ class _EditorScreenState extends State<EditorScreen>
     if (_exporting) return;
     if (_namingProject) return;
     final project = _project;
-    if (project != null && (project.name?.trim().isEmpty ?? true)) {
+    final named = !(project?.name?.trim().isEmpty ?? true);
+    if (project != null && named) {
+      // A named project leaves on purpose only: the exit sits where a stray
+      // tap lands, so confirm first.
+      _namingProject = true;
+      try {
+        final leave = await _confirmExit();
+        if (!mounted || !leave) return;
+      } finally {
+        _namingProject = false;
+      }
+    } else if (project != null) {
       _namingProject = true;
       try {
         final suggestion = await _nextDefaultProjectName();
@@ -5195,6 +5316,27 @@ class _EditorScreenState extends State<EditorScreen>
       );
     }
     if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<bool> _confirmExit() async {
+    final l10n = context.l10n;
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        content: Text(l10n.editorExitConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.editorExitConfirmOk),
+          ),
+        ],
+      ),
+    );
+    return leave ?? false;
   }
 
   Future<void> _renameProject() async {
@@ -5296,6 +5438,12 @@ class _EditorScreenState extends State<EditorScreen>
         appBar: AppBar(
           centerTitle: false,
           titleSpacing: 0,
+          // An exit icon, not a back chevron: "<" was tapped by mistake.
+          leading: IconButton(
+            icon: const Icon(Icons.logout_rounded),
+            tooltip: l10n.editorExit,
+            onPressed: _exporting ? null : () => unawaited(_handleBack()),
+          ),
           title: _buildEditorTitle(l10n, project),
           actions: [
             if (inTextStudio)
@@ -5642,6 +5790,34 @@ class _EditorScreenState extends State<EditorScreen>
                                   if (editingOverlay == null)
                                     _buildPreviewDockDragEdge(
                                       zoneHeight: constraints.maxHeight * 0.2,
+                                    ),
+                                  if (editingOverlay == null)
+                                    ValueListenableBuilder<double?>(
+                                      valueListenable: _dockHeight,
+                                      builder: (context, dockH, _) {
+                                        if ((dockH ?? 1) > 0.5) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        final total = _sequenceDuration;
+                                        return Positioned.fill(
+                                          child: FullViewControls(
+                                            visible: _fullViewChrome,
+                                            playing: _transportPlaying,
+                                            position: _timelinePlayhead,
+                                            duration: total,
+                                            frames: _fullViewFrames(
+                                              project,
+                                              total,
+                                            ),
+                                            onTogglePlay: _togglePlay,
+                                            onSeek: _onFullViewSeek,
+                                            onSeekEnd: _onFullViewSeekEnd,
+                                            onInteraction:
+                                                _armFullViewChromeHide,
+                                            onDismiss: _hideFullViewChrome,
+                                          ),
+                                        );
+                                      },
                                     ),
                                   if (_canvasRatioOpen)
                                     Positioned(

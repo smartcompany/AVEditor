@@ -1694,4 +1694,39 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gallerySystemPickerOpen => 'Open gallery';
+
+  @override
+  String get editorExit => 'Exit';
+
+  @override
+  String get editorExitConfirm => 'Stop editing and leave?';
+
+  @override
+  String get editorExitConfirmOk => 'Exit';
+
+  @override
+  String get addMediaSourceTitle => 'Add';
+
+  @override
+  String get addMediaSourceGallery => 'Gallery';
+
+  @override
+  String get addMediaSourceGalleryHint => 'Photos and videos on this phone';
+
+  @override
+  String get addMediaSourceBackgrounds => 'Backgrounds';
+
+  @override
+  String get addMediaSourceBackgroundsHint => 'Stills for an intro or outro';
+
+  @override
+  String get shareCatalogOffline =>
+      'No network connection — couldn\'t load share options.';
+
+  @override
+  String get adNeedsNetwork =>
+      'An internet connection is needed to watch the ad. Check your connection and try again.';
+
+  @override
+  String get adNeedsNetworkTitle => 'No connection';
 }

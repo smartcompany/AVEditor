@@ -8,6 +8,8 @@ class MediaPickItem {
     this.libraryAssetId,
     this.duration,
     this.copyIntoProject = true,
+    this.trimStart,
+    this.trimEnd,
   });
 
   /// Local file path that exists for this session (Photos export, camera, etc.).
@@ -25,6 +27,10 @@ class MediaPickItem {
   /// When true (default), copy into `media/<id>.ext`. Gallery library picks
   /// set this false for CapCut-style open-by-reference.
   final bool copyIntoProject;
+
+  /// Part of a video to use, picked in the gallery preview. Null: whole clip.
+  final Duration? trimStart;
+  final Duration? trimEnd;
 }
 
 /// Items ready to [ProjectStorageService.createFromImports] / [appendImports].

@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/screens/gallery_picker_screen.dart';
+import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/services/media_concat_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/utils/av_editor_log.dart';
@@ -28,10 +30,30 @@ class VideoImportService {
   ///
   /// Gallery library picks are **referenced** (no temp/Documents byte copy).
   /// Background templates and camera/file picks still materialize copies.
-  Future<MediaPickBatch> pickFromGallery(BuildContext context) async {
+  ///
+  /// [askSource]: on Android (system photo picker), first ask whether to add
+  /// from the gallery or the backgrounds, then open just that one.
+  Future<MediaPickBatch> pickFromGallery(
+    BuildContext context, {
+    bool askSource = false,
+  }) async {
+    var startOnBackgrounds = false;
+    if (askSource && GalleryPickerScreen.usesSystemPicker) {
+      final source = await showAddMediaSourceSheet(context);
+      if (source == null || !context.mounted) {
+        return const MediaPickBatch(items: []);
+      }
+      if (source == AddMediaSource.gallery) {
+        final files = await _picker.pickMultipleMedia();
+        if (files.isEmpty) return const MediaPickBatch(items: []);
+        return MediaPickBatch.paths(await _pickerFilePaths(files));
+      }
+      startOnBackgrounds = true;
+    }
     final result = await GalleryPickerScreen.open(
       context,
       mode: GalleryPickerMode.editorImport,
+      startOnBackgrounds: startOnBackgrounds,
     );
     if (result == null || result.isEmpty) {
       return const MediaPickBatch(items: []);
@@ -50,14 +72,17 @@ class VideoImportService {
 
     final items = <MediaPickItem>[];
     for (final asset in result.assets) {
-      items.add(await _galleryReference(asset));
+      items.add(await _galleryReference(asset, trim: result.trims[asset.id]));
     }
     return MediaPickBatch(items: items);
   }
 
   /// Resolve a Photos asset to a session-playable path without copying into
   /// app Documents. Prefers the local playable file over a full original export.
-  Future<MediaPickItem> _galleryReference(AssetEntity asset) async {
+  Future<MediaPickItem> _galleryReference(
+    AssetEntity asset, {
+    GalleryTrim? trim,
+  }) async {
     final resolved = await _resolveGalleryFile(asset);
     if (resolved == null) {
       avEditorLog('gallery asset unresolved id=${asset.id}');
@@ -66,8 +91,14 @@ class VideoImportService {
     final (:file, :rendered) = resolved;
 
     Duration? duration;
-    if (asset.type == AssetType.video && asset.duration > 0) {
-      duration = Duration(seconds: asset.duration);
+    if (asset.type == AssetType.video) {
+      // videoDuration keeps milliseconds; duration is whole seconds.
+      final precise = asset.videoDuration;
+      if (precise > Duration.zero) {
+        duration = precise;
+      } else if (asset.duration > 0) {
+        duration = Duration(seconds: asset.duration);
+      }
     }
 
     avEditorLog(
@@ -85,6 +116,8 @@ class VideoImportService {
       libraryAssetId: asset.id,
       duration: duration,
       copyIntoProject: false,
+      trimStart: trim?.start,
+      trimEnd: trim?.end,
     );
   }
 
@@ -311,4 +344,63 @@ class VideoImportService {
       await Permission.camera.request();
     }
   }
+}
+
+/// Where Android's add-media sheet sends the user.
+enum AddMediaSource { gallery, backgrounds }
+
+/// Bottom sheet: gallery (system photo picker) or background stills.
+Future<AddMediaSource?> showAddMediaSourceSheet(BuildContext context) {
+  final l10n = context.l10n;
+  Widget option({
+    required IconData icon,
+    required String title,
+    required String hint,
+    required AddMediaSource value,
+  }) {
+    return Builder(
+      builder: (sheetContext) => ListTile(
+        leading: CircleAvatar(
+          backgroundColor: AppTheme.accent.withValues(alpha: 0.18),
+          child: Icon(icon, color: AppTheme.accent),
+        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(hint),
+        onTap: () => Navigator.of(sheetContext).pop(value),
+      ),
+    );
+  }
+
+  return showModalBottomSheet<AddMediaSource>(
+    context: context,
+    showDragHandle: true,
+    builder: (_) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(
+              l10n.addMediaSourceTitle,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+          ),
+          option(
+            icon: Icons.photo_library_outlined,
+            title: l10n.addMediaSourceGallery,
+            hint: l10n.addMediaSourceGalleryHint,
+            value: AddMediaSource.gallery,
+          ),
+          option(
+            icon: Icons.wallpaper_outlined,
+            title: l10n.addMediaSourceBackgrounds,
+            hint: l10n.addMediaSourceBackgroundsHint,
+            value: AddMediaSource.backgrounds,
+          ),
+          const SizedBox(height: 12),
+        ],
+      ),
+    ),
+  );
 }

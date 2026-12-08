@@ -103,6 +103,12 @@ Future<void> _initCrashReporting() async {
   await crashlytics.setCrashlyticsCollectionEnabled(!kDebugMode);
   FlutterError.onError = crashlytics.recordFlutterFatalError;
   PlatformDispatcher.instance.onError = (error, stack) {
+    // google_fonts leaves a failed download (offline) as an uncaught error;
+    // the overlay text falls back to a bundled face. Not a crash.
+    if (error.toString().contains('Failed to load font')) {
+      debugPrint('font download failed: $error');
+      return true;
+    }
     crashlytics.recordError(error, stack, fatal: true);
     return true;
   };
@@ -139,7 +145,8 @@ Future<void> _watchCatalogDrops() async {
       transitionVersion: transitions.catalog.version,
       textPackVersion: texts.catalog.version,
       title: l10n?.pushCatalogTitle ?? 'New editing tools',
-      body: l10n?.pushCatalogBody ??
+      body:
+          l10n?.pushCatalogBody ??
           'Fresh transitions and text styles just landed.',
     );
   }

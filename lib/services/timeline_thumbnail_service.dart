@@ -129,6 +129,7 @@ class TimelineThumbnailService {
     required Duration duration,
     List<ClipSegment> segments = const [],
     String? mediaId,
+
     /// Local media time of the first sample (clip in-point).
     Duration baseTime = Duration.zero,
   }) async {
@@ -202,26 +203,71 @@ class TimelineThumbnailService {
       }
     }
 
+    // Collect every sample first so the missing tiles can be decoded in ONE
+    // native session (exact frames: the timeline shows cut boundaries).
+    final wanted = <int>[];
+    void want(int mediaTimeMs) => wanted.add(mediaTimeMs);
     for (var i = 0; i < frameCount; i++) {
-      await addFrame(baseMs + stepMs * i);
+      want(baseMs + stepMs * i);
     }
-    await addFrame(baseMs + lastOffsetMs);
-
+    want(baseMs + lastOffsetMs);
     for (final segment in segments) {
       if (segment.duration <= Duration.zero) continue;
-      await addFrame(segment.start.inMilliseconds);
+      want(segment.start.inMilliseconds);
       if (segment.duration.inMilliseconds >= 500) {
-        await addFrame(
+        want(
           segment.start.inMilliseconds + segment.duration.inMilliseconds ~/ 2,
         );
       }
     }
-
-    frames.sort(
-      (a, b) => a.sourceTime.compareTo(b.sourceTime),
+    await _prefillCache(
+      videoPath: videoPath,
+      cacheDir: cacheDir,
+      timesMs: {
+        for (final ms in wanted) ms.clamp(baseMs, baseMs + lastOffsetMs),
+      }.toList(),
     );
+    for (final ms in wanted) {
+      await addFrame(ms);
+    }
+
+    frames.sort((a, b) => a.sourceTime.compareTo(b.sourceTime));
 
     return frames;
+  }
+
+  /// Writes missing `thumb_<ms>ms.jpg` tiles from one native decoder session.
+  /// Anything it can't produce is left for the per-frame path in addFrame.
+  Future<void> _prefillCache({
+    required String videoPath,
+    required Directory cacheDir,
+    required List<int> timesMs,
+  }) async {
+    final missing = <int>[];
+    for (final ms in timesMs) {
+      final file = File(p.join(cacheDir.path, 'thumb_${ms}ms.jpg'));
+      if (!await file.exists() || await file.length() == 0) missing.add(ms);
+    }
+    if (missing.isEmpty) return;
+    final batch = await const VideoFrameGrab().nativeBatch(
+      video: videoPath,
+      timesMs: missing,
+      maxHeight: _thumbHeight,
+      quality: 65,
+      exact: true,
+    );
+    if (batch == null) return;
+    for (var i = 0; i < missing.length; i++) {
+      final bytes = batch[i];
+      if (bytes == null) continue;
+      try {
+        await File(
+          p.join(cacheDir.path, 'thumb_${missing[i]}ms.jpg'),
+        ).writeAsBytes(bytes, flush: true);
+      } catch (error) {
+        avEditorLog('filmstrip prefill write failed: $error');
+      }
+    }
   }
 
   Future<List<TimelineFilmstripFrame>> _loadImageStill(

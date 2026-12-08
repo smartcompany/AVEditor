@@ -86,7 +86,13 @@ class VideoFilmstripCache {
     return bytes;
   }
 
-  /// Load [timesMs] with limited parallelism; [onFrame] as each tile arrives.
+  /// Load [timesMs]: cache hits first, then ONE native decoder session for
+  /// the rest (keyframe-snapped unless [exact]), then per-frame fallback with
+  /// limited parallelism for anything the batch couldn't produce.
+  ///
+  /// Strip-size tiles share one key space: a keyframe tile may stand in for a
+  /// nearby time elsewhere (previews only — final covers use [VideoFrameGrab]
+  /// directly with exact seeks).
   Future<List<Uint8List?>> loadTimes({
     required String video,
     required List<int> timesMs,
@@ -94,18 +100,73 @@ class VideoFilmstripCache {
     int maxWidth = 0,
     int quality = 70,
     bool accurate = false,
+    bool exact = false,
     int concurrency = 4,
     void Function(int index, Uint8List bytes)? onFrame,
   }) async {
     if (timesMs.isEmpty) return const [];
     final out = List<Uint8List?>.filled(timesMs.length, null);
-    var next = 0;
+    final pending = <int>[];
+    for (var i = 0; i < timesMs.length; i++) {
+      final hit = peek(
+        video: video,
+        timeMs: timesMs[i],
+        maxHeight: maxHeight,
+        quality: quality,
+      );
+      if (hit != null) {
+        out[i] = hit;
+        onFrame?.call(i, hit);
+      } else {
+        pending.add(i);
+      }
+    }
+    if (pending.isEmpty) return out;
 
+    if (!accurate) {
+      final batch = await _grab.nativeBatch(
+        video: video,
+        timesMs: [for (final i in pending) bucketTimeMs(timesMs[i])],
+        maxHeight: maxHeight,
+        maxWidth: maxWidth,
+        quality: quality,
+        exact: exact,
+      );
+      if (batch != null) {
+        final still = <int>[];
+        for (var j = 0; j < pending.length; j++) {
+          final i = pending[j];
+          final bytes = batch[j];
+          if (bytes == null) {
+            still.add(i);
+            continue;
+          }
+          _remember(
+            cacheKey(
+              video: video,
+              timeMs: timesMs[i],
+              maxHeight: maxHeight,
+              quality: quality,
+            ),
+            bytes,
+          );
+          out[i] = bytes;
+          onFrame?.call(i, bytes);
+        }
+        pending
+          ..clear()
+          ..addAll(still);
+        if (pending.isEmpty) return out;
+      }
+    }
+
+    var next = 0;
     Future<void> worker() async {
       while (true) {
-        final i = next;
+        final j = next;
         next += 1;
-        if (i >= timesMs.length) return;
+        if (j >= pending.length) return;
+        final i = pending[j];
         final bytes = await getBytes(
           video: video,
           timeMs: timesMs[i],
@@ -120,11 +181,9 @@ class VideoFilmstripCache {
       }
     }
 
-    final workers = List.generate(
-      concurrency.clamp(1, timesMs.length),
-      (_) => worker(),
+    await Future.wait(
+      List.generate(concurrency.clamp(1, pending.length), (_) => worker()),
     );
-    await Future.wait(workers);
     return out;
   }
 

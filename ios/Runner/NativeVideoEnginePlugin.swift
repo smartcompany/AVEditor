@@ -168,6 +168,52 @@ final class NativeVideoEnginePlugin: NSObject, FlutterPlugin {
         result(FlutterError(code: "probe_failed", message: error.localizedDescription, details: nil))
       }
 
+    case "grabFrames":
+      // One generator for every tile (the per-frame plugin built one per call).
+      // exact=false: snap to keyframes (filmstrips) — infinite tolerance.
+      guard let args = call.arguments as? [String: Any],
+            let path = args["path"] as? String,
+            let times = args["timesMs"] as? [NSNumber]
+      else {
+        result(FlutterError(code: "bad_args", message: "grabFrames", details: nil))
+        return
+      }
+      let maxWidth = args["maxWidth"] as? Int ?? 0
+      let maxHeight = args["maxHeight"] as? Int ?? 0
+      let quality = CGFloat(args["quality"] as? Int ?? 70) / 100
+      let exact = args["exact"] as? Bool ?? false
+      let generator = AVAssetImageGenerator(asset: AVURLAsset(url: URL(fileURLWithPath: path)))
+      generator.appliesPreferredTrackTransform = true
+      generator.maximumSize = CGSize(width: maxWidth, height: maxHeight)
+      let tolerance: CMTime = exact ? .zero : .positiveInfinity
+      generator.requestedTimeToleranceBefore = tolerance
+      generator.requestedTimeToleranceAfter = exact ? .zero : CMTime(seconds: 0.5, preferredTimescale: 600)
+      if times.isEmpty {
+        result([Any]())
+        return
+      }
+      let requested = times.map { NSValue(time: CMTime(value: $0.int64Value, timescale: 1000)) }
+      var frames = [Any](repeating: NSNull(), count: times.count)
+      var remaining = times.count
+      let lock = NSLock()
+      generator.generateCGImagesAsynchronously(forTimes: requested) { requestedTime, image, _, status, _ in
+        var data: Data?
+        if status == .succeeded, let image = image {
+          data = UIImage(cgImage: image).jpegData(compressionQuality: quality)
+        }
+        lock.lock()
+        // Identical requested times map to the same callback value.
+        for (i, value) in requested.enumerated() where value.timeValue == requestedTime {
+          if let data = data { frames[i] = FlutterStandardTypedData(bytes: data) }
+        }
+        remaining -= 1
+        let finished = remaining == 0
+        lock.unlock()
+        if finished {
+          DispatchQueue.main.async { result(frames) }
+        }
+      }
+
     case "decodeWaveform":
       guard let args = call.arguments as? [String: Any],
             let path = args["path"] as? String

@@ -1638,4 +1638,37 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get gallerySystemPickerOpen => '갤러리 열기';
+
+  @override
+  String get editorExit => '나가기';
+
+  @override
+  String get editorExitConfirm => '편집을 종료하시겠습니까?';
+
+  @override
+  String get editorExitConfirmOk => '확인';
+
+  @override
+  String get addMediaSourceTitle => '추가하기';
+
+  @override
+  String get addMediaSourceGallery => '갤러리';
+
+  @override
+  String get addMediaSourceGalleryHint => '휴대폰의 사진·동영상';
+
+  @override
+  String get addMediaSourceBackgrounds => '배경';
+
+  @override
+  String get addMediaSourceBackgroundsHint => '인트로·아웃트로용 배경 이미지';
+
+  @override
+  String get shareCatalogOffline => '네트워크에 연결되어 있지 않아 공유 목록을 불러오지 못했어요.';
+
+  @override
+  String get adNeedsNetwork => '광고를 보려면 인터넷 연결이 필요해요. 연결을 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get adNeedsNetworkTitle => '네트워크 연결 없음';
 }

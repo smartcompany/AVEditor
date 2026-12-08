@@ -3065,6 +3065,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open gallery'**
   String get gallerySystemPickerOpen;
+
+  /// No description provided for @editorExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit'**
+  String get editorExit;
+
+  /// No description provided for @editorExitConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop editing and leave?'**
+  String get editorExitConfirm;
+
+  /// No description provided for @editorExitConfirmOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit'**
+  String get editorExitConfirmOk;
+
+  /// No description provided for @addMediaSourceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get addMediaSourceTitle;
+
+  /// No description provided for @addMediaSourceGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery'**
+  String get addMediaSourceGallery;
+
+  /// No description provided for @addMediaSourceGalleryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos and videos on this phone'**
+  String get addMediaSourceGalleryHint;
+
+  /// No description provided for @addMediaSourceBackgrounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Backgrounds'**
+  String get addMediaSourceBackgrounds;
+
+  /// No description provided for @addMediaSourceBackgroundsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stills for an intro or outro'**
+  String get addMediaSourceBackgroundsHint;
+
+  /// No description provided for @shareCatalogOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'No network connection — couldn\'t load share options.'**
+  String get shareCatalogOffline;
+
+  /// No description provided for @adNeedsNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'An internet connection is needed to watch the ad. Check your connection and try again.'**
+  String get adNeedsNetwork;
+
+  /// No description provided for @adNeedsNetworkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection'**
+  String get adNeedsNetworkTitle;
 }
 
 class _AppLocalizationsDelegate

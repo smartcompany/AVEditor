@@ -1632,4 +1632,37 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gallerySystemPickerOpen => 'ギャラリーを開く';
+
+  @override
+  String get editorExit => '終了';
+
+  @override
+  String get editorExitConfirm => '編集を終了しますか？';
+
+  @override
+  String get editorExitConfirmOk => 'OK';
+
+  @override
+  String get addMediaSourceTitle => '追加';
+
+  @override
+  String get addMediaSourceGallery => 'ギャラリー';
+
+  @override
+  String get addMediaSourceGalleryHint => '端末の写真・動画';
+
+  @override
+  String get addMediaSourceBackgrounds => '背景';
+
+  @override
+  String get addMediaSourceBackgroundsHint => 'イントロ・アウトロ用の背景画像';
+
+  @override
+  String get shareCatalogOffline => 'ネットワークに接続されていないため、共有先を読み込めませんでした。';
+
+  @override
+  String get adNeedsNetwork => '広告を見るにはインターネット接続が必要です。接続を確認して再試行してください。';
+
+  @override
+  String get adNeedsNetworkTitle => 'ネットワーク未接続';
 }

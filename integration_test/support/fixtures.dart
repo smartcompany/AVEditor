@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:aveditor/services/native_video_engine.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new_min_gpl/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/return_code.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
@@ -291,6 +292,21 @@ class Fixtures {
       out,
     ]);
     return out;
+  }
+
+  /// Video frame count and first frame time (s) of [video].
+  Future<(int, double)> videoFrameStats(String video) async {
+    final session = await FFprobeKit.executeWithArguments([
+      '-v', 'error', '-select_streams', 'v',
+      '-show_entries', 'frame=pts_time', '-of', 'csv=p=0', video,
+    ]);
+    final lines = ((await session.getOutput()) ?? '')
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    final first = lines.isEmpty ? -1.0 : double.tryParse(lines.first) ?? -1.0;
+    return (lines.length, first);
   }
 
   /// One frame of [video] at [at], scaled to 360px wide, as PNG bytes.

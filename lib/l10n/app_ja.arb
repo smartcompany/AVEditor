@@ -57,13 +57,17 @@
   "crossPostTikTokFailed": "YouTubeは完了、TikTokは失敗: {message}",
   "@crossPostTikTokFailed": {
     "placeholders": {
-      "message": { "type": "String" }
+      "message": {
+        "type": "String"
+      }
     }
   },
   "crossPostYouTubeFailed": "TikTokは完了、YouTubeは失敗: {message}",
   "@crossPostYouTubeFailed": {
     "placeholders": {
-      "message": { "type": "String" }
+      "message": {
+        "type": "String"
+      }
     }
   },
   "saveToGallery": "ギャラリーに保存",
@@ -365,14 +369,20 @@
   "planActive": "{plan}利用中",
   "@planActive": {
     "placeholders": {
-      "plan": { "type": "String" }
+      "plan": {
+        "type": "String"
+      }
     }
   },
   "planActiveWithPeriod": "{plan} · {period}利用中",
   "@planActiveWithPeriod": {
     "placeholders": {
-      "plan": { "type": "String" },
-      "period": { "type": "String" }
+      "plan": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
     }
   },
   "planCurrentSubscription": "現在のプラン",
@@ -380,15 +390,27 @@
   "planSwitchToMonthly": "月額に変更",
   "planUpgradeCta": "{plan}にアップグレード",
   "@planUpgradeCta": {
-    "placeholders": { "plan": { "type": "String" } }
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
   },
   "planDowngradeCta": "{plan}に変更",
   "@planDowngradeCta": {
-    "placeholders": { "plan": { "type": "String" } }
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
   },
   "planDowngradeHint": "現在の課金期間が終わるときに適用されます。それまでは{current}のままです。",
   "@planDowngradeHint": {
-    "placeholders": { "current": { "type": "String" } }
+    "placeholders": {
+      "current": {
+        "type": "String"
+      }
+    }
   },
   "planPeriodDowngradeBlocked": "年額から月額へ切り替えるには、ストアでサブスクリプションを管理してください。",
   "planManageSubscription": "サブスクリプションを管理",
@@ -396,7 +418,11 @@
   "planDowngradeBadge": "更新時に適用",
   "planUpgradeSheetTitle": "{plan}にアップグレード",
   "@planUpgradeSheetTitle": {
-    "placeholders": { "plan": { "type": "String" } }
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
   },
   "planUpgradeToday": "いま",
   "planUpgradeAfter": "アップグレード後",
@@ -405,9 +431,15 @@
   "planUpgradePriceDetail": "{plan}、{price} · {period}",
   "@planUpgradePriceDetail": {
     "placeholders": {
-      "plan": { "type": "String" },
-      "price": { "type": "String" },
-      "period": { "type": "String" }
+      "plan": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
     }
   },
   "proInactive": "無料プラン",
@@ -421,22 +453,34 @@
   "premiumExportWatchAdsCount": "広告を{count}回見る（{credits}クレジット）",
   "@premiumExportWatchAdsCount": {
     "placeholders": {
-      "count": { "type": "int" },
-      "credits": { "type": "int" }
+      "count": {
+        "type": "int"
+      },
+      "credits": {
+        "type": "int"
+      }
     }
   },
   "premiumExportSpendCredits": "{credits}クレジットを使う（残高 {balance}）",
   "@premiumExportSpendCredits": {
     "placeholders": {
-      "credits": { "type": "int" },
-      "balance": { "type": "int" }
+      "credits": {
+        "type": "int"
+      },
+      "balance": {
+        "type": "int"
+      }
     }
   },
   "premiumExportCreditCost": "この書き出しには{credits}クレジットが必要です。残高: {balance}。",
   "@premiumExportCreditCost": {
     "placeholders": {
-      "credits": { "type": "int" },
-      "balance": { "type": "int" }
+      "credits": {
+        "type": "int"
+      },
+      "balance": {
+        "type": "int"
+      }
     }
   },
   "premiumExportStrip": "ロック中のエフェクトを外して保存",
@@ -451,7 +495,9 @@
   "accountSignedInAs": "{name}でログイン中",
   "@accountSignedInAs": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "accountDelete": "アカウント削除",
@@ -463,7 +509,9 @@
   "creditsBalanceLabel": "クレジット {balance}",
   "@creditsBalanceLabel": {
     "placeholders": {
-      "balance": { "type": "int" }
+      "balance": {
+        "type": "int"
+      }
     }
   },
   "planPlusLabel": "Plus",
@@ -474,44 +522,80 @@
   "planAnnualSaveBadge": "年額なら2ヶ月分無料",
   "planPlusTitle": "{appName} Plus",
   "@planPlusTitle": {
-    "placeholders": { "appName": { "type": "String" } }
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
   },
   "planProTitle": "{appName} Pro",
   "@planProTitle": {
-    "placeholders": { "appName": { "type": "String" } }
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
   },
   "planStudioTitle": "{appName} Studio",
   "@planStudioTitle": {
-    "placeholders": { "appName": { "type": "String" } }
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
   },
   "planPlusSubtitle": "毎月クレジット {credits} でプレミアム効果を使えます。",
   "@planPlusSubtitle": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planProSubtitle": "Pro効果向け毎月クレジット {credits}。",
   "@planProSubtitle": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planStudioSubtitle": "ヘビー向け毎月クレジット {credits}。",
   "@planStudioSubtitle": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planPlusBenefit1": "毎月クレジット {credits} 付与",
   "@planPlusBenefit1": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planPlusBenefit2": "すべてのプレミアム遷移・テキスト効果",
   "planPlusBenefit3": "書き出しでクレジット消費 · 不足時は広告で補充",
   "planProBenefit1": "毎月クレジット {credits} 付与",
   "@planProBenefit1": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planProBenefit2": "すべてのプレミアム遷移・テキスト効果",
   "planProBenefit3": "Plusより多い毎月クレジット",
   "planProBenefit4": "書き出しでクレジット消費 · 不足時は広告で補充",
   "planStudioBenefit1": "毎月クレジット {credits} 付与",
   "@planStudioBenefit1": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planStudioBenefit2": "すべてのプレミアム遷移・テキスト効果",
   "planStudioBenefit3": "Plusより多い毎月クレジット",
@@ -519,7 +603,11 @@
   "planStudioBenefit5": "書き出しでクレジット消費 · 不足時は広告で補充",
   "planSubscribeCta": "{plan}に登録",
   "@planSubscribeCta": {
-    "placeholders": { "plan": { "type": "String" } }
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
   },
   "planChooseTitle": "プランを選ぶ",
   "planCompareTitle": "プラン比較",
@@ -612,5 +700,16 @@
   "tiktokErrFailed": "TikTokで動画を処理できませんでした。",
   "tiktokSwitchAccount": "別のアカウントで接続",
   "gallerySystemPickerHint": "ギャラリーから写真と動画を選んでください。選んだ順に追加されます。",
-  "gallerySystemPickerOpen": "ギャラリーを開く"
+  "gallerySystemPickerOpen": "ギャラリーを開く",
+  "editorExit": "終了",
+  "editorExitConfirm": "編集を終了しますか？",
+  "editorExitConfirmOk": "OK",
+  "addMediaSourceTitle": "追加",
+  "addMediaSourceGallery": "ギャラリー",
+  "addMediaSourceGalleryHint": "端末の写真・動画",
+  "addMediaSourceBackgrounds": "背景",
+  "addMediaSourceBackgroundsHint": "イントロ・アウトロ用の背景画像",
+  "shareCatalogOffline": "ネットワークに接続されていないため、共有先を読み込めませんでした。",
+  "adNeedsNetwork": "広告を見るにはインターネット接続が必要です。接続を確認して再試行してください。",
+  "adNeedsNetworkTitle": "ネットワーク未接続"
 }

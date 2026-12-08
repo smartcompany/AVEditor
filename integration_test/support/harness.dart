@@ -233,7 +233,10 @@ class FakeImportService extends VideoImportService {
   List<String> next = const [];
 
   @override
-  Future<MediaPickBatch> pickFromGallery(BuildContext context) async {
+  Future<MediaPickBatch> pickFromGallery(
+    BuildContext context, {
+    bool askSource = false,
+  }) async {
     return MediaPickBatch.paths(next);
   }
 }

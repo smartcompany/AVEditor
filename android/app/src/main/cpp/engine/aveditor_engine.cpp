@@ -179,6 +179,19 @@ void release_slot(DecoderSlot &slot) {
   slot.force_seek = true;
 }
 
+/** Platform software decoders for [mime], Codec2 names first then OMX. */
+static std::vector<std::string> software_decoders_for(const char *mime) {
+  const std::string m(mime ? mime : "");
+  if (m == "video/avc") return {"c2.android.avc.decoder", "OMX.google.h264.decoder"};
+  if (m == "video/hevc") return {"c2.android.hevc.decoder", "OMX.google.hevc.decoder"};
+  if (m == "video/x-vnd.on2.vp9") return {"c2.android.vp9.decoder", "OMX.google.vp9.decoder"};
+  if (m == "video/x-vnd.on2.vp8") return {"c2.android.vp8.decoder", "OMX.google.vp8.decoder"};
+  if (m == "video/av01") return {"c2.android.av1.decoder"};
+  if (m == "video/mp4v-es") return {"c2.android.mpeg4.decoder", "OMX.google.mpeg4.decoder"};
+  if (m == "video/3gpp") return {"c2.android.h263.decoder", "OMX.google.h263.decoder"};
+  return {};
+}
+
 bool open_slot(DecoderSlot &slot, const std::string &path, ANativeWindow *window) {
   release_slot(slot);
   if (!window || path.empty()) return false;
@@ -217,22 +230,29 @@ bool open_slot(DecoderSlot &slot, const std::string &path, ANativeWindow *window
     if (mime && strncmp(mime, "video/", 6) == 0) {
       slot.video_track = static_cast<int>(i);
       AMediaExtractor_selectTrack(slot.extractor, i);
-      slot.codec = AMediaCodec_createDecoderByType(mime);
-      if (!slot.codec) {
-        AMediaFormat_delete(fmt);
-        release_slot(slot);
-        return false;
+      // Hardware first. Phones cap concurrent hardware decoders (the editor
+      // preview, ExoPlayer and an export can exhaust them: configure -5001),
+      // so fall back to the platform software decoder instead of failing —
+      // a failed slot used to export overlays on a black picture.
+      slot.codec = nullptr;
+      std::vector<std::string> names = software_decoders_for(mime);
+      for (int attempt = -1; attempt < static_cast<int>(names.size()); ++attempt) {
+        AMediaCodec *codec = attempt < 0
+            ? AMediaCodec_createDecoderByType(mime)
+            : AMediaCodec_createCodecByName(names[attempt].c_str());
+        if (!codec) continue;
+        st = AMediaCodec_configure(codec, fmt, window, nullptr, 0);
+        if (st == AMEDIA_OK) st = AMediaCodec_start(codec);
+        if (st == AMEDIA_OK) {
+          if (attempt >= 0) LOGI("decoder fallback %s", names[attempt].c_str());
+          slot.codec = codec;
+          break;
+        }
+        LOGE("decoder %s failed %d", attempt < 0 ? "hw" : names[attempt].c_str(), st);
+        AMediaCodec_delete(codec);
       }
-      st = AMediaCodec_configure(slot.codec, fmt, window, nullptr, 0);
       AMediaFormat_delete(fmt);
-      if (st != AMEDIA_OK) {
-        LOGE("configure failed %d", st);
-        release_slot(slot);
-        return false;
-      }
-      st = AMediaCodec_start(slot.codec);
-      if (st != AMEDIA_OK) {
-        LOGE("start failed %d", st);
+      if (!slot.codec) {
         release_slot(slot);
         return false;
       }
@@ -506,6 +526,8 @@ struct AveditorEngine {
 
   std::atomic<bool> playing{false};
   std::atomic<bool> cancel_export{false};
+  // Export running elsewhere: hold no hardware decoders (see set_decoders_suspended).
+  bool decoders_suspended = false;
   int64_t position_ms = 0;
   int64_t anchor_pos_ms = 0;
   int64_t anchor_us = 0;
@@ -772,6 +794,7 @@ int aveditor_engine_pump(AveditorEngine *engine) {
     }
   }
   const int64_t pos = engine->position_ms;
+  if (engine->decoders_suspended) return 0;
   const int framed = pump_playback_slots(engine, pos);
 
   if (framed && engine->vm && engine->j_engine && engine->on_need_compose) {
@@ -793,6 +816,20 @@ int aveditor_engine_pump(AveditorEngine *engine) {
     }
   }
   return framed;
+}
+
+/**
+ * Frees this (preview) engine's decoders while an export runs in another
+ * engine: phones allow only a few hardware decoders at once. Slots reopen
+ * lazily (with a seek) on the first pump after resuming.
+ */
+void aveditor_engine_set_decoders_suspended(AveditorEngine *engine, bool suspended) {
+  if (!engine) return;
+  std::lock_guard<std::mutex> lock(engine->mu);
+  engine->decoders_suspended = suspended;
+  if (suspended) {
+    for (auto &slot : engine->slots) release_slot(slot);
+  }
 }
 
 void aveditor_engine_cancel_export(AveditorEngine *engine) {
@@ -825,7 +862,11 @@ int aveditor_engine_export(AveditorEngine *engine, const char *path_utf8, int wi
         if (s.configured) release_slot(s);
         continue;
       }
-      if (!slot_on_path(s, piece->path)) continue;
+      if (!slot_on_path(s, piece->path)) {
+        // No decoder at all: fail instead of encoding a black picture.
+        LOGE("export: no decoder for %s", piece->path.c_str());
+        return -3;
+      }
       const int64_t src = source_ms_at(*piece, pos);
       if (slot_needs_scrub_seek(s, src)) seek_slot(s, src);
       export_wait_for_frame(s, src);

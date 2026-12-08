@@ -8,6 +8,7 @@ import 'package:aveditor/models/media_asset.dart';
 import 'package:aveditor/services/background_catalog_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/duration_format.dart';
+import 'package:aveditor/widgets/video_trim_bar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -24,9 +25,14 @@ class GalleryPickerResult {
     this.files = const [],
     this.backgroundPaths = const [],
     this.imageHoldDuration,
+    this.trims = const {},
   });
 
   final List<AssetEntity> assets;
+
+  /// Start/end picked in the preview's trim bar, by [AssetEntity.id]. Assets
+  /// without an entry are used whole.
+  final Map<String, GalleryTrim> trims;
 
   /// Android: files from the system photo picker, in selection order. The app
   /// holds no photo/video read permission there, so they are copied in.
@@ -42,6 +48,25 @@ class GalleryPickerResult {
       assets.isEmpty && files.isEmpty && backgroundPaths.isEmpty;
 }
 
+/// A range of a library video chosen in the preview.
+@immutable
+class GalleryTrim {
+  const GalleryTrim({required this.start, required this.end});
+
+  final Duration start;
+  final Duration end;
+
+  Duration get length => end - start;
+}
+
+/// What the preview hands back to the grid.
+class _PreviewResult {
+  const _PreviewResult({required this.trim});
+
+  /// Null when the whole clip is kept.
+  final GalleryTrim? trim;
+}
+
 /// What the picker is for.
 enum GalleryPickerMode {
   /// Editor import: photos + videos, multi-select, plus the backgrounds tab.
@@ -55,9 +80,17 @@ enum GalleryPickerMode {
 /// separate control so preview is never confused with picking.
 /// Also hosts a server-driven **배경** tab for prologue / epilogue stills.
 class GalleryPickerScreen extends StatefulWidget {
-  const GalleryPickerScreen({super.key, required this.mode});
+  const GalleryPickerScreen({
+    super.key,
+    required this.mode,
+    this.startOnBackgrounds = false,
+  });
 
   final GalleryPickerMode mode;
+
+  /// Open on the backgrounds tab (Android's add-media sheet chose it), and
+  /// do not jump into the system photo picker.
+  final bool startOnBackgrounds;
 
   /// Android lists no library itself (no READ_MEDIA_* permission, Play photo
   /// policy): the gallery tab hands off to the system photo picker.
@@ -67,11 +100,15 @@ class GalleryPickerScreen extends StatefulWidget {
   static Future<GalleryPickerResult?> open(
     BuildContext context, {
     required GalleryPickerMode mode,
+    bool startOnBackgrounds = false,
   }) {
     return Navigator.of(context).push<GalleryPickerResult>(
       MaterialPageRoute<GalleryPickerResult>(
         fullscreenDialog: true,
-        builder: (_) => GalleryPickerScreen(mode: mode),
+        builder: (_) => GalleryPickerScreen(
+          mode: mode,
+          startOnBackgrounds: startOnBackgrounds,
+        ),
       ),
     );
   }
@@ -88,6 +125,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
 
   final List<AssetEntity> _assets = [];
   final List<AssetEntity> _selected = [];
+  final Map<String, GalleryTrim> _trims = {};
   final Map<String, Uint8List?> _thumbCache = {};
   final List<BackgroundTemplate> _selectedBackgrounds = [];
 
@@ -99,7 +137,9 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
   bool _hasMore = true;
   int _page = 0;
   String? _error;
-  _PickerTab _tab = _PickerTab.gallery;
+  late _PickerTab _tab = widget.startOnBackgrounds
+      ? _PickerTab.backgrounds
+      : _PickerTab.gallery;
   bool _confirmingBackgrounds = false;
 
   final _bgService = BackgroundCatalogService.instance;
@@ -116,7 +156,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
   @override
   void initState() {
     super.initState();
-    if (usesSystemPicker) {
+    if (usesSystemPicker && !widget.startOnBackgrounds) {
       // Straight to the picker; cancelling leaves the backgrounds tab here.
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => unawaited(_openSystemPicker()),
@@ -296,17 +336,29 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
   }
 
   Future<void> _openPreview(AssetEntity asset) async {
-    final result = await Navigator.of(context).push<bool>(
+    final result = await Navigator.of(context).push<_PreviewResult>(
       MaterialPageRoute(
         builder: (_) => _MediaPreviewScreen(
           asset: asset,
-          initiallySelected: _selectionIndex(asset) != null,
+          initialTrim: _trims[asset.id],
+          canTrim: !_singleVideo,
         ),
       ),
     );
     if (!mounted || result == null) return;
-    final selected = _selectionIndex(asset) != null;
-    if (result != selected) {
+    final before = _trims[asset.id];
+    final trim = result.trim;
+    setState(() {
+      if (trim == null) {
+        _trims.remove(asset.id);
+      } else {
+        _trims[asset.id] = trim;
+      }
+    });
+    // Trimming a clip means using it: pick it if it is not picked yet.
+    final changed =
+        before?.start != trim?.start || before?.end != trim?.end;
+    if (trim != null && changed && _selectionIndex(asset) == null) {
       _toggleSelect(asset);
     }
   }
@@ -327,7 +379,15 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
     if (_selected.isEmpty) return;
     Navigator.of(
       context,
-    ).pop(GalleryPickerResult(assets: List<AssetEntity>.from(_selected)));
+    ).pop(
+      GalleryPickerResult(
+        assets: List<AssetEntity>.from(_selected),
+        trims: {
+          for (final asset in _selected)
+            if (_trims[asset.id] != null) asset.id: _trims[asset.id]!,
+        },
+      ),
+    );
   }
 
   Future<void> _confirmBackgrounds() async {
@@ -760,6 +820,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
           return _GalleryTile(
             asset: asset,
             selectionIndex: _selectionIndex(asset),
+            trim: _trims[asset.id],
             thumbFuture: _thumbFor(asset),
             onPreview: () => unawaited(_openPreview(asset)),
             onToggleSelect: () => _toggleSelect(asset),
@@ -777,10 +838,12 @@ class _GalleryTile extends StatelessWidget {
     required this.thumbFuture,
     required this.onPreview,
     required this.onToggleSelect,
+    this.trim,
   });
 
   final AssetEntity asset;
   final int? selectionIndex;
+  final GalleryTrim? trim;
   final Future<Uint8List?> thumbFuture;
   final VoidCallback onPreview;
   final VoidCallback onToggleSelect;
@@ -849,14 +912,18 @@ class _GalleryTile extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
-                      Icons.play_arrow_rounded,
+                    Icon(
+                      trim == null
+                          ? Icons.play_arrow_rounded
+                          : Icons.content_cut_rounded,
                       size: 14,
                       color: Colors.white,
                     ),
                     const SizedBox(width: 2),
                     Text(
-                      formatDuration(Duration(seconds: asset.duration)),
+                      formatDuration(
+                        trim?.length ?? Duration(seconds: asset.duration),
+                      ),
                       style: GoogleFonts.dmSans(
                         color: Colors.white,
                         fontSize: 11,
@@ -1059,38 +1126,60 @@ class _PermissionOrError extends StatelessWidget {
   }
 }
 
+
+/// Full-screen look at one library item. Videos play on open and loop over
+/// the kept range; the trim bar under them sets that range. Picking happens
+/// on the grid's badge only, so this screen has no select / back buttons.
 class _MediaPreviewScreen extends StatefulWidget {
   const _MediaPreviewScreen({
     required this.asset,
-    required this.initiallySelected,
+    required this.initialTrim,
+    required this.canTrim,
   });
 
   final AssetEntity asset;
-  final bool initiallySelected;
+  final GalleryTrim? initialTrim;
+
+  /// False in the share flow: the whole library video is shared.
+  final bool canTrim;
 
   @override
   State<_MediaPreviewScreen> createState() => _MediaPreviewScreenState();
 }
 
 class _MediaPreviewScreenState extends State<_MediaPreviewScreen> {
+  /// Within this of either end counts as the whole clip (no trim).
+  static const _edgeSlack = Duration(milliseconds: 50);
+
   VideoPlayerController? _controller;
+  String? _videoPath;
   Uint8List? _imageBytes;
   bool _loading = true;
   String? _error;
-  late bool _selected;
   bool _playing = false;
+  bool _trimming = false;
+  Duration _start = Duration.zero;
+  Duration _end = Duration.zero;
 
   @override
   void initState() {
     super.initState();
-    _selected = widget.initiallySelected;
     unawaited(_load());
   }
 
   void _onVideoTick() {
-    final playing = _controller?.value.isPlaying ?? false;
-    if (playing != _playing && mounted) {
-      setState(() => _playing = playing);
+    final controller = _controller;
+    if (controller == null || !mounted) return;
+    final value = controller.value;
+    // Loop over the kept range (setLooping only knows the whole file).
+    if (!_trimming &&
+        value.isPlaying &&
+        _end > Duration.zero &&
+        value.position >= _end) {
+      unawaited(controller.seekTo(_start));
+    }
+    if (value.isPlaying != _playing) {
+      setState(() => _playing = value.isPlaying);
     }
   }
 
@@ -1126,10 +1215,27 @@ class _MediaPreviewScreenState extends State<_MediaPreviewScreen> {
           await controller.dispose();
           return;
         }
+        final duration = controller.value.duration;
+        final initial = widget.initialTrim;
+        if (initial != null) {
+          final r = VideoTrimBar.clampRange(
+            initial.start,
+            initial.end,
+            duration,
+            movedStart: false,
+          );
+          _start = r.start;
+          _end = r.end;
+        } else {
+          _start = Duration.zero;
+          _end = duration;
+        }
         await controller.setLooping(true);
+        if (_start > Duration.zero) await controller.seekTo(_start);
         controller.addListener(_onVideoTick);
         setState(() {
           _controller = controller;
+          _videoPath = file.path;
           _loading = false;
         });
         unawaited(controller.play());
@@ -1167,18 +1273,30 @@ class _MediaPreviewScreenState extends State<_MediaPreviewScreen> {
     if (controller.value.isPlaying) {
       unawaited(controller.pause());
     } else {
+      final pos = controller.value.position;
+      if (pos < _start || pos >= _end - const Duration(milliseconds: 30)) {
+        unawaited(controller.seekTo(_start));
+      }
       unawaited(controller.play());
     }
     setState(() {});
   }
 
-  void _pop() => Navigator.of(context).pop(_selected);
+  GalleryTrim? get _trim {
+    final duration = _controller?.value.duration ?? Duration.zero;
+    if (duration <= Duration.zero) return widget.initialTrim;
+    final whole = _start <= _edgeSlack && _end >= duration - _edgeSlack;
+    return whole ? null : GalleryTrim(start: _start, end: _end);
+  }
+
+  void _pop() => Navigator.of(context).pop(_PreviewResult(trim: _trim));
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final isVideo = widget.asset.type == AssetType.video;
     final controller = _controller;
+    final videoPath = _videoPath;
 
     return PopScope(
       canPop: false,
@@ -1240,20 +1358,6 @@ class _MediaPreviewScreenState extends State<_MediaPreviewScreen> {
                                 size: 40,
                               ),
                             ),
-                          Positioned(
-                            left: 16,
-                            right: 16,
-                            bottom: 24,
-                            child: VideoProgressIndicator(
-                              controller,
-                              allowScrubbing: true,
-                              colors: const VideoProgressColors(
-                                playedColor: AppTheme.accent,
-                                bufferedColor: Colors.white24,
-                                backgroundColor: Colors.white12,
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                     )
@@ -1267,45 +1371,59 @@ class _MediaPreviewScreenState extends State<_MediaPreviewScreen> {
                       ),
                     ),
             ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _pop,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white38),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+            if (isVideo && controller != null && videoPath != null)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                  child: widget.canTrim
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            VideoTrimBar(
+                              player: controller,
+                              videoPath: videoPath,
+                              start: _start,
+                              end: _end,
+                              onChanged: (start, end) => setState(() {
+                                _start = start;
+                                _end = end;
+                              }),
+                              onHandleDragStart: () {
+                                _trimming = true;
+                                unawaited(controller.pause());
+                              },
+                              onHandleDragEnd: ({required startHandle}) {
+                                _trimming = false;
+                                unawaited(
+                                  controller
+                                      .seekTo(_start)
+                                      .then((_) => controller.play()),
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              formatDuration(_end - _start),
+                              style: GoogleFonts.dmSans(
+                                color: Colors.white70,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        )
+                      : VideoProgressIndicator(
+                          controller,
+                          allowScrubbing: true,
+                          colors: const VideoProgressColors(
+                            playedColor: AppTheme.accent,
+                            bufferedColor: Colors.white24,
+                            backgroundColor: Colors.white12,
+                          ),
                         ),
-                        child: Text(l10n.galleryBackToGrid),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () {
-                          setState(() => _selected = !_selected);
-                        },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _selected
-                              ? AppTheme.accentCyan
-                              : AppTheme.accent,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        child: Text(
-                          _selected ? l10n.galleryDeselect : l10n.gallerySelect,
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
               ),
-            ),
           ],
         ),
       ),

@@ -56,6 +56,17 @@ internal class EngineCompositor {
    * redraws it and a half-initialised picture stays up.
    */
   var onDecoderFrame: (() -> Unit)? = null
+
+  /** Export compositor (frames are encoded, never shown). Set before [init]. */
+  var exportMode = false
+  /**
+   * Galaxy A30 (Mali): the first picture composed from a decoder texture
+   * comes out as raw YUV-in-RGB (green sky, pink clouds); composing the same
+   * picture again is right. The preview hides it by redrawing shortly after
+   * (onFirstFrame), but export encodes every composed frame, so it composes
+   * the first video picture once unpresented, then for real.
+   */
+  private var dryRunDone = false
   // Clip each track last showed; kept through rounding gaps between pieces.
   private val lastLayer = arrayOfNulls<EngineLayer>(2)
   // Photo clips: GL textures by path (a timeline rarely shows more than two at once).
@@ -143,6 +154,24 @@ internal class EngineCompositor {
     layerB: EngineLayer? = null,
   ) {
     if (!ready) return
+    // Export, first picture with video: compose it once without presenting,
+    // then again for real (see dryRunDone).
+    if (exportMode && !dryRunDone && mask != 0) {
+      dryRunDone = true
+      drawFrame(mask, blend, null, overlayMs, layerA, layerB, present = false)
+    }
+    drawFrame(mask, blend, presentationNs, overlayMs, layerA, layerB, present = true)
+  }
+
+  private fun drawFrame(
+    mask: Int,
+    blend: BlendDraw?,
+    presentationNs: Long?,
+    overlayMs: Long?,
+    layerA: EngineLayer?,
+    layerB: EngineLayer?,
+    present: Boolean,
+  ) {
     EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
     try {
       stA?.updateTexImage()
@@ -167,6 +196,7 @@ internal class EngineCompositor {
     // No picture (music/text past video EOF) → leave the clear black.
     if (mask == 0) {
       if (overlayMs != null) overlays?.draw(overlayMs)
+      if (!present) return
       if (presentationNs != null) {
         EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, presentationNs)
       }
@@ -246,6 +276,10 @@ internal class EngineCompositor {
     GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
     GLES20.glDisableVertexAttribArray(aPos)
     if (overlayMs != null) overlays?.draw(overlayMs)
+    if (!present) {
+      GLES20.glFinish()
+      return
+    }
     if (presentationNs != null) {
       EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, presentationNs)
     }

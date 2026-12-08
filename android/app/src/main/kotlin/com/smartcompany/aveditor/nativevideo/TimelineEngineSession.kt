@@ -391,6 +391,20 @@ internal class TimelineEngineSession(
     onEvent(mapOf("type" to "playing", "playing" to false))
   }
 
+  /**
+   * Export runs in its own engine: hand our hardware decoders back while it
+   * does (the phone has only a few), then redraw the parked frame afterwards.
+   */
+  fun setDecodersSuspended(suspended: Boolean) {
+    if (released.get() || handle == 0L) return
+    nativeSetDecodersSuspended(handle, suspended)
+    if (!suspended) {
+      pumpHandler.post {
+        if (!released.get() && handle != 0L) repeat(8) { nativePump(handle) }
+      }
+    }
+  }
+
   override fun seekToMs(ms: Long) {
     if (handle == 0L) return
     val land = ms.coerceIn(0L, plan.durationMs.toLong())

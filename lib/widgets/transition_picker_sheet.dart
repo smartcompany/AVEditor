@@ -8,6 +8,7 @@ import 'package:aveditor/models/transition_item.dart';
 import 'package:aveditor/services/transition_asset_store.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
 import 'package:aveditor/services/transition_engine.dart';
+import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/widgets/transition_preview_compositor.dart';
 import 'package:flutter/material.dart';
@@ -52,6 +53,7 @@ class _TransitionPickerPanelState extends State<TransitionPickerPanel> {
   late Duration _duration;
   late Map<String, double> _parameters;
   String? _categoryId;
+
   /// Bumps on every tap so the selected tile can replay A→B.
   var _previewToken = 0;
 
@@ -195,10 +197,7 @@ class _TransitionPickerPanelState extends State<TransitionPickerPanel> {
     }
     if (!mounted) return;
 
-    final params = {
-      ...item.defaultParameters(),
-      ..._parameters,
-    };
+    final params = {...item.defaultParameters(), ..._parameters};
     final nextParams = <String, double>{
       for (final key in item.parameters.keys)
         key: params[key] ?? item.parameters[key]!.defaultValue,
@@ -224,8 +223,10 @@ class _TransitionPickerPanelState extends State<TransitionPickerPanel> {
   }
 
   void _onDurationSlider(double ms) {
-    final next =
-        _clampDuration(Duration(milliseconds: ms.round()), _selectedItem);
+    final next = _clampDuration(
+      Duration(milliseconds: ms.round()),
+      _selectedItem,
+    );
     if (next == _duration) return;
     setState(() => _duration = next);
     widget.onDurationChanged(next);
@@ -392,117 +393,75 @@ class _TransitionPickerPanelState extends State<TransitionPickerPanel> {
                           ),
                         )
                       : categories.isEmpty || items.length <= 1
-                          ? Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 24,
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 24,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                l10n.transitionCatalogUnavailable,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white70),
                               ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    l10n.transitionCatalogUnavailable,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  TextButton(
-                                    onPressed: _loading ? null : _retryCatalog,
-                                    child: Text(l10n.retry),
-                                  ),
-                                ],
+                              const SizedBox(height: 12),
+                              TextButton(
+                                onPressed: _loading ? null : _retryCatalog,
+                                child: Text(l10n.retry),
                               ),
-                            )
-                          : GridView.builder(
-                              // Same grid metrics as TextStudioPanel._buildPackGrid.
-                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-                              gridDelegate:
-                                  const SliverGridDelegateWithFixedCrossAxisCount(
+                            ],
+                          ),
+                        )
+                      : GridView.builder(
+                          // Same grid metrics as TextStudioPanel._buildPackGrid.
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: 4,
                                 mainAxisSpacing: 8,
                                 crossAxisSpacing: 8,
                                 childAspectRatio: 0.85,
                               ),
-                              itemCount: items.length,
-                              itemBuilder: (context, index) {
-                                final item = items[index];
-                                final isSelected = item.id == _selectedId ||
-                                    (item.isNone &&
-                                        (_selectedId.isEmpty ||
-                                            _selectedId == 'none'));
-                                return _TransitionTile(
-                                  item: item,
-                                  label: item.isNone
-                                      ? l10n.transitionNone
-                                      : item.localizedTitle(locale),
-                                  selected: isSelected,
-                                  previewToken:
-                                      isSelected ? _previewToken : 0,
-                                  duration: _duration,
-                                  parameters: Map<String, double>.from(
-                                    isSelected
-                                        ? _parameters
-                                        : item.defaultParameters(),
-                                  ),
-                                  installed: _assets.isInstalled(item),
-                                  downloading:
-                                      _assets.isDownloading(item.id),
-                                  onTap: () => _selectItem(item),
-                                );
-                              },
-                            ),
+                          itemCount: items.length,
+                          itemBuilder: (context, index) {
+                            final item = items[index];
+                            final isSelected =
+                                item.id == _selectedId ||
+                                (item.isNone &&
+                                    (_selectedId.isEmpty ||
+                                        _selectedId == 'none'));
+                            return _TransitionTile(
+                              item: item,
+                              label: item.isNone
+                                  ? l10n.transitionNone
+                                  : item.localizedTitle(locale),
+                              selected: isSelected,
+                              previewToken: isSelected ? _previewToken : 0,
+                              duration: _duration,
+                              parameters: Map<String, double>.from(
+                                isSelected
+                                    ? _parameters
+                                    : item.defaultParameters(),
+                              ),
+                              installed: _assets.isInstalled(item),
+                              downloading: _assets.isDownloading(item.id),
+                              onTap: () => _selectItem(item),
+                            );
+                          },
+                        ),
                 )
               else
                 const Spacer(),
               if (showDurationBar)
-                Material(
-                  color: const Color(0xFF12141A),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                    child: Row(
-                      children: [
-                        Text(
-                          l10n.transitionDuration,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: Colors.white70,
-                          ),
-                        ),
-                        Expanded(
-                          child: SliderTheme(
-                            data: SliderTheme.of(context).copyWith(
-                              trackHeight: 2,
-                              thumbShape: const RoundSliderThumbShape(
-                                enabledThumbRadius: 7,
-                              ),
-                              overlayShape: const RoundSliderOverlayShape(
-                                overlayRadius: 14,
-                              ),
-                            ),
-                            child: Slider(
-                              value: _duration.inMilliseconds
-                                  .toDouble()
-                                  .clamp(minMs, maxMs),
-                              min: minMs,
-                              max: maxMs,
-                              onChanged: _onDurationSlider,
-                              onChangeEnd: (_) => _commitDuration(),
-                            ),
-                          ),
-                        ),
-                        Text(
-                          '${(_duration.inMilliseconds / 1000).toStringAsFixed(1)}s',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: Colors.white70,
-                            fontFeatures: const [
-                              FontFeature.tabularFigures(),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                _DurationBar(
+                  label: l10n.transitionDuration,
+                  duration: _duration,
+                  minMs: minMs,
+                  maxMs: maxMs,
+                  onChanged: _onDurationSlider,
+                  onChangeEnd: _commitDuration,
                 ),
             ],
           );
@@ -694,7 +653,8 @@ class _TransitionTileState extends State<_TransitionTile>
                                   top: 4,
                                   child: _AccessBadge(
                                     label: widget.item.accessTier.badgeLabel,
-                                    pro: widget.item.accessTier ==
+                                    pro:
+                                        widget.item.accessTier ==
                                         EffectAccessTier.pro,
                                   ),
                                 ),
@@ -739,8 +699,7 @@ class _TransitionTileState extends State<_TransitionTile>
             style: TextStyle(
               color: widget.selected ? Colors.white : Colors.white70,
               fontSize: 10,
-              fontWeight:
-                  widget.selected ? FontWeight.w600 : FontWeight.w400,
+              fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w400,
             ),
           ),
         ],
@@ -815,10 +774,7 @@ class _SampleFramePainter extends CustomPainter {
       ..color = variant == 0
           ? const Color(0xFF6B8F3C)
           : const Color(0xFF8B6B3C);
-    canvas.drawRect(
-      Rect.fromLTRB(0, groundY, size.width, size.height),
-      ground,
-    );
+    canvas.drawRect(Rect.fromLTRB(0, groundY, size.width, size.height), ground);
 
     if (variant == 0) {
       // Windmill-ish silhouette for A.
@@ -828,7 +784,11 @@ class _SampleFramePainter extends CustomPainter {
         ..color = Colors.white
         ..strokeWidth = size.width * 0.04
         ..strokeCap = StrokeCap.round;
-      canvas.drawLine(Offset(cx, groundY), Offset(cx, cy - size.height * 0.02), mast);
+      canvas.drawLine(
+        Offset(cx, groundY),
+        Offset(cx, cy - size.height * 0.02),
+        mast,
+      );
       final blade = Paint()
         ..color = Colors.white
         ..strokeWidth = size.width * 0.035
@@ -868,4 +828,100 @@ class _SampleFramePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SampleFramePainter oldDelegate) =>
       oldDelegate.variant != variant;
+}
+
+/// Transition length on one row: label, a thick slider, the value pill.
+/// Changed often, so it stands out from the panel without taking height.
+class _DurationBar extends StatelessWidget {
+  const _DurationBar({
+    required this.label,
+    required this.duration,
+    required this.minMs,
+    required this.maxMs,
+    required this.onChanged,
+    required this.onChangeEnd,
+  });
+
+  final String label;
+  final Duration duration;
+  final double minMs;
+  final double maxMs;
+  final ValueChanged<double> onChanged;
+  final VoidCallback onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = duration.inMilliseconds.toDouble().clamp(minMs, maxMs);
+    final seconds = (duration.inMilliseconds / 1000).toStringAsFixed(1);
+    return Material(
+      color: const Color(0xFF12141A),
+      child: Container(
+        height: 52,
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+        padding: const EdgeInsets.only(left: 12, right: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1E2130),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppTheme.accent.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.timer_outlined, size: 18, color: Colors.white),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Expanded(
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 6,
+                  activeTrackColor: AppTheme.accent,
+                  inactiveTrackColor: Colors.white24,
+                  thumbColor: Colors.white,
+                  overlayColor: AppTheme.accent.withValues(alpha: 0.2),
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 10,
+                    elevation: 3,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 20,
+                  ),
+                ),
+                child: Slider(
+                  value: value,
+                  min: minMs,
+                  max: maxMs,
+                  onChanged: onChanged,
+                  onChangeEnd: (_) => onChangeEnd(),
+                ),
+              ),
+            ),
+            Container(
+              constraints: const BoxConstraints(minWidth: 52),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTheme.accent,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '${seconds}s',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

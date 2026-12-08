@@ -36,6 +36,7 @@ class TikTokUploadScreen extends StatefulWidget {
     required this.videoPath,
     this.project,
     this.onFinishInApp,
+    this.videoDuration,
     this.auth,
     this.posts,
   });
@@ -48,6 +49,11 @@ class TikTokUploadScreen extends StatefulWidget {
 
   /// Optional fallback: hand the video to the TikTok app (Share Kit).
   final Future<void> Function()? onFinishInApp;
+
+  /// Length of [videoPath], known by the share screen. When set, no video
+  /// player is opened here (the cover is a still) — the share screen's
+  /// player already holds a decoder and low-end phones have very few.
+  final Duration? videoDuration;
 
   final TikTokAuthService? auth;
   final TikTokPostService? posts;
@@ -156,7 +162,11 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
   @override
   void initState() {
     super.initState();
-    _openPreview();
+    if (widget.videoDuration == null) {
+      _openPreview();
+    } else {
+      unawaited(_refreshCoverStill());
+    }
     _restoreAccount();
   }
 
@@ -274,7 +284,8 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
     }
   }
 
-  Duration get _duration => _preview?.value.duration ?? Duration.zero;
+  Duration get _duration =>
+      _preview?.value.duration ?? widget.videoDuration ?? Duration.zero;
 
   bool get _tooLong {
     final max = _creator?.maxDurationSeconds;
@@ -335,9 +346,8 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
   Future<VideoProject> _projectForYouTube() async {
     final existing = widget.project;
     if (existing != null) return existing;
-    var duration = await const VideoProbeService().readDuration(
-          widget.videoPath,
-        ) ??
+    var duration =
+        await const VideoProbeService().readDuration(widget.videoPath) ??
         Duration.zero;
     if (duration <= Duration.zero) {
       duration = _duration > Duration.zero
@@ -367,12 +377,14 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
   String _busyStatusText(AppLocalizations l10n) {
     final percent = (_busyProgress * 100).round();
     return switch (_busyPhase) {
-      _TikTokBusyPhase.uploadingTikTok => _alsoYouTube
-          ? l10n.crossPostUploadingTikTok(percent)
-          : l10n.tiktokUploading(percent),
+      _TikTokBusyPhase.uploadingTikTok =>
+        _alsoYouTube
+            ? l10n.crossPostUploadingTikTok(percent)
+            : l10n.tiktokUploading(percent),
       _TikTokBusyPhase.processingTikTok => l10n.tiktokProcessing,
-      _TikTokBusyPhase.uploadingYouTube =>
-        l10n.crossPostUploadingYouTube(percent),
+      _TikTokBusyPhase.uploadingYouTube => l10n.crossPostUploadingYouTube(
+        percent,
+      ),
       _TikTokBusyPhase.finishingYouTube => l10n.youtubeFinishing,
       _TikTokBusyPhase.idle => l10n.tiktokUploading(0),
     };
@@ -477,8 +489,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
     });
     await _preview?.pause();
     try {
-      final maxCoverMs =
-          (_duration.inMilliseconds - 1).clamp(0, 1 << 30);
+      final maxCoverMs = (_duration.inMilliseconds - 1).clamp(0, 1 << 30);
       final coverMs = _coverTimestampMs.clamp(0, maxCoverMs);
       final info = TikTokPostInfo(
         title: _captionController.text.trim(),
@@ -710,8 +721,9 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
                         setState(() {
                           _privacy = value;
                           if (_alsoYouTube) {
-                            _youtubePrivacy =
-                                CrossPostPrivacy.tikTokToYouTube(value);
+                            _youtubePrivacy = CrossPostPrivacy.tikTokToYouTube(
+                              value,
+                            );
                           }
                         });
                       },
@@ -1140,9 +1152,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
           else
             TextButton(
               key: const Key('tiktok-account-change'),
-              onPressed: _busy
-                  ? null
-                  : () => _connect(fresh: creator != null),
+              onPressed: _busy ? null : () => _connect(fresh: creator != null),
               child: Text(
                 creator == null
                     ? l10n.uploadAccountConnect
@@ -1160,8 +1170,9 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
 
   Widget _buildPreview(AppLocalizations l10n) {
     final preview = _preview;
-    final ready = preview != null && preview.value.isInitialized;
     final cover = _coverBytes;
+    final ready =
+        cover != null || (preview != null && preview.value.isInitialized);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1176,9 +1187,9 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
                   ? Stack(
                       fit: StackFit.expand,
                       children: [
-                        if (cover != null)
+                        if (cover != null || preview == null)
                           Image.memory(
-                            cover,
+                            cover!,
                             key: ValueKey(_coverTimestampMs),
                             fit: BoxFit.cover,
                             gaplessPlayback: true,
@@ -1384,10 +1395,8 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
           const SizedBox(height: 28),
           UploadGradientButton(
             label: l10n.tiktokOpen,
-            onPressed: () => launchUrl(
-              Uri.parse(url),
-              mode: LaunchMode.externalApplication,
-            ),
+            onPressed: () =>
+                launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
           ),
           if (_youtubeCrossOpenUrl != null) ...[
             const SizedBox(height: 10),

@@ -12,6 +12,7 @@ import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/widgets/nine_slice_image.dart';
 import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:aveditor/widgets/overlay_geometry.dart';
+import 'package:aveditor/widgets/overlay_ink_metrics.dart';
 import 'package:aveditor/widgets/text_composition_paint.dart';
 import 'package:aveditor/widgets/text_entrance.dart';
 import 'package:flutter/material.dart';
@@ -537,6 +538,11 @@ Path _tornPaperPath(Rect rect) {
   return path;
 }
 
+/// Style whose face [OverlayInkMetrics] measures for [fontFamily] (the
+/// same face and weight the overlay paints with).
+TextStyle overlayInkProbeStyle(String? fontFamily) =>
+    _baseTextStyle(fontSize: 100, fontFamily: fontFamily);
+
 TextStyle _baseTextStyle({
   required double fontSize,
   String? fontFamily,
@@ -696,11 +702,25 @@ double overlayOpticalTextNudgeY({
   required List<ui.LineMetrics> lines,
   required double fontSize,
   double? opticalOffsetFactor,
+  String? fontFamily,
+  String text = '',
 }) {
   if (opticalOffsetFactor != null) {
     return (fontSize * opticalOffsetFactor).clamp(0.0, fontSize * 0.2);
   }
   if (lines.isEmpty || fontSize <= 0) return 0;
+  // Measured ink: move the letter bodies to the middle of the metrics box
+  // the background is drawn on, whatever the face's ascent / descent.
+  final ink = OverlayInkMetrics.of(
+    overlayInkProbeStyle(fontFamily),
+  )?.forText(text);
+  if (ink != null) {
+    final line = lines.first;
+    final shift =
+        ((line.ascent - line.descent) - fontSize * (ink.top - ink.bottom)) / 2;
+    final cap = fontSize * 0.25;
+    return shift.clamp(-cap, cap);
+  }
   var maxNudge = 0.0;
   final cap = fontSize * 0.15;
   for (final line in lines) {
@@ -1101,6 +1121,8 @@ void paintTextStyleTemplate({
               lines: metricsPainter.computeLineMetrics(),
               fontSize: fontSize,
               opticalOffsetFactor: lineBg.opticalOffsetFactor,
+              fontFamily: fontFamily,
+              text: text,
             ),
           );
 
@@ -1398,6 +1420,8 @@ void paintTextStyleTemplate({
           lines: lines,
           fontSize: fontSize,
           opticalOffsetFactor: lineBg.opticalOffsetFactor,
+          fontFamily: fontFamily,
+          text: text,
         );
 
   utf16 = 0;
@@ -1927,7 +1951,12 @@ class _OverlayTextDisplayPainter extends CustomPainter {
     this.hintColor,
     this.entrance,
     this.composition,
-  }) : super(repaint: TextPackImageCache.instance);
+  }) : super(
+         repaint: Listenable.merge([
+           TextPackImageCache.instance,
+           OverlayInkMetrics.revision,
+         ]),
+       );
 
   final String text;
   final Color color;

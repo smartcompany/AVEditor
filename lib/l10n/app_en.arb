@@ -71,13 +71,17 @@
   "crossPostTikTokFailed": "YouTube uploaded, but TikTok failed: {message}",
   "@crossPostTikTokFailed": {
     "placeholders": {
-      "message": { "type": "String" }
+      "message": {
+        "type": "String"
+      }
     }
   },
   "crossPostYouTubeFailed": "TikTok posted, but YouTube failed: {message}",
   "@crossPostYouTubeFailed": {
     "placeholders": {
-      "message": { "type": "String" }
+      "message": {
+        "type": "String"
+      }
     }
   },
   "saveToGallery": "Save to gallery",
@@ -462,14 +466,20 @@
   "planActive": "{plan} is active",
   "@planActive": {
     "placeholders": {
-      "plan": { "type": "String" }
+      "plan": {
+        "type": "String"
+      }
     }
   },
   "planActiveWithPeriod": "{plan} · {period} active",
   "@planActiveWithPeriod": {
     "placeholders": {
-      "plan": { "type": "String" },
-      "period": { "type": "String" }
+      "plan": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
     }
   },
   "planCurrentSubscription": "Current plan",
@@ -477,15 +487,27 @@
   "planSwitchToMonthly": "Switch to monthly",
   "planUpgradeCta": "Upgrade to {plan}",
   "@planUpgradeCta": {
-    "placeholders": { "plan": { "type": "String" } }
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
   },
   "planDowngradeCta": "Switch to {plan}",
   "@planDowngradeCta": {
-    "placeholders": { "plan": { "type": "String" } }
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
   },
   "planDowngradeHint": "Takes effect when your current period ends. You'll keep {current} until then.",
   "@planDowngradeHint": {
-    "placeholders": { "current": { "type": "String" } }
+    "placeholders": {
+      "current": {
+        "type": "String"
+      }
+    }
   },
   "planPeriodDowngradeBlocked": "To switch from yearly to monthly, manage your subscription in the store.",
   "planManageSubscription": "Manage subscription",
@@ -493,7 +515,11 @@
   "planDowngradeBadge": "At renewal",
   "planUpgradeSheetTitle": "Upgrade to {plan}",
   "@planUpgradeSheetTitle": {
-    "placeholders": { "plan": { "type": "String" } }
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
   },
   "planUpgradeToday": "Today",
   "planUpgradeAfter": "After upgrade",
@@ -502,9 +528,15 @@
   "planUpgradePriceDetail": "{plan}, {price} · {period}",
   "@planUpgradePriceDetail": {
     "placeholders": {
-      "plan": { "type": "String" },
-      "price": { "type": "String" },
-      "period": { "type": "String" }
+      "plan": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
     }
   },
   "proInactive": "Free plan",
@@ -518,22 +550,34 @@
   "premiumExportWatchAdsCount": "Watch {count} ads ({credits} credits)",
   "@premiumExportWatchAdsCount": {
     "placeholders": {
-      "count": { "type": "int" },
-      "credits": { "type": "int" }
+      "count": {
+        "type": "int"
+      },
+      "credits": {
+        "type": "int"
+      }
     }
   },
   "premiumExportSpendCredits": "Use {credits} credits (balance {balance})",
   "@premiumExportSpendCredits": {
     "placeholders": {
-      "credits": { "type": "int" },
-      "balance": { "type": "int" }
+      "credits": {
+        "type": "int"
+      },
+      "balance": {
+        "type": "int"
+      }
     }
   },
   "premiumExportCreditCost": "This export costs {credits} credits. Balance: {balance}.",
   "@premiumExportCreditCost": {
     "placeholders": {
-      "credits": { "type": "int" },
-      "balance": { "type": "int" }
+      "credits": {
+        "type": "int"
+      },
+      "balance": {
+        "type": "int"
+      }
     }
   },
   "premiumExportStrip": "Save without locked effects",
@@ -548,7 +592,9 @@
   "accountSignedInAs": "Signed in as {name}",
   "@accountSignedInAs": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "accountDelete": "Delete account",
@@ -560,7 +606,9 @@
   "creditsBalanceLabel": "{balance} credits",
   "@creditsBalanceLabel": {
     "placeholders": {
-      "balance": { "type": "int" }
+      "balance": {
+        "type": "int"
+      }
     }
   },
   "planPlusLabel": "Plus",
@@ -571,44 +619,80 @@
   "planAnnualSaveBadge": "Go yearly — get 2 months free",
   "planPlusTitle": "{appName} Plus",
   "@planPlusTitle": {
-    "placeholders": { "appName": { "type": "String" } }
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
   },
   "planProTitle": "{appName} Pro",
   "@planProTitle": {
-    "placeholders": { "appName": { "type": "String" } }
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
   },
   "planStudioTitle": "{appName} Studio",
   "@planStudioTitle": {
-    "placeholders": { "appName": { "type": "String" } }
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
   },
   "planPlusSubtitle": "{credits} credits each month for premium effects.",
   "@planPlusSubtitle": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planProSubtitle": "{credits} credits each month for Pro effects.",
   "@planProSubtitle": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planStudioSubtitle": "{credits} credits each month for heavy creators.",
   "@planStudioSubtitle": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planPlusBenefit1": "{credits} credits every month",
   "@planPlusBenefit1": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planPlusBenefit2": "All premium transitions and text effects",
   "planPlusBenefit3": "Spend credits to export — top up with ads anytime",
   "planProBenefit1": "{credits} credits every month",
   "@planProBenefit1": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planProBenefit2": "All premium transitions and text effects",
   "planProBenefit3": "More monthly credits than Plus",
   "planProBenefit4": "Spend credits to export — top up with ads anytime",
   "planStudioBenefit1": "{credits} credits every month",
   "@planStudioBenefit1": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planStudioBenefit2": "All premium transitions and text effects",
   "planStudioBenefit3": "More monthly credits than Plus",
@@ -616,7 +700,11 @@
   "planStudioBenefit5": "Spend credits to export — top up with ads anytime",
   "planSubscribeCta": "Subscribe to {plan}",
   "@planSubscribeCta": {
-    "placeholders": { "plan": { "type": "String" } }
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
   },
   "planChooseTitle": "Choose your plan",
   "planCompareTitle": "Compare plans",
@@ -810,7 +898,22 @@
     }
   },
   "gallerySystemPickerHint": "Pick photos and videos from your gallery. They are added in the order you select them.",
-  "@gallerySystemPickerHint": { "description": "Android gallery tab: the system photo picker replaces the in-app grid." },
+  "@gallerySystemPickerHint": {
+    "description": "Android gallery tab: the system photo picker replaces the in-app grid."
+  },
   "gallerySystemPickerOpen": "Open gallery",
-  "@gallerySystemPickerOpen": { "description": "Button that opens the Android system photo picker." }
+  "@gallerySystemPickerOpen": {
+    "description": "Button that opens the Android system photo picker."
+  },
+  "editorExit": "Exit",
+  "editorExitConfirm": "Stop editing and leave?",
+  "editorExitConfirmOk": "Exit",
+  "addMediaSourceTitle": "Add",
+  "addMediaSourceGallery": "Gallery",
+  "addMediaSourceGalleryHint": "Photos and videos on this phone",
+  "addMediaSourceBackgrounds": "Backgrounds",
+  "addMediaSourceBackgroundsHint": "Stills for an intro or outro",
+  "shareCatalogOffline": "No network connection — couldn't load share options.",
+  "adNeedsNetwork": "An internet connection is needed to watch the ad. Check your connection and try again.",
+  "adNeedsNetworkTitle": "No connection"
 }

@@ -57,13 +57,17 @@
   "crossPostTikTokFailed": "YouTube는 올렸지만 TikTok 실패: {message}",
   "@crossPostTikTokFailed": {
     "placeholders": {
-      "message": { "type": "String" }
+      "message": {
+        "type": "String"
+      }
     }
   },
   "crossPostYouTubeFailed": "TikTok은 올렸지만 YouTube 실패: {message}",
   "@crossPostYouTubeFailed": {
     "placeholders": {
-      "message": { "type": "String" }
+      "message": {
+        "type": "String"
+      }
     }
   },
   "saveToGallery": "갤러리에 저장",
@@ -366,8 +370,12 @@
   "planActiveWithPeriod": "{plan} · {period} 사용 중",
   "@planActiveWithPeriod": {
     "placeholders": {
-      "plan": { "type": "String" },
-      "period": { "type": "String" }
+      "plan": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
     }
   },
   "planCurrentSubscription": "현재 구독 중",
@@ -375,15 +383,27 @@
   "planSwitchToMonthly": "월간으로 전환",
   "planUpgradeCta": "{plan}으로 업그레이드",
   "@planUpgradeCta": {
-    "placeholders": { "plan": { "type": "String" } }
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
   },
   "planDowngradeCta": "{plan}으로 변경",
   "@planDowngradeCta": {
-    "placeholders": { "plan": { "type": "String" } }
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
   },
   "planDowngradeHint": "현재 결제 기간이 끝난 뒤에 적용됩니다. 그전까지는 {current}이(가) 유지됩니다.",
   "@planDowngradeHint": {
-    "placeholders": { "current": { "type": "String" } }
+    "placeholders": {
+      "current": {
+        "type": "String"
+      }
+    }
   },
   "planPeriodDowngradeBlocked": "연간에서 월간으로 바꾸려면 스토어에서 구독을 관리하세요.",
   "planManageSubscription": "구독 관리",
@@ -391,7 +411,11 @@
   "planDowngradeBadge": "갱신 시 적용",
   "planUpgradeSheetTitle": "{plan}으로 업그레이드",
   "@planUpgradeSheetTitle": {
-    "placeholders": { "plan": { "type": "String" } }
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
   },
   "planUpgradeToday": "오늘",
   "planUpgradeAfter": "업그레이드 후",
@@ -400,14 +424,22 @@
   "planUpgradePriceDetail": "{plan}, {price} · {period}",
   "@planUpgradePriceDetail": {
     "placeholders": {
-      "plan": { "type": "String" },
-      "price": { "type": "String" },
-      "period": { "type": "String" }
+      "plan": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
     }
   },
   "@planActive": {
     "placeholders": {
-      "plan": { "type": "String" }
+      "plan": {
+        "type": "String"
+      }
     }
   },
   "proInactive": "무료 플랜",
@@ -421,22 +453,34 @@
   "premiumExportWatchAdsCount": "광고 {count}회 보기 (크레딧 {credits})",
   "@premiumExportWatchAdsCount": {
     "placeholders": {
-      "count": { "type": "int" },
-      "credits": { "type": "int" }
+      "count": {
+        "type": "int"
+      },
+      "credits": {
+        "type": "int"
+      }
     }
   },
   "premiumExportSpendCredits": "크레딧 {credits} 사용 (잔액 {balance})",
   "@premiumExportSpendCredits": {
     "placeholders": {
-      "credits": { "type": "int" },
-      "balance": { "type": "int" }
+      "credits": {
+        "type": "int"
+      },
+      "balance": {
+        "type": "int"
+      }
     }
   },
   "premiumExportCreditCost": "이 내보내기는 크레딧 {credits}이 필요합니다. 잔액: {balance}.",
   "@premiumExportCreditCost": {
     "placeholders": {
-      "credits": { "type": "int" },
-      "balance": { "type": "int" }
+      "credits": {
+        "type": "int"
+      },
+      "balance": {
+        "type": "int"
+      }
     }
   },
   "premiumExportStrip": "잠긴 효과 빼고 저장",
@@ -451,7 +495,9 @@
   "accountSignedInAs": "{name}으로 로그인됨",
   "@accountSignedInAs": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "accountDelete": "계정 삭제",
@@ -463,7 +509,9 @@
   "creditsBalanceLabel": "크레딧 {balance}",
   "@creditsBalanceLabel": {
     "placeholders": {
-      "balance": { "type": "int" }
+      "balance": {
+        "type": "int"
+      }
     }
   },
   "planPlusLabel": "Plus",
@@ -474,44 +522,80 @@
   "planAnnualSaveBadge": "연간 구독하면 2개월 무료",
   "planPlusTitle": "{appName} Plus",
   "@planPlusTitle": {
-    "placeholders": { "appName": { "type": "String" } }
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
   },
   "planProTitle": "{appName} Pro",
   "@planProTitle": {
-    "placeholders": { "appName": { "type": "String" } }
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
   },
   "planStudioTitle": "{appName} Studio",
   "@planStudioTitle": {
-    "placeholders": { "appName": { "type": "String" } }
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
   },
   "planPlusSubtitle": "매월 크레딧 {credits}으로 프리미엄 효과를 쓰세요.",
   "@planPlusSubtitle": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planProSubtitle": "Pro 효과와 매월 크레딧 {credits}.",
   "@planProSubtitle": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planStudioSubtitle": "헤비 크리에이터용 매월 크레딧 {credits}.",
   "@planStudioSubtitle": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planPlusBenefit1": "매월 크레딧 {credits} 지급",
   "@planPlusBenefit1": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planPlusBenefit2": "모든 프리미엄 전환·텍스트 효과",
   "planPlusBenefit3": "저장 시 크레딧 사용 · 부족하면 광고로 충전",
   "planProBenefit1": "매월 크레딧 {credits} 지급",
   "@planProBenefit1": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planProBenefit2": "모든 프리미엄 전환·텍스트 효과",
   "planProBenefit3": "Plus보다 많은 월간 크레딧",
   "planProBenefit4": "저장 시 크레딧 사용 · 부족하면 광고로 충전",
   "planStudioBenefit1": "매월 크레딧 {credits} 지급",
   "@planStudioBenefit1": {
-    "placeholders": { "credits": { "type": "int" } }
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
   },
   "planStudioBenefit2": "모든 프리미엄 전환·텍스트 효과",
   "planStudioBenefit3": "Plus보다 많은 월간 크레딧",
@@ -519,7 +603,11 @@
   "planStudioBenefit5": "저장 시 크레딧 사용 · 부족하면 광고로 충전",
   "planSubscribeCta": "{plan} 구독하기",
   "@planSubscribeCta": {
-    "placeholders": { "plan": { "type": "String" } }
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
   },
   "planChooseTitle": "요금제 선택",
   "planCompareTitle": "요금제 비교",
@@ -612,5 +700,16 @@
   "tiktokErrFailed": "TikTok이 영상을 처리하지 못했어요.",
   "tiktokSwitchAccount": "다른 계정으로 연결",
   "gallerySystemPickerHint": "갤러리에서 사진과 동영상을 고르세요. 선택한 순서대로 추가됩니다.",
-  "gallerySystemPickerOpen": "갤러리 열기"
+  "gallerySystemPickerOpen": "갤러리 열기",
+  "editorExit": "나가기",
+  "editorExitConfirm": "편집을 종료하시겠습니까?",
+  "editorExitConfirmOk": "확인",
+  "addMediaSourceTitle": "추가하기",
+  "addMediaSourceGallery": "갤러리",
+  "addMediaSourceGalleryHint": "휴대폰의 사진·동영상",
+  "addMediaSourceBackgrounds": "배경",
+  "addMediaSourceBackgroundsHint": "인트로·아웃트로용 배경 이미지",
+  "shareCatalogOffline": "네트워크에 연결되어 있지 않아 공유 목록을 불러오지 못했어요.",
+  "adNeedsNetwork": "광고를 보려면 인터넷 연결이 필요해요. 연결을 확인하고 다시 시도해 주세요.",
+  "adNeedsNetworkTitle": "네트워크 연결 없음"
 }

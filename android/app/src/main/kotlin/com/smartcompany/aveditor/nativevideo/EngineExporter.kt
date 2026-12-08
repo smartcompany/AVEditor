@@ -97,6 +97,7 @@ internal object EngineExporter {
         glHandler.post {
           try {
             val comp = EngineCompositor()
+            comp.exportMode = true
             comp.init(recorder!!.inputSurface, width, height)
             comp.overlays = EngineOverlayLayer(overlays).takeIf { !it.isEmpty }
             compositor = comp

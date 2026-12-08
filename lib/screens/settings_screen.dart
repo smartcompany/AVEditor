@@ -147,29 +147,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       if (e.code == 'requires-recent-login') {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.accountDeleteNeedsRelogin)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.accountDeleteNeedsRelogin)));
         final ok = await AuthHelper.requireAuth(context);
         if (!ok || !mounted) return;
         try {
           await AppAuthProvider.shared.deleteAccountAndClearLocal();
         } catch (_) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(l10n.accountDeleteFailed)),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l10n.accountDeleteFailed)));
         }
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.accountDeleteFailed)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.accountDeleteFailed)));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.accountDeleteFailed)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.accountDeleteFailed)));
     }
   }
 
@@ -198,8 +198,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     };
     final annual = pro.activeIsAnnual;
     if (annual == null) return l10n.planActive(plan);
-    final period =
-        annual ? l10n.planBillingAnnual : l10n.planBillingMonthly;
+    final period = annual ? l10n.planBillingAnnual : l10n.planBillingMonthly;
     return l10n.planActiveWithPeriod(plan, period);
   }
 
@@ -209,7 +208,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final auth = AppAuthProvider.shared;
     final loggedIn = auth.isLoggedIn();
     final user = auth.userProfile;
-    final display = user?.displayName ??
+    final display =
+        user?.displayName ??
         user?.email ??
         (loggedIn ? '—' : l10n.accountSignIn);
 
@@ -222,10 +222,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1A0A18),
-                AppTheme.background,
-              ],
+              colors: [Color(0xFF1A0A18), AppTheme.background],
             ),
           ),
         ),
@@ -238,32 +235,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const Positioned(
               top: -40,
               left: -60,
-              child: _AmbientBlob(
-                diameter: 220,
-                color: Color(0x38E835C1),
-              ),
+              child: _AmbientBlob(diameter: 220, color: Color(0x38E835C1)),
             ),
             const Positioned(
               top: 100,
               right: -50,
-              child: _AmbientBlob(
-                diameter: 200,
-                color: Color(0x2E5B9DFF),
-              ),
+              child: _AmbientBlob(diameter: 200, color: Color(0x2E5B9DFF)),
             ),
             const Positioned(
               bottom: 80,
               left: 30,
-              child: _AmbientBlob(
-                diameter: 180,
-                color: Color(0x22FF8A3D),
-              ),
+              child: _AmbientBlob(diameter: 180, color: Color(0x22FF8A3D)),
             ),
             if (_loading)
               const Center(child: CircularProgressIndicator())
             else
               ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                // Edge-to-edge: scroll the last row above the system nav bar.
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  8,
+                  16,
+                  32 + MediaQuery.viewPaddingOf(context).bottom,
+                ),
                 children: [
                   _SectionLabel(l10n.accountSection),
                   const SizedBox(height: 10),
@@ -282,13 +276,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         listenable: CreditService.instance,
                         builder: (context, _) {
                           final credits = CreditService.instance;
-                          final balance =
-                              credits.isReady ? credits.balance : 0;
+                          final balance = credits.isReady ? credits.balance : 0;
                           return Text(
                             l10n.creditsBalanceLabel(balance),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: AppTheme.muted),
                           );
                         },
@@ -316,9 +307,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         title: l10n.accountDelete,
                         subtitle: Text(
                           l10n.accountDeleteTitle,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
+                          style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: AppTheme.muted),
                         ),
                         trailing: Icon(
@@ -346,9 +335,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           title: _tierLabel(context),
                           subtitle: Text(
                             _tierSubtitle(context),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: AppTheme.muted),
                           ),
                           trailing: Icon(
@@ -374,9 +361,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           title: l10n.settingsNotificationsMasterTitle,
                           subtitle: Text(
                             l10n.settingsNotificationsMasterBody,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: AppTheme.muted),
                           ),
                           trailing: Switch.adaptive(
@@ -462,10 +447,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       title: l10n.musicCatalogReady,
                       subtitle: Text(
                         l10n.musicCatalogBody,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: AppTheme.muted),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
                       ),
                     ),
                   ),
@@ -506,19 +490,16 @@ class _SectionLabel extends StatelessWidget {
     return Text(
       label.toUpperCase(),
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: AppTheme.muted,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.8,
-          ),
+        color: AppTheme.muted,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.8,
+      ),
     );
   }
 }
 
 class _SettingsCard extends StatelessWidget {
-  const _SettingsCard({
-    required this.child,
-    this.highlighted = false,
-  });
+  const _SettingsCard({required this.child, this.highlighted = false});
 
   final Widget child;
   final bool highlighted;
@@ -557,10 +538,7 @@ class _SettingsCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(17),
         gradient: AppTheme.brandGradientHorizontal,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(1.2),
-        child: card,
-      ),
+      child: Padding(padding: const EdgeInsets.all(1.2), child: card),
     );
   }
 }
@@ -638,17 +616,11 @@ class _SettingsRow extends StatelessWidget {
                     color: AppTheme.ink,
                   ),
                 ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 3),
-                  subtitle!,
-                ],
+                if (subtitle != null) ...[const SizedBox(height: 3), subtitle!],
               ],
             ),
           ),
-          if (trailing != null) ...[
-            const SizedBox(width: 8),
-            trailing!,
-          ],
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
         ],
       ),
     );
@@ -667,10 +639,7 @@ class _SettingsRow extends StatelessWidget {
 }
 
 class _LeadingGlyph extends StatelessWidget {
-  const _LeadingGlyph({
-    required this.icon,
-    this.gradient = false,
-  });
+  const _LeadingGlyph({required this.icon, this.gradient = false});
 
   final IconData icon;
   final bool gradient;
@@ -700,10 +669,7 @@ class _LeadingGlyph extends StatelessWidget {
 }
 
 class _SignOutCapsule extends StatelessWidget {
-  const _SignOutCapsule({
-    required this.label,
-    required this.onPressed,
-  });
+  const _SignOutCapsule({required this.label, required this.onPressed});
 
   final String label;
   final VoidCallback onPressed;
@@ -719,9 +685,7 @@ class _SignOutCapsule extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: AppTheme.muted.withValues(alpha: 0.35),
-            ),
+            border: Border.all(color: AppTheme.muted.withValues(alpha: 0.35)),
             color: Colors.white.withValues(alpha: 0.04),
           ),
           child: Text(
@@ -768,9 +732,7 @@ class _QualityTile extends StatelessWidget {
             ),
             border: selected
                 ? null
-                : Border.all(
-                    color: AppTheme.muted.withValues(alpha: 0.14),
-                  ),
+                : Border.all(color: AppTheme.muted.withValues(alpha: 0.14)),
             boxShadow: selected
                 ? [
                     BoxShadow(
@@ -789,9 +751,9 @@ class _QualityTile extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 2),
                   child: selected
                       ? ShaderMask(
-                          shaderCallback: (bounds) =>
-                              AppTheme.brandGradientHorizontal
-                                  .createShader(bounds),
+                          shaderCallback: (bounds) => AppTheme
+                              .brandGradientHorizontal
+                              .createShader(bounds),
                           child: const Icon(
                             Icons.check_circle,
                             color: Colors.white,
@@ -821,9 +783,9 @@ class _QualityTile extends StatelessWidget {
                       Text(
                         subtitle,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppTheme.muted,
-                              height: 1.35,
-                            ),
+                          color: AppTheme.muted,
+                          height: 1.35,
+                        ),
                       ),
                     ],
                   ),
@@ -842,19 +804,13 @@ class _QualityTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(17),
         gradient: AppTheme.brandGradientHorizontal,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(1.4),
-        child: inner,
-      ),
+      child: Padding(padding: const EdgeInsets.all(1.4), child: inner),
     );
   }
 }
 
 class _AmbientBlob extends StatelessWidget {
-  const _AmbientBlob({
-    required this.diameter,
-    required this.color,
-  });
+  const _AmbientBlob({required this.diameter, required this.color});
 
   final double diameter;
   final Color color;
@@ -867,9 +823,7 @@ class _AmbientBlob extends StatelessWidget {
         height: diameter,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [color, color.withValues(alpha: 0)],
-          ),
+          gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
         ),
       ),
     );

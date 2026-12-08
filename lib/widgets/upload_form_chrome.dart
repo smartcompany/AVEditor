@@ -70,11 +70,16 @@ class UploadAmbientScaffold extends StatelessWidget {
       ),
       body: DecoratedBox(
         decoration: AppTheme.ambientBackgroundDecoration(),
-        child: Column(
-          children: [
-            Expanded(child: body),
-            ?bottom,
-          ],
+        // Edge-to-edge: keep the last list item (upload button) and the
+        // keyboard bar clear of the system navigation bar.
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Expanded(child: body),
+              ?bottom,
+            ],
+          ),
         ),
       ),
     );
