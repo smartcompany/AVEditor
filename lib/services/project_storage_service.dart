@@ -260,6 +260,7 @@ class ProjectStorageService {
       kind: isImage ? MediaAssetKind.image : MediaAssetKind.video,
       duration: assetDuration,
       libraryAssetId: reference ? item.libraryAssetId!.trim() : null,
+      isEnding: item.isEnding,
     );
     final imageHold = imageHoldDuration ?? kDefaultImageHoldDuration;
     final trim = isImage ? null : clampImportTrim(item, assetDuration);

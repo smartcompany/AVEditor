@@ -1674,4 +1674,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backgroundsOffline => '네트워크에 연결되어 있지 않아 배경을 불러오지 못했어요.';
+
+  @override
+  String get timelineAddEnding => '엔딩';
 }

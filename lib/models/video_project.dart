@@ -50,16 +50,18 @@ class VideoProject {
     DateTime? updatedAt,
     this.lastExportedAt,
     this.canvasMediaId,
-  })  : mediaAssets = mediaAssets ?? [],
-        segments = segments ??
-            segmentsFromTrim(
-              start: trim?.start ?? Duration.zero,
-              end: trim?.end ?? duration,
-            ),
-        overlays = overlays ?? [],
-        musicTracks = musicTracks ??
-            (backgroundMusic == null ? <ProjectMusic>[] : [backgroundMusic]),
-        updatedAt = updatedAt ?? DateTime.now() {
+  }) : mediaAssets = mediaAssets ?? [],
+       segments =
+           segments ??
+           segmentsFromTrim(
+             start: trim?.start ?? Duration.zero,
+             end: trim?.end ?? duration,
+           ),
+       overlays = overlays ?? [],
+       musicTracks =
+           musicTracks ??
+           (backgroundMusic == null ? <ProjectMusic>[] : [backgroundMusic]),
+       updatedAt = updatedAt ?? DateTime.now() {
     pinCanvasSource();
   }
 
@@ -139,6 +141,11 @@ class VideoProject {
     }
     return null;
   }
+
+  /// The last clip is the bundled EasyClip ending.
+  bool get endsWithEnding =>
+      segments.isNotEmpty &&
+      (assetById(segments.last.mediaId)?.isEnding ?? false);
 
   /// Absolute path for a media asset inside this project.
   String absoluteMediaPath(MediaAsset asset) {
@@ -284,8 +291,8 @@ class VideoProject {
       mediaAssets:
           mediaAssets ?? this.mediaAssets.map((a) => a.copyWith()).toList(),
       overlays: overlays ?? List<TextOverlay>.from(this.overlays),
-      musicTracks: musicTracks ??
-          this.musicTracks.map((m) => m.copyWith()).toList(),
+      musicTracks:
+          musicTracks ?? this.musicTracks.map((m) => m.copyWith()).toList(),
       preset: preset ?? this.preset,
       canvas: canvas ?? this.canvas,
       rotation: rotation ?? this.rotation,
@@ -299,26 +306,26 @@ class VideoProject {
   }
 
   Map<String, dynamic> toJson() => {
-        'version': kProjectFileVersion,
-        'id': id,
-        if (name != null) 'name': name,
-        'updatedAt': updatedAt.toIso8601String(),
-        if (lastExportedAt != null)
-          'lastExportedAt': lastExportedAt!.toIso8601String(),
-        'sourceFileName': sourceFileName,
-        'durationMs':
-            (segments.isEmpty ? duration : exportTimelineDuration(segments))
-                .inMilliseconds,
-        'trim': trim.toJson(),
-        'mediaAssets': mediaAssets.map((a) => a.toJson()).toList(),
-        'segments': segments.map((segment) => segment.toJson()).toList(),
-        'rotation': rotation,
-        'preset': preset.name,
-        'canvas': canvas.name,
-        if (canvasMediaId != null) 'canvasMediaId': canvasMediaId,
-        'overlays': overlays.map((overlay) => overlay.toJson()).toList(),
-        'musicTracks': musicTracks.map((m) => m.toJson()).toList(),
-      };
+    'version': kProjectFileVersion,
+    'id': id,
+    if (name != null) 'name': name,
+    'updatedAt': updatedAt.toIso8601String(),
+    if (lastExportedAt != null)
+      'lastExportedAt': lastExportedAt!.toIso8601String(),
+    'sourceFileName': sourceFileName,
+    'durationMs':
+        (segments.isEmpty ? duration : exportTimelineDuration(segments))
+            .inMilliseconds,
+    'trim': trim.toJson(),
+    'mediaAssets': mediaAssets.map((a) => a.toJson()).toList(),
+    'segments': segments.map((segment) => segment.toJson()).toList(),
+    'rotation': rotation,
+    'preset': preset.name,
+    'canvas': canvas.name,
+    if (canvasMediaId != null) 'canvasMediaId': canvasMediaId,
+    'overlays': overlays.map((overlay) => overlay.toJson()).toList(),
+    'musicTracks': musicTracks.map((m) => m.toJson()).toList(),
+  };
 
   factory VideoProject.fromJson(
     Map<String, dynamic> json, {
@@ -339,23 +346,23 @@ class VideoProject {
             ),
           )
         : segmentJson
-            .map(
-              (entry) => ClipSegment.fromJson(entry as Map<String, dynamic>),
-            )
-            .toList();
+              .map(
+                (entry) => ClipSegment.fromJson(entry as Map<String, dynamic>),
+              )
+              .toList();
 
     final mediaJson = json['mediaAssets'] as List<dynamic>?;
     var mediaAssets = mediaJson == null
         ? <MediaAsset>[]
         : mediaJson
-            .map((e) => MediaAsset.fromJson(e as Map<String, dynamic>))
-            .toList();
+              .map((e) => MediaAsset.fromJson(e as Map<String, dynamic>))
+              .toList();
 
     // v1 → v2: one legacy master file becomes a single MediaAsset.
     if (mediaAssets.isEmpty) {
       final legacyId = const Uuid().v4();
-      final fileName = json['sourceFileName'] as String? ??
-          p.basename(sourcePath);
+      final fileName =
+          json['sourceFileName'] as String? ?? p.basename(sourcePath);
       // Prefer the farthest out-point so a packed durationMs (v2) cannot
       // clamp a trimmed segment that still sits on the master file clock.
       var assetDuration = duration;
@@ -396,11 +403,11 @@ class VideoProject {
     final legacyMusic = json['backgroundMusic'] as Map<String, dynamic>?;
     final musicTracks = musicJson != null
         ? musicJson
-            .map((e) => ProjectMusic.fromJson(e as Map<String, dynamic>))
-            .toList()
+              .map((e) => ProjectMusic.fromJson(e as Map<String, dynamic>))
+              .toList()
         : legacyMusic == null
-            ? <ProjectMusic>[]
-            : [ProjectMusic.fromJson(legacyMusic)];
+        ? <ProjectMusic>[]
+        : [ProjectMusic.fromJson(legacyMusic)];
 
     final packed = resolvedSegments.isEmpty
         ? duration
@@ -415,7 +422,8 @@ class VideoProject {
       overlays: resolveOverlayLanes(
         (json['overlays'] as List<dynamic>?)
                 ?.map(
-                  (entry) => TextOverlay.fromJson(entry as Map<String, dynamic>),
+                  (entry) =>
+                      TextOverlay.fromJson(entry as Map<String, dynamic>),
                 )
                 .toList() ??
             const [],

@@ -65,10 +65,26 @@ void main() {
     List<(int, int, int)> centres,
     (int, int, int) blueEdge,
   ) {
-    expect(isRed(centres[0]), isTrue, reason: '$where clip 1 red: ${centres[0]}');
-    expect(isBlue(centres[1]), isTrue, reason: '$where clip 2 blue: ${centres[1]}');
-    expect(isBlack(blueEdge), isTrue, reason: '$where clip 2 letterbox: $blueEdge');
-    expect(isGreen(centres[2]), isTrue, reason: '$where clip 3 photo: ${centres[2]}');
+    expect(
+      isRed(centres[0]),
+      isTrue,
+      reason: '$where clip 1 red: ${centres[0]}',
+    );
+    expect(
+      isBlue(centres[1]),
+      isTrue,
+      reason: '$where clip 2 blue: ${centres[1]}',
+    );
+    expect(
+      isBlack(blueEdge),
+      isTrue,
+      reason: '$where clip 2 letterbox: $blueEdge',
+    );
+    expect(
+      isGreen(centres[2]),
+      isTrue,
+      reason: '$where clip 3 photo: ${centres[2]}',
+    );
   }
 
   testWidgets('H1/H2 export shows each file at its time, letterboxed', (
@@ -93,11 +109,9 @@ void main() {
       );
       frames.add(frame);
     }
-    expectClips(
-      'export',
-      [for (final f in frames) Fixtures.colorAt(f, 0.5, 0.5)],
-      Fixtures.colorAt(frames[1], 0.05, 0.5),
-    );
+    expectClips('export', [
+      for (final f in frames) Fixtures.colorAt(f, 0.5, 0.5),
+    ], Fixtures.colorAt(frames[1], 0.05, 0.5));
   });
 
   testWidgets('H3 preview scrub shows each file at its time', (tester) async {
@@ -146,14 +160,18 @@ void main() {
       ),
     ]);
     final project = await loadSaved(id);
-    final clipMs = [for (final s in project.segments) s.duration.inMilliseconds];
+    final clipMs = [
+      for (final s in project.segments) s.duration.inMilliseconds,
+    ];
     // Colour expected at sequence time [ms] (null near a colour change).
     String? expectedAt(int ms) {
       var start = 0;
       for (var i = 0; i < clipMs.length; i++) {
         final local = ms - start;
         if (local >= 0 && local < clipMs[i]) {
-          if ((local - 2000).abs() < 400 || local < 200 || clipMs[i] - local < 200) {
+          if ((local - 2000).abs() < 400 ||
+              local < 200 ||
+              clipMs[i] - local < 200) {
             return null;
           }
           return [

@@ -19,6 +19,7 @@ class MediaAsset {
     required this.kind,
     this.duration = Duration.zero,
     this.libraryAssetId,
+    this.isEnding = false,
   }) : id = id ?? const Uuid().v4();
 
   final String id;
@@ -38,6 +39,10 @@ class MediaAsset {
   /// a fresh playable path from the system library.
   final String? libraryAssetId;
 
+  /// The bundled "Made with EasyClip" ending (timeline "+ 엔딩" chip).
+  /// Otherwise a normal clip; only used to hide the chip once it is added.
+  final bool isEnding;
+
   bool get isImage => kind == MediaAssetKind.image;
   bool get isVideo => kind == MediaAssetKind.video;
 
@@ -46,19 +51,19 @@ class MediaAsset {
       libraryAssetId != null && libraryAssetId!.trim().isNotEmpty;
 
   /// Max in-point / out-point for trims on this asset.
-  Duration get maxClipEnd =>
-      isImage ? kMaxImageHoldDuration : (duration <= Duration.zero
-          ? const Duration(hours: 12)
-          : duration);
+  Duration get maxClipEnd => isImage
+      ? kMaxImageHoldDuration
+      : (duration <= Duration.zero ? const Duration(hours: 12) : duration);
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'fileName': fileName,
-        'kind': kind.name,
-        'durationMs': duration.inMilliseconds,
-        if (libraryAssetId != null && libraryAssetId!.trim().isNotEmpty)
-          'libraryAssetId': libraryAssetId,
-      };
+    'id': id,
+    'fileName': fileName,
+    'kind': kind.name,
+    'durationMs': duration.inMilliseconds,
+    if (libraryAssetId != null && libraryAssetId!.trim().isNotEmpty)
+      'libraryAssetId': libraryAssetId,
+    if (isEnding) 'isEnding': true,
+  };
 
   factory MediaAsset.fromJson(Map<String, dynamic> json) {
     final kindName = json['kind'] as String? ?? 'video';
@@ -71,10 +76,13 @@ class MediaAsset {
       id: json['id'] as String,
       fileName: json['fileName'] as String,
       kind: kind,
-      duration: Duration(milliseconds: (json['durationMs'] as num?)?.toInt() ?? 0),
+      duration: Duration(
+        milliseconds: (json['durationMs'] as num?)?.toInt() ?? 0,
+      ),
       libraryAssetId: libraryId != null && libraryId.trim().isEmpty
           ? null
           : libraryId,
+      isEnding: json['isEnding'] as bool? ?? false,
     );
   }
 
@@ -94,6 +102,7 @@ class MediaAsset {
       libraryAssetId: clearLibraryAssetId
           ? null
           : (libraryAssetId ?? this.libraryAssetId),
+      isEnding: isEnding,
     );
   }
 }

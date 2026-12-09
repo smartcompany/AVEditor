@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
-/// One server-driven still background for prologue / epilogue clips.
+/// One server-driven background for prologue / epilogue clips: a 1920x1920
+/// square master — a still image, or ([animated]) a seamless MP4 loop. The
+/// app center-crops it to the project frame on import.
 @immutable
 class BackgroundTemplate {
   const BackgroundTemplate({
@@ -9,6 +11,7 @@ class BackgroundTemplate {
     required this.imageUrl,
     this.previewUrl,
     this.defaultDurationMs = 5000,
+    this.animated = false,
   });
 
   final String id;
@@ -16,6 +19,9 @@ class BackgroundTemplate {
   final String imageUrl;
   final String? previewUrl;
   final int defaultDurationMs;
+
+  /// [imageUrl] is an MP4 loop, imported as a video clip.
+  final bool animated;
 
   Duration get defaultDuration =>
       Duration(milliseconds: defaultDurationMs.clamp(500, 300000));
@@ -30,6 +36,7 @@ class BackgroundTemplate {
       imageUrl: json['imageUrl'] as String? ?? '',
       previewUrl: json['previewUrl'] as String?,
       defaultDurationMs: (json['defaultDurationMs'] as num?)?.toInt() ?? 5000,
+      animated: json['animated'] == true,
     );
   }
 }

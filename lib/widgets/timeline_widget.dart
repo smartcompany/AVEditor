@@ -302,6 +302,8 @@ class TimelineWidget extends StatefulWidget {
     this.expandToFill = false,
     this.onAddMedia,
     this.addMediaTooltip,
+    this.onAddEnding,
+    this.addEndingLabel,
   });
 
   final Duration duration;
@@ -369,6 +371,11 @@ class TimelineWidget extends StatefulWidget {
   /// Floating + after the last video/photo clip — append more media.
   final VoidCallback? onAddMedia;
   final String? addMediaTooltip;
+
+  /// "+ 엔딩" chip just after the last clip; null hides it (e.g. the
+  /// timeline already ends with the EasyClip ending).
+  final VoidCallback? onAddEnding;
+  final String? addEndingLabel;
 
   @override
   TimelineWidgetState createState() => TimelineWidgetState();
@@ -769,8 +776,10 @@ class TimelineWidgetState extends State<TimelineWidget>
           _trackSurfaceKey.currentContext?.findRenderObject() as RenderBox?;
       if (box == null || !box.hasSize) return null;
       final topLeft = box.localToGlobal(local.topLeft, ancestor: ancestor);
-      final bottomRight =
-          box.localToGlobal(local.bottomRight, ancestor: ancestor);
+      final bottomRight = box.localToGlobal(
+        local.bottomRight,
+        ancestor: ancestor,
+      );
       return Rect.fromPoints(topLeft, bottomRight);
     }
     return null;
@@ -3310,6 +3319,58 @@ class TimelineWidgetState extends State<TimelineWidget>
     );
   }
 
+  /// CapCut-style "+ 엔딩" chip riding on the end of the last clip; null
+  /// while that end is off screen or under the fixed + button.
+  Widget? _buildAddEndingChip() {
+    if (widget.segments.isEmpty) return null;
+    const gap = 6.0;
+    // A selected last clip draws its end cap outside the clip, right where
+    // the chip sits: step past the cap so the handle stays fully visible.
+    final lastSelected =
+        widget.selectedSegmentId != null &&
+        widget.selectedSegmentId == widget.segments.last.id;
+    final left =
+        _viewportXForSequence(_pictureEnd) +
+        gap +
+        (lastSelected ? _overlayHandleWidth : 0);
+    final plusLeft = _viewportWidth - 32 - 4;
+    if (left < 0 || left > plusLeft - 70) return null;
+    // Same box as a clip: full video track height, square corners.
+    return Positioned(
+      left: left,
+      top: 0,
+      height: _videoTrackHeight,
+      child: Material(
+        key: const Key('timeline-add-ending'),
+        color: const Color(0xFF2A2433),
+        shape: const Border.fromBorderSide(
+          BorderSide(color: Color(0x66FFFFFF), width: 1),
+        ),
+        child: InkWell(
+          onTap: widget.onAddEnding,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.add, size: 16, color: Colors.white),
+                const SizedBox(width: 4),
+                Text(
+                  widget.addEndingLabel ?? 'Ending',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Play button, current/total time, and zoom controls.
   Widget _buildTransportRow() {
     final labelStyle = Theme.of(context).textTheme.bodySmall;
@@ -3543,6 +3604,7 @@ class TimelineWidgetState extends State<TimelineWidget>
                   ),
                 ),
               ),
+              if (widget.onAddEnding != null) ?_buildAddEndingChip(),
               if (widget.onAddMedia != null) _buildAddMediaButton(),
             ],
           ),
@@ -3557,8 +3619,7 @@ class TimelineWidgetState extends State<TimelineWidget>
         if (widget.expandToFill && maxH.isFinite && maxH < 36) {
           return const SizedBox.expand();
         }
-        final tight =
-            widget.expandToFill && maxH.isFinite && maxH < 88;
+        final tight = widget.expandToFill && maxH.isFinite && maxH < 88;
         // Keep play row whenever it fits; never force it into a sub-44px dock.
         final showTransport = !maxH.isFinite || maxH >= 48;
         return Container(

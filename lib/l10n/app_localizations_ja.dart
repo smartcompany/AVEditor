@@ -1668,4 +1668,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get backgroundsOffline => 'ネットワークに接続されていないため、背景を読み込めませんでした。';
+
+  @override
+  String get timelineAddEnding => 'エンディング';
 }

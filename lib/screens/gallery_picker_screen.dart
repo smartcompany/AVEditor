@@ -6,6 +6,7 @@ import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/background_template.dart';
 import 'package:aveditor/models/media_asset.dart';
 import 'package:aveditor/services/background_catalog_service.dart';
+import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/duration_format.dart';
 import 'package:aveditor/widgets/video_trim_bar.dart';
@@ -23,7 +24,7 @@ class GalleryPickerResult {
   const GalleryPickerResult({
     this.assets = const [],
     this.files = const [],
-    this.backgroundPaths = const [],
+    this.backgroundItems = const [],
     this.imageHoldDuration,
     this.trims = const {},
   });
@@ -39,13 +40,14 @@ class GalleryPickerResult {
   final List<XFile> files;
 
   /// Local file paths for selected background templates (ready to import).
-  final List<String> backgroundPaths;
+  /// Picked backgrounds, ready to import (motion loops carry their trim).
+  final List<MediaPickItem> backgroundItems;
 
-  /// Hold length for stills in [backgroundPaths] (typically 5s).
+  /// Hold length for stills in [backgroundItems] (typically 5s).
   final Duration? imageHoldDuration;
 
   bool get isEmpty =>
-      assets.isEmpty && files.isEmpty && backgroundPaths.isEmpty;
+      assets.isEmpty && files.isEmpty && backgroundItems.isEmpty;
 }
 
 /// A range of a library video chosen in the preview.
@@ -84,9 +86,13 @@ enum GalleryPickerMode {
 /// [GalleryPickerMode.backgrounds] shows the server-driven background
 /// stills instead — the two are separate screens, never tabs of one.
 class GalleryPickerScreen extends StatefulWidget {
-  const GalleryPickerScreen({super.key, required this.mode});
+  const GalleryPickerScreen({super.key, required this.mode, this.frameAspect});
 
   final GalleryPickerMode mode;
+
+  /// Project frame width / height: motion backgrounds download the variant
+  /// that fills it. Null: the portrait default.
+  final double? frameAspect;
 
   /// Android lists no library itself (no READ_MEDIA_* permission, Play photo
   /// policy): the gallery tab hands off to the system photo picker.
@@ -96,11 +102,13 @@ class GalleryPickerScreen extends StatefulWidget {
   static Future<GalleryPickerResult?> open(
     BuildContext context, {
     required GalleryPickerMode mode,
+    double? frameAspect,
   }) {
     return Navigator.of(context).push<GalleryPickerResult>(
       MaterialPageRoute<GalleryPickerResult>(
         fullscreenDialog: true,
-        builder: (_) => GalleryPickerScreen(mode: mode),
+        builder: (_) =>
+            GalleryPickerScreen(mode: mode, frameAspect: frameAspect),
       ),
     );
   }
@@ -381,15 +389,31 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
     if (_selectedBackgrounds.isEmpty || _confirmingBackgrounds) return;
     setState(() => _confirmingBackgrounds = true);
     try {
-      final paths = <String>[];
+      final picked = <MediaPickItem>[];
       var hold = kDefaultBackgroundHoldDuration;
       for (final item in _selectedBackgrounds) {
-        paths.add(await _bgService.materializeFile(item));
-        hold = item.defaultDuration;
+        final path = await _bgService.materializeFile(
+          item,
+          frameAspect: widget.frameAspect,
+        );
+        if (item.animated) {
+          // Seamless loop: the catalog length is the whole loop (10 s), so
+          // adding it again right after joins without a jump.
+          picked.add(
+            MediaPickItem(
+              path: path,
+              trimStart: Duration.zero,
+              trimEnd: item.defaultDuration,
+            ),
+          );
+        } else {
+          picked.add(MediaPickItem(path: path));
+          hold = item.defaultDuration;
+        }
       }
       if (!mounted) return;
       Navigator.of(context).pop(
-        GalleryPickerResult(backgroundPaths: paths, imageHoldDuration: hold),
+        GalleryPickerResult(backgroundItems: picked, imageHoldDuration: hold),
       );
     } catch (e) {
       if (!mounted) return;
@@ -628,6 +652,24 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
                             Container(color: Colors.black),
                       ),
                     ),
+                    if (item.animated)
+                      Positioned(
+                        left: 6,
+                        bottom: 6,
+                        child: Container(
+                          key: ValueKey('bg-motion-${item.id}'),
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.motion_photos_on_rounded,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
                     if (selected)
                       Positioned(
                         top: 8,

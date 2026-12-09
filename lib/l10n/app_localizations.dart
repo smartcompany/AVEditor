@@ -3137,6 +3137,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No network connection — couldn\'t load backgrounds.'**
   String get backgroundsOffline;
+
+  /// Timeline chip after the last clip that appends the EasyClip ending
+  ///
+  /// In en, this message translates to:
+  /// **'Ending'**
+  String get timelineAddEnding;
 }
 
 class _AppLocalizationsDelegate

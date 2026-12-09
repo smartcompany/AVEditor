@@ -29,6 +29,7 @@ import 'package:aveditor/services/editor_history.dart';
 import 'package:aveditor/services/audio_waveform_service.dart';
 import 'package:aveditor/services/export_service.dart';
 import 'package:aveditor/services/media_concat_service.dart';
+import 'package:aveditor/services/ending_clip_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/services/music_storage_service.dart';
 import 'package:aveditor/services/project_storage_service.dart';
@@ -1201,7 +1202,11 @@ class _EditorScreenState extends State<EditorScreen>
     late final MediaPickBatch batch;
     try {
       if (PlatformHelper.supportsGallery) {
-        batch = await _import.pickFromGallery(context, askSource: true);
+        batch = await _import.pickFromGallery(
+          context,
+          askSource: true,
+          frameAspect: project.canvas.frameAspect(_sourceAspect),
+        );
       } else if (PlatformHelper.supportsFilePicker) {
         batch = MediaPickBatch.paths(await _import.pickFromFiles());
       } else {
@@ -1217,7 +1222,42 @@ class _EditorScreenState extends State<EditorScreen>
       return;
     }
     if (!mounted || batch.isEmpty) return;
+    await _appendBatch(project, batch);
+  }
 
+  /// Timeline "+ 엔딩" chip: appends the bundled EasyClip ending as a normal
+  /// clip (trim / delete like any other).
+  Future<void> _addEnding() async {
+    final project = _project;
+    if (project == null || _appendingMedia || _exporting) return;
+    if (project.endsWithEnding) return;
+    final MediaPickBatch batch;
+    try {
+      batch = await const EndingClipService().batchFor(
+        project.canvas.frameAspect(_sourceAspect),
+      );
+    } catch (e, st) {
+      if (!mounted) return;
+      showLoggedSnackBar(
+        context,
+        context.l10n.videoPickError(e.toString()),
+        error: e,
+        stackTrace: st,
+      );
+      return;
+    }
+    if (!mounted) return;
+    // Keep the current selection: the ending is a finishing touch, not
+    // something to edit right away.
+    await _appendBatch(project, batch, selectAdded: false);
+    AnalyticsService.instance.log('timeline_ending_added');
+  }
+
+  Future<void> _appendBatch(
+    VideoProject project,
+    MediaPickBatch batch, {
+    bool selectAdded = true,
+  }) async {
     final joinAt = exportTimelineDuration(project.segments);
     final priorAssetIds = project.mediaAssets.map((a) => a.id).toSet();
     final rollback = _snapshot();
@@ -1241,12 +1281,14 @@ class _EditorScreenState extends State<EditorScreen>
       // the existing basis stays and the new media is letterboxed.
       updated.pinCanvasSource();
       _project = updated;
-      _selectedSegmentId = updated.segments.isEmpty
-          ? null
-          : updated.segments.last.id;
-      _selectedOverlayId = null;
-      _selectedMusicId = null;
-      _selectedTransitionAfterIndex = null;
+      if (selectAdded) {
+        _selectedSegmentId = updated.segments.isEmpty
+            ? null
+            : updated.segments.last.id;
+        _selectedOverlayId = null;
+        _selectedMusicId = null;
+        _selectedTransitionAfterIndex = null;
+      }
       _syncPackedDuration(updated);
       setState(() {
         _appendingMedia = false;
@@ -6176,6 +6218,11 @@ class _EditorScreenState extends State<EditorScreen>
         expandToFill: expandToFill,
         onAddMedia: _appendingMedia || _exporting ? null : _addTimelineMedia,
         addMediaTooltip: context.l10n.addTimelineMedia,
+        onAddEnding:
+            _appendingMedia || _exporting || (_project?.endsWithEnding ?? true)
+            ? null
+            : _addEnding,
+        addEndingLabel: context.l10n.timelineAddEnding,
         selectedOverlayId: _selectedOverlayId,
         selectedSegmentId: _selectedSegmentId,
         selectedMusicId: _selectedMusicId,

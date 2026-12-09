@@ -98,7 +98,14 @@ void main() {
     await check('open');
     // Away from the 0.5 s transitions at the cuts.
     final clip1 = project.segments.first.duration.inMilliseconds;
-    for (final ms in [2000, clip1 - 1500, clip1 + 1500, total - 1500, 2000, 0]) {
+    for (final ms in [
+      2000,
+      clip1 - 1500,
+      clip1 + 1500,
+      total - 1500,
+      2000,
+      0,
+    ]) {
       await panPlayheadTo(tester, ms);
       await settle(tester, const Duration(milliseconds: 2000));
       await check('at$ms');

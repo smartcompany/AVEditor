@@ -1,6 +1,6 @@
 {
-  "ko": "• 설정에서 계정 삭제 지원\n• 개인정보 처리방침 보완 (TikTok·Giphy·푸시·계정)\n• 구독 안내에서 미제공 AI 기능 문구 제거",
-  "en-US": "• Account deletion in Settings\n• Privacy policy updates (TikTok, Giphy, push, account)\n• Removed non-shipping AI claims from subscription copy",
-  "ja": "• 設定からアカウント削除に対応\n• プライバシーポリシー更新（TikTok・Giphy・プッシュ・アカウント）\n• 未提供のAI表記を購読案内から削除",
-  "zh-Hans": "• 设置中支持删除账户\n• 更新隐私政策（TikTok、Giphy、推送、账户）\n• 移除订阅文案中未上线的 AI 表述"
+  "ko": "• 움직이는 배경 추가: 커튼·오가닉·블롭·수중·그라디언트 (10초 반복 재생)\n• 배경 전체 새 디자인, 세로·정사각형·가로 어떤 비율에서도 화면을 꽉 채움\n• 타임라인 끝 \"+ 엔딩\" 버튼으로 엔딩 클립을 한 번에 추가\n• 타임라인 + 버튼에서 갤러리 또는 배경 선택\n• YouTube·TikTok 업로드 화면에 썸네일 표시\n• 화면 하단 버튼 가림 등 레이아웃 및 안정성 개선",
+  "en-US": "• New motion backgrounds: Curtain, Organic, Blob, Underwater, Gradient (10s seamless loops)\n• All backgrounds redesigned to fill portrait, square and landscape frames\n• \"+ Ending\" button at the end of the timeline adds an ending clip in one tap\n• Timeline + button lets you pick Gallery or Backgrounds\n• Thumbnail preview on the YouTube and TikTok upload screens\n• Layout fixes for bottom navigation bars and stability improvements",
+  "ja": "• 動く背景を追加：カーテン・オーガニック・ブロブ・水中・グラデーション（10秒ループ）\n• すべての背景を刷新、縦・正方形・横どの比率でも画面いっぱいに表示\n• タイムライン末尾の「+ エンディング」ボタンでエンディングをワンタップ追加\n• タイムラインの + ボタンでギャラリーか背景を選択\n• YouTube・TikTok アップロード画面にサムネイルを表示\n• 画面下部のボタンが隠れる問題などレイアウトと安定性を改善",
+  "zh-Hans": "• 新增动态背景：幕布、有机、色块、水下、渐变（10 秒无缝循环）\n• 全新设计所有背景，竖屏、方形、横屏任意比例都能铺满画面\n• 时间线末尾的「+ 片尾」按钮一键添加片尾\n• 时间线 + 按钮可选择相册或背景\n• YouTube、TikTok 上传页面显示缩略图\n• 修复底部按钮被遮挡等布局问题并提升稳定性"
 }

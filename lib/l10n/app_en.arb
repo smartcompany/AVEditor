@@ -919,5 +919,9 @@
   "backgroundsOffline": "No network connection — couldn't load backgrounds.",
   "@backgroundsOffline": {
     "description": "Backgrounds screen when the server list can't load"
+  },
+  "timelineAddEnding": "Ending",
+  "@timelineAddEnding": {
+    "description": "Timeline chip after the last clip that appends the EasyClip ending"
   }
 }

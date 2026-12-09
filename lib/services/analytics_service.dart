@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 
+import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
@@ -14,6 +16,8 @@ import 'package:uuid/uuid.dart';
 ///
 /// Events are queued, persisted, and posted in batches to `/api/events`, so
 /// offline sessions are delivered later and tracking never blocks the UI.
+/// The same events also go to Google Analytics for Firebase (no ad
+/// personalization; see Info.plist / AndroidManifest).
 class AnalyticsService {
   AnalyticsService._();
 
@@ -37,10 +41,22 @@ class AnalyticsService {
   bool _flushing = false;
   bool _initialized = false;
 
+  /// Firebase events GA4 collects by itself; logging them is rejected.
+  static const _firebaseReserved = {'first_open', 'app_open'};
+
+  FirebaseAnalytics? get _firebase =>
+      Firebase.apps.isEmpty ? null : FirebaseAnalytics.instance;
+
   /// Loads the install id and queued events, then logs app start.
   Future<void> init() async {
     if (_initialized) return;
     _initialized = true;
+    // Same switch as the dashboard stream: debug builds stay out of GA.
+    try {
+      await _firebase?.setAnalyticsCollectionEnabled(enabled);
+    } catch (e) {
+      debugPrint('[analytics] firebase collection toggle failed: $e');
+    }
     final prefs = await SharedPreferences.getInstance();
     var id = prefs.getString(_installIdKey);
     final firstRun = id == null;
@@ -76,6 +92,7 @@ class AnalyticsService {
     // Off in debug builds and tests unless --dart-define=ANALYTICS_DEBUG=true,
     // so development sessions do not pollute the dashboard.
     if (!enabled) return;
+    _logFirebase(event, props);
     _queue.add({
       'event': event,
       if (props.isNotEmpty) 'props': props,
@@ -89,6 +106,32 @@ class AnalyticsService {
       _flushTimer = null;
       unawaited(flush());
     });
+  }
+
+  /// GA4 takes String / num parameters only (bools become 0/1, others text).
+  void _logFirebase(String event, Map<String, Object?> props) {
+    final firebase = _firebase;
+    if (firebase == null || _firebaseReserved.contains(event)) return;
+    final params = <String, Object>{};
+    for (final e in props.entries) {
+      final v = e.value;
+      if (v == null) continue;
+      if (v is num) {
+        params[e.key] = v;
+      } else if (v is bool) {
+        params[e.key] = v ? 1 : 0;
+      } else {
+        final text = v.toString();
+        params[e.key] = text.length > 100 ? text.substring(0, 100) : text;
+      }
+    }
+    unawaited(
+      firebase
+          .logEvent(name: event, parameters: params.isEmpty ? null : params)
+          .catchError((Object e) {
+            debugPrint('[analytics] firebase logEvent failed: $e');
+          }),
+    );
   }
 
   /// Sends queued events now (also called when the app goes to background).

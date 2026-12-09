@@ -1733,4 +1733,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get backgroundsOffline =>
       'No network connection — couldn\'t load backgrounds.';
+
+  @override
+  String get timelineAddEnding => 'Ending';
 }

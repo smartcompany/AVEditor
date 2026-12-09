@@ -1651,4 +1651,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backgroundsOffline => '未连接网络，无法加载背景。';
+
+  @override
+  String get timelineAddEnding => '片尾';
 }

@@ -712,5 +712,6 @@
   "shareCatalogOffline": "未连接网络,无法加载分享选项。",
   "adNeedsNetwork": "观看广告需要网络连接。请检查网络后重试。",
   "adNeedsNetworkTitle": "无网络连接",
-  "backgroundsOffline": "未连接网络，无法加载背景。"
+  "backgroundsOffline": "未连接网络，无法加载背景。",
+  "timelineAddEnding": "片尾"
 }

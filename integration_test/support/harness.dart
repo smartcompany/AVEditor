@@ -236,6 +236,7 @@ class FakeImportService extends VideoImportService {
   Future<MediaPickBatch> pickFromGallery(
     BuildContext context, {
     bool askSource = false,
+    double? frameAspect,
   }) async {
     return MediaPickBatch.paths(next);
   }

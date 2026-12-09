@@ -37,6 +37,7 @@ class VideoImportService {
   Future<MediaPickBatch> pickFromGallery(
     BuildContext context, {
     bool askSource = false,
+    double? frameAspect,
   }) async {
     if (!askSource) return _pickFromLibrary(context);
     final source = await showAddMediaSourceSheet(context);
@@ -45,7 +46,7 @@ class VideoImportService {
     }
     return switch (source) {
       AddMediaSource.gallery => _pickFromLibrary(context),
-      AddMediaSource.backgrounds => _pickBackgrounds(context),
+      AddMediaSource.backgrounds => _pickBackgrounds(context, frameAspect),
     };
   }
 
@@ -75,16 +76,20 @@ class VideoImportService {
   }
 
   /// Background stills only (timeline + → 배경).
-  Future<MediaPickBatch> _pickBackgrounds(BuildContext context) async {
+  Future<MediaPickBatch> _pickBackgrounds(
+    BuildContext context,
+    double? frameAspect,
+  ) async {
     final result = await GalleryPickerScreen.open(
       context,
       mode: GalleryPickerMode.backgrounds,
+      frameAspect: frameAspect,
     );
-    if (result == null || result.backgroundPaths.isEmpty) {
+    if (result == null || result.backgroundItems.isEmpty) {
       return const MediaPickBatch(items: []);
     }
-    return MediaPickBatch.paths(
-      result.backgroundPaths,
+    return MediaPickBatch(
+      items: result.backgroundItems,
       imageHoldDuration: result.imageHoldDuration,
     );
   }

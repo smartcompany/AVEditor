@@ -45,7 +45,11 @@ void main() {
     ))!;
     final (r, g, b) = Fixtures.colorAt(frame, 0.5, 0.5);
     debugPrint('[B9] export centre rgb=($r,$g,$b)');
-    expect(r > 180 && g < 80 && b < 80, isTrue, reason: 'red picture, not black');
+    expect(
+      r > 180 && g < 80 && b < 80,
+      isTrue,
+      reason: 'red picture, not black',
+    );
 
     // Frame 0 must be the picture too (it used to sample an empty texture).
     final first = (await tester.runAsync(

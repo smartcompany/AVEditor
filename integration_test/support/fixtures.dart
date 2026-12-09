@@ -297,8 +297,15 @@ class Fixtures {
   /// Video frame count and first frame time (s) of [video].
   Future<(int, double)> videoFrameStats(String video) async {
     final session = await FFprobeKit.executeWithArguments([
-      '-v', 'error', '-select_streams', 'v',
-      '-show_entries', 'frame=pts_time', '-of', 'csv=p=0', video,
+      '-v',
+      'error',
+      '-select_streams',
+      'v',
+      '-show_entries',
+      'frame=pts_time',
+      '-of',
+      'csv=p=0',
+      video,
     ]);
     final lines = ((await session.getOutput()) ?? '')
         .split('\n')

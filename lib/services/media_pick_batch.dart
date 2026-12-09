@@ -10,6 +10,7 @@ class MediaPickItem {
     this.copyIntoProject = true,
     this.trimStart,
     this.trimEnd,
+    this.isEnding = false,
   });
 
   /// Local file path that exists for this session (Photos export, camera, etc.).
@@ -31,6 +32,9 @@ class MediaPickItem {
   /// Part of a video to use, picked in the gallery preview. Null: whole clip.
   final Duration? trimStart;
   final Duration? trimEnd;
+
+  /// The bundled EasyClip ending clip (see [MediaAsset.isEnding]).
+  final bool isEnding;
 }
 
 /// Items ready to [ProjectStorageService.createFromImports] / [appendImports].
