@@ -881,12 +881,19 @@ class _EditorScreenState extends State<EditorScreen>
           ),
         );
 
-        final strip = atHidden && safeBottom > 0
+        // Home-indicator clearance grows as the dock shrinks below it, so the
+        // bar + dock footprint (bar + max(safeBottom, dock)) stays continuous
+        // and the preview grows smoothly instead of overshooting and settling.
+        final clearance = (safeBottom - (dockH ?? _entryDockHeight())).clamp(
+          0.0,
+          safeBottom,
+        );
+        final strip = clearance > 0
             ? Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   bar,
-                  SizedBox(height: safeBottom),
+                  SizedBox(height: clearance),
                 ],
               )
             : bar;
@@ -5977,7 +5984,9 @@ class _EditorScreenState extends State<EditorScreen>
         // lay out timeline/chips in a sliver shorter than the home indicator —
         // that was overflowing Column by ~20–55px.
         if (h <= 0.5 || h <= safeBottom + 8) {
-          return const SizedBox(width: double.infinity, height: 0);
+          // Keep the footprint (the handle strip adds the rest of the
+          // home-indicator clearance) so the preview never jumps.
+          return SizedBox(width: double.infinity, height: h <= 0.5 ? 0 : h);
         }
 
         Widget wrapDock(Widget child) {
