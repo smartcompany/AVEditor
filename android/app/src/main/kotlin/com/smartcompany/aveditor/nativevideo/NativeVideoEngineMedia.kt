@@ -891,12 +891,24 @@ object NativeVideoEngineMedia {
   private fun packSegments(segments: List<ExportSegment>): ExportPlan {
     val tracks = arrayOf(ArrayList<VideoPiece>(), ArrayList<VideoPiece>())
     val blends = ArrayList<BlendWindow>()
+    val audioSpans = ArrayList<VideoPiece>()
     var cursor = 0L
     var prevTd = 0L
     for (index in segments.indices) {
       val seg = segments[index]
       val mediaDur = (seg.endMs - seg.startMs).coerceAtLeast(0L)
       val segDur = if (seg.durationMs > 0L) seg.durationMs else mediaDur
+      if (segDur > 0L) {
+        audioSpans.add(
+          pieceOf(
+            seg,
+            compStartMs = cursor,
+            compDurMs = segDur,
+            srcStartMs = seg.startMs,
+            srcDurMs = if (mediaDur > 0L) mediaDur else segDur,
+          ),
+        )
+      }
       val track = index % 2
       // Last segment may carry an outro into the black pad past picture EOF.
       val td = seg.transitionMs.coerceAtLeast(0L)
@@ -960,7 +972,7 @@ object NativeVideoEngineMedia {
     }
     tracks[0].sortBy { it.compStartMs }
     tracks[1].sortBy { it.compStartMs }
-    return ExportPlan(tracks, blends, cursor)
+    return ExportPlan(tracks, blends, cursor, audioSpans)
   }
 
   /**
@@ -1026,7 +1038,7 @@ object NativeVideoEngineMedia {
       fillGaps(plan.tracks[0], plan.tracks[1], plan.totalMs),
       fillGaps(plan.tracks[1], plan.tracks[0], plan.totalMs),
     )
-    return ExportPlan(filled, plan.blends, plan.totalMs)
+    return ExportPlan(filled, plan.blends, plan.totalMs, plan.audioSpans)
   }
 
   private fun fillGaps(
@@ -1311,6 +1323,12 @@ internal data class ExportPlan(
   val tracks: Array<ArrayList<VideoPiece>>,
   val blends: List<BlendWindow>,
   val totalMs: Long,
+  /**
+   * Clip sound, back to back at 1x like the export mixdown: each clip from its
+   * cut to the next, never the stretched transition halves (MediaPlayer plays
+   * at 1x, so following those re-seeked and replayed the blend's first half).
+   */
+  val audioSpans: List<VideoPiece> = emptyList(),
 )
 
 private class ConstantSpeed(private val speed: Float) : SpeedProvider {

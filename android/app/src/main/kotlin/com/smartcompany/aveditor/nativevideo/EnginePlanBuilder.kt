@@ -17,14 +17,22 @@ internal object EnginePlanBuilder {
     val hasAudio: Boolean,
     val blends: List<BlendWindow> = emptyList(),
     val layers: List<EngineLayer> = emptyList(),
+    /** Clip sound spans (back to back at 1x); falls back to [layers]. */
+    val audioLayers: List<EngineLayer> = emptyList(),
   ) {
     /** Clip track [track] shows at [positionMs], or null between pieces. */
     fun layerAt(positionMs: Long, track: Int): EngineLayer? = layers.firstOrNull {
       it.track == track && positionMs >= it.compStartMs && positionMs < it.compEndMs
     }
 
-    /** Clip whose sound plays at [positionMs]: the newest one that has started. */
-    fun audioLayerAt(positionMs: Long): EngineLayer? = layers
+    /** Spans the clip sound follows: one per clip, cut to cut, at 1x. */
+    val soundLayers: List<EngineLayer> get() = audioLayers.ifEmpty { layers }
+
+    /**
+     * Clip whose sound plays at [positionMs]. Transitions do not move the
+     * sound: it cuts at the clip boundary (same as the exported mixdown).
+     */
+    fun audioLayerAt(positionMs: Long): EngineLayer? = soundLayers
       .filter { positionMs >= it.compStartMs && positionMs < it.compEndMs }
       .maxByOrNull { it.compStartMs }
 
@@ -121,6 +129,21 @@ internal object EnginePlanBuilder {
           .put("scaleTo", blend.scaleTo),
       )
     }
+    val audioLayers = packed.audioSpans.map { span ->
+      val path = span.sourcePath.ifBlank { sourcePath }
+      val size = sizes[path] ?: Pair(meta.width, meta.height)
+      EngineLayer(
+        track = 0,
+        compStartMs = span.compStartMs,
+        compEndMs = span.compStartMs + span.compDurMs,
+        srcStartMs = span.srcStartMs,
+        srcDurMs = span.srcDurMs,
+        path = path,
+        isImage = span.isImage,
+        width = size.first,
+        height = size.second,
+      )
+    }
     val root = JSONObject()
       .put("sourcePath", sourcePath)
       .put("totalMs", totalMs)
@@ -137,6 +160,7 @@ internal object EnginePlanBuilder {
       hasAudio = meta.hasAudio,
       blends = packed.blends.toList(),
       layers = layers,
+      audioLayers = audioLayers,
     )
   }
 }

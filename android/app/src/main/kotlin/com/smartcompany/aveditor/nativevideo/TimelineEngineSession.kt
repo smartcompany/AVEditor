@@ -314,7 +314,7 @@ internal class TimelineEngineSession(
       }
     }
     // Prepare the next clip's file before its cut.
-    plan.layers
+    plan.soundLayers
       .firstOrNull {
         !it.isImage && it.path != current &&
           it.compStartMs > posMs && it.compStartMs - posMs <= AUDIO_PREWARM_MS
