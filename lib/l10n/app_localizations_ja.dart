@@ -1671,4 +1671,100 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get timelineAddEnding => 'エンディング';
+
+  @override
+  String get timelineAutoCaptions => '自動字幕';
+
+  @override
+  String get autoCaptionsTitle => '自動字幕';
+
+  @override
+  String get subscriptionManage => 'サブスクリプションの管理';
+
+  @override
+  String subscriptionManageHint(String store) {
+    return '$storeで変更・解約できます';
+  }
+
+  @override
+  String subscriptionOtherStore(String device, String store) {
+    return '$device（$store）で購読しています。変更・解約はその端末で行ってください。';
+  }
+
+  @override
+  String planManagedElsewhereCta(String device) {
+    return '$deviceで変更';
+  }
+
+  @override
+  String subscriptionOtherStoreTitle(String device) {
+    return '$deviceで購読中';
+  }
+
+  @override
+  String get autoCaptionsIntro =>
+      '動画内の音声を認識して、画面下部に字幕を追加します。音声のみをサーバーに送って認識し、保存はしません。';
+
+  @override
+  String get autoCaptionsStart => '字幕を作成';
+
+  @override
+  String autoCaptionsDone(int count) {
+    return '字幕を$count件追加しました';
+  }
+
+  @override
+  String get autoCaptionsNoSpeech => '動画から音声が見つかりませんでした。';
+
+  @override
+  String get autoCaptionsFailed => '字幕を作成できませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
+  String get autoCaptionsKeepOpen => '完了するまでアプリを開いたままにしてください。';
+
+  @override
+  String get autoCaptionsLanguage => '話している言語';
+
+  @override
+  String get autoCaptionsLanguageAuto => '自動検出';
+
+  @override
+  String get autoCaptionsStyle => '字幕スタイル';
+
+  @override
+  String get autoCaptionsStyleDefault => 'ベーシック';
+
+  @override
+  String get autoCaptionsLanguageHint => '言語を選ぶと字幕がより正確になります。';
+
+  @override
+  String get autoCaptionsFailedRecognize => '字幕を作成できませんでした。もう一度お試しください。';
+
+  @override
+  String autoCaptionsAdNote(int minutes) {
+    return '広告を1回見ると字幕を作成します。最大$minutes分の動画に対応しています。';
+  }
+
+  @override
+  String get autoCaptionsWatchAd => '広告を見て字幕を作成';
+
+  @override
+  String autoCaptionsTooLong(int minutes) {
+    return '自動字幕は動画クリップ合計$minutes分まで対応しています。クリップを短くしてもう一度お試しください。';
+  }
+
+  @override
+  String get autoCaptionsAdNotFinished => '広告を最後まで見ると字幕を作成できます。';
+
+  @override
+  String get autoCaptionsOffline => 'ネットワークに接続されていないため、字幕を作成できません。';
+
+  @override
+  String get autoCaptionsAdLoading => '広告を読み込み中…';
+
+  @override
+  String get autoCaptionsPreparing => '音声を準備中…';
+
+  @override
+  String get autoCaptionsWorking => '字幕を作成中…';
 }

@@ -3143,6 +3143,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ending'**
   String get timelineAddEnding;
+
+  /// Auto captions (speech to text) entry on the editor timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Auto captions'**
+  String get timelineAutoCaptions;
+
+  /// Auto captions (speech to text) entry on the editor timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Auto captions'**
+  String get autoCaptionsTitle;
+
+  /// Subscription management across App Store / Google Play
+  ///
+  /// In en, this message translates to:
+  /// **'Manage subscription'**
+  String get subscriptionManage;
+
+  /// Subscription management across App Store / Google Play
+  ///
+  /// In en, this message translates to:
+  /// **'Change or cancel in {store}'**
+  String subscriptionManageHint(String store);
+
+  /// Subscription management across App Store / Google Play
+  ///
+  /// In en, this message translates to:
+  /// **'You subscribed on {device} ({store}). To change or cancel it, please use that device.'**
+  String subscriptionOtherStore(String device, String store);
+
+  /// Subscription management across App Store / Google Play
+  ///
+  /// In en, this message translates to:
+  /// **'Change on {device}'**
+  String planManagedElsewhereCta(String device);
+
+  /// Subscription management across App Store / Google Play
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribed on {device}'**
+  String subscriptionOtherStoreTitle(String device);
+
+  /// Auto captions (on-device speech to text)
+  ///
+  /// In en, this message translates to:
+  /// **'Recognizes speech in your video and adds captions at the bottom. Only the audio is sent to our server for recognition, and it is not stored.'**
+  String get autoCaptionsIntro;
+
+  /// Auto captions (on-device speech to text)
+  ///
+  /// In en, this message translates to:
+  /// **'Create captions'**
+  String get autoCaptionsStart;
+
+  /// Auto captions (on-device speech to text)
+  ///
+  /// In en, this message translates to:
+  /// **'Added {count} captions'**
+  String autoCaptionsDone(int count);
+
+  /// Auto captions (on-device speech to text)
+  ///
+  /// In en, this message translates to:
+  /// **'No speech was found in this video.'**
+  String get autoCaptionsNoSpeech;
+
+  /// Auto captions (on-device speech to text)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t create captions. Check your connection and try again.'**
+  String get autoCaptionsFailed;
+
+  /// Auto captions (on-device speech to text)
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the app open until it finishes.'**
+  String get autoCaptionsKeepOpen;
+
+  /// Auto captions options sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Spoken language'**
+  String get autoCaptionsLanguage;
+
+  /// Auto captions options sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Detect automatically'**
+  String get autoCaptionsLanguageAuto;
+
+  /// Auto captions options sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Caption style'**
+  String get autoCaptionsStyle;
+
+  /// Auto captions options sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Basic'**
+  String get autoCaptionsStyleDefault;
+
+  /// Auto captions options sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Choosing the language makes captions more accurate.'**
+  String get autoCaptionsLanguageHint;
+
+  /// Auto captions: on-device recognition failed (not a network problem)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t create captions. Please try again.'**
+  String get autoCaptionsFailedRecognize;
+
+  /// No description provided for @autoCaptionsAdNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch one ad to create captions. Videos up to {minutes} minutes are supported.'**
+  String autoCaptionsAdNote(int minutes);
+
+  /// No description provided for @autoCaptionsWatchAd.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch ad & create captions'**
+  String get autoCaptionsWatchAd;
+
+  /// No description provided for @autoCaptionsTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto captions support up to {minutes} minutes of video clips in total. Shorten the clips and try again.'**
+  String autoCaptionsTooLong(int minutes);
+
+  /// No description provided for @autoCaptionsAdNotFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch the ad to the end to create captions.'**
+  String get autoCaptionsAdNotFinished;
+
+  /// No description provided for @autoCaptionsOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline, so captions can’t be created.'**
+  String get autoCaptionsOffline;
+
+  /// No description provided for @autoCaptionsAdLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading ad…'**
+  String get autoCaptionsAdLoading;
+
+  /// No description provided for @autoCaptionsPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing audio…'**
+  String get autoCaptionsPreparing;
+
+  /// No description provided for @autoCaptionsWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating captions…'**
+  String get autoCaptionsWorking;
 }
 
 class _AppLocalizationsDelegate

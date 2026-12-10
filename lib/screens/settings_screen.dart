@@ -9,6 +9,7 @@ import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/auth_helper.dart';
+import 'package:aveditor/utils/subscription_manage.dart';
 import 'package:aveditor/widgets/notification_preference_sheet.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -325,24 +326,64 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     listenable: ProService.instance,
                     builder: (context, _) {
                       final pro = ProService.instance;
+                      final planRow = _SettingsRow(
+                        leading: _LeadingGlyph(
+                          icon: Icons.workspace_premium,
+                          gradient: true,
+                        ),
+                        title: _tierLabel(context),
+                        subtitle: Text(
+                          _tierSubtitle(context),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppTheme.muted),
+                        ),
+                        trailing: Icon(
+                          Icons.chevron_right,
+                          color: AppTheme.ink.withValues(alpha: 0.7),
+                        ),
+                        onTap: () => PaywallScreen.open(context),
+                      );
+                      if (!pro.isPro) {
+                        return _SettingsCard(child: planRow);
+                      }
+                      final names = storeNamesFor(
+                        pro.activePlatform ?? ProService.devicePlatform,
+                      );
                       return _SettingsCard(
-                        highlighted: pro.isPro,
-                        child: _SettingsRow(
-                          leading: _LeadingGlyph(
-                            icon: Icons.workspace_premium,
-                            gradient: true,
-                          ),
-                          title: _tierLabel(context),
-                          subtitle: Text(
-                            _tierSubtitle(context),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppTheme.muted),
-                          ),
-                          trailing: Icon(
-                            Icons.chevron_right,
-                            color: AppTheme.ink.withValues(alpha: 0.7),
-                          ),
-                          onTap: () => PaywallScreen.open(context),
+                        highlighted: true,
+                        child: Column(
+                          children: [
+                            planRow,
+                            Divider(
+                              height: 1,
+                              indent: 68,
+                              color: AppTheme.muted.withValues(alpha: 0.2),
+                            ),
+                            _SettingsRow(
+                              key: const Key('settings-manage-subscription'),
+                              leading: const _LeadingGlyph(
+                                icon: Icons.manage_accounts_outlined,
+                              ),
+                              title: l10n.subscriptionManage,
+                              subtitle: Text(
+                                pro.subscribedOnOtherStore
+                                    ? l10n.subscriptionOtherStoreTitle(
+                                        names.device,
+                                      )
+                                    : l10n.subscriptionManageHint(names.store),
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: AppTheme.muted),
+                              ),
+                              trailing: Icon(
+                                pro.subscribedOnOtherStore
+                                    ? Icons.info_outline
+                                    : Icons.open_in_new,
+                                size: 18,
+                                color: AppTheme.ink.withValues(alpha: 0.7),
+                              ),
+                              onTap: () => openManageSubscription(context),
+                            ),
+                          ],
                         ),
                       );
                     },
@@ -584,6 +625,7 @@ class _NotificationToggleRow extends StatelessWidget {
 
 class _SettingsRow extends StatelessWidget {
   const _SettingsRow({
+    super.key,
     required this.leading,
     required this.title,
     this.subtitle,

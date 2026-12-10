@@ -94,6 +94,7 @@ class ProService extends ChangeNotifier {
   static const _debugAnnualKey = 'debug_plan_annual';
   static const _cachedTierKey = 'store_plan_tier';
   static const _cachedProductKey = 'store_plan_product_id';
+  static const _cachedPlatformKey = 'store_plan_platform';
 
   final InAppPurchase _iap = InAppPurchase.instance;
 
@@ -101,10 +102,18 @@ class ProService extends ChangeNotifier {
   bool _storeConfigured = false;
   PlanTier _storeTier = PlanTier.free;
   PlanTier _debugTier = PlanTier.free;
+
   /// Billing period for the debug entitlement (`null` when debug is off).
   bool? _debugAnnual;
+
   /// Store product id for the active subscription (monthly vs annual).
   String? _activeProductId;
+
+  /// Store the active subscription was bought on (`ios` / `android`), from
+  /// the server. Subscriptions are account-wide, so it may differ from the
+  /// device: then this store can neither change nor cancel it.
+  String? _activePlatform;
+  String _packageName = 'com.smartcompany.aveditor';
   StreamSubscription<List<PurchaseDetails>>? _purchaseSub;
   Completer<PurchaseDetails?>? _purchaseCompleter;
   String? _pendingProductId;
@@ -113,13 +122,13 @@ class ProService extends ChangeNotifier {
   bool _iapSyncActive = false;
   PlanTier _iapSyncBest = PlanTier.free;
   String? _iapSyncBestProductId;
+  List<Future<bool>> _iapSyncVerifies = [];
 
   /// True when editing unlock is active (Plus / Pro / Studio / debug).
   bool get isPro => tier != PlanTier.free;
 
   /// Debug preset is active (overrides store entitlement for UI testing).
-  bool get debugEntitlementActive =>
-      kDebugMode && _debugTier != PlanTier.free;
+  bool get debugEntitlementActive => kDebugMode && _debugTier != PlanTier.free;
 
   PlanTier get tier {
     // Debug preset wins so paywall UI can be forced through the 4 test cases.
@@ -186,8 +195,39 @@ class ProService extends ChangeNotifier {
     return PlanChangeKind.current;
   }
 
+  /// `ios` / `android` for this device.
+  static String get devicePlatform =>
+      !kIsWeb && Platform.isIOS ? 'ios' : 'android';
+
+  /// Store of the active subscription, when the server told us.
+  String? get activePlatform =>
+      tier == PlanTier.free || debugEntitlementActive ? null : _activePlatform;
+
+  /// Paid on the other platform's store: this device must not buy, upgrade
+  /// or downgrade (that would bill twice — stores only swap plans within
+  /// themselves), and changes/cancel happen on that store.
+  bool get subscribedOnOtherStore {
+    final p = activePlatform;
+    return p != null && p != devicePlatform;
+  }
+
+  /// This store's subscription page, or null when it lives on the other
+  /// store (or there is nothing to manage).
+  Uri? get manageSubscriptionUri {
+    if (tier == PlanTier.free || subscribedOnOtherStore) return null;
+    if (devicePlatform == 'ios') {
+      return Uri.parse('https://apps.apple.com/account/subscriptions');
+    }
+    final product = activeProductId;
+    return Uri.https('play.google.com', '/store/account/subscriptions', {
+      if (product != null && product.isNotEmpty) 'sku': product,
+      'package': _packageName,
+    });
+  }
+
   /// Whether the paywall may start a store purchase for [plan].
   bool canPurchase(ProPlan plan) {
+    if (subscribedOnOtherStore) return false;
     final kind = changeKindFor(plan);
     return kind == PlanChangeKind.subscribe ||
         kind == PlanChangeKind.upgrade ||
@@ -197,8 +237,7 @@ class ProService extends ChangeNotifier {
   bool get isPurchaseInFlight =>
       _purchaseCompleter != null && !_purchaseCompleter!.isCompleted;
 
-  bool get aiEnabled =>
-      tier == PlanTier.pro || tier == PlanTier.studio;
+  bool get aiEnabled => tier == PlanTier.pro || tier == PlanTier.studio;
 
   bool get storeAvailable => _storeConfigured;
 
@@ -212,10 +251,9 @@ class ProService extends ChangeNotifier {
       PlanTier.free => 'free',
     });
     if (remote != null) {
-      final id = (annual
-              ? remote.storeProductIdAnnual
-              : remote.storeProductIdMonthly)
-          .trim();
+      final id =
+          (annual ? remote.storeProductIdAnnual : remote.storeProductIdMonthly)
+              .trim();
       if (id.isNotEmpty) return id;
     }
     final period = annual ? 'annual' : 'monthly';
@@ -237,8 +275,8 @@ class ProService extends ChangeNotifier {
     if (kDebugMode) {
       final legacyOn = prefs.getBool(_debugProKey) ?? false;
       final stored = prefs.getString(_debugTierKey);
-      _debugTier = _parseTier(stored) ??
-          (legacyOn ? PlanTier.pro : PlanTier.free);
+      _debugTier =
+          _parseTier(stored) ?? (legacyOn ? PlanTier.pro : PlanTier.free);
       if (_debugTier == PlanTier.free) {
         _debugAnnual = null;
       } else {
@@ -251,12 +289,14 @@ class ProService extends ChangeNotifier {
     if (cachedProduct != null && cachedProduct.isNotEmpty) {
       _activeProductId = cachedProduct;
     }
+    _activePlatform = prefs.getString(_cachedPlatformKey);
 
     String bundleId = 'unknown';
     String appVersion = 'unknown';
     try {
       final info = await PackageInfo.fromPlatform();
       bundleId = info.packageName;
+      _packageName = bundleId;
       appVersion = '${info.version}+${info.buildNumber}';
     } catch (e) {
       _iapLog('PackageInfo failed: $e');
@@ -265,10 +305,10 @@ class ProService extends ChangeNotifier {
     final platform = kIsWeb
         ? 'web'
         : Platform.isIOS
-            ? 'ios'
-            : Platform.isAndroid
-                ? 'android'
-                : 'other';
+        ? 'ios'
+        : Platform.isAndroid
+        ? 'android'
+        : 'other';
     _iapLog(
       'init platform=$platform bundleId=$bundleId version=$appVersion '
       'debug=$kDebugMode cachedTier=${_storeTier.name}',
@@ -312,24 +352,23 @@ class ProService extends ChangeNotifier {
   }
 
   int _tierRank(PlanTier tier) => switch (tier) {
-        PlanTier.studio => 3,
-        PlanTier.pro => 2,
-        PlanTier.plus => 1,
-        PlanTier.free => 0,
-      };
+    PlanTier.studio => 3,
+    PlanTier.pro => 2,
+    PlanTier.plus => 1,
+    PlanTier.free => 0,
+  };
 
   Future<void> _applyTier(
     PlanTier tier, {
     required bool allowDowngrade,
     String? productId,
+    String? platform,
   }) async {
     if (!allowDowngrade && _tierRank(tier) < _tierRank(_storeTier)) {
-      _iapLog(
-        'ignore downgrade ${_storeTier.name} → ${tier.name}',
-      );
+      _iapLog('ignore downgrade ${_storeTier.name} → ${tier.name}');
       return;
     }
-    await _setStoreTier(tier, productId: productId);
+    await _setStoreTier(tier, productId: productId, platform: platform);
   }
 
   /// App start: ask StoreKit what is owned, then reconcile with server /me.
@@ -349,44 +388,7 @@ class ProService extends ChangeNotifier {
     }
 
     _iapLog('launch IAP sync start');
-    _iapSyncActive = true;
-    _iapSyncBest = PlanTier.free;
-    _iapSyncBestProductId = null;
-    try {
-      await _iap.restorePurchases();
-      // StoreKit delivers restored items asynchronously on purchaseStream.
-      await Future<void>.delayed(const Duration(seconds: 2));
-      if (_tierRank(_iapSyncBest) > _tierRank(_storeTier) ||
-          (_iapSyncBest == _storeTier &&
-              _iapSyncBestProductId != null &&
-              _iapSyncBestProductId != _activeProductId)) {
-        await _setStoreTier(
-          _iapSyncBest,
-          productId: _iapSyncBestProductId,
-        );
-      }
-      _iapLog(
-        'launch IAP sync done best=${_iapSyncBest.name} '
-        'product=${_iapSyncBestProductId ?? '-'} '
-        'local=${_storeTier.name}',
-      );
-    } catch (e) {
-      _iapLog('launch IAP sync failed: $e');
-    } finally {
-      _iapSyncActive = false;
-    }
-
-    final iapTier = _storeTier;
-    final iapProduct = _activeProductId;
-    await refreshEntitlementFromServer();
-    // Only reconcile StoreKit → local when an account is signed in.
-    final loggedIn = ApiService.shared.token?.isNotEmpty == true;
-    if (loggedIn && _tierRank(_storeTier) < _tierRank(iapTier)) {
-      _iapLog(
-        'keeping IAP tier ${iapTier.name} over server ${_storeTier.name}',
-      );
-      await _setStoreTier(iapTier, productId: iapProduct);
-    }
+    await _reconcileStoreWithServer();
   }
 
   Future<void> disposeListeners() async {
@@ -435,19 +437,33 @@ class ProService extends ChangeNotifier {
     return t * 2 + (p.isAnnual ? 1 : 0);
   }
 
-  Future<void> _setStoreTier(PlanTier next, {String? productId}) async {
+  Future<void> _setStoreTier(
+    PlanTier next, {
+    String? productId,
+    String? platform,
+  }) async {
     final resolvedProduct = next == PlanTier.free
         ? null
         : (productId?.trim().isNotEmpty == true
-            ? productId!.trim()
-            : _activeProductId);
+              ? productId!.trim()
+              : _activeProductId);
+    final resolvedPlatform = next == PlanTier.free
+        ? null
+        : (platform ?? _activePlatform);
     final tierChanged = _storeTier != next;
     final productChanged = resolvedProduct != _activeProductId;
-    if (!tierChanged && !productChanged) return;
+    final platformChanged = resolvedPlatform != _activePlatform;
+    if (!tierChanged && !productChanged && !platformChanged) return;
     _storeTier = next;
     _activeProductId = next == PlanTier.free ? null : resolvedProduct;
+    _activePlatform = resolvedPlatform;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_cachedTierKey, next.name);
+    if (resolvedPlatform == null) {
+      await prefs.remove(_cachedPlatformKey);
+    } else {
+      await prefs.setString(_cachedPlatformKey, resolvedPlatform);
+    }
     if (_activeProductId == null || _activeProductId!.isEmpty) {
       await prefs.remove(_cachedProductKey);
     } else {
@@ -462,7 +478,9 @@ class ProService extends ChangeNotifier {
     await _setStoreTier(PlanTier.free);
   }
 
-  Future<void> refreshEntitlementFromServer() async {
+  /// Returns true when the server answered (its tier is authoritative);
+  /// false on network / server errors, where the local tier is kept.
+  Future<bool> refreshEntitlementFromServer() async {
     try {
       await CreditService.instance.ensureInitialized();
       final deviceKey = await CreditService.instance.deviceKey();
@@ -473,7 +491,7 @@ class ProService extends ChangeNotifier {
       // Purchases are account-scoped; without login there is no paid plan.
       if (!loggedIn) {
         await _setStoreTier(PlanTier.free);
-        return;
+        return true;
       }
       final headers = <String, String>{
         'Content-Type': 'application/json; charset=utf-8',
@@ -494,12 +512,41 @@ class ProService extends ChangeNotifier {
             tier,
             allowDowngrade: true,
             productId: productId,
+            platform: platformOfResponse(map, productId),
           );
+          return true;
         }
       }
+      _iapLog('entitlement refresh: server status ${res.statusCode}');
+      return false;
     } catch (e) {
       debugPrint('[ProService] entitlement refresh failed: $e');
+      return false;
     }
+  }
+
+  /// Store of the subscription backing [productId] in a `/me` or verify
+  /// body (`subscriptions[].platform`), null when the server did not say.
+  @visibleForTesting
+  static String? platformOfResponse(
+    Map<dynamic, dynamic> map,
+    String? productId,
+  ) {
+    final top = map['platform'];
+    if (top is String && (top == 'ios' || top == 'android')) return top;
+    final subs = map['subscriptions'];
+    if (subs is! List) return null;
+    Map<dynamic, dynamic>? pick;
+    for (final s in subs) {
+      if (s is! Map) continue;
+      pick ??= s;
+      if (productId != null && s['productId'] == productId) {
+        pick = s;
+        break;
+      }
+    }
+    final p = pick?['platform'];
+    return p is String && (p == 'ios' || p == 'android') ? p : null;
   }
 
   void _logIapError(IAPError? error) {
@@ -549,7 +596,11 @@ class ProService extends ChangeNotifier {
     _iapLog('──── loadPlans ────');
     _iapLog('storeConfigured=$_storeConfigured');
     _iapLog(
-      'platform=${Platform.isIOS ? 'ios' : Platform.isAndroid ? 'android' : 'other'}',
+      'platform=${Platform.isIOS
+          ? 'ios'
+          : Platform.isAndroid
+          ? 'android'
+          : 'other'}',
     );
     _iapLog('query count=${ids.length} (dashboard-enabled only)');
     for (var i = 0; i < ids.length; i++) {
@@ -651,8 +702,7 @@ class ProService extends ChangeNotifier {
     if (purchase.productID == pending) return true;
     // Sheet dismiss sometimes arrives under the sibling period SKU.
     if (purchase.status == PurchaseStatus.canceled &&
-        tierFromProductId(purchase.productID) ==
-            tierFromProductId(pending) &&
+        tierFromProductId(purchase.productID) == tierFromProductId(pending) &&
         tierFromProductId(pending) != PlanTier.free) {
       return true;
     }
@@ -661,8 +711,8 @@ class ProService extends ChangeNotifier {
 
   void _onPurchaseUpdates(List<PurchaseDetails> purchases) {
     for (final purchase in purchases) {
-      final waiting = _purchaseCompleter != null &&
-          !_purchaseCompleter!.isCompleted;
+      final waiting =
+          _purchaseCompleter != null && !_purchaseCompleter!.isCompleted;
       if (waiting && _matchesPendingPurchase(purchase)) {
         if (purchase.status == PurchaseStatus.pending) {
           _iapLog(
@@ -684,9 +734,11 @@ class ProService extends ChangeNotifier {
         if (_iapSyncActive) {
           // Launch / restore: trust StoreKit product ownership locally.
           final fromStore = tierFromProductId(purchase.productID);
-          final candidateRank = _tierRank(fromStore) * 2 +
+          final candidateRank =
+              _tierRank(fromStore) * 2 +
               (_isAnnualProduct(purchase.productID) ? 1 : 0);
-          final bestRank = _tierRank(_iapSyncBest) * 2 +
+          final bestRank =
+              _tierRank(_iapSyncBest) * 2 +
               ((_iapSyncBestProductId != null &&
                       _isAnnualProduct(_iapSyncBestProductId!))
                   ? 1
@@ -695,15 +747,12 @@ class ProService extends ChangeNotifier {
             _iapSyncBest = fromStore;
             _iapSyncBestProductId = purchase.productID;
           }
-          unawaited(
-            _applyTier(
-              fromStore,
-              allowDowngrade: false,
-              productId: purchase.productID,
-            ),
-          );
-          // Keep server in sync, but never let an expired Sandbox JWS wipe Plus.
-          unawaited(_verifyAndFinish(purchase, allowDowngrade: false));
+          // No local tier from the event itself: restore redelivers expired
+          // subscriptions too. The sync step applies the best one, then the
+          // server's current status decides; verify upgrades if it is live.
+          final verify = _verifyAndFinish(purchase, allowDowngrade: false);
+          _iapSyncVerifies.add(verify);
+          unawaited(verify);
         } else {
           // Unsolicited redelivery — finish only; entitlement already from launch.
           _iapLog(
@@ -800,39 +849,59 @@ class ProService extends ChangeNotifier {
     }
   }
 
+  /// Launch / restore: collect what StoreKit / Play redelivers, let those
+  /// receipts reach the server, then show the server's verdict.
+  ///
+  /// Nothing is shown from the store events themselves: restore also
+  /// redelivers expired subscriptions (always in TestFlight / Sandbox), so
+  /// showing them first flashed "Plus" under the spinner before the server
+  /// said Free. The store's tier is used only if the server is unreachable.
+  Future<void> _reconcileStoreWithServer() async {
+    _iapSyncActive = true;
+    _iapSyncBest = PlanTier.free;
+    _iapSyncBestProductId = null;
+    _iapSyncVerifies = [];
+    try {
+      await _iap.restorePurchases();
+      // Items arrive asynchronously on purchaseStream.
+      await Future<void>.delayed(const Duration(seconds: 2));
+      // Verify writes the live status for this account; /me reads it.
+      await Future.wait(
+        _iapSyncVerifies,
+      ).timeout(const Duration(seconds: 15), onTimeout: () => const []);
+    } catch (e) {
+      _iapLog('store sync failed: $e');
+    } finally {
+      _iapSyncActive = false;
+    }
+    final best = _iapSyncBest;
+    final bestProduct = _iapSyncBestProductId;
+    final serverAnswered = await refreshEntitlementFromServer();
+    final loggedIn = ApiService.shared.token?.isNotEmpty == true;
+    if (loggedIn &&
+        !serverAnswered &&
+        _tierRank(best) > _tierRank(_storeTier)) {
+      _iapLog('server unreachable — using store tier ${best.name}');
+      await _setStoreTier(
+        best,
+        productId: bestProduct,
+        platform: devicePlatform,
+      );
+    }
+    _iapLog(
+      'store sync done store=${best.name} product=${bestProduct ?? '-'} '
+      'server=${serverAnswered ? 'ok' : 'unreachable'} '
+      'result=${_storeTier.name}',
+    );
+  }
+
   Future<bool> restore() async {
     await ensureInitialized();
     if (!_storeConfigured) {
       await refreshEntitlementFromServer();
       return isPro;
     }
-    _iapSyncActive = true;
-    _iapSyncBest = PlanTier.free;
-    _iapSyncBestProductId = null;
-    try {
-      await _iap.restorePurchases();
-      await Future<void>.delayed(const Duration(seconds: 2));
-      if (_tierRank(_iapSyncBest) > _tierRank(_storeTier) ||
-          (_iapSyncBest == _storeTier &&
-              _iapSyncBestProductId != null &&
-              _iapSyncBestProductId != _activeProductId)) {
-        await _setStoreTier(
-          _iapSyncBest,
-          productId: _iapSyncBestProductId,
-        );
-      }
-      final iapTier = _storeTier;
-      final iapProduct = _activeProductId;
-      await refreshEntitlementFromServer();
-      final loggedIn = ApiService.shared.token?.isNotEmpty == true;
-      if (loggedIn && _tierRank(_storeTier) < _tierRank(iapTier)) {
-        await _setStoreTier(iapTier, productId: iapProduct);
-      }
-    } catch (e) {
-      debugPrint('[ProService] restore failed: $e');
-    } finally {
-      _iapSyncActive = false;
-    }
+    await _reconcileStoreWithServer();
     return isPro;
   }
 
@@ -890,8 +959,7 @@ class ProService extends ChangeNotifier {
         body['transactionId'] = purchase.purchaseID;
       }
     } else {
-      body['purchaseToken'] =
-          purchase.verificationData.serverVerificationData;
+      body['purchaseToken'] = purchase.verificationData.serverVerificationData;
     }
 
     final headers = <String, String>{
@@ -926,7 +994,8 @@ class ProService extends ChangeNotifier {
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final map = jsonDecode(bodyText);
       if (map is Map) {
-        final tier = _parseTier(map['planTier'] as String?) ??
+        final tier =
+            _parseTier(map['planTier'] as String?) ??
             tierFromProductId(purchase.productID);
         final productId =
             (map['productId'] as String?)?.trim() ?? purchase.productID;
@@ -934,6 +1003,7 @@ class ProService extends ChangeNotifier {
           tier,
           allowDowngrade: allowDowngrade,
           productId: productId,
+          platform: platformOfResponse(map, productId) ?? platform,
         );
         return _tierRank(tier) > 0 || _tierRank(_storeTier) > 0;
       }

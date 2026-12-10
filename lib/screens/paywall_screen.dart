@@ -8,6 +8,7 @@ import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/auth_helper.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
+import 'package:aveditor/utils/subscription_manage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -567,10 +568,34 @@ class _PaywallScreenState extends State<PaywallScreen> {
   String _activeStatusText(BuildContext context, AppLocalizations l10n) {
     final plan = _tierLabel(context, l10n, _pro.tier);
     final annual = _pro.activeIsAnnual;
-    if (annual == null) return l10n.planActive(plan);
-    final period =
-        annual ? l10n.planBillingAnnual : l10n.planBillingMonthly;
-    return l10n.planActiveWithPeriod(plan, period);
+    final active = annual == null
+        ? l10n.planActive(plan)
+        : l10n.planActiveWithPeriod(
+            plan,
+            annual ? l10n.planBillingAnnual : l10n.planBillingMonthly,
+          );
+    final other = _pro.activePlatform;
+    if (_pro.subscribedOnOtherStore && other != null) {
+      final names = storeNamesFor(other);
+      return '$active\n${l10n.subscriptionOtherStore(names.device, names.store)}';
+    }
+    return active;
+  }
+
+  /// Status card plus "manage subscription" for an active plan.
+  Widget _activeStatus(BuildContext context, AppLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _StatusCard(text: _activeStatusText(context, l10n)),
+        TextButton.icon(
+          key: const Key('paywall-manage-subscription'),
+          onPressed: _busy ? null : () => openManageSubscription(context),
+          icon: const Icon(Icons.open_in_new, size: 16),
+          label: Text(l10n.subscriptionManage),
+        ),
+      ],
+    );
   }
 
   String? _badgeFor(AppLocalizations l10n, ProPlan plan) {
@@ -584,6 +609,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
     ProPlan plan,
   ) {
     final label = _tierLabel(context, l10n, plan.tier);
+    final other = _pro.activePlatform;
+    if (_pro.subscribedOnOtherStore &&
+        other != null &&
+        !_pro.isCurrentPlan(plan)) {
+      return l10n.planManagedElsewhereCta(storeNamesFor(other).device);
+    }
     return switch (_pro.changeKindFor(plan)) {
       PlanChangeKind.current ||
       PlanChangeKind.periodDowngradeBlocked =>
@@ -601,6 +632,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     AppLocalizations l10n,
     ProPlan plan,
   ) {
+    if (_pro.subscribedOnOtherStore) return null;
     if (_pro.changeKindFor(plan) == PlanChangeKind.downgrade) {
       return l10n.planDowngradeHint(_tierLabel(context, l10n, _pro.tier));
     }
@@ -652,7 +684,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
             children: [
                       if (_pro.isPro && _plans.isEmpty)
-                        _StatusCard(text: _activeStatusText(context, l10n))
+                        _activeStatus(context, l10n)
                       else if (_plans.isEmpty) ...[
                         _StatusCard(text: l10n.proStoreUnavailable),
                         if (kDebugMode &&
@@ -669,11 +701,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
                           ),
                       ] else ...[
                         if (_pro.isPro)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                            child: _StatusCard(
-                              text: _activeStatusText(context, l10n),
-                            ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: _activeStatus(context, l10n),
                           ),
                         if (_hasBillingChoice) ...[
                           _BillingToggle(

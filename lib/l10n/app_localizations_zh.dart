@@ -1654,4 +1654,99 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get timelineAddEnding => '片尾';
+
+  @override
+  String get timelineAutoCaptions => '自动字幕';
+
+  @override
+  String get autoCaptionsTitle => '自动字幕';
+
+  @override
+  String get subscriptionManage => '管理订阅';
+
+  @override
+  String subscriptionManageHint(String store) {
+    return '可在 $store 中更改或取消';
+  }
+
+  @override
+  String subscriptionOtherStore(String device, String store) {
+    return '您是在 $device（$store）上订阅的。如需更改或取消，请在该设备上操作。';
+  }
+
+  @override
+  String planManagedElsewhereCta(String device) {
+    return '在 $device 上更改';
+  }
+
+  @override
+  String subscriptionOtherStoreTitle(String device) {
+    return '已在 $device 上订阅';
+  }
+
+  @override
+  String get autoCaptionsIntro => '识别视频中的语音，并在画面底部添加字幕。仅将音频发送到服务器进行识别，不会保存。';
+
+  @override
+  String get autoCaptionsStart => '生成字幕';
+
+  @override
+  String autoCaptionsDone(int count) {
+    return '已添加 $count 条字幕';
+  }
+
+  @override
+  String get autoCaptionsNoSpeech => '未在视频中找到语音。';
+
+  @override
+  String get autoCaptionsFailed => '无法生成字幕。请检查网络后重试。';
+
+  @override
+  String get autoCaptionsKeepOpen => '完成前请保持应用打开。';
+
+  @override
+  String get autoCaptionsLanguage => '说话语言';
+
+  @override
+  String get autoCaptionsLanguageAuto => '自动检测';
+
+  @override
+  String get autoCaptionsStyle => '字幕样式';
+
+  @override
+  String get autoCaptionsStyleDefault => '基础';
+
+  @override
+  String get autoCaptionsLanguageHint => '选择语言可让字幕更准确。';
+
+  @override
+  String get autoCaptionsFailedRecognize => '无法生成字幕。请重试。';
+
+  @override
+  String autoCaptionsAdNote(int minutes) {
+    return '观看一次广告即可生成字幕。最长支持 $minutes 分钟的视频。';
+  }
+
+  @override
+  String get autoCaptionsWatchAd => '观看广告并生成字幕';
+
+  @override
+  String autoCaptionsTooLong(int minutes) {
+    return '自动字幕最多支持视频片段合计 $minutes 分钟。请缩短片段后重试。';
+  }
+
+  @override
+  String get autoCaptionsAdNotFinished => '看完广告即可生成字幕。';
+
+  @override
+  String get autoCaptionsOffline => '未连接网络，无法生成字幕。';
+
+  @override
+  String get autoCaptionsAdLoading => '正在加载广告…';
+
+  @override
+  String get autoCaptionsPreparing => '正在准备音频…';
+
+  @override
+  String get autoCaptionsWorking => '正在生成字幕…';
 }

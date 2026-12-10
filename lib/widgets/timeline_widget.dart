@@ -304,6 +304,8 @@ class TimelineWidget extends StatefulWidget {
     this.addMediaTooltip,
     this.onAddEnding,
     this.addEndingLabel,
+    this.onAutoCaptions,
+    this.autoCaptionsLabel,
   });
 
   final Duration duration;
@@ -376,6 +378,11 @@ class TimelineWidget extends StatefulWidget {
   /// timeline already ends with the EasyClip ending).
   final VoidCallback? onAddEnding;
   final String? addEndingLabel;
+
+  /// "자동 자막" chip in the empty space before the first clip; null hides
+  /// it (e.g. photo-only timeline).
+  final VoidCallback? onAutoCaptions;
+  final String? autoCaptionsLabel;
 
   @override
   TimelineWidgetState createState() => TimelineWidgetState();
@@ -3371,6 +3378,69 @@ class TimelineWidgetState extends State<TimelineWidget>
     );
   }
 
+  static const _autoCaptionsChipStyle = TextStyle(
+    color: Colors.white,
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// Mirror of the "+ 엔딩" chip on the other end: rides just before the
+  /// first clip, hidden once that space scrolls off screen.
+  Widget? _buildAutoCaptionsChip() {
+    if (widget.segments.isEmpty) return null;
+    const gap = 6.0;
+    const edge = 4.0;
+    final label = widget.autoCaptionsLabel ?? 'Auto captions';
+    final firstSelected =
+        widget.selectedSegmentId != null &&
+        widget.selectedSegmentId == widget.segments.first.id;
+    final right =
+        _viewportXForSequence(Duration.zero) -
+        gap -
+        (firstSelected ? _overlayHandleWidth : 0);
+
+    // Measure with the style the Text actually inherits (app font), or the
+    // label is clipped when the theme font is wider than the default.
+    final style = DefaultTextStyle.of(context).style.merge(
+      _autoCaptionsChipStyle,
+    );
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    // padding 10+10, icon 16, spacing 4, border 1+1, rounding slack.
+    final fullWidth = painter.width.ceilToDouble() + 44;
+    painter.dispose();
+    if (right - fullWidth < edge) return null;
+
+    return Positioned(
+      left: right - fullWidth,
+      top: 0,
+      height: _videoTrackHeight,
+      width: fullWidth,
+      child: Material(
+        key: const Key('timeline-auto-captions'),
+        color: const Color(0xFF2A2433),
+        shape: const Border.fromBorderSide(
+          BorderSide(color: Color(0x66FFFFFF), width: 1),
+        ),
+        child: InkWell(
+          onTap: widget.onAutoCaptions,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.auto_awesome, size: 16, color: Colors.white),
+              const SizedBox(width: 4),
+              Text(label, maxLines: 1, softWrap: false, style: style),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Play button, current/total time, and zoom controls.
   Widget _buildTransportRow() {
     final labelStyle = Theme.of(context).textTheme.bodySmall;
@@ -3605,6 +3675,7 @@ class TimelineWidgetState extends State<TimelineWidget>
                 ),
               ),
               if (widget.onAddEnding != null) ?_buildAddEndingChip(),
+              if (widget.onAutoCaptions != null) ?_buildAutoCaptionsChip(),
               if (widget.onAddMedia != null) _buildAddMediaButton(),
             ],
           ),

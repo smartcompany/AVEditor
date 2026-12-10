@@ -1736,4 +1736,105 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get timelineAddEnding => 'Ending';
+
+  @override
+  String get timelineAutoCaptions => 'Auto captions';
+
+  @override
+  String get autoCaptionsTitle => 'Auto captions';
+
+  @override
+  String get subscriptionManage => 'Manage subscription';
+
+  @override
+  String subscriptionManageHint(String store) {
+    return 'Change or cancel in $store';
+  }
+
+  @override
+  String subscriptionOtherStore(String device, String store) {
+    return 'You subscribed on $device ($store). To change or cancel it, please use that device.';
+  }
+
+  @override
+  String planManagedElsewhereCta(String device) {
+    return 'Change on $device';
+  }
+
+  @override
+  String subscriptionOtherStoreTitle(String device) {
+    return 'Subscribed on $device';
+  }
+
+  @override
+  String get autoCaptionsIntro =>
+      'Recognizes speech in your video and adds captions at the bottom. Only the audio is sent to our server for recognition, and it is not stored.';
+
+  @override
+  String get autoCaptionsStart => 'Create captions';
+
+  @override
+  String autoCaptionsDone(int count) {
+    return 'Added $count captions';
+  }
+
+  @override
+  String get autoCaptionsNoSpeech => 'No speech was found in this video.';
+
+  @override
+  String get autoCaptionsFailed =>
+      'Couldn\'t create captions. Check your connection and try again.';
+
+  @override
+  String get autoCaptionsKeepOpen => 'Keep the app open until it finishes.';
+
+  @override
+  String get autoCaptionsLanguage => 'Spoken language';
+
+  @override
+  String get autoCaptionsLanguageAuto => 'Detect automatically';
+
+  @override
+  String get autoCaptionsStyle => 'Caption style';
+
+  @override
+  String get autoCaptionsStyleDefault => 'Basic';
+
+  @override
+  String get autoCaptionsLanguageHint =>
+      'Choosing the language makes captions more accurate.';
+
+  @override
+  String get autoCaptionsFailedRecognize =>
+      'Couldn\'t create captions. Please try again.';
+
+  @override
+  String autoCaptionsAdNote(int minutes) {
+    return 'Watch one ad to create captions. Videos up to $minutes minutes are supported.';
+  }
+
+  @override
+  String get autoCaptionsWatchAd => 'Watch ad & create captions';
+
+  @override
+  String autoCaptionsTooLong(int minutes) {
+    return 'Auto captions support up to $minutes minutes of video clips in total. Shorten the clips and try again.';
+  }
+
+  @override
+  String get autoCaptionsAdNotFinished =>
+      'Watch the ad to the end to create captions.';
+
+  @override
+  String get autoCaptionsOffline =>
+      'You are offline, so captions can’t be created.';
+
+  @override
+  String get autoCaptionsAdLoading => 'Loading ad…';
+
+  @override
+  String get autoCaptionsPreparing => 'Preparing audio…';
+
+  @override
+  String get autoCaptionsWorking => 'Creating captions…';
 }

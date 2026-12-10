@@ -1677,4 +1677,100 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get timelineAddEnding => '엔딩';
+
+  @override
+  String get timelineAutoCaptions => '자동 자막';
+
+  @override
+  String get autoCaptionsTitle => '자동 자막';
+
+  @override
+  String get subscriptionManage => '구독 관리';
+
+  @override
+  String subscriptionManageHint(String store) {
+    return '$store에서 변경하거나 해지할 수 있어요';
+  }
+
+  @override
+  String subscriptionOtherStore(String device, String store) {
+    return '$device($store)에서 구독했어요. 변경이나 해지는 그 기기에서 해 주세요.';
+  }
+
+  @override
+  String planManagedElsewhereCta(String device) {
+    return '$device에서 변경';
+  }
+
+  @override
+  String subscriptionOtherStoreTitle(String device) {
+    return '$device에서 구독 중';
+  }
+
+  @override
+  String get autoCaptionsIntro =>
+      '영상 속 말소리를 인식해서 화면 하단에 자막을 넣어 드려요. 영상의 소리만 서버로 보내 인식하고, 저장하지 않아요.';
+
+  @override
+  String get autoCaptionsStart => '자막 만들기';
+
+  @override
+  String autoCaptionsDone(int count) {
+    return '자막 $count개를 추가했어요';
+  }
+
+  @override
+  String get autoCaptionsNoSpeech => '영상에서 말소리를 찾지 못했어요.';
+
+  @override
+  String get autoCaptionsFailed => '자막을 만들지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get autoCaptionsKeepOpen => '끝날 때까지 앱을 열어 두세요.';
+
+  @override
+  String get autoCaptionsLanguage => '말하는 언어';
+
+  @override
+  String get autoCaptionsLanguageAuto => '자동 감지';
+
+  @override
+  String get autoCaptionsStyle => '자막 스타일';
+
+  @override
+  String get autoCaptionsStyleDefault => '기본';
+
+  @override
+  String get autoCaptionsLanguageHint => '언어를 고르면 자막이 더 정확해져요.';
+
+  @override
+  String get autoCaptionsFailedRecognize => '자막을 만들지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String autoCaptionsAdNote(int minutes) {
+    return '광고를 한 번 보면 자막을 만들어 드려요. 최대 $minutes분 길이까지 지원해요.';
+  }
+
+  @override
+  String get autoCaptionsWatchAd => '광고 보고 자막 만들기';
+
+  @override
+  String autoCaptionsTooLong(int minutes) {
+    return '자동 자막은 영상 클립 합계 $minutes분까지 지원해요. 클립을 줄인 뒤 다시 시도해 주세요.';
+  }
+
+  @override
+  String get autoCaptionsAdNotFinished => '광고를 끝까지 보면 자막을 만들 수 있어요.';
+
+  @override
+  String get autoCaptionsOffline => '네트워크에 연결되어 있지 않아 자막을 만들 수 없어요.';
+
+  @override
+  String get autoCaptionsAdLoading => '광고를 불러오는 중…';
+
+  @override
+  String get autoCaptionsPreparing => '영상 소리 준비 중…';
+
+  @override
+  String get autoCaptionsWorking => '자막 만드는 중…';
 }

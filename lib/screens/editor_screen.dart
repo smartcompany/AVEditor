@@ -3,9 +3,12 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:aveditor/models/text_template_pack.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/services/auto_caption_ad.dart';
+import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/applied_transition.dart';
@@ -64,6 +67,7 @@ import 'package:aveditor/services/transition_engine.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/services/composition_segments.dart';
 import 'package:aveditor/services/native_video_engine.dart';
+import 'package:aveditor/widgets/auto_captions_sheet.dart';
 import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/widgets/video_preview.dart';
@@ -1234,6 +1238,273 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Timeline "+ 엔딩" chip: appends the bundled EasyClip ending as a normal
   /// clip (trim / delete like any other).
+  /// Auto captions (timeline chip): confirm → rewarded ad (free plan) →
+  /// clips' audio to our server (Gemini) → text clips at the bottom.
+  Future<void> _openAutoCaptions() async {
+    final project = _project;
+    if (project == null || _exporting) return;
+    if (_transportPlaying) {
+      if (NativeVideoEngine.instance.isTimelineActive) {
+        unawaited(NativeVideoEngine.instance.pause());
+      } else {
+        unawaited(_controller?.pause());
+      }
+    }
+    final l10n = context.l10n;
+    final service = AutoCaptionService.instance;
+    final maxMinutes = AutoCaptionService.maxAudio.inMinutes;
+    if (AutoCaptionService.speechDuration(project) >
+        AutoCaptionService.maxAudio + const Duration(seconds: 1)) {
+      AnalyticsService.instance.log('auto_captions_failed', {
+        'reason': 'too_long',
+      });
+      _showSnack(l10n.autoCaptionsTooLong(maxMinutes));
+      return;
+    }
+    // Subscribers already pay; everyone else watches one ad per run.
+    final withAd = !ProService.instance.isPro;
+
+    final options = await showAutoCaptionsSheet(
+      context,
+      withAd: withAd,
+      maxMinutes: maxMinutes,
+    );
+    if (options == null || !mounted) return;
+
+    void closeDialog() {
+      if (!mounted) return;
+      final nav = Navigator.of(context, rootNavigator: true);
+      if (nav.canPop()) nav.pop();
+    }
+
+    if (withAd) {
+      var spinner = false;
+      final result = await watchAutoCaptionAd(
+        onLoading: (loading) {
+          if (!mounted || loading == spinner) return;
+          spinner = loading;
+          if (loading) {
+            unawaited(
+              showDialog<void>(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) => PopScope(
+                  canPop: false,
+                  child: AlertDialog(
+                    key: const Key('auto-captions-ad-loading'),
+                    content: Row(
+                      children: [
+                        const SizedBox.square(
+                          dimension: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(child: Text(l10n.autoCaptionsAdLoading)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          } else {
+            closeDialog();
+          }
+        },
+      );
+      if (!mounted) return;
+      if (result != AdUnlockResult.unlocked) {
+        AnalyticsService.instance.log('auto_captions_failed', {
+          'reason': result == AdUnlockResult.offline ? 'offline' : 'ad_skipped',
+        });
+        _showSnack(
+          result == AdUnlockResult.offline
+              ? l10n.autoCaptionsOffline
+              : l10n.autoCaptionsAdNotFinished,
+        );
+        return;
+      }
+    }
+
+    final phase = ValueNotifier<(AutoCaptionPhase, double)>((
+      AutoCaptionPhase.prepare,
+      0,
+    ));
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            key: const Key('auto-captions-progress'),
+            title: Text(l10n.autoCaptionsTitle),
+            content: ValueListenableBuilder<(AutoCaptionPhase, double)>(
+              valueListenable: phase,
+              builder: (context, value, _) {
+                final preparing = value.$1 == AutoCaptionPhase.prepare;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      preparing
+                          ? l10n.autoCaptionsPreparing
+                          : l10n.autoCaptionsWorking,
+                    ),
+                    const SizedBox(height: 12),
+                    // Server work has no progress to report.
+                    LinearProgressIndicator(
+                      value: preparing ? value.$2 * 0.3 : null,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.autoCaptionsKeepOpen,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+                    ),
+                  ],
+                );
+              },
+            ),
+            actions: [
+              TextButton(
+                onPressed: service.cancel,
+                child: Text(
+                  MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final language = options.language;
+    final started = DateTime.now();
+    try {
+      final cues = await service.generate(
+        project,
+        language: language,
+        onProgress: (ph, v) => phase.value = (ph, v),
+      );
+      // Keep the dialog up while fonts load and clips are placed.
+      final added = mounted
+          ? await _addCaptionOverlays(project, cues, options.pack)
+          : 0;
+      closeDialog();
+      if (!mounted) return;
+      AnalyticsService.instance.log('auto_captions_generated', {
+        'count': added,
+        'language': language,
+        'seconds': DateTime.now().difference(started).inSeconds,
+        'audioSeconds': AutoCaptionService.speechDuration(project).inSeconds,
+        'withAd': withAd,
+        'pack': options.pack?.id ?? 'basic',
+      });
+      _showSnack(l10n.autoCaptionsDone(added));
+    } on AutoCaptionCancelled {
+      closeDialog();
+    } on AutoCaptionException catch (e) {
+      closeDialog();
+      AnalyticsService.instance.log('auto_captions_failed', {'reason': e.code});
+      if (!mounted) return;
+      _showSnack(switch (e.code) {
+        'no_speech' => l10n.autoCaptionsNoSpeech,
+        'too_long' => l10n.autoCaptionsTooLong(maxMinutes),
+        'network' => l10n.autoCaptionsFailed,
+        _ => l10n.autoCaptionsFailedRecognize,
+      });
+    } catch (e) {
+      closeDialog();
+      debugPrint('[AutoCaption] failed: $e');
+      AnalyticsService.instance.log('auto_captions_failed', {
+        'reason': 'exception',
+      });
+      if (mounted) _showSnack(l10n.autoCaptionsFailedRecognize);
+    } finally {
+      phase.dispose();
+    }
+  }
+
+  /// Text clips near the bottom, one per cue: basic white text, or [pack]'s
+  /// look (font, colour, effect, entrance). Returns how many were added
+  /// (one undo step).
+  Future<int> _addCaptionOverlays(
+    VideoProject project,
+    List<CaptionCue> cues,
+    TextTemplatePackItem? pack,
+  ) async {
+    final fontId = pack?.style.preferredFontId;
+    // Fit with the real face loaded, or Hangul measures too narrow.
+    await OverlayFonts.ensureLoaded(fontId ?? OverlayFonts.defaultId);
+    if (!mounted) return 0;
+    Color? packColor;
+    if (pack != null && !pack.style.fillUseAccent) {
+      final style = pack.style;
+      if (style.fillArgb != null) {
+        packColor = Color(style.fillArgb!);
+      } else if (style.fillGradient != null &&
+          style.fillGradient!.colorArgb.isNotEmpty) {
+        final colors = style.fillGradient!.colorArgb;
+        packColor = Color(colors[colors.length ~/ 2]);
+      }
+    }
+    // Frame height in overlay units (frame width is kOverlayFrameWidth).
+    final aspect = project.canvas.frameAspect(_sourceAspect);
+    final frameH = kOverlayFrameWidth / (aspect > 0 ? aspect : 9 / 16);
+    final overlays = <TextOverlay>[];
+    for (final cue in cues) {
+      var start = cue.start;
+      var end = cue.end;
+      if (!_usesPackedPlayhead) {
+        start = exportTimeToSourceTime(project.segments, start);
+        end = exportTimeToSourceTime(project.segments, end);
+      }
+      if (end - start < minOverlayDuration) {
+        // Grow short cues, backwards at the timeline end so none overruns.
+        end = start + minOverlayDuration;
+        final limit = _usesPackedPlayhead
+            ? _sequenceDuration
+            : project.segments.last.end;
+        if (end > limit) {
+          end = limit;
+          start = end - minOverlayDuration;
+          if (start < Duration.zero) start = Duration.zero;
+        }
+      }
+      final fitted = fitOverlayBoxToText(
+        TextOverlay(
+          text: cue.text,
+          start: start,
+          end: end,
+          fontSize: 64,
+          packItemId: pack?.id,
+          fontFamily: fontId,
+          color: packColor ?? Colors.white,
+        ),
+      );
+      // Box bottom ~8% above the frame bottom (normalised offset from centre).
+      final dy = (0.84 - fitted.boxHeight / frameH).clamp(0.0, 0.9);
+      overlays.add(fitted.copyWith(offset: Offset(0, dy)));
+    }
+    if (overlays.isEmpty) return 0;
+    _mutate((p) {
+      for (final o in overlays) {
+        p.overlays.add(assignOverlayLane(p.overlays, o));
+      }
+      final compacted = compactOverlayLanes(p.overlays);
+      p.overlays
+        ..clear()
+        ..addAll(compacted);
+      _selectedOverlayId = null;
+      _selectedSegmentId = null;
+      _selectedMusicId = null;
+      _selectedTransitionAfterIndex = null;
+    });
+    return overlays.length;
+  }
+
   Future<void> _addEnding() async {
     final project = _project;
     if (project == null || _appendingMedia || _exporting) return;
@@ -6232,6 +6503,15 @@ class _EditorScreenState extends State<EditorScreen>
             ? null
             : _addEnding,
         addEndingLabel: context.l10n.timelineAddEnding,
+        onAutoCaptions:
+            !_exporting &&
+                !_appendingMedia &&
+                project.segments.any(
+                  (seg) => !(project.assetById(seg.mediaId)?.isImage ?? true),
+                )
+            ? _openAutoCaptions
+            : null,
+        autoCaptionsLabel: context.l10n.timelineAutoCaptions,
         selectedOverlayId: _selectedOverlayId,
         selectedSegmentId: _selectedSegmentId,
         selectedMusicId: _selectedMusicId,

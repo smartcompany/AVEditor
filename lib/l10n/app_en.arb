@@ -923,5 +923,136 @@
   "timelineAddEnding": "Ending",
   "@timelineAddEnding": {
     "description": "Timeline chip after the last clip that appends the EasyClip ending"
+  },
+  "timelineAutoCaptions": "Auto captions",
+  "@timelineAutoCaptions": {
+    "description": "Auto captions (speech to text) entry on the editor timeline"
+  },
+  "autoCaptionsTitle": "Auto captions",
+  "@autoCaptionsTitle": {
+    "description": "Auto captions (speech to text) entry on the editor timeline"
+  },
+  "subscriptionManage": "Manage subscription",
+  "@subscriptionManage": {
+    "description": "Subscription management across App Store / Google Play"
+  },
+  "subscriptionManageHint": "Change or cancel in {store}",
+  "@subscriptionManageHint": {
+    "description": "Subscription management across App Store / Google Play",
+    "placeholders": {
+      "store": {
+        "type": "String",
+        "example": "App Store"
+      }
+    }
+  },
+  "subscriptionOtherStore": "You subscribed on {device} ({store}). To change or cancel it, please use that device.",
+  "@subscriptionOtherStore": {
+    "description": "Subscription management across App Store / Google Play",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "iPhone"
+      },
+      "store": {
+        "type": "String",
+        "example": "App Store"
+      }
+    }
+  },
+  "planManagedElsewhereCta": "Change on {device}",
+  "@planManagedElsewhereCta": {
+    "description": "Subscription management across App Store / Google Play",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "iPhone"
+      }
+    }
+  },
+  "subscriptionOtherStoreTitle": "Subscribed on {device}",
+  "@subscriptionOtherStoreTitle": {
+    "description": "Subscription management across App Store / Google Play",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "iPhone"
+      }
+    }
+  },
+  "autoCaptionsIntro": "Recognizes speech in your video and adds captions at the bottom. Only the audio is sent to our server for recognition, and it is not stored.",
+  "@autoCaptionsIntro": {
+    "description": "Auto captions (on-device speech to text)"
+  },
+  "autoCaptionsStart": "Create captions",
+  "@autoCaptionsStart": {
+    "description": "Auto captions (on-device speech to text)"
+  },
+  "autoCaptionsDone": "Added {count} captions",
+  "@autoCaptionsDone": {
+    "description": "Auto captions (on-device speech to text)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "autoCaptionsNoSpeech": "No speech was found in this video.",
+  "@autoCaptionsNoSpeech": {
+    "description": "Auto captions (on-device speech to text)"
+  },
+  "autoCaptionsFailed": "Couldn't create captions. Check your connection and try again.",
+  "@autoCaptionsFailed": {
+    "description": "Auto captions (on-device speech to text)"
+  },
+  "autoCaptionsKeepOpen": "Keep the app open until it finishes.",
+  "@autoCaptionsKeepOpen": {
+    "description": "Auto captions (on-device speech to text)"
+  },
+  "autoCaptionsLanguage": "Spoken language",
+  "@autoCaptionsLanguage": {
+    "description": "Auto captions options sheet"
+  },
+  "autoCaptionsLanguageAuto": "Detect automatically",
+  "@autoCaptionsLanguageAuto": {
+    "description": "Auto captions options sheet"
+  },
+  "autoCaptionsStyle": "Caption style",
+  "@autoCaptionsStyle": {
+    "description": "Auto captions options sheet"
+  },
+  "autoCaptionsStyleDefault": "Basic",
+  "@autoCaptionsStyleDefault": {
+    "description": "Auto captions options sheet"
+  },
+  "autoCaptionsLanguageHint": "Choosing the language makes captions more accurate.",
+  "@autoCaptionsLanguageHint": {
+    "description": "Auto captions options sheet"
+  },
+  "autoCaptionsFailedRecognize": "Couldn't create captions. Please try again.",
+  "autoCaptionsAdNote": "Watch one ad to create captions. Videos up to {minutes} minutes are supported.",
+  "@autoCaptionsAdNote": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "autoCaptionsWatchAd": "Watch ad & create captions",
+  "autoCaptionsTooLong": "Auto captions support up to {minutes} minutes of video clips in total. Shorten the clips and try again.",
+  "@autoCaptionsTooLong": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "autoCaptionsAdNotFinished": "Watch the ad to the end to create captions.",
+  "autoCaptionsOffline": "You are offline, so captions can’t be created.",
+  "autoCaptionsAdLoading": "Loading ad…",
+  "autoCaptionsPreparing": "Preparing audio…",
+  "autoCaptionsWorking": "Creating captions…",
+  "@autoCaptionsFailedRecognize": {
+    "description": "Auto captions: on-device recognition failed (not a network problem)"
   }
 }
