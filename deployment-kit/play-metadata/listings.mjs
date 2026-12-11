@@ -29,7 +29,7 @@ for (const [playLocale, ascKey] of Object.entries(ASC_BY_PLAY)) {
   const promo = entry.promotionalText?.trim();
   listings[playLocale] = {
     title: clip(entry.name, 30),
-    shortDescription: clip(promo || entry.subtitle, 80),
+    shortDescription: clip(entry.playShort || promo || entry.subtitle, 80),
     fullDescription: clip(stripMarkdown(entry.description), 4000),
   };
 }

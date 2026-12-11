@@ -36,12 +36,36 @@ class AnalyticsService {
   String? _installId;
   String _platform = 'unknown';
   String _appVersion = '';
+  String _installer = 'unknown';
 
   /// Random install id / platform / version (null until [init]); also sent
   /// with server calls whose cost the dashboard tracks (auto captions).
   String? get installId => _installId;
   String get platform => _platform;
   String get appVersion => _appVersion;
+
+  /// Where this copy came from: `app_store`, `play`, `testflight` (also
+  /// Xcode-installed builds), `simulator`, `sideload` (no store, e.g. adb or
+  /// Play's pre-launch test devices) or `other:<package>`.
+  String get installer => _installer;
+
+  static String _installerChannel(String? store) {
+    switch (store) {
+      case 'com.apple':
+        return 'app_store';
+      case 'com.apple.testflight':
+        return 'testflight';
+      case 'com.apple.simulator':
+        return 'simulator';
+      case 'com.android.vending':
+        return 'play';
+      case null:
+      case '':
+        return 'sideload';
+      default:
+        return 'other:$store';
+    }
+  }
 
   final List<Map<String, Object?>> _queue = [];
   Timer? _flushTimer;
@@ -82,7 +106,14 @@ class AnalyticsService {
     try {
       final info = await PackageInfo.fromPlatform();
       _appVersion = '${info.version}+${info.buildNumber}';
+      _installer = _installerChannel(info.installerStore);
     } catch (_) {}
+    // GA4 can split users by install source too (store vs test installs).
+    try {
+      await _firebase?.setUserProperty(name: 'installer', value: _installer);
+    } catch (e) {
+      debugPrint('[analytics] firebase installer property failed: $e');
+    }
     final stored = prefs.getString(_queueKey);
     if (stored != null) {
       try {
@@ -90,8 +121,10 @@ class AnalyticsService {
         _queue.addAll(decoded.cast<Map<String, dynamic>>());
       } catch (_) {}
     }
-    if (firstRun) log('first_open');
-    log('app_open');
+    // The dashboard counts real store installs by this.
+    final source = {'installer': _installer};
+    if (firstRun) log('first_open', source);
+    log('app_open', source);
   }
 
   /// Queues [event] with small, non-personal [props].

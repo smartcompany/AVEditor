@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const DEFAULT_PACKAGE =
-  process.env.PLAY_PACKAGE_NAME?.trim() || 'com.smartcompany.useByDate';
+  process.env.PLAY_PACKAGE_NAME?.trim() || 'com.smartcompany.aveditor';
 
 export function loadEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return;

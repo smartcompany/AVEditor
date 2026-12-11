@@ -141,7 +141,7 @@ Fields:
   const locales = Object.keys(listings).sort();
 
   if (args.dryRun) {
-    console.log(`Package: ${process.env.PLAY_PACKAGE_NAME || 'com.smartcompany.useByDate'}`);
+    console.log(`Package: ${process.env.PLAY_PACKAGE_NAME || 'com.smartcompany.aveditor'}`);
     console.log(`Locales: ${locales.join(', ')}`);
     console.log(`Listing fields: ${LISTING_FIELDS.filter((f) => args.only.has(f)).join(', ') || '(none)'}`);
     console.log(`Details: ${wantsDetails(args.only) ? 'yes' : 'no'}\n`);
