@@ -1,6 +1,6 @@
 {
-  "ko": "• 자동 자막 추가: 영상 속 말소리나 녹음한 목소리를 인식해 자막을 자동으로 만들어요 (최대 5분, 16개 언어·자동 감지)\n• 자막 스타일을 텍스트 효과·텍스트 템플릿에서 골라 모든 자막에 한 번에 적용\n• 광고를 보거나 크레딧으로 이용, 자막을 받지 못하면 다음 1회는 광고 없이 다시 만들기\n• 텍스트 전체 편집: 텍스트 레이어의 모든 문구를 한 화면에서 한 번에 수정\n• 안정성 개선",
-  "en-US": "• New Auto Captions: turns speech in your video or your voice recordings into captions automatically (up to 5 min, 16 languages + auto-detect)\n• Pick a caption style from text effects or text templates and apply it to every caption at once\n• Watch an ad or use credits; if no captions come back, your next try needs no ad\n• Edit All Texts: rewrite every text on a text layer on one screen\n• Stability improvements",
-  "ja": "• 自動字幕を追加：動画の音声や録音した声を認識して字幕を自動作成（最大5分、16言語・自動検出）\n• テキスト効果・テキストテンプレートから字幕スタイルを選び、すべての字幕に一括適用\n• 広告視聴またはクレジットで利用可能、字幕を受け取れなかった場合は次の1回を広告なしで再作成\n• テキスト一括編集：テキストレイヤーのすべての文言を1画面でまとめて修正\n• 安定性を改善",
-  "zh-Hans": "• 新增自动字幕：识别视频中的语音或录制的人声，自动生成字幕（最长 5 分钟，支持 16 种语言及自动检测）\n• 从文字效果和文字模板中选择字幕样式，一键应用到所有字幕\n• 观看广告或使用积分即可使用，未能生成字幕时下一次可免广告重试\n• 文字批量编辑：在一个页面中修改文字图层的所有文案\n• 提升稳定性"
+  "ko": "• 컷으로 나눈 영상에서도 자동 자막이 끝까지 만들어지도록 수정\n• 소리가 작은 영상에서도 자동 자막 버튼 표시\n• 자동 자막 시트와 광고가 더 빨리 열리도록 개선\n• 앱 공유 링크가 기기에 맞는 스토어로 연결되도록 수정\n• 버그 수정 및 안정성 개선",
+  "en-US": "• Auto captions now cover the whole video when a clip is split\n• Auto captions button shows for quiet videos too\n• Auto captions sheet and ad open faster\n• App share link now opens the right store for each device\n• Bug fixes and stability improvements",
+  "ja": "• 分割した動画でも自動字幕が最後まで作成されるよう修正\n• 音が小さい動画でも自動字幕ボタンを表示\n• 自動字幕の画面と広告がより速く開くよう改善\n• アプリ共有リンクが端末に合ったストアを開くよう修正\n• バグ修正と安定性の向上",
+  "zh-Hans": "• 修复分割后的视频自动字幕无法生成到最后的问题\n• 声音较小的视频也会显示自动字幕按钮\n• 自动字幕页面和广告打开更快\n• 应用分享链接会根据设备打开对应的商店\n• 修复错误并提升稳定性"
 }

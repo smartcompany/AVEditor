@@ -2100,7 +2100,20 @@ class _EditorScreenState extends State<EditorScreen>
             .map((segment) => segment.duration.inMilliseconds)
             .join(','),
       });
-      _showSnack(_splitErrorMessage(e.message), error: e, stackTrace: st);
+      // Too short / out of range are normal guidance, not bugs: keep them
+      // out of Crashlytics and report only unexpected split failures.
+      const expected = {
+        'split_too_short',
+        'split_out_of_range',
+        'segment_too_short',
+        'cannot_delete_last_segment',
+      };
+      final unexpected = !expected.contains(e.message);
+      _showSnack(
+        _splitErrorMessage(e.message),
+        error: unexpected ? e : null,
+        stackTrace: unexpected ? st : null,
+      );
     }
   }
 
