@@ -45,11 +45,10 @@ class PremiumCatalog {
 
   /// Paid transition metadata, or null when free / unknown.
   final ({String title, EffectAccessTier tier})? Function(String id)
-      transitionAccess;
+  transitionAccess;
 
   /// Paid text-look metadata, or null when free / unknown.
-  final ({String title, EffectAccessTier tier})? Function(String id)
-      textAccess;
+  final ({String title, EffectAccessTier tier})? Function(String id) textAccess;
 }
 
 /// Every distinct paid item the project uses (one entry per catalog id).

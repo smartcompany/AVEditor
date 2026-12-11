@@ -1747,12 +1747,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCaptionsFailedRecognize => '자막을 만들지 못했어요. 다시 시도해 주세요.';
 
   @override
-  String autoCaptionsAdNote(int minutes) {
-    return '광고를 한 번 보면 자막을 만들어 드려요. 최대 $minutes분 길이까지 지원해요.';
-  }
-
-  @override
-  String get autoCaptionsWatchAd => '광고 보고 자막 만들기';
+  String get autoCaptionsWatchAd => '자막 생성하는 동안 광고 시청';
 
   @override
   String autoCaptionsTooLong(int minutes) {
@@ -1766,11 +1761,86 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCaptionsOffline => '네트워크에 연결되어 있지 않아 자막을 만들 수 없어요.';
 
   @override
-  String get autoCaptionsAdLoading => '광고를 불러오는 중…';
-
-  @override
   String get autoCaptionsPreparing => '영상 소리 준비 중…';
 
   @override
   String get autoCaptionsWorking => '자막 만드는 중…';
+
+  @override
+  String get timelineEditAllTexts => '텍스트 전체 편집';
+
+  @override
+  String get textBatchEditTitle => '텍스트 전체 편집';
+
+  @override
+  String get textBatchEditSave => '저장';
+
+  @override
+  String get textBatchEditSticker => '스티커';
+
+  @override
+  String get textBatchEditDiscardTitle => '수정한 내용을 버릴까요?';
+
+  @override
+  String get textBatchEditDiscard => '버리기';
+
+  @override
+  String get textBatchEditKeepEditing => '계속 편집';
+
+  @override
+  String textBatchEditDone(int count) {
+    return '텍스트 $count개를 수정했어요';
+  }
+
+  @override
+  String get autoCaptionsStylePreview => '자막은 이렇게 보여요';
+
+  @override
+  String autoCaptionsMaxNote(int minutes) {
+    return '영상 길이는 최대 $minutes분까지 지원해요.';
+  }
+
+  @override
+  String autoCaptionsUseCredits(int cost, int balance) {
+    return '크레딧 $cost으로 시작 (잔액 $balance)';
+  }
+
+  @override
+  String autoCaptionsCreditsShortSubscribed(int cost, int balance) {
+    return '이번 달 크레딧이 부족해요 (필요 $cost · 잔액 $balance). 다음 달 1일에 다시 채워져요.';
+  }
+
+  @override
+  String autoCaptionsCreditsShortFree(int cost, int balance) {
+    return '크레딧이 부족해요 (필요 $cost · 잔액 $balance). 구독하면 매월 크레딧을 받아 광고 없이 만들 수 있어요.';
+  }
+
+  @override
+  String autoCaptionsSubscribeForCredits(int credits) {
+    return '구독하고 매월 $credits 받기';
+  }
+
+  @override
+  String get autoCaptionsCreditsShort => '크레딧이 부족해요. 광고를 보고 만들 수 있어요.';
+
+  @override
+  String get autoCaptionsRetryFree => '광고 없이 자막 만들기';
+
+  @override
+  String get autoCaptionsRetryFreeNote =>
+      '지난번에 광고를 보고도 자막을 받지 못해서 이번 한 번은 광고 없이 만들어요.';
+
+  @override
+  String get autoCaptionsNoSpeechSaved =>
+      '말소리를 찾지 못했어요. 광고 시청은 저장돼서 다음 자동 자막은 광고 없이 만들 수 있어요.';
+
+  @override
+  String get autoCaptionsNoSpeechRefunded => '말소리를 찾지 못해 크레딧을 돌려드렸어요.';
+
+  @override
+  String get autoCaptionsFailedSaved =>
+      '자막을 만들지 못했어요. 광고 시청은 저장돼서 다시 시도하면 광고 없이 만들어요.';
+
+  @override
+  String get autoCaptionsCreditsShortTitle => '크레딧이 부족해요';
 }

@@ -46,10 +46,9 @@ class ApiService implements AuthServiceInterface {
   }
 
   Map<String, String> get _headers => {
-        'Content-Type': 'application/json; charset=utf-8',
-        if (_token != null && _token!.isNotEmpty)
-          'Authorization': 'Bearer $_token',
-      };
+    'Content-Type': 'application/json; charset=utf-8',
+    if (_token != null && _token!.isNotEmpty) 'Authorization': 'Bearer $_token',
+  };
 
   static String _utf8Body(http.Response response) =>
       utf8.decode(response.bodyBytes);

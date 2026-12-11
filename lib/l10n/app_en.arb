@@ -1030,15 +1030,7 @@
     "description": "Auto captions options sheet"
   },
   "autoCaptionsFailedRecognize": "Couldn't create captions. Please try again.",
-  "autoCaptionsAdNote": "Watch one ad to create captions. Videos up to {minutes} minutes are supported.",
-  "@autoCaptionsAdNote": {
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
-  "autoCaptionsWatchAd": "Watch ad & create captions",
+  "autoCaptionsWatchAd": "Watch an ad while captions are made",
   "autoCaptionsTooLong": "Auto captions support up to {minutes} minutes of video clips in total. Shorten the clips and try again.",
   "@autoCaptionsTooLong": {
     "placeholders": {
@@ -1049,10 +1041,81 @@
   },
   "autoCaptionsAdNotFinished": "Watch the ad to the end to create captions.",
   "autoCaptionsOffline": "You are offline, so captions can’t be created.",
-  "autoCaptionsAdLoading": "Loading ad…",
   "autoCaptionsPreparing": "Preparing audio…",
   "autoCaptionsWorking": "Creating captions…",
   "@autoCaptionsFailedRecognize": {
     "description": "Auto captions: on-device recognition failed (not a network problem)"
-  }
+  },
+  "timelineEditAllTexts": "Edit all text",
+  "textBatchEditTitle": "Edit all text",
+  "textBatchEditSave": "Save",
+  "textBatchEditSticker": "Sticker",
+  "textBatchEditDiscardTitle": "Discard your changes?",
+  "textBatchEditDiscard": "Discard",
+  "textBatchEditKeepEditing": "Keep editing",
+  "textBatchEditDone": "Updated {count} texts",
+  "@textBatchEditDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "autoCaptionsStylePreview": "Your captions look like this",
+  "autoCaptionsMaxNote": "Videos up to {minutes} minutes are supported.",
+  "@autoCaptionsMaxNote": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "autoCaptionsUseCredits": "Start with {cost} credits (balance {balance})",
+  "@autoCaptionsUseCredits": {
+    "placeholders": {
+      "cost": {
+        "type": "int"
+      },
+      "balance": {
+        "type": "int"
+      }
+    }
+  },
+  "autoCaptionsCreditsShortSubscribed": "Not enough credits this month (need {cost}, have {balance}). They refill on the 1st.",
+  "@autoCaptionsCreditsShortSubscribed": {
+    "placeholders": {
+      "cost": {
+        "type": "int"
+      },
+      "balance": {
+        "type": "int"
+      }
+    }
+  },
+  "autoCaptionsCreditsShortFree": "Not enough credits (need {cost}, have {balance}). Subscribe to get credits every month and skip the ads.",
+  "@autoCaptionsCreditsShortFree": {
+    "placeholders": {
+      "cost": {
+        "type": "int"
+      },
+      "balance": {
+        "type": "int"
+      }
+    }
+  },
+  "autoCaptionsSubscribeForCredits": "Get {credits}/month",
+  "@autoCaptionsSubscribeForCredits": {
+    "placeholders": {
+      "credits": {
+        "type": "int"
+      }
+    }
+  },
+  "autoCaptionsCreditsShort": "Not enough credits. You can watch an ad instead.",
+  "autoCaptionsRetryFree": "Make captions without an ad",
+  "autoCaptionsRetryFreeNote": "You watched an ad last time but got no captions, so this one is free.",
+  "autoCaptionsNoSpeechSaved": "No speech was found. Your ad view is saved, so your next auto captions need no ad.",
+  "autoCaptionsNoSpeechRefunded": "No speech was found, so your credits were returned.",
+  "autoCaptionsFailedSaved": "Couldn't create captions. Your ad view is saved, so trying again needs no ad.",
+  "autoCaptionsCreditsShortTitle": "Not enough credits"
 }

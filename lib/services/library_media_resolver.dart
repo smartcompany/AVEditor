@@ -25,9 +25,7 @@ class LibraryMediaResolver {
       // Prefer the locally available playable representation. Requesting the
       // original often forces a full export (slow for long 4K clips).
       final file = await entity.file;
-      if (file != null &&
-          await file.exists() &&
-          await file.length() > 0) {
+      if (file != null && await file.exists() && await file.length() > 0) {
         return file.path;
       }
 

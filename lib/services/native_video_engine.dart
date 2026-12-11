@@ -92,6 +92,7 @@ class NativeVideoEngine {
       await _disposePlayer();
     });
   }
+
   bool get isActive => _active;
   bool get isTimelineActive => _timelineActive && _active;
   bool get isPlaying => _playing;
@@ -184,15 +185,13 @@ class NativeVideoEngine {
     final keepPlayer = _timelineActive && _textureId != null;
     if (!keepPlayer) await _disposePlayer();
     try {
-      final result = await _channel.invokeMapMethod<String, dynamic>(
-        'prepareTimeline',
-        {
-          'sourcePath': sourcePath,
-          'segments': encoded,
-          'ffmpegPlayer': ffmpegPlayer,
-          'durationMs': requestedDuration.inMilliseconds,
-        },
-      );
+      final result = await _channel
+          .invokeMapMethod<String, dynamic>('prepareTimeline', {
+            'sourcePath': sourcePath,
+            'segments': encoded,
+            'ffmpegPlayer': ffmpegPlayer,
+            'durationMs': requestedDuration.inMilliseconds,
+          });
       final textureId = result?['textureId'] as int?;
       if (textureId == null) return null;
       _previewWidth = result?['width'] as int? ?? _previewWidth;
@@ -584,9 +583,7 @@ class NativeVideoEngine {
       if (path == null || path.isEmpty) {
         throw StateError('Native export returned no output');
       }
-      debugPrint(
-        'NativeVideoEngine.export done ${_elapsed(watch)} path=$path',
-      );
+      debugPrint('NativeVideoEngine.export done ${_elapsed(watch)} path=$path');
       return path;
     } catch (error, stack) {
       if ('$error'.contains('export_cancelled')) {

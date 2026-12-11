@@ -8,7 +8,7 @@ import 'package:uuid/uuid.dart';
 /// Thin wrapper around [AudioRecorder] for timeline voice-over takes.
 class VoiceRecordService {
   VoiceRecordService({AudioRecorder? recorder})
-      : _recorder = recorder ?? AudioRecorder();
+    : _recorder = recorder ?? AudioRecorder();
 
   final AudioRecorder _recorder;
   String? _activePath;

@@ -61,7 +61,8 @@ String timelineCompositionSignature(List<ClipSegment> segments) {
   for (var i = 0; i < segments.length; i++) {
     final segment = segments[i];
     final next = i + 1 < segments.length ? segments[i + 1] : null;
-    final sameMedia = next != null &&
+    final sameMedia =
+        next != null &&
         segment.mediaId == next.mediaId &&
         segment.end == next.start &&
         !segment.hasTransition;
@@ -109,10 +110,7 @@ List<Map<String, dynamic>> encodeCompositionSegments(
           musicTracks: project.musicTracks,
           overlays: project.overlays,
         );
-  final pad = blackPadDuration(
-    segments: segments,
-    sequenceDuration: seq,
-  );
+  final pad = blackPadDuration(segments: segments, sequenceDuration: seq);
   // Native sizes the Original canvas from this clip, not list position.
   final canvasSegmentId = project?.canvasSegment?.id;
   final encoded = <Map<String, dynamic>>[];
@@ -135,7 +133,10 @@ List<Map<String, dynamic>> encodeCompositionSegments(
         ? compositionMotion(segment.transition)
         : const <Map<String, Object>>[];
     final role = segment.hasTransition
-        ? TransitionEngine.instance.plan(segment.transition).definition?.roleEffect
+        ? TransitionEngine.instance
+              .plan(segment.transition)
+              .definition
+              ?.roleEffect
         : null;
     final asset = project?.assetById(segment.mediaId);
     final path = project?.pathForSegment(segment) ?? fallbackSourcePath;

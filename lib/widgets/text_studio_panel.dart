@@ -32,6 +32,8 @@ class TextStudioPanel extends StatefulWidget {
     required this.onConfirm,
     this.textTabKey,
     this.textTemplatesTabKey,
+    this.tabs = TextStudioTab.values,
+    this.chrome = true,
   });
 
   /// Tabs + close control.
@@ -44,6 +46,13 @@ class TextStudioPanel extends StatefulWidget {
   /// Coach-mark targets for the Text / Text Template tab labels.
   final GlobalKey? textTabKey;
   final GlobalKey? textTemplatesTabKey;
+
+  /// Tabs to offer (all by default).
+  final List<TextStudioTab> tabs;
+
+  /// Draws the dock's own rounded panel background. Off when the panel is
+  /// placed inside a sheet that already has one (caption style picker).
+  final bool chrome;
 
   @override
   State<TextStudioPanel> createState() => TextStudioPanelState();
@@ -75,7 +84,7 @@ class TextStudioPanelState extends State<TextStudioPanel> {
   @override
   void initState() {
     super.initState();
-    _tab = tabForOverlay(widget.overlay);
+    _tab = _allowed(tabForOverlay(widget.overlay));
     _packService.addListener(_onPackService);
     // Cache first → silent version check → loading bar only if replacing.
     unawaited(_syncCatalogOnOpen());
@@ -99,10 +108,13 @@ class TextStudioPanelState extends State<TextStudioPanel> {
     // Only follow overlay when the selection changes — not on pack apply /
     // catalog refresh, which would yank the tab out from under the user.
     if (oldWidget.overlay.id != widget.overlay.id) {
-      final next = tabForOverlay(widget.overlay);
+      final next = _allowed(tabForOverlay(widget.overlay));
       if (next != _tab) _tab = next;
     }
   }
+
+  TextStudioTab _allowed(TextStudioTab tab) =>
+      widget.tabs.contains(tab) ? tab : widget.tabs.first;
 
   void _prefetchPackFonts() {
     for (final item in _packService.catalog.allItems) {
@@ -268,55 +280,56 @@ class TextStudioPanelState extends State<TextStudioPanel> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
-    return EditorDockChrome.shell(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final maxH = constraints.maxHeight;
-          if (!maxH.isFinite || maxH < 1) {
-            return const SizedBox.shrink();
-          }
+    final body = LayoutBuilder(
+      builder: (context, constraints) {
+        final maxH = constraints.maxHeight;
+        if (!maxH.isFinite || maxH < 1) {
+          return const SizedBox.shrink();
+        }
 
-          final header = KeyedSubtree(
-            key: _tabBarKey,
-            child: _buildHeader(l10n),
-          );
+        final header = KeyedSubtree(
+          key: _tabBarKey,
+          child: _buildHeader(l10n),
+        );
 
-          // Dock can be dragged under the preferred header height; clip instead
-          // of asserting (IconButton / tab bar want ~48px).
-          if (maxH < TextStudioPanel.headerHeight) {
-            return ClipRect(
-              child: Align(
-                alignment: Alignment.topCenter,
-                heightFactor: maxH / TextStudioPanel.headerHeight,
-                child: SizedBox(
-                  height: TextStudioPanel.headerHeight,
-                  width: constraints.maxWidth,
-                  child: header,
-                ),
-              ),
-            );
-          }
-
-          final applyingUpdate = _packService.isSyncing;
-          final showCache = _cacheVisible && _packService.hasItems;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
+        // Dock can be dragged under the preferred header height; clip instead
+        // of asserting (IconButton / tab bar want ~48px).
+        if (maxH < TextStudioPanel.headerHeight) {
+          return ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: maxH / TextStudioPanel.headerHeight,
+              child: SizedBox(
                 height: TextStudioPanel.headerHeight,
+                width: constraints.maxWidth,
                 child: header,
               ),
-              if (applyingUpdate) EditorDockChrome.progressBar(),
-              Expanded(
-                child: !showCache || applyingUpdate
-                    ? EditorDockChrome.loadingSpinner()
-                    : _buildTabBody(l10n),
-              ),
-            ],
+            ),
           );
-        },
-      ),
+        }
+
+        final applyingUpdate = _packService.isSyncing;
+        final showCache = _cacheVisible && _packService.hasItems;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: TextStudioPanel.headerHeight,
+              child: header,
+            ),
+            if (applyingUpdate) EditorDockChrome.progressBar(),
+            Expanded(
+              child: !showCache || applyingUpdate
+                  ? EditorDockChrome.loadingSpinner()
+                  : _buildTabBody(l10n),
+            ),
+          ],
+        );
+      },
     );
+    return widget.chrome
+        ? EditorDockChrome.shell(child: body)
+        : Material(type: MaterialType.transparency, child: body);
   }
 
   Widget _buildHeader(AppLocalizations l10n) {
@@ -334,8 +347,10 @@ class TextStudioPanelState extends State<TextStudioPanel> {
 
   Widget _buildTabBar(AppLocalizations l10n) {
     final labeled = <(TextStudioTab, String)>[
-      (TextStudioTab.templates, l10n.textStudioTabTemplates),
-      (TextStudioTab.textTemplates, l10n.textStudioTabTextTemplates),
+      if (widget.tabs.contains(TextStudioTab.templates))
+        (TextStudioTab.templates, l10n.textStudioTabTemplates),
+      if (widget.tabs.contains(TextStudioTab.textTemplates))
+        (TextStudioTab.textTemplates, l10n.textStudioTabTextTemplates),
     ];
 
     return ListView.separated(

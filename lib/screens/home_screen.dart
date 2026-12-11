@@ -17,6 +17,7 @@ import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/widgets/convert_progress_view.dart';
 import 'package:aveditor/widgets/notification_preference_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:share_lib/share_lib.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
@@ -28,7 +29,16 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const _appShareUrl = 'https://easyclip.coinpang.org';
+  /// Store link for "앱 공유하기": `down_load_url` from `/api/settings`
+  /// (loaded at app start), which sends Android to Google Play and other
+  /// devices to the App Store. This is the fallback before settings load.
+  static const _fallbackShareUrl = 'https://easyclip.coinpang.org/applink';
+
+  static String get _appShareUrl {
+    final url = AdService.shared.downloadUrl;
+    return url != null && url.isNotEmpty ? url : _fallbackShareUrl;
+  }
+
   static const _danger = Color(0xFFE53935);
 
   final _import = VideoImportService();
@@ -67,9 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _projects = summaries;
       _projectsLoading = false;
-      _selectedIds.removeWhere(
-        (id) => !summaries.any((p) => p.id == id),
-      );
+      _selectedIds.removeWhere((id) => !summaries.any((p) => p.id == id));
       if (_selecting && summaries.isEmpty) {
         _selecting = false;
         _selectedIds.clear();
@@ -407,10 +415,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               Builder(
                                 builder: (context) {
                                   final project = _projects[i];
-                                  final selected =
-                                      _selectedIds.contains(project.id);
+                                  final selected = _selectedIds.contains(
+                                    project.id,
+                                  );
                                   return _SwipeToDelete(
-                                    enabled: !_selecting &&
+                                    enabled:
+                                        !_selecting &&
                                         !_loading &&
                                         _openingProjectId == null,
                                     deleteLabel: l10n.deleteSelected,
@@ -418,9 +428,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                     child: _ProjectTile(
                                       cover: _coverFor(project),
                                       title: _projectTitle(project),
-                                      opening:
-                                          _openingProjectId == project.id,
-                                      enabled: !_loading &&
+                                      opening: _openingProjectId == project.id,
+                                      enabled:
+                                          !_loading &&
                                           _openingProjectId == null,
                                       selecting: _selecting,
                                       selected: selected,
@@ -457,8 +467,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: FilledButton.styleFrom(
                         backgroundColor: _danger,
                         foregroundColor: Colors.white,
-                        disabledBackgroundColor:
-                            _danger.withValues(alpha: 0.35),
+                        disabledBackgroundColor: _danger.withValues(
+                          alpha: 0.35,
+                        ),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                     ),
@@ -501,13 +512,14 @@ class _SwipeToDeleteState extends State<_SwipeToDelete>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-      upperBound: _actionWidth,
-    )..addListener(() {
-        setState(() => _dragExtent = _controller.value);
-      });
+    _controller =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 200),
+          upperBound: _actionWidth,
+        )..addListener(() {
+          setState(() => _dragExtent = _controller.value);
+        });
   }
 
   @override
@@ -533,15 +545,16 @@ class _SwipeToDeleteState extends State<_SwipeToDelete>
   void _onDragEnd(DragEndDetails details) {
     if (!widget.enabled) return;
     final velocity = details.primaryVelocity ?? 0;
-    final open = velocity < -300 ||
-        (velocity <= 300 && _dragExtent > _actionWidth / 2);
+    final open =
+        velocity < -300 || (velocity <= 300 && _dragExtent > _actionWidth / 2);
     _controller.animateTo(open ? _actionWidth : 0);
   }
 
   @override
   Widget build(BuildContext context) {
-    final openFraction =
-        _actionWidth == 0 ? 0.0 : (_dragExtent / _actionWidth).clamp(0.0, 1.0);
+    final openFraction = _actionWidth == 0
+        ? 0.0
+        : (_dragExtent / _actionWidth).clamp(0.0, 1.0);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),

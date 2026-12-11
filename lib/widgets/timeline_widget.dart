@@ -306,6 +306,9 @@ class TimelineWidget extends StatefulWidget {
     this.addEndingLabel,
     this.onAutoCaptions,
     this.autoCaptionsLabel,
+    this.onEditAllTexts,
+    this.editAllTextsLabel,
+    this.onAutoCaptionsRecording,
   });
 
   final Duration duration;
@@ -380,9 +383,18 @@ class TimelineWidget extends StatefulWidget {
   final String? addEndingLabel;
 
   /// "자동 자막" chip in the empty space before the first clip; null hides
-  /// it (e.g. photo-only timeline).
+  /// it (no clip with sound).
   final VoidCallback? onAutoCaptions;
+
+  /// Same chip on the first music lane holding a voice recording; captions
+  /// that recording instead of the video's sound. Uses [autoCaptionsLabel].
+  final VoidCallback? onAutoCaptionsRecording;
   final String? autoCaptionsLabel;
+
+  /// "텍스트 전체 편집" chip left of the text lanes (same column as auto
+  /// captions); shown while there is at least one text/sticker clip.
+  final VoidCallback? onEditAllTexts;
+  final String? editAllTextsLabel;
 
   @override
   TimelineWidgetState createState() => TimelineWidgetState();
@@ -3388,51 +3400,137 @@ class TimelineWidgetState extends State<TimelineWidget>
   /// first clip, hidden once that space scrolls off screen.
   Widget? _buildAutoCaptionsChip() {
     if (widget.segments.isEmpty) return null;
-    const gap = 6.0;
-    const edge = 4.0;
-    final label = widget.autoCaptionsLabel ?? 'Auto captions';
     final firstSelected =
         widget.selectedSegmentId != null &&
         widget.selectedSegmentId == widget.segments.first.id;
+    return _buildLeadingChip(
+      key: const Key('timeline-auto-captions'),
+      label: widget.autoCaptionsLabel ?? 'Auto captions',
+      icon: Icons.auto_awesome,
+      top: 0,
+      height: _videoTrackHeight,
+      handleShift: firstSelected,
+      onTap: widget.onAutoCaptions,
+    );
+  }
+
+  /// Auto captions chip on the first lane that holds a voice recording.
+  Widget? _buildRecordingCaptionsChip() {
+    final takes = widget.musicTracks.where((m) => m.isRecording);
+    if (takes.isEmpty) return null;
+    final lane = takes.map((m) => m.lane).reduce(math.min);
+    final top = _musicLaneTop(lane);
+    if (top < _scrollRegionTop - 0.5 ||
+        top + _musicTrackHeight > _bodyHeight + 0.5) {
+      return null;
+    }
+    final selectedId = widget.selectedMusicId;
+    final selectedAtStart =
+        selectedId != null &&
+        widget.musicTracks.any(
+          (m) =>
+              m.id == selectedId &&
+              m.lane == lane &&
+              m.timelineStart <= const Duration(milliseconds: 1),
+        );
+    return _buildLeadingChip(
+      key: const Key('timeline-auto-captions-recording'),
+      label: widget.autoCaptionsLabel ?? 'Auto captions',
+      icon: Icons.auto_awesome,
+      top: top,
+      height: _musicTrackHeight,
+      handleShift: selectedAtStart,
+      onTap: widget.onAutoCaptionsRecording,
+    );
+  }
+
+  /// Same column as auto captions, on the first text lane; hidden once that
+  /// lane scrolls out of the lane viewport.
+  Widget? _buildEditAllTextsChip() {
+    final top = _scrollRegionTop + _musicContentHeight - _lanesScrollY;
+    if (top < _scrollRegionTop - 0.5 || top + _laneHeight > _bodyHeight + 0.5) {
+      return null;
+    }
+    final selectedId = widget.selectedOverlayId;
+    final selectedAtStart =
+        selectedId != null &&
+        widget.overlays.any(
+          (o) =>
+              o.id == selectedId &&
+              o.lane == 0 &&
+              o.start <= const Duration(milliseconds: 1),
+        );
+    return _buildLeadingChip(
+      key: const Key('timeline-edit-all-texts'),
+      label: widget.editAllTextsLabel ?? 'Edit all text',
+      icon: Icons.edit_note,
+      top: top,
+      height: _laneHeight,
+      handleShift: selectedAtStart,
+      onTap: widget.onEditAllTexts,
+    );
+  }
+
+  /// A labelled chip in the empty space left of timeline start, sized to its
+  /// whole label; null when that space is too narrow (scrolled away).
+  Widget? _buildLeadingChip({
+    required Key key,
+    required String label,
+    required IconData icon,
+    required double top,
+    required double height,
+    required bool handleShift,
+    required VoidCallback? onTap,
+  }) {
+    const gap = 6.0;
+    const edge = 4.0;
     final right =
         _viewportXForSequence(Duration.zero) -
         gap -
-        (firstSelected ? _overlayHandleWidth : 0);
+        (handleShift ? _overlayHandleWidth : 0);
 
     // Measure with the style the Text actually inherits (app font), or the
     // label is clipped when the theme font is wider than the default.
-    final style = DefaultTextStyle.of(context).style.merge(
-      _autoCaptionsChipStyle,
-    );
+    final style = DefaultTextStyle.of(
+      context,
+    ).style.merge(_autoCaptionsChipStyle);
     final painter = TextPainter(
       text: TextSpan(text: label, style: style),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
     )..layout();
-    // padding 10+10, icon 16, spacing 4, border 1+1, rounding slack.
-    final fullWidth = painter.width.ceilToDouble() + 44;
+    // padding 12+12, icon 15, spacing 5, border 1+1, rounding slack.
+    final fullWidth = painter.width.ceilToDouble() + 48;
     painter.dispose();
     if (right - fullWidth < edge) return null;
 
+    // Pill centred on its row, shorter than the track so it reads as a
+    // button rather than a clip.
+    const pillHeight = 30.0;
+    final pillTop = top + (height - pillHeight) / 2;
     return Positioned(
       left: right - fullWidth,
-      top: 0,
-      height: _videoTrackHeight,
+      top: pillTop,
+      height: pillHeight,
       width: fullWidth,
       child: Material(
-        key: const Key('timeline-auto-captions'),
-        color: const Color(0xFF2A2433),
-        shape: const Border.fromBorderSide(
-          BorderSide(color: Color(0x66FFFFFF), width: 1),
+        key: key,
+        color: AppTheme.accent.withValues(alpha: 0.16),
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: AppTheme.accent.withValues(alpha: 0.55),
+            width: 1,
+          ),
         ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: widget.onAutoCaptions,
+          onTap: onTap,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.auto_awesome, size: 16, color: Colors.white),
-              const SizedBox(width: 4),
+              Icon(icon, size: 15, color: const Color(0xFFFF9BE6)),
+              const SizedBox(width: 5),
               Text(label, maxLines: 1, softWrap: false, style: style),
             ],
           ),
@@ -3676,6 +3774,10 @@ class TimelineWidgetState extends State<TimelineWidget>
               ),
               if (widget.onAddEnding != null) ?_buildAddEndingChip(),
               if (widget.onAutoCaptions != null) ?_buildAutoCaptionsChip(),
+              if (widget.onAutoCaptionsRecording != null)
+                ?_buildRecordingCaptionsChip(),
+              if (widget.onEditAllTexts != null && widget.overlays.isNotEmpty)
+                ?_buildEditAllTextsChip(),
               if (widget.onAddMedia != null) _buildAddMediaButton(),
             ],
           ),

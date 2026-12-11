@@ -15,8 +15,8 @@ class TransitionAssetStore extends ChangeNotifier {
   TransitionAssetStore({
     http.Client? httpClient,
     TransitionCatalogService? catalog,
-  })  : _http = httpClient ?? http.Client(),
-        _catalog = catalog ?? TransitionCatalogService.instance;
+  }) : _http = httpClient ?? http.Client(),
+       _catalog = catalog ?? TransitionCatalogService.instance;
 
   static final TransitionAssetStore instance = TransitionAssetStore();
 
@@ -97,10 +97,13 @@ class TransitionAssetStore extends ChangeNotifier {
     _downloading.add(item.id);
     notifyListeners();
     try {
-      final response =
-          await _http.get(Uri.parse(url)).timeout(const Duration(seconds: 60));
+      final response = await _http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 60));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw StateError('transition_asset_download_failed:${response.statusCode}');
+        throw StateError(
+          'transition_asset_download_failed:${response.statusCode}',
+        );
       }
 
       final dir = await _itemDir(item);
@@ -112,10 +115,9 @@ class TransitionAssetStore extends ChangeNotifier {
       // Store raw package bytes; future engine may unpack zip/etc.
       final package = File(p.join(dir.path, 'package.bin'));
       await package.writeAsBytes(response.bodyBytes, flush: true);
-      await File(p.join(dir.path, '.ready')).writeAsString(
-        '${item.itemVersion}',
-        flush: true,
-      );
+      await File(
+        p.join(dir.path, '.ready'),
+      ).writeAsString('${item.itemVersion}', flush: true);
 
       _installedKeys.add(cacheKey(item));
       return dir;
@@ -132,8 +134,6 @@ class TransitionAssetStore extends ChangeNotifier {
 
   Future<Directory> _itemDir(TransitionItem item) async {
     final root = await _transitionsRoot();
-    return Directory(
-      p.join(root.path, item.id, 'v${item.itemVersion}'),
-    );
+    return Directory(p.join(root.path, item.id, 'v${item.itemVersion}'));
   }
 }

@@ -1,6 +1,6 @@
 {
-  "ko": "• 움직이는 배경 추가: 커튼·오가닉·블롭·수중·그라디언트 (10초 반복 재생)\n• 배경 전체 새 디자인, 세로·정사각형·가로 어떤 비율에서도 화면을 꽉 채움\n• 타임라인 끝 \"+ 엔딩\" 버튼으로 엔딩 클립을 한 번에 추가\n• 타임라인 + 버튼에서 갤러리 또는 배경 선택\n• YouTube·TikTok 업로드 화면에 썸네일 표시\n• 화면 하단 버튼 가림 등 레이아웃 및 안정성 개선",
-  "en-US": "• New motion backgrounds: Curtain, Organic, Blob, Underwater, Gradient (10s seamless loops)\n• All backgrounds redesigned to fill portrait, square and landscape frames\n• \"+ Ending\" button at the end of the timeline adds an ending clip in one tap\n• Timeline + button lets you pick Gallery or Backgrounds\n• Thumbnail preview on the YouTube and TikTok upload screens\n• Layout fixes for bottom navigation bars and stability improvements",
-  "ja": "• 動く背景を追加：カーテン・オーガニック・ブロブ・水中・グラデーション（10秒ループ）\n• すべての背景を刷新、縦・正方形・横どの比率でも画面いっぱいに表示\n• タイムライン末尾の「+ エンディング」ボタンでエンディングをワンタップ追加\n• タイムラインの + ボタンでギャラリーか背景を選択\n• YouTube・TikTok アップロード画面にサムネイルを表示\n• 画面下部のボタンが隠れる問題などレイアウトと安定性を改善",
-  "zh-Hans": "• 新增动态背景：幕布、有机、色块、水下、渐变（10 秒无缝循环）\n• 全新设计所有背景，竖屏、方形、横屏任意比例都能铺满画面\n• 时间线末尾的「+ 片尾」按钮一键添加片尾\n• 时间线 + 按钮可选择相册或背景\n• YouTube、TikTok 上传页面显示缩略图\n• 修复底部按钮被遮挡等布局问题并提升稳定性"
+  "ko": "• 자동 자막 추가: 영상 속 말소리나 녹음한 목소리를 인식해 자막을 자동으로 만들어요 (최대 5분, 16개 언어·자동 감지)\n• 자막 스타일을 텍스트 효과·텍스트 템플릿에서 골라 모든 자막에 한 번에 적용\n• 광고를 보거나 크레딧으로 이용, 자막을 받지 못하면 다음 1회는 광고 없이 다시 만들기\n• 텍스트 전체 편집: 텍스트 레이어의 모든 문구를 한 화면에서 한 번에 수정\n• 안정성 개선",
+  "en-US": "• New Auto Captions: turns speech in your video or your voice recordings into captions automatically (up to 5 min, 16 languages + auto-detect)\n• Pick a caption style from text effects or text templates and apply it to every caption at once\n• Watch an ad or use credits; if no captions come back, your next try needs no ad\n• Edit All Texts: rewrite every text on a text layer on one screen\n• Stability improvements",
+  "ja": "• 自動字幕を追加：動画の音声や録音した声を認識して字幕を自動作成（最大5分、16言語・自動検出）\n• テキスト効果・テキストテンプレートから字幕スタイルを選び、すべての字幕に一括適用\n• 広告視聴またはクレジットで利用可能、字幕を受け取れなかった場合は次の1回を広告なしで再作成\n• テキスト一括編集：テキストレイヤーのすべての文言を1画面でまとめて修正\n• 安定性を改善",
+  "zh-Hans": "• 新增自动字幕：识别视频中的语音或录制的人声，自动生成字幕（最长 5 分钟，支持 16 种语言及自动检测）\n• 从文字效果和文字模板中选择字幕样式，一键应用到所有字幕\n• 观看广告或使用积分即可使用，未能生成字幕时下一次可免广告重试\n• 文字批量编辑：在一个页面中修改文字图层的所有文案\n• 提升稳定性"
 }

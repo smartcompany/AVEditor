@@ -112,7 +112,8 @@ extension YouTubeErrorKindX on YouTubeErrorKind {
 
 YouTubeErrorKind classifyYouTubeError(Object error) {
   if (error is YouTubeSignInCancelled) return YouTubeErrorKind.cancelled;
-  if (error is YouTubePermissionDenied) return YouTubeErrorKind.permissionDenied;
+  if (error is YouTubePermissionDenied)
+    return YouTubeErrorKind.permissionDenied;
   if (error is SocketException ||
       error is TimeoutException ||
       error is HttpException ||

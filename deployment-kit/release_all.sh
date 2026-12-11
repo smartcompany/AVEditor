@@ -19,13 +19,15 @@ Options:
   --android-meta    Upload Google Play metadata
   --ios-build       Build iOS release
   --android-build   Build Android release
-  --ios-bump        Bump the iOS app version by one (1.0.1 → 1.0.2) before build
+  -b, --bump, --ios-bump
+                    Bump the iOS app version by one (1.0.3 → 1.0.4) before build
   --dry-run         Pass dry-run to metadata uploads
   -h, --help        Show help
 
 Example:
   ./deployment-kit/release_all.sh --ios-meta --android-meta --dry-run
   ./deployment-kit/release_all.sh --ios-build --android-build --ios-bump
+  ./deployment-kit/release_ios_all.sh -b      # iOS metadata + build, version +1
 EOF
 }
 
@@ -35,7 +37,7 @@ while [[ $# -gt 0 ]]; do
     --android-meta) RUN_ANDROID_META=true ;;
     --ios-build) RUN_IOS_BUILD=true ;;
     --android-build) RUN_ANDROID_BUILD=true ;;
-    --ios-bump) IOS_BUILD_BUMP=true ;;
+    -b|--bump|--ios-bump) IOS_BUILD_BUMP=true ;;
     --dry-run) DRY_RUN=true ;;
     -h|--help)
       usage

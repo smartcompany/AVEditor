@@ -373,10 +373,7 @@ class TextTemplatePackService extends ChangeNotifier {
     final response = await _http
         .get(
           uri,
-          headers: const {
-            'Cache-Control': 'no-cache',
-            'Pragma': 'no-cache',
-          },
+          headers: const {'Cache-Control': 'no-cache', 'Pragma': 'no-cache'},
         )
         .timeout(const Duration(seconds: 12));
     if (response.statusCode < 200 || response.statusCode >= 300) {

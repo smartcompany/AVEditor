@@ -140,6 +140,7 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen> {
   var _scrub = 0.0;
   var _dragging = false;
   var _heroRequest = 0;
+
   /// When the project has no usable timeline (e.g. album-share stub), probe
   /// the source file so strip + hero still scrub the original content.
   var _probedDurationMs = 0;
@@ -257,9 +258,7 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen> {
 
       for (final entry in byPath.entries) {
         final indexes = entry.value;
-        final pathTimes = [
-          for (final i in indexes) sampleAt[i]!.timeMs,
-        ];
+        final pathTimes = [for (final i in indexes) sampleAt[i]!.timeMs];
         await VideoFilmstripCache.instance.loadTimes(
           video: entry.key,
           timesMs: pathTimes,
@@ -852,15 +851,17 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen> {
 ) {
   final segments = project.segments;
   if (segments.isEmpty) {
-    return (path: project.primaryVideoPath, timeMs: timelineMs.clamp(0, 1 << 30));
+    return (
+      path: project.primaryVideoPath,
+      timeMs: timelineMs.clamp(0, 1 << 30),
+    );
   }
   var cursor = 0;
   for (final segment in segments) {
     final length = segment.duration.inMilliseconds;
     if (length <= 0) continue;
     if (timelineMs < cursor + length) {
-      final path =
-          project.pathForSegment(segment) ?? project.primaryVideoPath;
+      final path = project.pathForSegment(segment) ?? project.primaryVideoPath;
       final local = segment.start.inMilliseconds + (timelineMs - cursor);
       final asset = project.assetById(segment.mediaId);
       final maxLocal = _maxSeekMs(segment, asset);

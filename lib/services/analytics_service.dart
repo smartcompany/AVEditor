@@ -36,6 +36,13 @@ class AnalyticsService {
   String? _installId;
   String _platform = 'unknown';
   String _appVersion = '';
+
+  /// Random install id / platform / version (null until [init]); also sent
+  /// with server calls whose cost the dashboard tracks (auto captions).
+  String? get installId => _installId;
+  String get platform => _platform;
+  String get appVersion => _appVersion;
+
   final List<Map<String, Object?>> _queue = [];
   Timer? _flushTimer;
   bool _flushing = false;

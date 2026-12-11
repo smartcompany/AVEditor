@@ -5,8 +5,10 @@ import 'dart:typed_data';
 
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/video_project.dart';
+import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/media_concat_service.dart';
+import 'package:aveditor/services/music_storage_service.dart';
 import 'package:characters/characters.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/return_code.dart';
@@ -30,6 +32,17 @@ class CaptionCue {
 
 enum AutoCaptionPhase { prepare, upload, transcribe }
 
+/// What to caption: the video clips' own audio, or voice recordings.
+enum AutoCaptionSource { video, recordings }
+
+typedef _AudioPiece = ({
+  String id,
+  String path,
+  Duration start,
+  Duration duration,
+  Duration seqStart,
+});
+
 class AutoCaptionCancelled implements Exception {
   const AutoCaptionCancelled();
 }
@@ -37,7 +50,8 @@ class AutoCaptionCancelled implements Exception {
 class AutoCaptionException implements Exception {
   const AutoCaptionException(this.code);
 
-  /// `no_speech`, `too_long`, `network`, `transcribe_failed`.
+  /// `no_speech`, `too_long`, `network`, `transcribe_failed`,
+  /// `insufficient_credits`.
   final String code;
 
   @override
@@ -82,14 +96,83 @@ class AutoCaptionService {
     if (_cancelled) throw const AutoCaptionCancelled();
   }
 
-  /// Total length of the video clips whose audio would be sent.
-  static Duration speechDuration(VideoProject project) {
-    var total = Duration.zero;
-    for (final seg in project.segments) {
-      if (_isVideo(project, seg)) total += seg.duration;
+  /// Pieces of audio to recognise for [source], each with where it sits on
+  /// the timeline (sequence time).
+  static List<_AudioPiece> _work(
+    VideoProject project,
+    AutoCaptionSource source,
+  ) {
+    final out = <_AudioPiece>[];
+    switch (source) {
+      case AutoCaptionSource.video:
+        var offset = Duration.zero;
+        for (final seg in project.segments) {
+          if (_isVideo(project, seg)) {
+            out.add((
+              id: seg.id,
+              path: project.pathForSegment(seg)!,
+              start: seg.start,
+              duration: seg.duration,
+              seqStart: offset,
+            ));
+          }
+          offset += seg.duration;
+        }
+      case AutoCaptionSource.recordings:
+        final dir = project.projectDir;
+        final takes = project.musicTracks.where((m) => m.isRecording).toList()
+          ..sort((a, b) => a.timelineStart.compareTo(b.timelineStart));
+        for (final m in takes) {
+          if (m.clipDuration <= Duration.zero) continue;
+          out.add((
+            id: m.id,
+            path: MusicStorageService.musicPath(dir, m),
+            start: m.sourceOffset,
+            duration: m.clipDuration,
+            seqStart: m.timelineStart,
+          ));
+        }
     }
-    return total;
+    return _joinContinuous(out);
   }
+
+  /// Merges pieces that are one continuous run of the same file: a clip cut
+  /// in two (split, nothing removed) continues where the other ends, both in
+  /// the file and on the timeline. Extracting that run once keeps the speech
+  /// whole instead of stitching it back from separate extractions.
+  static List<_AudioPiece> _joinContinuous(List<_AudioPiece> pieces) {
+    const slack = Duration(milliseconds: 5);
+    bool near(Duration a, Duration b) => (a - b).abs() <= slack;
+    final out = <_AudioPiece>[];
+    for (final piece in pieces) {
+      if (out.isNotEmpty) {
+        final last = out.last;
+        if (last.path == piece.path &&
+            near(last.start + last.duration, piece.start) &&
+            near(last.seqStart + last.duration, piece.seqStart)) {
+          out[out.length - 1] = (
+            id: last.id,
+            path: last.path,
+            start: last.start,
+            duration: piece.start + piece.duration - last.start,
+            seqStart: last.seqStart,
+          );
+          continue;
+        }
+      }
+      out.add(piece);
+    }
+    return out;
+  }
+
+  /// Total length of the audio [source] would send.
+  static Duration speechDuration(
+    VideoProject project, [
+    AutoCaptionSource source = AutoCaptionSource.video,
+  ]) => _work(
+    project,
+    source,
+  ).fold(Duration.zero, (sum, piece) => sum + piece.duration);
 
   static bool _isVideo(VideoProject project, ClipSegment seg) {
     final asset = project.assetById(seg.mediaId);
@@ -102,7 +185,15 @@ class AutoCaptionService {
 
   Future<bool> _ffmpeg(List<String> args) async {
     final session = await FFmpegKit.executeWithArguments(args);
-    return ReturnCode.isSuccess(await session.getReturnCode());
+    final ok = ReturnCode.isSuccess(await session.getReturnCode());
+    if (!ok) {
+      final output = await session.getOutput() ?? '';
+      final tail = output.length > 600
+          ? output.substring(output.length - 600)
+          : output;
+      debugPrint('[AutoCaption] ffmpeg failed: $tail');
+    }
+    return ok;
   }
 
   /// 16 kHz mono s16le PCM of [path] from [start] for [duration], or null
@@ -131,7 +222,13 @@ class AutoCaptionService {
       outPath,
     ]);
     final out = File(outPath);
-    if (!ok || !await out.exists()) return null;
+    if (!ok || !await out.exists()) {
+      debugPrint(
+        '[AutoCaption] audio extract failed ${p.basename(path)} '
+        'at ${start.inMilliseconds}ms for ${duration.inMilliseconds}ms',
+      );
+      return null;
+    }
     final bytes = await out.readAsBytes();
     await out.delete();
     // Under ~0.3 s of samples is not worth sending.
@@ -139,27 +236,24 @@ class AutoCaptionService {
     return bytes;
   }
 
-  /// Recognises speech in every video clip of [project] and returns cues in
-  /// sequence time (clips back to back, like the timeline and export).
+  /// Recognises speech in [source] (the video clips' own audio, or voice
+  /// recordings) and returns cues in timeline (sequence) time.
   ///
   /// [language] is an ISO 639-1 code (`ko`, `en`, …) or `auto`.
+  /// [paidWith] is how the user pays: `ad`, `credits` (the server charges
+  /// them) or `pass` (a saved free run); the server logs it per call.
   Future<List<CaptionCue>> generate(
     VideoProject project, {
+    AutoCaptionSource source = AutoCaptionSource.video,
     required String language,
+    String paidWith = 'ad',
     required void Function(AutoCaptionPhase phase, double progress) onProgress,
   }) async {
     _cancelled = false;
-    final segments = project.segments;
-    final work = <({int index, Duration offset})>[];
-    var offset = Duration.zero;
-    for (var i = 0; i < segments.length; i++) {
-      if (_isVideo(project, segments[i])) {
-        work.add((index: i, offset: offset));
-      }
-      offset += segments[i].duration;
-    }
+    final work = _work(project, source);
     if (work.isEmpty) throw const AutoCaptionException('no_speech');
-    if (speechDuration(project) > maxAudio + const Duration(seconds: 1)) {
+    if (speechDuration(project, source) >
+        maxAudio + const Duration(seconds: 1)) {
       throw const AutoCaptionException('too_long');
     }
 
@@ -172,27 +266,34 @@ class AutoCaptionService {
     for (var w = 0; w < work.length; w++) {
       _checkCancel();
       final item = work[w];
-      final seg = segments[item.index];
       final pcm = await _extractPcm(
-        project.pathForSegment(seg)!,
-        seg.start,
-        seg.duration,
-        p.join(tmp.path, 'caption_${seg.id}.pcm'),
+        item.path,
+        item.start,
+        item.duration,
+        p.join(tmp.path, 'caption_${item.id}.pcm'),
       );
       onProgress(AutoCaptionPhase.prepare, (w + 1) / work.length);
+      debugPrint(
+        '[AutoCaption] piece ${w + 1}/${work.length} '
+        'file=${p.basename(item.path)} '
+        'src=${item.start.inMilliseconds}+${item.duration.inMilliseconds}ms '
+        'timeline=${item.seqStart.inMilliseconds}ms '
+        'pcm=${pcm == null ? 'none' : '${pcm.length}B'}',
+      );
+      // No audio stream (or extraction failed): skip, logged above.
       if (pcm == null) continue;
       final audioStart = Duration(
         microseconds: joined.length * 1000000 ~/ _bytesPerSecond,
       );
       // Never longer than the clip, so cues map back inside it.
       final maxBytes =
-          (seg.duration.inMicroseconds * _bytesPerSecond ~/ 1000000) & ~1;
+          (item.duration.inMicroseconds * _bytesPerSecond ~/ 1000000) & ~1;
       final take = pcm.length > maxBytes ? maxBytes : pcm.length & ~1;
       joined.add(Uint8List.sublistView(pcm, 0, take));
       pieces.add((
         audioStart: audioStart,
         length: Duration(microseconds: take * 1000000 ~/ _bytesPerSecond),
-        seqStart: item.offset,
+        seqStart: item.seqStart,
       ));
     }
     if (pieces.isEmpty) throw const AutoCaptionException('no_speech');
@@ -232,6 +333,7 @@ class AutoCaptionService {
         await m4aFile.readAsBytes(),
         seconds: seconds,
         language: language,
+        paidWith: paidWith,
         onUploaded: () => onProgress(AutoCaptionPhase.transcribe, 0),
       );
 
@@ -273,6 +375,7 @@ class AutoCaptionService {
     Uint8List audio, {
     required double seconds,
     required String language,
+    required String paidWith,
     required VoidCallback onUploaded,
   }) async {
     final uri = Uri.parse(
@@ -286,24 +389,38 @@ class AutoCaptionService {
           'Content-Type': 'audio/mp4',
           'x-app-key': _appKey,
           'x-audio-seconds': seconds.toStringAsFixed(2),
+          // Lets the dashboard attribute API cost; debug runs are flagged.
+          'x-install-id': ?AnalyticsService.instance.installId,
+          'x-platform': AnalyticsService.instance.platform,
+          'x-app-version': AnalyticsService.instance.appVersion,
+          if (kDebugMode) 'x-app-debug': '1',
+          // `credits`: the server charges the auto captions cost (refunded
+          // on failure). `ad` / `pass` are only logged.
+          'x-pay': paidWith,
         })
         ..bodyBytes = audio;
-      final streamed = await client
-          .send(req)
-          .timeout(const Duration(seconds: 30));
+      // The audio is small (≤ ~1.2 MB): the wait is the server, which only
+      // answers once recognition is done (its limit is 60 s).
       onUploaded();
-      final res = await http.Response.fromStream(
-        streamed,
-      ).timeout(const Duration(seconds: 75));
+      final res = await client
+          .send(req)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 90));
       _checkCancel();
       if (res.statusCode == 413) {
         throw const AutoCaptionException('too_long');
+      }
+      if (res.statusCode == 402) {
+        unawaited(CreditService.instance.refresh());
+        throw const AutoCaptionException('insufficient_credits');
       }
       if (res.statusCode != 200) {
         debugPrint('[AutoCaption] server ${res.statusCode}: ${res.body}');
         throw const AutoCaptionException('transcribe_failed');
       }
       final data = jsonDecode(utf8.decode(res.bodyBytes));
+      final balance = data is Map ? data['balance'] : null;
+      if (balance is num) CreditService.instance.applyBalance(balance.toInt());
       final list = data is Map ? data['cues'] : null;
       if (list is! List) throw const AutoCaptionException('transcribe_failed');
       Duration sec(Object? v) =>

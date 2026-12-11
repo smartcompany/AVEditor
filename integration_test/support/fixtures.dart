@@ -277,6 +277,54 @@ class Fixtures {
     throw StateError('no video tkhd box in fixture');
   }
 
+  /// Video with no audio track at all (screen recording style).
+  Future<String> silentVideo() async {
+    final out = p.join(_dir.path, 'silent_green.mp4');
+    if (File(out).existsSync()) return out;
+    await _run([
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=green:s=720x1280:r=30:d=3',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-an',
+      out,
+    ]);
+    return out;
+  }
+
+  /// Video whose sound is real but very quiet (peaks ~0.04, about -28 dBFS).
+  Future<String> quietVideo() async {
+    final out = p.join(_dir.path, 'quiet_gray.mp4');
+    if (File(out).existsSync()) return out;
+    await _run([
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=gray:s=720x1280:r=30:d=3',
+      '-f',
+      'lavfi',
+      '-i',
+      'aevalsrc=0.04*sin(2*PI*300*t)*abs(sin(PI*t)):s=44100:d=3',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '96k',
+      '-shortest',
+      out,
+    ]);
+    return out;
+  }
+
   /// Sine tone, for music track cases.
   Future<String> tone({int seconds = 8}) async {
     final out = p.join(_dir.path, 'tone_$seconds.m4a');

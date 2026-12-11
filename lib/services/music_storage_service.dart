@@ -14,9 +14,9 @@ class MusicStorageService {
     MusicCatalogService? catalog,
     http.Client? client,
     VideoProbeService probe = const VideoProbeService(),
-  })  : catalog = catalog ?? MusicCatalogService(),
-        _client = client,
-        _probe = probe;
+  }) : catalog = catalog ?? MusicCatalogService(),
+       _client = client,
+       _probe = probe;
 
   final MusicCatalogService catalog;
   final http.Client? _client;
@@ -34,8 +34,7 @@ class MusicStorageService {
     final dest = File(p.join(projectDir, fileName));
     await File(pickedPath).copy(dest.path);
 
-    final fileDuration =
-        duration ?? await _probe.readDuration(dest.path);
+    final fileDuration = duration ?? await _probe.readDuration(dest.path);
 
     return ProjectMusic(
       title: title,
@@ -100,10 +99,8 @@ class MusicStorageService {
     // Catalog duration is often missing (Mixkit). Always probe the file so
     // timeline trim reveals audio at 1x speed instead of looking stretched.
     final probed = await _probe.readDuration(dest.path);
-    final fileDuration = (track.duration > Duration.zero
-            ? track.duration
-            : null) ??
-        probed;
+    final fileDuration =
+        (track.duration > Duration.zero ? track.duration : null) ?? probed;
 
     return ProjectMusic(
       title: track.title,

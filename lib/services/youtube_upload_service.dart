@@ -185,9 +185,7 @@ class YouTubeUploadService {
     }
     debugPrint('[YouTubeUpload] 썸네일 완료');
   }
-
 }
-
 
 /// Accepts a bare id or a watch, shorts, embed, or youtu.be link.
 String? youtubeVideoId(String raw) {

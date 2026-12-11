@@ -130,8 +130,9 @@ class TransitionCatalogService extends ChangeNotifier {
       try {
         _catalog = TransitionCatalog(
           version: remote.version,
-          baseUrl:
-              remote.baseUrl.isNotEmpty ? remote.baseUrl : _catalog.baseUrl,
+          baseUrl: remote.baseUrl.isNotEmpty
+              ? remote.baseUrl
+              : _catalog.baseUrl,
           items: remote.items.isNotEmpty ? remote.items : _allItems(remote),
           categories: remote.categories,
         );

@@ -9,7 +9,7 @@ import 'package:http/http.dart' as http;
 /// [TransitionEngine], not call this repository directly from widgets.
 class TransitionRepository {
   TransitionRepository({http.Client? httpClient})
-      : _http = httpClient ?? http.Client();
+    : _http = httpClient ?? http.Client();
 
   final http.Client _http;
 

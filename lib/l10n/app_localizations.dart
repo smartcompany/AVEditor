@@ -3258,16 +3258,10 @@ abstract class AppLocalizations {
   /// **'Couldn\'t create captions. Please try again.'**
   String get autoCaptionsFailedRecognize;
 
-  /// No description provided for @autoCaptionsAdNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Watch one ad to create captions. Videos up to {minutes} minutes are supported.'**
-  String autoCaptionsAdNote(int minutes);
-
   /// No description provided for @autoCaptionsWatchAd.
   ///
   /// In en, this message translates to:
-  /// **'Watch ad & create captions'**
+  /// **'Watch an ad while captions are made'**
   String get autoCaptionsWatchAd;
 
   /// No description provided for @autoCaptionsTooLong.
@@ -3288,12 +3282,6 @@ abstract class AppLocalizations {
   /// **'You are offline, so captions can’t be created.'**
   String get autoCaptionsOffline;
 
-  /// No description provided for @autoCaptionsAdLoading.
-  ///
-  /// In en, this message translates to:
-  /// **'Loading ad…'**
-  String get autoCaptionsAdLoading;
-
   /// No description provided for @autoCaptionsPreparing.
   ///
   /// In en, this message translates to:
@@ -3305,6 +3293,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Creating captions…'**
   String get autoCaptionsWorking;
+
+  /// No description provided for @timelineEditAllTexts.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit all text'**
+  String get timelineEditAllTexts;
+
+  /// No description provided for @textBatchEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit all text'**
+  String get textBatchEditTitle;
+
+  /// No description provided for @textBatchEditSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get textBatchEditSave;
+
+  /// No description provided for @textBatchEditSticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker'**
+  String get textBatchEditSticker;
+
+  /// No description provided for @textBatchEditDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard your changes?'**
+  String get textBatchEditDiscardTitle;
+
+  /// No description provided for @textBatchEditDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get textBatchEditDiscard;
+
+  /// No description provided for @textBatchEditKeepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get textBatchEditKeepEditing;
+
+  /// No description provided for @textBatchEditDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {count} texts'**
+  String textBatchEditDone(int count);
+
+  /// No description provided for @autoCaptionsStylePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Your captions look like this'**
+  String get autoCaptionsStylePreview;
+
+  /// No description provided for @autoCaptionsMaxNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos up to {minutes} minutes are supported.'**
+  String autoCaptionsMaxNote(int minutes);
+
+  /// No description provided for @autoCaptionsUseCredits.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with {cost} credits (balance {balance})'**
+  String autoCaptionsUseCredits(int cost, int balance);
+
+  /// No description provided for @autoCaptionsCreditsShortSubscribed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough credits this month (need {cost}, have {balance}). They refill on the 1st.'**
+  String autoCaptionsCreditsShortSubscribed(int cost, int balance);
+
+  /// No description provided for @autoCaptionsCreditsShortFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough credits (need {cost}, have {balance}). Subscribe to get credits every month and skip the ads.'**
+  String autoCaptionsCreditsShortFree(int cost, int balance);
+
+  /// No description provided for @autoCaptionsSubscribeForCredits.
+  ///
+  /// In en, this message translates to:
+  /// **'Get {credits}/month'**
+  String autoCaptionsSubscribeForCredits(int credits);
+
+  /// No description provided for @autoCaptionsCreditsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough credits. You can watch an ad instead.'**
+  String get autoCaptionsCreditsShort;
+
+  /// No description provided for @autoCaptionsRetryFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Make captions without an ad'**
+  String get autoCaptionsRetryFree;
+
+  /// No description provided for @autoCaptionsRetryFreeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'You watched an ad last time but got no captions, so this one is free.'**
+  String get autoCaptionsRetryFreeNote;
+
+  /// No description provided for @autoCaptionsNoSpeechSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech was found. Your ad view is saved, so your next auto captions need no ad.'**
+  String get autoCaptionsNoSpeechSaved;
+
+  /// No description provided for @autoCaptionsNoSpeechRefunded.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech was found, so your credits were returned.'**
+  String get autoCaptionsNoSpeechRefunded;
+
+  /// No description provided for @autoCaptionsFailedSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t create captions. Your ad view is saved, so trying again needs no ad.'**
+  String get autoCaptionsFailedSaved;
+
+  /// No description provided for @autoCaptionsCreditsShortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough credits'**
+  String get autoCaptionsCreditsShortTitle;
 }
 
 class _AppLocalizationsDelegate

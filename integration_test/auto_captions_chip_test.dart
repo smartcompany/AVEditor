@@ -1,6 +1,12 @@
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
+import 'package:aveditor/models/clip_segment.dart';
+import 'package:aveditor/models/project_music.dart';
+import 'package:aveditor/models/text_overlay.dart';
+import 'package:aveditor/services/auto_caption_pass.dart';
+import 'package:aveditor/services/credit_service.dart';
+import 'package:aveditor/widgets/editor_dock_chrome.dart';
+import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,12 +16,23 @@ import 'support/harness.dart';
 
 /// TEST_CASES.md AC1: the "자동 자막" chip sits before the first clip with
 /// its whole label, opens its sheet, and simply hides once scrolled away.
+/// TB1: "텍스트 전체 편집" chip left of the text lane opens a page that
+/// rewrites every text at once; stickers are listed, not editable.
 /// AC2: a photo-only timeline has nothing to transcribe, so no chip.
+/// AC6: the style button opens the editor's text panel (both tabs) over
+/// a caption preview; the picked look shows on the button.
+/// AC7: with enough credits the sheet offers "크레딧 N 사용"; paying with
+/// credits skips the ad and the server lowers the balance by the cost
+/// (skipped until the server with the credits tab is deployed).
+/// AC8: a saved free run (an earlier ad gave no captions) shows only
+/// "광고 없이 자막 만들기"; a successful run uses it up.
+/// AC9: any audio track gets the chip, however quiet (no loudness floor).
+/// AC5: a video without sound gets no chip; a voice recording lane gets its
+/// own chip even then.
 /// AC3: real recognition — Korean speech becomes plain text clips at the
 /// bottom through the server (Gemini). Needs `--dart-define=IT_SPEECH_KO=`
 /// (host mp4 path or http URL), `IT_SKIP_CAPTION_AD=true` (a native ad can't
-/// be tapped through) and, before the route is deployed,
-/// `CAPTIONS_BASE_URL=http://localhost:3000` with the server running.
+/// be tapped through). Runs against the deployed server.
 void main() {
   initBinding();
   late Fixtures fixtures;
@@ -23,6 +40,8 @@ void main() {
   setUpAll(() async {
     await ensureFirebase();
     fixtures = await Fixtures.create();
+    // A saved free run would swap the sheet's buttons.
+    await AutoCaptionPass.use();
   });
 
   final chip = find.byKey(const Key('timeline-auto-captions'));
@@ -43,6 +62,12 @@ void main() {
     await openSavedProject(tester, id);
 
     await panPlayheadTo(tester, 0);
+    // Shown once the clip's sound is detected (waveform decode).
+    await pumpUntil(
+      tester,
+      () => chip.evaluate().isNotEmpty,
+      reason: 'chip for a clip with sound',
+    );
     expect(chip, findsOneWidget, reason: 'full chip before the first clip');
     expect(pinned, findsNothing);
     await screenshot(tester, 'ac1_chip');
@@ -55,8 +80,11 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'no overflow');
 
     await tester.tap(chip);
-    await pumpUntil(tester, () => sheet.evaluate().isNotEmpty,
-        reason: 'sheet opens from the chip');
+    await pumpUntil(
+      tester,
+      () => sheet.evaluate().isNotEmpty,
+      reason: 'sheet opens from the chip',
+    );
     await settle(tester, const Duration(milliseconds: 400));
     await screenshot(tester, 'ac1_sheet');
     // Dismiss without starting.
@@ -71,6 +99,342 @@ void main() {
 
     await panPlayheadTo(tester, 0);
     expect(chip, findsOneWidget, reason: 'full chip again at the start');
+  });
+
+  testWidgets('TB1 edit all text rewrites texts, keeps stickers', (
+    tester,
+  ) async {
+    final id = await createProject(
+      [
+        await fixtures.solidVideo(
+          'tb_blue_portrait.mp4',
+          color: 'blue',
+          width: 720,
+          height: 1280,
+        ),
+      ],
+      edit: (p) => p.overlays.addAll([
+        TextOverlay(
+          text: '첫 번째 자막',
+          start: Duration.zero,
+          end: const Duration(milliseconds: 1000),
+        ),
+        TextOverlay(
+          text: 'sticker',
+          kind: OverlayKind.sticker,
+          start: const Duration(milliseconds: 500),
+          end: const Duration(milliseconds: 1500),
+          lane: 1,
+        ),
+        TextOverlay(
+          text: '두 번째 자막',
+          start: const Duration(milliseconds: 1500),
+          end: const Duration(milliseconds: 2500),
+        ),
+      ]),
+    );
+    await openSavedProject(tester, id);
+    await panPlayheadTo(tester, 0);
+
+    final editAll = find.byKey(const Key('timeline-edit-all-texts'));
+    expect(editAll, findsOneWidget, reason: 'chip left of the text lane');
+    // Sits under the auto captions chip, in the same column.
+    expect(
+      tester.getRect(editAll).top,
+      greaterThanOrEqualTo(tester.getRect(chip).bottom),
+    );
+    await screenshot(tester, 'tb1_chip');
+
+    await tester.tap(editAll);
+    final page = find.byKey(const Key('text-batch-edit'));
+    await pumpUntil(
+      tester,
+      () => page.evaluate().isNotEmpty,
+      reason: 'batch edit page',
+    );
+    await settle(tester, const Duration(milliseconds: 500));
+    final saved0 = await loadSaved(id);
+    final first = saved0.overlays.firstWhere((o) => o.text == '첫 번째 자막');
+    final second = saved0.overlays.firstWhere((o) => o.text == '두 번째 자막');
+    final sticker = saved0.overlays.firstWhere((o) => o.isSticker);
+    expect(
+      find.byType(TextField),
+      findsNWidgets(2),
+      reason: 'sticker not editable',
+    );
+    expect(find.byKey(Key('text-batch-field-${sticker.id}')), findsNothing);
+    await screenshot(tester, 'tb1_page');
+
+    await tester.enterText(
+      find.byKey(Key('text-batch-field-${first.id}')),
+      '고친 첫 자막',
+    );
+    await tester.enterText(
+      find.byKey(Key('text-batch-field-${second.id}')),
+      '고친 둘째 자막 문장이 길어졌어요',
+    );
+    await settle(tester, const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('text-batch-save')));
+    await pumpUntil(
+      tester,
+      () => page.evaluate().isEmpty,
+      reason: 'page closes on save',
+    );
+    await settle(tester, const Duration(seconds: 2));
+
+    final saved = await loadSaved(id);
+    final byId = {for (final o in saved.overlays) o.id: o};
+    expect(byId[first.id]!.text, '고친 첫 자막');
+    expect(byId[second.id]!.text, '고친 둘째 자막 문장이 길어졌어요');
+    expect(byId[second.id]!.start, second.start, reason: 'timing untouched');
+    expect(byId[second.id]!.color, second.color, reason: 'style untouched');
+    expect(
+      byId[second.id]!.boxWidth,
+      greaterThan(second.boxWidth),
+      reason: 'box refits the longer text',
+    );
+    expect(byId[sticker.id]!.text, 'sticker');
+    await screenshot(tester, 'tb1_after');
+
+    // One undo step restores every text.
+    await undo(tester);
+    await settle(tester, const Duration(seconds: 2));
+    final undone = await loadSaved(id);
+    final undoneById = {for (final o in undone.overlays) o.id: o};
+    expect(undoneById[first.id]!.text, '첫 번째 자막');
+    expect(undoneById[second.id]!.text, '두 번째 자막');
+  });
+
+  testWidgets('AC5 silent video: no chip; recording lane: chip', (
+    tester,
+  ) async {
+    final tone = await fixtures.tone(seconds: 2);
+    final id = await createProject(
+      [await fixtures.silentVideo()],
+      edit: (p) {
+        File(tone).copySync('${p.projectDir}/recording_it.m4a');
+        p.musicTracks.add(
+          ProjectMusic(
+            title: 'Voice',
+            fileName: 'recording_it.m4a',
+            fileDuration: const Duration(seconds: 2),
+            clipDuration: const Duration(seconds: 2),
+            source: MusicSource.local,
+          ),
+        );
+      },
+    );
+    await openSavedProject(tester, id);
+    await panPlayheadTo(tester, 0);
+    final recordingChip = find.byKey(
+      const Key('timeline-auto-captions-recording'),
+    );
+    await pumpUntil(
+      tester,
+      () => recordingChip.evaluate().isNotEmpty,
+      reason: 'chip on the recording lane',
+    );
+    await settle(tester, const Duration(seconds: 2));
+    expect(chip, findsNothing, reason: 'video has no sound');
+    await screenshot(tester, 'ac5_recording_chip');
+
+    // Tapping it opens the same confirm sheet.
+    await tester.tap(recordingChip);
+    await pumpUntil(
+      tester,
+      () => sheet.evaluate().isNotEmpty,
+      reason: 'sheet from the recording chip',
+    );
+    await tester.tapAt(const Offset(20, 120));
+    await settle(tester, const Duration(milliseconds: 600));
+  });
+
+  testWidgets('AC6 caption style picked in the text panel', (tester) async {
+    final id = await createProject([
+      await fixtures.solidVideo(
+        'ac_red_portrait.mp4',
+        color: 'red',
+        width: 720,
+        height: 1280,
+      ),
+    ]);
+    await openSavedProject(tester, id);
+    await panPlayheadTo(tester, 0);
+    await pumpUntil(
+      tester,
+      () => chip.evaluate().isNotEmpty,
+      reason: 'chip for a clip with sound',
+    );
+    await tester.tap(chip);
+    await pumpUntil(
+      tester,
+      () => sheet.evaluate().isNotEmpty,
+      reason: 'confirm sheet',
+    );
+    await settle(tester, const Duration(milliseconds: 400));
+
+    // Language always starts at auto-detect, even after AC3 picked 한국어.
+    expect(
+      tester
+          .widget<DropdownButtonFormField<String>>(
+            find.byKey(const Key('auto-captions-language')),
+          )
+          .initialValue,
+      'auto',
+    );
+    final styleButton = find.byKey(const Key('auto-captions-style'));
+    String styleLabel() => tester
+        .widget<Text>(
+          find.descendant(of: styleButton, matching: find.byType(Text)),
+        )
+        .data!;
+    final before = styleLabel();
+    await tester.tap(styleButton);
+    final picker = find.byKey(const Key('caption-style-picker'));
+    await pumpUntil(
+      tester,
+      () => picker.evaluate().isNotEmpty,
+      reason: 'text panel picker',
+    );
+    final tiles = find.descendant(
+      of: picker,
+      matching: find.byType(EditorDockTile),
+    );
+    await pumpUntil(
+      tester,
+      () => tiles.evaluate().length > 2,
+      reason: 'effect tiles loaded',
+      timeout: const Duration(seconds: 20),
+    );
+    // Same tabs as the editor: text effects + text templates.
+    expect(
+      find.descendant(of: picker, matching: find.byType(EditorDockTabLabel)),
+      findsNWidgets(2),
+    );
+    await screenshot(tester, 'ac6_picker_before');
+    await tester.tap(tiles.at(2));
+    await settle(tester, const Duration(seconds: 3));
+    await screenshot(tester, 'ac6_picker_after');
+    // Text templates are offered too.
+    await tester.tap(
+      find
+          .descendant(of: picker, matching: find.byType(EditorDockTabLabel))
+          .last,
+    );
+    await settle(tester, const Duration(seconds: 1));
+    await pumpUntil(
+      tester,
+      () => tiles.evaluate().length > 1,
+      reason: 'template tiles',
+      timeout: const Duration(seconds: 20),
+    );
+    await tester.tap(tiles.at(0));
+    await settle(tester, const Duration(seconds: 3));
+    await screenshot(tester, 'ac6_picker_template');
+    await tester.tap(
+      find.descendant(of: picker, matching: find.byIcon(Icons.close_rounded)),
+    );
+    await pumpUntil(
+      tester,
+      () => picker.evaluate().isEmpty,
+      reason: 'picker closes',
+    );
+    await settle(tester, const Duration(milliseconds: 500));
+    expect(styleLabel(), isNot(before), reason: 'picked look on the button');
+    await screenshot(tester, 'ac6_sheet');
+    // Dismiss without starting (choices are saved only on start).
+    await tester.tapAt(const Offset(20, 120));
+    await settle(tester, const Duration(milliseconds: 600));
+  });
+
+  testWidgets('AC7 auto captions paid with credits', (tester) async {
+    const hostPath = String.fromEnvironment('IT_SPEECH_KO');
+    if (hostPath.isEmpty) {
+      markTestSkipped('IT_SPEECH_KO not set');
+      return;
+    }
+    final tmp = await getTemporaryDirectory();
+    final input = File(p.join(tmp.path, 'speech_ko_credits.mp4'));
+    if (hostPath.startsWith('http')) {
+      final req = await HttpClient().getUrl(Uri.parse(hostPath));
+      await (await req.close()).pipe(input.openWrite());
+    } else {
+      await File(hostPath).copy(input.path);
+    }
+    final id = await createProject([input.path]);
+    await openSavedProject(tester, id);
+    await panPlayheadTo(tester, 0);
+    await pumpUntil(
+      tester,
+      () => chip.evaluate().isNotEmpty,
+      reason: 'chip for a clip with sound',
+    );
+    await tester.tap(chip);
+    await pumpUntil(
+      tester,
+      () => sheet.evaluate().isNotEmpty,
+      reason: 'confirm sheet',
+    );
+    await settle(tester, const Duration(milliseconds: 600));
+
+    final credits = CreditService.instance;
+    final cost = credits.featureCost('auto_captions');
+    // ignore: avoid_print
+    print('AC7 cost=$cost balance=${credits.balance}');
+    if (cost == 0) {
+      markTestSkipped('server has no auto captions cost yet (not deployed)');
+      return;
+    }
+    final payButton = find.byKey(const Key('auto-captions-start-credits'));
+    await screenshot(tester, 'ac7_sheet');
+    expect(payButton, findsOneWidget, reason: 'credits button always shown');
+    if (credits.balance < cost) {
+      // Short: tapping explains (plan offer or refill note), no charge.
+      await tester.tap(payButton);
+      await pumpUntil(
+        tester,
+        () => find
+            .byKey(const Key('auto-captions-credits-short'))
+            .evaluate()
+            .isNotEmpty,
+        reason: 'short on credits dialog',
+      );
+      await screenshot(tester, 'ac7_short');
+      expect(
+        find.byKey(const Key('auto-captions-short-close')),
+        findsOneWidget,
+      );
+      // Dismiss the dialog, then the sheet, without starting a run.
+      await tester.tapAt(const Offset(20, 120));
+      await settle(tester, const Duration(milliseconds: 600));
+      await tester.tapAt(const Offset(20, 120));
+      await settle(tester, const Duration(milliseconds: 600));
+      markTestSkipped('balance ${credits.balance} < cost $cost');
+      return;
+    }
+    final before = credits.balance;
+    expect(
+      find.byKey(const Key('auto-captions-start')),
+      findsOneWidget,
+      reason: 'ad stays available',
+    );
+    await tester.tap(payButton);
+    final progress = find.byKey(const Key('auto-captions-progress'));
+    await pumpUntil(
+      tester,
+      () => progress.evaluate().isNotEmpty,
+      reason: 'progress dialog',
+    );
+    await pumpUntil(
+      tester,
+      () => progress.evaluate().isEmpty,
+      reason: 'captions done',
+      timeout: const Duration(minutes: 2),
+    );
+    await settle(tester, const Duration(seconds: 2));
+    final saved = await loadSaved(id);
+    expect(saved.overlays.where((o) => !o.isSticker), isNotEmpty);
+    expect(credits.balance, before - cost, reason: 'charged once');
   });
 
   testWidgets('AC2 photo-only timeline shows no chip', (tester) async {
@@ -104,8 +468,11 @@ void main() {
     await panPlayheadTo(tester, 0);
 
     await tester.tap(chip);
-    await pumpUntil(tester, () => sheet.evaluate().isNotEmpty,
-        reason: 'confirm sheet');
+    await pumpUntil(
+      tester,
+      () => sheet.evaluate().isNotEmpty,
+      reason: 'confirm sheet',
+    );
     await settle(tester, const Duration(milliseconds: 400));
     // Pick the spoken language (more accurate than auto-detect).
     await tester.tap(find.byKey(const Key('auto-captions-language')));
@@ -115,8 +482,11 @@ void main() {
     await screenshot(tester, 'ac3_options');
     await tester.tap(find.byKey(const Key('auto-captions-start')));
     final progress = find.byKey(const Key('auto-captions-progress'));
-    await pumpUntil(tester, () => progress.evaluate().isNotEmpty,
-        reason: 'progress dialog');
+    await pumpUntil(
+      tester,
+      () => progress.evaluate().isNotEmpty,
+      reason: 'progress dialog',
+    );
     await screenshot(tester, 'ac3_progress');
     await pumpUntil(
       tester,
@@ -133,8 +503,10 @@ void main() {
     // ignore: avoid_print
     print('AC3 captions(${captions.length}): $all');
     // ignore: avoid_print
-    print('AC3 times: ${captions.map((o) => '${o.start.inMilliseconds}-${o.end.inMilliseconds}').join(', ')} '
-        'segments=${saved.segments.map((s) => '${s.start.inMilliseconds}-${s.end.inMilliseconds}').join(',')}');
+    print(
+      'AC3 times: ${captions.map((o) => '${o.start.inMilliseconds}-${o.end.inMilliseconds}').join(', ')} '
+      'segments=${saved.segments.map((s) => '${s.start.inMilliseconds}-${s.end.inMilliseconds}').join(',')}',
+    );
     expect(all, contains('제주'));
     for (final o in captions) {
       expect(o.offset.dy, greaterThan(0.4), reason: 'placed at the bottom');
@@ -149,5 +521,143 @@ void main() {
     }
     await panPlayheadTo(tester, captions.first.start.inMilliseconds + 300);
     await screenshot(tester, 'ac3_caption');
+  });
+
+  testWidgets('AC9 quiet sound still gets the chip', (tester) async {
+    final id = await createProject([await fixtures.quietVideo()]);
+    await openSavedProject(tester, id);
+    await panPlayheadTo(tester, 0);
+    await pumpUntil(
+      tester,
+      () => chip.evaluate().isNotEmpty,
+      reason: 'any audio track counts, however quiet',
+    );
+    await screenshot(tester, 'ac9_quiet');
+  });
+
+  testWidgets('AC8 saved free run skips the ad and is used up', (tester) async {
+    const hostPath = String.fromEnvironment('IT_SPEECH_KO');
+    if (hostPath.isEmpty) {
+      markTestSkipped('IT_SPEECH_KO not set');
+      return;
+    }
+    final tmp = await getTemporaryDirectory();
+    final input = File(p.join(tmp.path, 'speech_ko_pass.mp4'));
+    if (hostPath.startsWith('http')) {
+      final req = await HttpClient().getUrl(Uri.parse(hostPath));
+      await (await req.close()).pipe(input.openWrite());
+    } else {
+      await File(hostPath).copy(input.path);
+    }
+    final id = await createProject([input.path]);
+    await AutoCaptionPass.grant();
+    await openSavedProject(tester, id);
+    await panPlayheadTo(tester, 0);
+    await pumpUntil(
+      tester,
+      () => chip.evaluate().isNotEmpty,
+      reason: 'chip for a clip with sound',
+    );
+    await tester.tap(chip);
+    await pumpUntil(
+      tester,
+      () => sheet.evaluate().isNotEmpty,
+      reason: 'confirm sheet',
+    );
+    await settle(tester, const Duration(milliseconds: 600));
+    final passButton = find.byKey(const Key('auto-captions-start-pass'));
+    expect(passButton, findsOneWidget);
+    expect(find.byKey(const Key('auto-captions-start')), findsNothing);
+    expect(find.byKey(const Key('auto-captions-start-credits')), findsNothing);
+    await screenshot(tester, 'ac8_pass_sheet');
+    await tester.tap(passButton);
+    final progress = find.byKey(const Key('auto-captions-progress'));
+    await pumpUntil(
+      tester,
+      () => progress.evaluate().isNotEmpty,
+      reason: 'progress dialog',
+    );
+    await pumpUntil(
+      tester,
+      () => progress.evaluate().isEmpty,
+      reason: 'captions done',
+      timeout: const Duration(minutes: 2),
+    );
+    await settle(tester, const Duration(seconds: 2));
+    final saved = await loadSaved(id);
+    expect(saved.overlays.where((o) => !o.isSticker), isNotEmpty);
+    expect(await AutoCaptionPass.has(), isFalse, reason: 'pass used up');
+  });
+
+  testWidgets('AC10 clip split mid-speech: captions on both sides', (
+    tester,
+  ) async {
+    const hostPath = String.fromEnvironment('IT_SPEECH_KO');
+    if (hostPath.isEmpty) {
+      markTestSkipped('IT_SPEECH_KO not set');
+      return;
+    }
+    final tmp = await getTemporaryDirectory();
+    final input = File(p.join(tmp.path, 'speech_ko_split.mp4'));
+    if (hostPath.startsWith('http')) {
+      final req = await HttpClient().getUrl(Uri.parse(hostPath));
+      await (await req.close()).pipe(input.openWrite());
+    } else {
+      await File(hostPath).copy(input.path);
+    }
+    // One clip cut in two at 7 s (as the split button leaves it).
+    final id = await createProject(
+      [input.path],
+      edit: (proj) {
+        final s = proj.segments.single;
+        const cut = Duration(seconds: 7);
+        proj.segments
+          ..clear()
+          ..add(s.copyWith(end: cut))
+          ..add(ClipSegment(mediaId: s.mediaId, start: cut, end: s.end));
+      },
+    );
+    await openSavedProject(tester, id);
+    await panPlayheadTo(tester, 0);
+    await pumpUntil(
+      tester,
+      () => chip.evaluate().isNotEmpty,
+      reason: 'chip for a clip with sound',
+    );
+    await tester.tap(chip);
+    await pumpUntil(
+      tester,
+      () => sheet.evaluate().isNotEmpty,
+      reason: 'confirm sheet',
+    );
+    await settle(tester, const Duration(milliseconds: 600));
+    await tester.tap(find.byKey(const Key('auto-captions-start')));
+    final progress = find.byKey(const Key('auto-captions-progress'));
+    await pumpUntil(
+      tester,
+      () => progress.evaluate().isNotEmpty,
+      reason: 'progress dialog',
+    );
+    await pumpUntil(
+      tester,
+      () => progress.evaluate().isEmpty,
+      reason: 'captions done',
+      timeout: const Duration(minutes: 2),
+    );
+    await settle(tester, const Duration(seconds: 2));
+    final saved = await loadSaved(id);
+    final captions = saved.overlays.where((o) => !o.isSticker).toList()
+      ..sort((a, b) => a.start.compareTo(b.start));
+    // ignore: avoid_print
+    print(
+      'AC10 segs=${saved.segments.map((s) => '${s.start.inMilliseconds}-${s.end.inMilliseconds}').join(',')} '
+      'captions=${captions.map((o) => '${o.start.inMilliseconds}-${o.end.inMilliseconds} ${o.text}').join(' | ')}',
+    );
+    expect(captions, isNotEmpty);
+    expect(
+      captions.where((o) => o.start >= const Duration(seconds: 8)),
+      isNotEmpty,
+      reason: 'speech after the cut gets captions too',
+    );
   });
 }

@@ -324,8 +324,7 @@ class RetentionNotificationService {
 
     final lastT = prefs.getInt(_prefsTransitionVer) ?? 0;
     final lastP = prefs.getInt(_prefsTextVer) ?? 0;
-    final newer =
-        transitionVersion > lastT || textPackVersion > lastP;
+    final newer = transitionVersion > lastT || textPackVersion > lastP;
     if (!newer) return;
 
     await prefs.setInt(_prefsTransitionVer, transitionVersion);

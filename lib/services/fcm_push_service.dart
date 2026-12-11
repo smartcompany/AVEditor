@@ -40,10 +40,10 @@ class FcmPushService {
       if (Platform.isIOS) {
         await FirebaseMessaging.instance
             .setForegroundNotificationPresentationOptions(
-          alert: true,
-          badge: true,
-          sound: true,
-        );
+              alert: true,
+              badge: true,
+              sound: true,
+            );
       }
 
       _fgSub ??= FirebaseMessaging.onMessage.listen(_onForegroundMessage);
@@ -118,8 +118,8 @@ class FcmPushService {
           'platform': Platform.isIOS
               ? 'ios'
               : Platform.isAndroid
-                  ? 'android'
-                  : 'unknown',
+              ? 'android'
+              : 'unknown',
           'locale': locale,
           'masterEnabled': master,
           'catalogEnabled': catalog,
@@ -186,8 +186,7 @@ class FcmPushService {
   }
 
   String _appLocale() {
-    final code =
-        PlatformDispatcher.instance.locale.languageCode.toLowerCase();
+    final code = PlatformDispatcher.instance.locale.languageCode.toLowerCase();
     if (code == 'ko' || code == 'ja' || code == 'zh' || code == 'en') {
       return code;
     }

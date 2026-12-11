@@ -46,7 +46,7 @@ class TransitionRenderPlan {
 /// this engine so preview and export cannot diverge silently.
 class TransitionEngine {
   TransitionEngine({TransitionCatalogService? catalog})
-      : _catalog = catalog ?? TransitionCatalogService.instance;
+    : _catalog = catalog ?? TransitionCatalogService.instance;
 
   static final TransitionEngine instance = TransitionEngine();
 
@@ -64,7 +64,10 @@ class TransitionEngine {
       );
     }
 
-    final definition = _catalog.catalog.byIdVersion(applied.id, applied.version);
+    final definition = _catalog.catalog.byIdVersion(
+      applied.id,
+      applied.version,
+    );
     final renderer = definition?.renderer ?? TransitionRendererKind.xfade;
 
     switch (renderer) {
@@ -100,7 +103,8 @@ class TransitionEngine {
       AppliedTransition(
         id: migrated,
         version: definition?.itemVersion ?? 1,
-        duration: duration ??
+        duration:
+            duration ??
             Duration(milliseconds: definition?.defaultDurationMs ?? 500),
         parameters: definition?.defaultParameters() ?? const {},
       ),

@@ -1,14 +1,37 @@
+import 'dart:async';
+
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/text_template_pack.dart';
+import 'package:aveditor/screens/paywall_screen.dart';
+import 'package:aveditor/services/auto_caption_ad.dart';
+import 'package:aveditor/services/auto_caption_pass.dart';
+import 'package:aveditor/services/credit_service.dart';
+import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
-import 'package:aveditor/widgets/text_template_pack_browser.dart';
+import 'package:aveditor/widgets/caption_style_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// How a run is paid for.
+enum AutoCaptionPayment {
+  ad,
+  credits,
+
+  /// Free retry after an ad run that produced no captions.
+  pass,
+}
+
 /// What the user picked on the auto captions sheet.
 class AutoCaptionOptions {
-  const AutoCaptionOptions({required this.language, this.pack});
+  const AutoCaptionOptions({
+    required this.language,
+    this.pack,
+    this.payment = AutoCaptionPayment.ad,
+  });
+
+  /// Watch an ad while captions are made, or spend credits instead.
+  final AutoCaptionPayment payment;
 
   /// ISO 639-1 language code, or `auto`.
   final String language;
@@ -37,25 +60,36 @@ const autoCaptionLanguages = <(String, String)>[
   ('tr', 'Türkçe'),
 ];
 
-const _prefLanguage = 'auto_captions_language';
+const _prefLegacyLanguage = 'auto_captions_language';
 const _prefPack = 'auto_captions_pack';
 
 /// Confirm sheet: spoken language (auto by default) and caption style.
-/// With [withAd] the start button says an ad plays first. The last choices
-/// are remembered. Returns null when dismissed.
+/// Paying: credits when the balance covers [creditCost] (any plan; credits
+/// also come from events), else an ad. Short on credits, a free user is
+/// offered a plan (monthly credits) and a subscriber sees when credits
+/// refill. Language always
+/// starts at auto-detect (each video differs); the style is remembered.
+/// Returns null when dismissed.
 Future<AutoCaptionOptions?> showAutoCaptionsSheet(
   BuildContext context, {
-  required bool withAd,
   required int maxMinutes,
 }) async {
+  final credits = CreditService.instance;
+  // Fresh balance (cost may have changed on the dashboard too), fetched
+  // while the sheet is already up; the pay buttons rebuild when it lands.
+  // Waiting for it first held the sheet back by a network round trip.
+  unawaited(
+    credits.refresh().timeout(const Duration(seconds: 4), onTimeout: () {}),
+  );
   final prefs = await SharedPreferences.getInstance();
   final packs = TextTemplatePackService.instance;
   await packs.ensureInitialized();
-  var language = prefs.getString(_prefLanguage) ?? 'auto';
-  if (language != 'auto' &&
-      !autoCaptionLanguages.any((l) => l.$1 == language)) {
-    language = 'auto';
-  }
+  var language = 'auto';
+  // Earlier builds remembered the language; drop that so auto is the start.
+  await prefs.remove(_prefLegacyLanguage);
+  final hasPass = await AutoCaptionPass.has();
+  // Load the ad now so "광고 시청" shows it the moment it is tapped.
+  if (!hasPass) preloadAutoCaptionAd();
   var pack = packs.itemById(prefs.getString(_prefPack));
   if (pack != null && !packs.isInstalled(pack)) pack = null;
   if (!context.mounted) return null;
@@ -90,10 +124,8 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                   ),
                   const SizedBox(height: 12),
                   Text(l10n.autoCaptionsIntro),
-                  if (withAd) ...[
-                    const SizedBox(height: 8),
-                    Text(l10n.autoCaptionsAdNote(maxMinutes), style: muted),
-                  ],
+                  const SizedBox(height: 8),
+                  Text(l10n.autoCaptionsMaxNote(maxMinutes), style: muted),
                   const SizedBox(height: 20),
                   Text(
                     l10n.autoCaptionsLanguage,
@@ -144,11 +176,13 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                             pack?.title ?? l10n.autoCaptionsStyleDefault,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          onPressed: () => showTextTemplatePackBrowser(
-                            context: context,
-                            onSelected: (item) =>
-                                setSheetState(() => pack = item),
-                          ),
+                          onPressed: () async {
+                            final picked = await showCaptionStylePicker(
+                              context,
+                              initial: pack,
+                            );
+                            setSheetState(() => pack = picked);
+                          },
                         ),
                       ),
                       if (pack != null)
@@ -161,20 +195,17 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                     ],
                   ),
                   const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      key: const Key('auto-captions-start'),
-                      icon: Icon(
-                        withAd ? Icons.play_circle_outline : Icons.auto_awesome,
-                      ),
-                      onPressed: () => Navigator.of(
+                  ListenableBuilder(
+                    listenable: credits,
+                    builder: (context, _) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _payButtons(
+                        context,
                         sheetContext,
-                      ).pop(AutoCaptionOptions(language: language, pack: pack)),
-                      label: Text(
-                        withAd
-                            ? l10n.autoCaptionsWatchAd
-                            : l10n.autoCaptionsStart,
+                        language: language,
+                        pack: pack,
+                        hasPass: hasPass,
+                        onCreditsChanged: () => setSheetState(() {}),
                       ),
                     ),
                   ),
@@ -187,7 +218,6 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
     },
   );
   if (result != null) {
-    await prefs.setString(_prefLanguage, result.language);
     if (result.pack == null) {
       await prefs.remove(_prefPack);
     } else {
@@ -195,4 +225,125 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
     }
   }
   return result;
+}
+
+/// Credit id of auto captions (dashboard "크레딧 · AI" tab sets its cost).
+const autoCaptionsFeatureId = 'auto_captions';
+
+/// Start buttons: a saved free run alone when there is one. Otherwise the
+/// ad and "크레딧 N으로 시작" (whenever the server prices the feature):
+/// credits on top when affordable, the ad on top when short. Tapped while
+/// short, the credits button explains (plan offer / refill date).
+List<Widget> _payButtons(
+  BuildContext context,
+  BuildContext sheetContext, {
+  required String language,
+  required TextTemplatePackItem? pack,
+  required bool hasPass,
+  required VoidCallback onCreditsChanged,
+}) {
+  final l10n = context.l10n;
+  final credits = CreditService.instance;
+  final cost = credits.featureCost(autoCaptionsFeatureId);
+  final balance = credits.balance;
+  final sellsForCredits = cost > 0;
+  final canPay = sellsForCredits && balance >= cost;
+  final subscribed = ProService.instance.isPro;
+  final muted = Theme.of(
+    context,
+  ).textTheme.bodySmall?.copyWith(color: AppTheme.muted);
+
+  void start(AutoCaptionPayment payment) => Navigator.of(
+    sheetContext,
+  ).pop(AutoCaptionOptions(language: language, pack: pack, payment: payment));
+
+  // A saved free run (an earlier ad gave no captions): just that button.
+  if (hasPass) {
+    return [
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          key: const Key('auto-captions-start-pass'),
+          icon: const Icon(Icons.replay),
+          onPressed: () => start(AutoCaptionPayment.pass),
+          label: Text(l10n.autoCaptionsRetryFree),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(l10n.autoCaptionsRetryFreeNote, style: muted),
+    ];
+  }
+
+  // Short on credits: say why only after "크레딧 N으로 시작" is tapped.
+  // A free user is offered a plan (monthly credits), a subscriber is told
+  // when credits refill. The ad button stays on the sheet behind it.
+  Future<void> explainShort() async {
+    final choice = await showDialog<String>(
+      context: sheetContext,
+      builder: (dialogContext) => AlertDialog(
+        key: const Key('auto-captions-credits-short'),
+        title: Text(l10n.autoCaptionsCreditsShortTitle),
+        content: Text(
+          subscribed
+              ? l10n.autoCaptionsCreditsShortSubscribed(cost, balance)
+              : l10n.autoCaptionsCreditsShortFree(cost, balance),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('auto-captions-short-close'),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(
+              subscribed
+                  ? MaterialLocalizations.of(dialogContext).okButtonLabel
+                  : MaterialLocalizations.of(dialogContext).closeButtonLabel,
+            ),
+          ),
+          if (!subscribed)
+            FilledButton(
+              key: const Key('auto-captions-get-credits'),
+              onPressed: () => Navigator.of(dialogContext).pop('plan'),
+              child: Text(
+                l10n.autoCaptionsSubscribeForCredits(
+                  credits.plusMonthlyCredits,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (!sheetContext.mounted) return;
+    if (choice == 'plan') {
+      await PaywallScreen.open(context, source: 'auto_captions');
+      await credits.refresh();
+      onCreditsChanged();
+    }
+  }
+
+  // Affordable: credits lead (most will use them), the ad stays below for
+  // those saving credits. Otherwise the ad leads and the credits button
+  // explains how to get some.
+  final adButton = SizedBox(
+    width: double.infinity,
+    child: (canPay ? OutlinedButton.icon : FilledButton.icon)(
+      key: const Key('auto-captions-start'),
+      icon: const Icon(Icons.play_circle_outline),
+      onPressed: () => start(AutoCaptionPayment.ad),
+      label: Text(l10n.autoCaptionsWatchAd),
+    ),
+  );
+  final creditsButton = SizedBox(
+    width: double.infinity,
+    child: (canPay ? FilledButton.icon : OutlinedButton.icon)(
+      key: const Key('auto-captions-start-credits'),
+      icon: const Icon(Icons.toll_outlined),
+      onPressed: canPay
+          ? () => start(AutoCaptionPayment.credits)
+          : explainShort,
+      label: Text(l10n.autoCaptionsUseCredits(cost, balance)),
+    ),
+  );
+  if (!sellsForCredits) return [adButton];
+  return canPay
+      ? [creditsButton, const SizedBox(height: 8), adButton]
+      : [adButton, const SizedBox(height: 8), creditsButton];
 }

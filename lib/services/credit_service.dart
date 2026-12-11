@@ -15,7 +15,12 @@ class CreditService extends ChangeNotifier {
 
   static final CreditService instance = CreditService._();
 
-  static const baseUrl = 'https://aveditorserver.vercel.app';
+  /// Our server. `--dart-define=API_BASE_URL=http://127.0.0.1:3000` points
+  /// credits / plans / captions at a local server for testing.
+  static const baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://aveditorserver.vercel.app',
+  );
   static const _installIdKey = 'analytics_install_id';
 
   int _balance = 0;
@@ -24,17 +29,26 @@ class CreditService extends ChangeNotifier {
   int _startingCredits = 0;
   Map<String, int> _transitionCosts = const {};
   Map<String, int> _textCosts = const {};
-  Map<String, int> _monthlyCredits = const {
-    'plus': 0,
-    'pro': 0,
-    'studio': 0,
-  };
+  Map<String, int> _monthlyCredits = const {'plus': 0, 'pro': 0, 'studio': 0};
+  Map<String, int> _featureCosts = const {};
   List<RemotePlan> _plans = const [];
   int _defaultTransition = 40;
   int _defaultText = 25;
   bool _ready = false;
 
   int get balance => _balance;
+
+  /// Credits [featureId] costs per use (dashboard-set, e.g. `auto_captions`);
+  /// 0 = not sold for credits (ad only).
+  int featureCost(String featureId) => _featureCosts[featureId] ?? 0;
+
+  /// Balance the server returned after charging a feature.
+  void applyBalance(int balance) {
+    if (balance == _balance) return;
+    _balance = balance;
+    notifyListeners();
+  }
+
   String get planTier => _planTier;
   int get adReward => _adReward;
   bool get isReady => _ready;
@@ -62,9 +76,7 @@ class CreditService extends ChangeNotifier {
   /// monthly credits are spent on premium exports / unlocks.
   bool get editingUnlocked {
     if (ProService.instance.isPro) return true;
-    return _planTier == 'plus' ||
-        _planTier == 'pro' ||
-        _planTier == 'studio';
+    return _planTier == 'plus' || _planTier == 'pro' || _planTier == 'studio';
   }
 
   Future<void> ensureInitialized() async {
@@ -110,9 +122,9 @@ class CreditService extends ChangeNotifier {
     final key = await deviceKey();
     try {
       final res = await http.get(
-        Uri.parse('$baseUrl/api/credits').replace(
-          queryParameters: {'deviceKey': key},
-        ),
+        Uri.parse(
+          '$baseUrl/api/credits',
+        ).replace(queryParameters: {'deviceKey': key}),
       );
       if (res.statusCode >= 200 && res.statusCode < 300) {
         _applyPayload(jsonDecode(utf8.decode(res.bodyBytes)));
@@ -178,6 +190,14 @@ class CreditService extends ChangeNotifier {
           entry.key.toString(): (entry.value as num).toInt(),
       };
     }
+    final features = e['features'];
+    if (features is Map) {
+      _featureCosts = {
+        for (final entry in features.entries)
+          if (entry.value is num)
+            entry.key.toString(): (entry.value as num).toInt(),
+      };
+    }
     final transitions = e['transitions'];
     if (transitions is Map) {
       _transitionCosts = {
@@ -202,15 +222,17 @@ class CreditService extends ChangeNotifier {
       if (res.statusCode < 200 || res.statusCode >= 300) return;
       final raw = jsonDecode(utf8.decode(res.bodyBytes));
       if (raw is Map) {
-        _applyPayload({'plans': raw['plans'], 'economy': {
-          'adReward': (raw['economy'] as Map?)?['adRewardCredits'],
-          'startingCredits': (raw['economy'] as Map?)?['startingCredits'],
-          'monthlyCredits': {
-            for (final p in (raw['plans'] as List? ?? const []))
-              if (p is Map)
-                '${p['id']}': p['monthlyCredits'],
+        _applyPayload({
+          'plans': raw['plans'],
+          'economy': {
+            'adReward': (raw['economy'] as Map?)?['adRewardCredits'],
+            'startingCredits': (raw['economy'] as Map?)?['startingCredits'],
+            'monthlyCredits': {
+              for (final p in (raw['plans'] as List? ?? const []))
+                if (p is Map) '${p['id']}': p['monthlyCredits'],
+            },
           },
-        }});
+        });
         notifyListeners();
       }
     } catch (e) {

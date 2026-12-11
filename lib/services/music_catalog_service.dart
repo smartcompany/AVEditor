@@ -6,7 +6,8 @@ import 'package:http/http.dart' as http;
 
 /// CapCut-style music / SFX catalog via the AVEditor server.
 class MusicCatalogService {
-  MusicCatalogService({http.Client? client}) : _client = client ?? http.Client();
+  MusicCatalogService({http.Client? client})
+    : _client = client ?? http.Client();
 
   final http.Client _client;
 
@@ -66,11 +67,7 @@ class MusicCatalogService {
     if (q.isEmpty) return const [];
 
     final uri = Uri.parse('${_root}api/music/autocomplete').replace(
-      queryParameters: {
-        'q': q,
-        'kind': kind.apiValue,
-        'limit': '$limit',
-      },
+      queryParameters: {'q': q, 'kind': kind.apiValue, 'limit': '$limit'},
     );
 
     final response = await _client.get(uri);
@@ -78,8 +75,8 @@ class MusicCatalogService {
       return const [];
     }
 
-    final body = jsonDecode(utf8.decode(response.bodyBytes))
-        as Map<String, dynamic>;
+    final body =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     final list = body['suggestions'] as List<dynamic>? ?? const [];
     return list
         .map((e) {
@@ -97,9 +94,9 @@ class MusicCatalogService {
     if (track.downloadUrl != null && track.downloadUrl!.isNotEmpty) {
       return Uri.parse(track.downloadUrl!);
     }
-    return Uri.parse('${_root}api/music/file').replace(
-      queryParameters: {'id': track.id},
-    );
+    return Uri.parse(
+      '${_root}api/music/file',
+    ).replace(queryParameters: {'id': track.id});
   }
 
   Future<MusicCatalogPage> _serverSearch({
@@ -120,8 +117,8 @@ class MusicCatalogService {
     );
 
     final response = await _client.get(uri);
-    final body = jsonDecode(utf8.decode(response.bodyBytes))
-        as Map<String, dynamic>;
+    final body =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
 
     if (response.statusCode == 503) {
       return MusicCatalogPage(
@@ -161,10 +158,11 @@ class MusicCatalogService {
             imageUrl: t.imageUrl,
             downloadAllowed: t.downloadAllowed,
             licenseUrl: t.licenseUrl,
-            downloadUrl: t.downloadUrl ??
-                Uri.parse('${_root}api/music/file')
-                    .replace(queryParameters: {'id': t.id})
-                    .toString(),
+            downloadUrl:
+                t.downloadUrl ??
+                Uri.parse(
+                  '${_root}api/music/file',
+                ).replace(queryParameters: {'id': t.id}).toString(),
             source: t.source,
           ),
         )
@@ -203,7 +201,11 @@ class CatalogGenre {
     if (kind == CatalogAudioKind.sfx) {
       return const [
         CatalogGenre(id: 'whoosh', query: 'whoosh', label: 'Whoosh'),
-        CatalogGenre(id: 'transition', query: 'transition', label: 'Transition'),
+        CatalogGenre(
+          id: 'transition',
+          query: 'transition',
+          label: 'Transition',
+        ),
         CatalogGenre(id: 'impact', query: 'impact', label: 'Impact'),
         CatalogGenre(id: 'nature', query: 'nature', label: 'Nature'),
         CatalogGenre(id: 'cinematic', query: 'cinematic', label: 'Cinematic'),
@@ -239,10 +241,7 @@ class CatalogGenre {
 }
 
 class MusicAutocompleteSuggestion {
-  const MusicAutocompleteSuggestion({
-    required this.text,
-    required this.kind,
-  });
+  const MusicAutocompleteSuggestion({required this.text, required this.kind});
 
   final String text;
   final String kind;

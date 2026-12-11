@@ -10,6 +10,7 @@ class AppSettingsService {
   static const _editorOnboardingKey = 'editor_onboarding_seen_v1';
   static const _splitTransitionTipKey = 'editor_split_transition_tip_seen_v1';
   static const _splitReorderTipKey = 'editor_split_reorder_tip_seen_v1';
+
   /// v2 includes Text / Text Template panel tips after the corner knobs.
   static const _textChromeTipKey = 'editor_text_chrome_tip_seen_v2';
 

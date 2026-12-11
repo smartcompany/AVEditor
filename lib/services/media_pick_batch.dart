@@ -40,10 +40,7 @@ class MediaPickItem {
 /// Items ready to [ProjectStorageService.createFromImports] / [appendImports].
 @immutable
 class MediaPickBatch {
-  const MediaPickBatch({
-    required this.items,
-    this.imageHoldDuration,
-  });
+  const MediaPickBatch({required this.items, this.imageHoldDuration});
 
   /// Convenience for camera / file picks that always copy into the project.
   factory MediaPickBatch.paths(

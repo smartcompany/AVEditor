@@ -19,6 +19,7 @@ import 'package:aveditor/models/project_music.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/timeline_filmstrip_frame.dart';
 import 'package:aveditor/models/video_project.dart';
+import 'package:aveditor/screens/text_batch_edit_screen.dart';
 import 'package:aveditor/screens/paywall_screen.dart';
 import 'package:aveditor/services/effect_ad_unlock_service.dart';
 import 'package:aveditor/services/premium_usage.dart';
@@ -30,6 +31,7 @@ import 'package:aveditor/services/app_settings_service.dart';
 import 'package:aveditor/widgets/editor_onboarding_overlay.dart';
 import 'package:aveditor/services/editor_history.dart';
 import 'package:aveditor/services/audio_waveform_service.dart';
+import 'package:aveditor/services/auto_caption_pass.dart';
 import 'package:aveditor/services/export_service.dart';
 import 'package:aveditor/services/media_concat_service.dart';
 import 'package:aveditor/services/ending_clip_service.dart';
@@ -308,6 +310,9 @@ class _EditorScreenState extends State<EditorScreen>
   final Map<String, List<double>> _sourceAudioWaveforms = {};
   final Map<String, Duration> _sourceAudioDurations = {};
   bool _hasSourceAudio = false;
+
+  /// Some video clip has an audio track (even a quiet one): auto captions.
+  bool _hasSourceAudioTrack = false;
 
   Timer? _saveDebounce;
 
@@ -1120,6 +1125,7 @@ class _EditorScreenState extends State<EditorScreen>
         // Clear until decode finishes — photo-only projects must not keep a
         // stale audio band from a previous video project.
         _hasSourceAudio = false;
+        _hasSourceAudioTrack = false;
         _sourceAudioWaveforms.clear();
         _sourceAudioDurations.clear();
       });
@@ -1238,9 +1244,10 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Timeline "+ 엔딩" chip: appends the bundled EasyClip ending as a normal
   /// clip (trim / delete like any other).
-  /// Auto captions (timeline chip): confirm → rewarded ad (free plan) →
-  /// clips' audio to our server (Gemini) → text clips at the bottom.
-  Future<void> _openAutoCaptions() async {
+  /// Auto captions (timeline chip): confirm → clips' audio to our server
+  /// (Gemini) while a rewarded ad plays (free plan) → text clips at the
+  /// bottom.
+  Future<void> _openAutoCaptions(AutoCaptionSource source) async {
     final project = _project;
     if (project == null || _exporting) return;
     if (_transportPlaying) {
@@ -1253,7 +1260,7 @@ class _EditorScreenState extends State<EditorScreen>
     final l10n = context.l10n;
     final service = AutoCaptionService.instance;
     final maxMinutes = AutoCaptionService.maxAudio.inMinutes;
-    if (AutoCaptionService.speechDuration(project) >
+    if (AutoCaptionService.speechDuration(project, source) >
         AutoCaptionService.maxAudio + const Duration(seconds: 1)) {
       AnalyticsService.instance.log('auto_captions_failed', {
         'reason': 'too_long',
@@ -1261,136 +1268,188 @@ class _EditorScreenState extends State<EditorScreen>
       _showSnack(l10n.autoCaptionsTooLong(maxMinutes));
       return;
     }
-    // Subscribers already pay; everyone else watches one ad per run.
-    final withAd = !ProService.instance.isPro;
-
     final options = await showAutoCaptionsSheet(
       context,
-      withAd: withAd,
       maxMinutes: maxMinutes,
     );
     if (options == null || !mounted) return;
+    // Credits (any plan) or a saved free run skip the ad; otherwise one ad
+    // plays meanwhile.
+    final payWithCredits = options.payment == AutoCaptionPayment.credits;
+    final usePass = options.payment == AutoCaptionPayment.pass;
+    final withAd = options.payment == AutoCaptionPayment.ad;
 
+    // The progress dialog may open late (after the ad is up), so only pop
+    // it when it is really showing, and never open it once closed.
+    var dialogOpen = false;
+    var dialogWanted = true;
     void closeDialog() {
-      if (!mounted) return;
+      dialogWanted = false;
+      if (!mounted || !dialogOpen) return;
+      dialogOpen = false;
       final nav = Navigator.of(context, rootNavigator: true);
       if (nav.canPop()) nav.pop();
     }
 
-    if (withAd) {
-      var spinner = false;
-      final result = await watchAutoCaptionAd(
-        onLoading: (loading) {
-          if (!mounted || loading == spinner) return;
-          spinner = loading;
-          if (loading) {
-            unawaited(
-              showDialog<void>(
-                context: context,
-                barrierDismissible: false,
-                builder: (_) => PopScope(
-                  canPop: false,
-                  child: AlertDialog(
-                    key: const Key('auto-captions-ad-loading'),
-                    content: Row(
-                      children: [
-                        const SizedBox.square(
-                          dimension: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.5),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(child: Text(l10n.autoCaptionsAdLoading)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          } else {
-            closeDialog();
-          }
-        },
-      );
-      if (!mounted) return;
-      if (result != AdUnlockResult.unlocked) {
-        AnalyticsService.instance.log('auto_captions_failed', {
-          'reason': result == AdUnlockResult.offline ? 'offline' : 'ad_skipped',
-        });
-        _showSnack(
-          result == AdUnlockResult.offline
-              ? l10n.autoCaptionsOffline
-              : l10n.autoCaptionsAdNotFinished,
-        );
-        return;
-      }
+    // The progress dialog stays behind the ad: if the ad ends first the user
+    // sees captions still being made; if captions finish first (and the
+    // reward is in) they are placed right away.
+    var cancelled = false;
+    final cancelSignal = Completer<void>();
+    void cancel() {
+      cancelled = true;
+      service.cancel();
+      if (!cancelSignal.isCompleted) cancelSignal.complete();
     }
 
     final phase = ValueNotifier<(AutoCaptionPhase, double)>((
       AutoCaptionPhase.prepare,
       0,
     ));
-    unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => PopScope(
-          canPop: false,
-          child: AlertDialog(
-            key: const Key('auto-captions-progress'),
-            title: Text(l10n.autoCaptionsTitle),
-            content: ValueListenableBuilder<(AutoCaptionPhase, double)>(
-              valueListenable: phase,
-              builder: (context, value, _) {
-                final preparing = value.$1 == AutoCaptionPhase.prepare;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      preparing
-                          ? l10n.autoCaptionsPreparing
-                          : l10n.autoCaptionsWorking,
-                    ),
-                    const SizedBox(height: 12),
-                    // Server work has no progress to report.
-                    LinearProgressIndicator(
-                      value: preparing ? value.$2 * 0.3 : null,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      l10n.autoCaptionsKeepOpen,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
-                    ),
-                  ],
-                );
-              },
-            ),
-            actions: [
-              TextButton(
-                onPressed: service.cancel,
-                child: Text(
-                  MaterialLocalizations.of(dialogContext).cancelButtonLabel,
-                ),
+    void openDialog() {
+      if (!dialogWanted || dialogOpen || !mounted) return;
+      dialogOpen = true;
+      unawaited(
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => PopScope(
+            canPop: false,
+            child: AlertDialog(
+              key: const Key('auto-captions-progress'),
+              title: Text(l10n.autoCaptionsTitle),
+              content: ValueListenableBuilder<(AutoCaptionPhase, double)>(
+                valueListenable: phase,
+                builder: (context, value, _) {
+                  final preparing = value.$1 == AutoCaptionPhase.prepare;
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        preparing
+                            ? l10n.autoCaptionsPreparing
+                            : l10n.autoCaptionsWorking,
+                      ),
+                      const SizedBox(height: 12),
+                      // Server work has no progress to report.
+                      LinearProgressIndicator(
+                        value: preparing ? value.$2 * 0.3 : null,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        l10n.autoCaptionsKeepOpen,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+                      ),
+                    ],
+                  );
+                },
               ),
-            ],
+              actions: [
+                TextButton(
+                  onPressed: cancel,
+                  child: Text(
+                    MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
-    );
+        ).whenComplete(() => dialogOpen = false),
+      );
+    }
+
+    // Ad runs alongside recognition. [unlock] resolves at the reward (or
+    // when the ad ends / can't be shown); [adDone] when it is off screen.
+    final unlock = Completer<AdUnlockResult>();
+    final adDone = Completer<void>();
+    final adShown = Completer<void>();
+    if (withAd) {
+      unawaited(
+        watchAutoCaptionAd(
+              onShown: () {
+                if (!adShown.isCompleted) adShown.complete();
+              },
+              onEarned: () {
+                if (!unlock.isCompleted) {
+                  unlock.complete(AdUnlockResult.unlocked);
+                }
+              },
+            )
+            .then((r) {
+              if (!unlock.isCompleted) unlock.complete(r);
+            })
+            .catchError((Object e) {
+              debugPrint('[AutoCaption] ad failed: $e');
+              if (!unlock.isCompleted) unlock.complete(AdUnlockResult.unlocked);
+            })
+            .whenComplete(adDone.complete),
+      );
+      // The ad comes up first (preloaded when the sheet opened); the
+      // progress dialog opens behind it. If the ad is slow or missing, the
+      // dialog shows after a moment so the tap isn't left without feedback.
+      unawaited(
+        Future.any<void>([
+          adShown.future,
+          adDone.future,
+          Future<void>.delayed(const Duration(milliseconds: 1500)),
+        ]).then((_) => openDialog()),
+      );
+    } else {
+      unlock.complete(AdUnlockResult.unlocked);
+      adDone.complete();
+      openDialog();
+    }
+
+    // The ad was watched (or a free run used) but no captions came: keep a
+    // free run so the next try needs no ad. Credits are refunded by the
+    // server instead.
+    Future<bool> keepFreeRun() async {
+      if (usePass) return true; // not used up; still there
+      if (!withAd || !unlock.isCompleted) return false;
+      if (await unlock.future != AdUnlockResult.unlocked) return false;
+      await AutoCaptionPass.grant();
+      return true;
+    }
 
     final language = options.language;
     final started = DateTime.now();
     try {
       final cues = await service.generate(
         project,
+        source: source,
         language: language,
+        paidWith: options.payment.name,
         onProgress: (ph, v) => phase.value = (ph, v),
       );
+      await Future.any([unlock.future, cancelSignal.future]);
+      if (cancelled) throw const AutoCaptionCancelled();
+      final ad = await unlock.future;
+      if (ad != AdUnlockResult.unlocked) {
+        closeDialog();
+        AnalyticsService.instance.log('auto_captions_failed', {
+          'reason': ad == AdUnlockResult.offline ? 'offline' : 'ad_skipped',
+        });
+        if (mounted) {
+          _showSnack(
+            ad == AdUnlockResult.offline
+                ? l10n.autoCaptionsOffline
+                : l10n.autoCaptionsAdNotFinished,
+          );
+        }
+        return;
+      }
       // Keep the dialog up while fonts load and clips are placed.
       final added = mounted
-          ? await _addCaptionOverlays(project, cues, options.pack)
+          ? await _addCaptionOverlays(
+              project,
+              cues,
+              options.pack,
+              // Recordings sit on the timeline clock already.
+              sequenceTime: source == AutoCaptionSource.video,
+            )
           : 0;
       closeDialog();
       if (!mounted) return;
@@ -1398,33 +1457,101 @@ class _EditorScreenState extends State<EditorScreen>
         'count': added,
         'language': language,
         'seconds': DateTime.now().difference(started).inSeconds,
-        'audioSeconds': AutoCaptionService.speechDuration(project).inSeconds,
+        'audioSeconds': AutoCaptionService.speechDuration(
+          project,
+          source,
+        ).inSeconds,
+        'source': source.name,
         'withAd': withAd,
+        'paid': options.payment.name,
         'pack': options.pack?.id ?? 'basic',
       });
-      _showSnack(l10n.autoCaptionsDone(added));
+      if (usePass) await AutoCaptionPass.use();
+      // Shown once the ad is gone so it isn't missed behind it.
+      await adDone.future;
+      if (mounted) _showSnack(l10n.autoCaptionsDone(added));
     } on AutoCaptionCancelled {
       closeDialog();
     } on AutoCaptionException catch (e) {
+      AnalyticsService.instance.log('auto_captions_failed', {
+        'reason': e.code,
+        'paid': options.payment.name,
+      });
+      // Let the ad finish so the message is seen.
+      await Future.any([adDone.future, cancelSignal.future]);
+      final saved = !cancelled && await keepFreeRun();
       closeDialog();
-      AnalyticsService.instance.log('auto_captions_failed', {'reason': e.code});
       if (!mounted) return;
       _showSnack(switch (e.code) {
+        'no_speech' when saved => l10n.autoCaptionsNoSpeechSaved,
+        'no_speech' when payWithCredits => l10n.autoCaptionsNoSpeechRefunded,
         'no_speech' => l10n.autoCaptionsNoSpeech,
         'too_long' => l10n.autoCaptionsTooLong(maxMinutes),
+        'insufficient_credits' => l10n.autoCaptionsCreditsShort,
+        _ when saved => l10n.autoCaptionsFailedSaved,
         'network' => l10n.autoCaptionsFailed,
         _ => l10n.autoCaptionsFailedRecognize,
       });
     } catch (e) {
-      closeDialog();
       debugPrint('[AutoCaption] failed: $e');
       AnalyticsService.instance.log('auto_captions_failed', {
         'reason': 'exception',
+        'paid': options.payment.name,
       });
-      if (mounted) _showSnack(l10n.autoCaptionsFailedRecognize);
+      await Future.any([adDone.future, cancelSignal.future]);
+      final saved = !cancelled && await keepFreeRun();
+      closeDialog();
+      if (mounted) {
+        _showSnack(
+          saved
+              ? l10n.autoCaptionsFailedSaved
+              : l10n.autoCaptionsFailedRecognize,
+        );
+      }
     } finally {
       phase.dispose();
     }
+  }
+
+  /// "텍스트 전체 편집": rewrite the words of every text clip on one page
+  /// (time | text). Styles stay; each box refits its new text. One undo step.
+  Future<void> _openTextBatchEdit() async {
+    final project = _project;
+    if (project == null || project.overlays.isEmpty) return;
+    if (_transportPlaying) {
+      if (NativeVideoEngine.instance.isTimelineActive) {
+        unawaited(NativeVideoEngine.instance.pause());
+      } else {
+        unawaited(_controller?.pause());
+      }
+    }
+    final changes = await Navigator.of(context).push<Map<String, String>>(
+      MaterialPageRoute(
+        builder: (_) => TextBatchEditScreen(
+          overlays: List<TextOverlay>.of(project.overlays),
+        ),
+      ),
+    );
+    if (changes == null || changes.isEmpty || !mounted) return;
+    // Fit with each clip's real face loaded, or the box measures too narrow.
+    final fonts = {
+      for (final o in project.overlays)
+        if (changes.containsKey(o.id)) o.fontFamily ?? OverlayFonts.defaultId,
+    };
+    await Future.wait(fonts.map(OverlayFonts.ensureLoaded));
+    if (!mounted) return;
+    _mutate((p) {
+      for (var i = 0; i < p.overlays.length; i++) {
+        final o = p.overlays[i];
+        final text = changes[o.id];
+        if (text == null || o.isSticker) continue;
+        p.overlays[i] = fitOverlayBoxToText(o.copyWith(text: text));
+      }
+    });
+    AnalyticsService.instance.log('text_batch_edited', {
+      'count': changes.length,
+    });
+    _showSnack(context.l10n.textBatchEditDone(changes.length));
   }
 
   /// Text clips near the bottom, one per cue: basic white text, or [pack]'s
@@ -1433,8 +1560,9 @@ class _EditorScreenState extends State<EditorScreen>
   Future<int> _addCaptionOverlays(
     VideoProject project,
     List<CaptionCue> cues,
-    TextTemplatePackItem? pack,
-  ) async {
+    TextTemplatePackItem? pack, {
+    bool sequenceTime = true,
+  }) async {
     final fontId = pack?.style.preferredFontId;
     // Fit with the real face loaded, or Hangul measures too narrow.
     await OverlayFonts.ensureLoaded(fontId ?? OverlayFonts.defaultId);
@@ -1457,7 +1585,7 @@ class _EditorScreenState extends State<EditorScreen>
     for (final cue in cues) {
       var start = cue.start;
       var end = cue.end;
-      if (!_usesPackedPlayhead) {
+      if (sequenceTime && !_usesPackedPlayhead) {
         start = exportTimeToSourceTime(project.segments, start);
         end = exportTimeToSourceTime(project.segments, end);
       }
@@ -3061,6 +3189,7 @@ class _EditorScreenState extends State<EditorScreen>
     final peaksByMedia = <String, List<double>>{};
     final durationByMedia = <String, Duration>{};
     var anyAudio = false;
+    var anyTrack = false;
 
     // Decode once per path, then attach peaks to every mediaId on that file.
     final peaksByPath = <String, AudioWaveformData>{};
@@ -3075,6 +3204,9 @@ class _EditorScreenState extends State<EditorScreen>
         return null;
       }
       final wave = await AudioWaveformService.instance.waveformForFile(path);
+      if (AudioWaveformService.instance.hasAudioTrack(path) ?? false) {
+        anyTrack = true;
+      }
       if (!mounted ||
           wave == null ||
           wave.peaks.isEmpty ||
@@ -3127,10 +3259,12 @@ class _EditorScreenState extends State<EditorScreen>
 
     if (!mounted) return;
     avEditorLog(
-      'waveform loaded media=${peaksByMedia.length} anyAudio=$anyAudio',
+      'waveform loaded media=${peaksByMedia.length} anyAudio=$anyAudio '
+      'track=$anyTrack',
     );
     setState(() {
       _hasSourceAudio = anyAudio;
+      _hasSourceAudioTrack = anyTrack || anyAudio;
       _sourceAudioWaveforms
         ..clear()
         ..addAll(peaksByMedia);
@@ -6503,15 +6637,34 @@ class _EditorScreenState extends State<EditorScreen>
             ? null
             : _addEnding,
         addEndingLabel: context.l10n.timelineAddEnding,
+        // Video lane: any clip with an audio track (however quiet). Voice
+        // recording lane: recordings loud enough to hold speech.
         onAutoCaptions:
             !_exporting &&
                 !_appendingMedia &&
+                _hasSourceAudioTrack &&
                 project.segments.any(
                   (seg) => !(project.assetById(seg.mediaId)?.isImage ?? true),
                 )
-            ? _openAutoCaptions
+            ? () => _openAutoCaptions(AutoCaptionSource.video)
+            : null,
+        onAutoCaptionsRecording:
+            !_exporting &&
+                !_appendingMedia &&
+                project.musicTracks.any(
+                  (m) =>
+                      m.isRecording &&
+                      AudioWaveformService.loudEnoughForSpeech(
+                        _musicWaveforms[m.fileName],
+                      ),
+                )
+            ? () => _openAutoCaptions(AutoCaptionSource.recordings)
             : null,
         autoCaptionsLabel: context.l10n.timelineAutoCaptions,
+        onEditAllTexts: _exporting || _appendingMedia
+            ? null
+            : _openTextBatchEdit,
+        editAllTextsLabel: context.l10n.timelineEditAllTexts,
         selectedOverlayId: _selectedOverlayId,
         selectedSegmentId: _selectedSegmentId,
         selectedMusicId: _selectedMusicId,

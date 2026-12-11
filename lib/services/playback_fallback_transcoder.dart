@@ -183,14 +183,15 @@ class PlaybackFallbackTranscoder {
     );
     final probed = run == null ? await _probe(sourcePath) : null;
     onProgress?.call(0);
-    final succeeded = await (run ??
-        (arguments) => _runFfmpeg(
+    final succeeded =
+        await (run ??
+            (arguments) => _runFfmpeg(
               arguments,
               onProgress: onProgress,
               durationMs: probed?.durationMs,
             ))(
-      arguments(sourcePath, tempPath, colorTransfer: probed?.colorTransfer),
-    );
+          arguments(sourcePath, tempPath, colorTransfer: probed?.colorTransfer),
+        );
     final temp = File(tempPath);
     if (!succeeded || !await temp.exists() || await temp.length() == 0) {
       if (await temp.exists()) {
@@ -200,7 +201,8 @@ class PlaybackFallbackTranscoder {
     }
 
     final output = File(outputPath);
-    final replacingOriginal = p.normalize(sourcePath) == p.normalize(outputPath);
+    final replacingOriginal =
+        p.normalize(sourcePath) == p.normalize(outputPath);
     File? backup;
     if (replacingOriginal) {
       backup = File('$sourcePath.playback-bak');

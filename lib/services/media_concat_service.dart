@@ -30,13 +30,7 @@ class MediaConcatService {
     '.bmp',
   };
 
-  static const videoExtensions = {
-    '.mp4',
-    '.mov',
-    '.m4v',
-    '.webm',
-    '.mkv',
-  };
+  static const videoExtensions = {'.mp4', '.mov', '.m4v', '.webm', '.mkv'};
 
   static bool isImagePath(String path) {
     return imageExtensions.contains(p.extension(path).toLowerCase());

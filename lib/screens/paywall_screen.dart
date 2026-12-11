@@ -25,6 +25,7 @@ class PaywallScreen extends StatefulWidget {
 
   final ProService? pro;
   final String source;
+
   /// Initial billing period tab. Falls back if that period has no plans.
   final bool preferAnnual;
 
@@ -118,10 +119,10 @@ List<ProPlan> _enabledStorePlans(List<ProPlan> plans) {
 }
 
 String _tierIdForPlan(PlanTier tier) => switch (tier) {
-      PlanTier.plus => 'plus',
-      PlanTier.studio => 'studio',
-      PlanTier.pro || PlanTier.free => 'pro',
-    };
+  PlanTier.plus => 'plus',
+  PlanTier.studio => 'studio',
+  PlanTier.pro || PlanTier.free => 'pro',
+};
 
 class _PaywallScreenState extends State<PaywallScreen> {
   ProService get _pro => widget.pro ?? ProService.instance;
@@ -141,7 +142,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     if (preloaded != null) {
       _applyPlans(preloaded);
     } else {
-    _load();
+      _load();
     }
   }
 
@@ -190,9 +191,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   ProPlan? _pickDefault(List<ProPlan> plans, {required bool annual}) {
-    final filtered = _sortedPlans(
-      plans.where((p) => p.isAnnual == annual),
-    );
+    final filtered = _sortedPlans(plans.where((p) => p.isAnnual == annual));
     if (filtered.isEmpty) {
       final all = _sortedPlans(plans);
       return all.isEmpty ? null : all.first;
@@ -250,11 +249,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   int _tierRank(PlanTier tier) => switch (tier) {
-        PlanTier.plus => 0,
-        PlanTier.pro => 1,
-        PlanTier.studio => 2,
-        PlanTier.free => 3,
-      };
+    PlanTier.plus => 0,
+    PlanTier.pro => 1,
+    PlanTier.studio => 2,
+    PlanTier.free => 3,
+  };
 
   bool get _hasBillingChoice {
     final annual = _plans.any((p) => p.isAnnual);
@@ -268,9 +267,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
       _annual = annual;
       final tier = _selected?.tier;
       final match = _visiblePlans.cast<ProPlan?>().firstWhere(
-            (p) => p!.tier == tier,
-            orElse: () => _pickDefault(_plans, annual: annual),
-          );
+        (p) => p!.tier == tier,
+        orElse: () => _pickDefault(_plans, annual: annual),
+      );
       _selected = match;
     });
   }
@@ -369,7 +368,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           );
           return;
         }
-    setState(() => _busy = true);
+        setState(() => _busy = true);
       }
 
       _paywallLog('starting store purchase…');
@@ -468,17 +467,17 @@ class _PaywallScreenState extends State<PaywallScreen> {
         return;
       }
       _paywallLog('restore() call…');
-    final active = await _pro.restore();
-    if (!mounted) return;
+      final active = await _pro.restore();
+      if (!mounted) return;
       _paywallLog(
         'restore done active=$active tier=${_pro.tier.name} '
         'product=${_pro.activeProductId ?? '-'}',
       );
-    if (active) {
-      AnalyticsService.instance.log('restore_success');
-      _close();
-    } else {
-      _snack(context.l10n.proRestoreNone);
+      if (active) {
+        AnalyticsService.instance.log('restore_success');
+        _close();
+      } else {
+        _snack(context.l10n.proRestoreNone);
       }
     } finally {
       if (mounted && _busy) setState(() => _busy = false);
@@ -493,10 +492,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
       Localizations.localeOf(context).languageCode;
 
   String _tierId(PlanTier tier) => switch (tier) {
-        PlanTier.plus => 'plus',
-        PlanTier.studio => 'studio',
-        PlanTier.pro || PlanTier.free => 'pro',
-      };
+    PlanTier.plus => 'plus',
+    PlanTier.studio => 'studio',
+    PlanTier.pro || PlanTier.free => 'pro',
+  };
 
   int _monthlyCredits(PlanTier tier) =>
       CreditService.instance.monthlyCreditsFor(_tierId(tier));
@@ -532,27 +531,31 @@ class _PaywallScreenState extends State<PaywallScreen> {
     }
     return switch (tier) {
       PlanTier.plus => [
-          l10n.planPlusBenefit1(n),
-          l10n.planPlusBenefit2,
-          l10n.planPlusBenefit3,
-        ],
+        l10n.planPlusBenefit1(n),
+        l10n.planPlusBenefit2,
+        l10n.planPlusBenefit3,
+      ],
       PlanTier.studio => [
-          l10n.planStudioBenefit1(n),
-          l10n.planStudioBenefit2,
-          l10n.planStudioBenefit3,
-          l10n.planStudioBenefit4,
-          l10n.planStudioBenefit5,
-        ],
+        l10n.planStudioBenefit1(n),
+        l10n.planStudioBenefit2,
+        l10n.planStudioBenefit3,
+        l10n.planStudioBenefit4,
+        l10n.planStudioBenefit5,
+      ],
       PlanTier.pro || PlanTier.free => [
-          l10n.planProBenefit1(n),
-          l10n.planProBenefit2,
-          l10n.planProBenefit3,
-          l10n.planProBenefit4,
-        ],
+        l10n.planProBenefit1(n),
+        l10n.planProBenefit2,
+        l10n.planProBenefit3,
+        l10n.planProBenefit4,
+      ],
     };
   }
 
-  String _tierLabel(BuildContext context, AppLocalizations l10n, PlanTier tier) {
+  String _tierLabel(
+    BuildContext context,
+    AppLocalizations l10n,
+    PlanTier tier,
+  ) {
     final remote = CreditService.instance.planById(_tierId(tier));
     if (remote != null) {
       final name = remote.localizedTitle(_lang(context));
@@ -617,11 +620,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
     }
     return switch (_pro.changeKindFor(plan)) {
       PlanChangeKind.current ||
-      PlanChangeKind.periodDowngradeBlocked =>
-        l10n.planCurrentSubscription,
-      PlanChangeKind.upgrade => plan.tier == _pro.tier && plan.isAnnual
-          ? l10n.planSwitchToAnnual
-          : l10n.planUpgradeCta(label),
+      PlanChangeKind.periodDowngradeBlocked => l10n.planCurrentSubscription,
+      PlanChangeKind.upgrade =>
+        plan.tier == _pro.tier && plan.isAnnual
+            ? l10n.planSwitchToAnnual
+            : l10n.planUpgradeCta(label),
       PlanChangeKind.downgrade => l10n.planDowngradeCta(label),
       PlanChangeKind.subscribe => l10n.planSubscribeCta(label),
     };
@@ -646,8 +649,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     final visible = _visiblePlans;
     final compareTiers = <PlanTier>{
       for (final plan in visible) plan.tier,
-    }.toList()
-      ..sort((a, b) => _tierRank(a).compareTo(_tierRank(b)));
+    }.toList()..sort((a, b) => _tierRank(a).compareTo(_tierRank(b)));
 
     return PopScope(
       canPop: false,
@@ -679,122 +681,131 @@ class _PaywallScreenState extends State<PaywallScreen> {
               : Stack(
                   children: [
                     SafeArea(
-          top: false,
-          child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-            children: [
-                      if (_pro.isPro && _plans.isEmpty)
-                        _activeStatus(context, l10n)
-                      else if (_plans.isEmpty) ...[
-                        _StatusCard(text: l10n.proStoreUnavailable),
-                        if (kDebugMode &&
-                            (_pro.lastCatalogError?.isNotEmpty ?? false))
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: SelectableText(
-                              _pro.lastCatalogError!,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppTheme.muted,
-                                fontFamily: 'monospace',
+                      top: false,
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                        children: [
+                          if (_pro.isPro && _plans.isEmpty)
+                            _activeStatus(context, l10n)
+                          else if (_plans.isEmpty) ...[
+                            _StatusCard(text: l10n.proStoreUnavailable),
+                            if (kDebugMode &&
+                                (_pro.lastCatalogError?.isNotEmpty ?? false))
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: SelectableText(
+                                  _pro.lastCatalogError!,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppTheme.muted,
+                                    fontFamily: 'monospace',
+                                  ),
+                                ),
+                              ),
+                          ] else ...[
+                            if (_pro.isPro)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: _activeStatus(context, l10n),
+                              ),
+                            if (_hasBillingChoice) ...[
+                              _BillingToggle(
+                                annual: _annual,
+                                monthlyLabel: l10n.planBillingMonthly,
+                                annualLabel: l10n.planBillingAnnual,
+                                saveBadge: l10n.planAnnualSaveBadge,
+                                onChanged: _setAnnual,
+                              ),
+                              const SizedBox(height: 14),
+                            ],
+                            for (final plan in visible)
+                              _PlanTile(
+                                plan: plan,
+                                selected: plan == _selected,
+                                current: _isOwnedDisplay(plan),
+                                title: _tierLabel(context, l10n, plan.tier),
+                                subtitle: _subtitleFor(
+                                  context,
+                                  l10n,
+                                  plan.tier,
+                                ),
+                                benefits: _benefitsFor(
+                                  context,
+                                  l10n,
+                                  plan.tier,
+                                ),
+                                badge: _badgeFor(l10n, plan),
+                                actionLabel: _actionLabelFor(
+                                  context,
+                                  l10n,
+                                  plan,
+                                ),
+                                actionHint: _actionHintFor(context, l10n, plan),
+                                actionEnabled: !_busy && _pro.canPurchase(plan),
+                                onAction: () => unawaited(_subscribe(plan)),
+                              ),
+                            if (compareTiers.length >= 2) ...[
+                              const SizedBox(height: 28),
+                              _PlanCompareTable(
+                                tiers: compareTiers,
+                                labelFor: (tier) =>
+                                    _tierLabel(context, l10n, tier),
+                                creditsFor: _monthlyCredits,
+                                featurePlusEffects: l10n.planComparePlusEffects,
+                                featureProEffects: l10n.planCompareProEffects,
+                                featureAi: l10n.planCompareAi,
+                                featureCredits: l10n.planCompareCredits,
+                                featureStudioExtras:
+                                    l10n.planCompareStudioExtras,
+                                title: l10n.planCompareTitle,
+                              ),
+                            ],
+                          ],
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: _busy ? null : _restore,
+                            child: Text(l10n.proRestore),
+                          ),
+                          if (kDebugMode) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              l10n.proDebugToggle,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: AppTheme.muted,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                          ),
-                      ] else ...[
-                        if (_pro.isPro)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: _activeStatus(context, l10n),
-                          ),
-                        if (_hasBillingChoice) ...[
-                          _BillingToggle(
-                            annual: _annual,
-                            monthlyLabel: l10n.planBillingMonthly,
-                            annualLabel: l10n.planBillingAnnual,
-                            saveBadge: l10n.planAnnualSaveBadge,
-                            onChanged: _setAnnual,
-                          ),
-                          const SizedBox(height: 14),
-                        ],
-                        for (final plan in visible)
-                  _PlanTile(
-                    plan: plan,
-                    selected: plan == _selected,
-                            current: _isOwnedDisplay(plan),
-                            title: _tierLabel(context, l10n, plan.tier),
-                            subtitle:
-                                _subtitleFor(context, l10n, plan.tier),
-                            benefits:
-                                _benefitsFor(context, l10n, plan.tier),
-                            badge: _badgeFor(l10n, plan),
-                            actionLabel: _actionLabelFor(context, l10n, plan),
-                            actionHint: _actionHintFor(context, l10n, plan),
-                            actionEnabled:
-                                !_busy && _pro.canPurchase(plan),
-                            onAction: () => unawaited(_subscribe(plan)),
-                          ),
-                        if (compareTiers.length >= 2) ...[
-                          const SizedBox(height: 28),
-                          _PlanCompareTable(
-                            tiers: compareTiers,
-                            labelFor: (tier) =>
-                                _tierLabel(context, l10n, tier),
-                            creditsFor: _monthlyCredits,
-                            featurePlusEffects: l10n.planComparePlusEffects,
-                            featureProEffects: l10n.planCompareProEffects,
-                            featureAi: l10n.planCompareAi,
-                            featureCredits: l10n.planCompareCredits,
-                            featureStudioExtras:
-                                l10n.planCompareStudioExtras,
-                            title: l10n.planCompareTitle,
+                            const SizedBox(height: 8),
+                            _DebugPlanPresets(
+                              selected: _pro.debugPreset,
+                              onSelect: (tier, annual) {
+                                if (tier != null) {
+                                  // Align billing tab with the simulated period.
+                                  _annual = annual;
+                                }
+                                if (tier == null) {
+                                  unawaited(_pro.clearDebugSubscription());
+                                } else {
+                                  unawaited(
+                                    _pro.setDebugSubscription(
+                                      tier,
+                                      annual: annual,
+                                    ),
+                                  );
+                                }
+                              },
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                          Text(
+                            l10n.proLegal,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppTheme.muted,
+                            ),
                           ),
                         ],
-              ],
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: _busy ? null : _restore,
-                child: Text(l10n.proRestore),
-              ),
-                      if (kDebugMode) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          l10n.proDebugToggle,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: AppTheme.muted,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        _DebugPlanPresets(
-                          selected: _pro.debugPreset,
-                          onSelect: (tier, annual) {
-                            if (tier != null) {
-                              // Align billing tab with the simulated period.
-                              _annual = annual;
-                            }
-                            if (tier == null) {
-                              unawaited(_pro.clearDebugSubscription());
-                            } else {
-                              unawaited(
-                                _pro.setDebugSubscription(
-                                  tier,
-                                  annual: annual,
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                      ],
-              const SizedBox(height: 8),
-              Text(
-                l10n.proLegal,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppTheme.muted,
-                ),
-              ),
-            ],
-                  ),
-                ),
+                      ),
+                    ),
                     if (_busy) const Positioned.fill(child: _BusyOverlay()),
                   ],
                 ),
@@ -986,11 +997,11 @@ class _PlanTile extends StatelessWidget {
               ]
             : null,
       ),
-          child: Padding(
+      child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1000,8 +1011,8 @@ class _PlanTile extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                Expanded(
-                  child: Text(
+                          Expanded(
+                            child: Text(
                               title,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w800,
@@ -1011,35 +1022,35 @@ class _PlanTile extends StatelessWidget {
                             ),
                           ),
                           if (badge != null)
-                  Container(
+                            Container(
                               margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.accent,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.accent,
                                 borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      badge!,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                Text(
-                  plan.price,
+                              ),
+                              child: Text(
+                                badge!,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          Text(
+                            plan.price,
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 16,
                               color: AppTheme.ink,
                             ),
-                ),
-              ],
-            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         plan.isAnnual
@@ -1125,10 +1136,7 @@ class _PlanTile extends StatelessWidget {
       ),
     );
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: card,
-    );
+    return Padding(padding: const EdgeInsets.only(bottom: 10), child: card);
   }
 }
 
@@ -1171,9 +1179,7 @@ class _UpgradeConfirmSheet extends StatelessWidget {
               end: Alignment.bottomCenter,
               colors: [Color(0xFF2A1B3D), Color(0xFF14101C)],
             ),
-            border: Border.all(
-              color: AppTheme.muted.withValues(alpha: 0.18),
-            ),
+            border: Border.all(color: AppTheme.muted.withValues(alpha: 0.18)),
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
@@ -1368,15 +1374,12 @@ class _PlanCompareTable extends StatelessWidget {
   final String title;
 
   bool _hasPlus(PlanTier tier) =>
-      tier == PlanTier.plus ||
-      tier == PlanTier.pro ||
-      tier == PlanTier.studio;
+      tier == PlanTier.plus || tier == PlanTier.pro || tier == PlanTier.studio;
 
   bool _hasPro(PlanTier tier) =>
       tier == PlanTier.pro || tier == PlanTier.studio;
 
-  bool _hasAi(PlanTier tier) =>
-      tier == PlanTier.pro || tier == PlanTier.studio;
+  bool _hasAi(PlanTier tier) => tier == PlanTier.pro || tier == PlanTier.studio;
 
   bool _hasStudio(PlanTier tier) => tier == PlanTier.studio;
 
@@ -1390,9 +1393,7 @@ class _PlanCompareTable extends StatelessWidget {
           end: Alignment.bottomCenter,
           colors: [Color(0xFF2A1B3D), Color(0xFF171022)],
         ),
-        border: Border.all(
-          color: AppTheme.muted.withValues(alpha: 0.14),
-        ),
+        border: Border.all(color: AppTheme.muted.withValues(alpha: 0.14)),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
@@ -1408,9 +1409,7 @@ class _PlanCompareTable extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            _CompareHeader(
-              labels: [for (final tier in tiers) labelFor(tier)],
-            ),
+            _CompareHeader(labels: [for (final tier in tiers) labelFor(tier)]),
             const SizedBox(height: 6),
             _CompareBoolRow(
               label: featurePlusEffects,
@@ -1426,9 +1425,7 @@ class _PlanCompareTable extends StatelessWidget {
             ),
             _CompareTextRow(
               label: featureCredits,
-              values: [
-                for (final tier in tiers) '${creditsFor(tier)}',
-              ],
+              values: [for (final tier in tiers) '${creditsFor(tier)}'],
             ),
             _CompareBoolRow(
               label: featureStudioExtras,
@@ -1513,20 +1510,14 @@ class _CompareBoolRow extends StatelessWidget {
           ),
         ),
         if (showDivider)
-          Divider(
-            height: 1,
-            color: AppTheme.muted.withValues(alpha: 0.16),
-          ),
+          Divider(height: 1, color: AppTheme.muted.withValues(alpha: 0.16)),
       ],
     );
   }
 }
 
 class _CompareTextRow extends StatelessWidget {
-  const _CompareTextRow({
-    required this.label,
-    required this.values,
-  });
+  const _CompareTextRow({required this.label, required this.values});
 
   final String label;
   final List<String> values;
@@ -1566,10 +1557,7 @@ class _CompareTextRow extends StatelessWidget {
             ],
           ),
         ),
-        Divider(
-          height: 1,
-          color: AppTheme.muted.withValues(alpha: 0.16),
-        ),
+        Divider(height: 1, color: AppTheme.muted.withValues(alpha: 0.16)),
       ],
     );
   }
@@ -1577,10 +1565,7 @@ class _CompareTextRow extends StatelessWidget {
 
 /// Debug-only chips: free / Plus·Pro × monthly·yearly.
 class _DebugPlanPresets extends StatelessWidget {
-  const _DebugPlanPresets({
-    required this.selected,
-    required this.onSelect,
-  });
+  const _DebugPlanPresets({required this.selected, required this.onSelect});
 
   final ({PlanTier tier, bool annual})? selected;
   final void Function(PlanTier? tier, bool annual) onSelect;
@@ -1590,9 +1575,21 @@ class _DebugPlanPresets extends StatelessWidget {
     final l10n = context.l10n;
     final options = <(PlanTier?, bool, String)>[
       (null, false, 'Off'),
-      (PlanTier.plus, false, '${l10n.planPlusLabel} · ${l10n.planBillingMonthly}'),
-      (PlanTier.plus, true, '${l10n.planPlusLabel} · ${l10n.planBillingAnnual}'),
-      (PlanTier.pro, false, '${l10n.planProLabel} · ${l10n.planBillingMonthly}'),
+      (
+        PlanTier.plus,
+        false,
+        '${l10n.planPlusLabel} · ${l10n.planBillingMonthly}',
+      ),
+      (
+        PlanTier.plus,
+        true,
+        '${l10n.planPlusLabel} · ${l10n.planBillingAnnual}',
+      ),
+      (
+        PlanTier.pro,
+        false,
+        '${l10n.planProLabel} · ${l10n.planBillingMonthly}',
+      ),
       (PlanTier.pro, true, '${l10n.planProLabel} · ${l10n.planBillingAnnual}'),
     ];
 

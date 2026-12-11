@@ -1809,12 +1809,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t create captions. Please try again.';
 
   @override
-  String autoCaptionsAdNote(int minutes) {
-    return 'Watch one ad to create captions. Videos up to $minutes minutes are supported.';
-  }
-
-  @override
-  String get autoCaptionsWatchAd => 'Watch ad & create captions';
+  String get autoCaptionsWatchAd => 'Watch an ad while captions are made';
 
   @override
   String autoCaptionsTooLong(int minutes) {
@@ -1830,11 +1825,88 @@ class AppLocalizationsEn extends AppLocalizations {
       'You are offline, so captions can’t be created.';
 
   @override
-  String get autoCaptionsAdLoading => 'Loading ad…';
-
-  @override
   String get autoCaptionsPreparing => 'Preparing audio…';
 
   @override
   String get autoCaptionsWorking => 'Creating captions…';
+
+  @override
+  String get timelineEditAllTexts => 'Edit all text';
+
+  @override
+  String get textBatchEditTitle => 'Edit all text';
+
+  @override
+  String get textBatchEditSave => 'Save';
+
+  @override
+  String get textBatchEditSticker => 'Sticker';
+
+  @override
+  String get textBatchEditDiscardTitle => 'Discard your changes?';
+
+  @override
+  String get textBatchEditDiscard => 'Discard';
+
+  @override
+  String get textBatchEditKeepEditing => 'Keep editing';
+
+  @override
+  String textBatchEditDone(int count) {
+    return 'Updated $count texts';
+  }
+
+  @override
+  String get autoCaptionsStylePreview => 'Your captions look like this';
+
+  @override
+  String autoCaptionsMaxNote(int minutes) {
+    return 'Videos up to $minutes minutes are supported.';
+  }
+
+  @override
+  String autoCaptionsUseCredits(int cost, int balance) {
+    return 'Start with $cost credits (balance $balance)';
+  }
+
+  @override
+  String autoCaptionsCreditsShortSubscribed(int cost, int balance) {
+    return 'Not enough credits this month (need $cost, have $balance). They refill on the 1st.';
+  }
+
+  @override
+  String autoCaptionsCreditsShortFree(int cost, int balance) {
+    return 'Not enough credits (need $cost, have $balance). Subscribe to get credits every month and skip the ads.';
+  }
+
+  @override
+  String autoCaptionsSubscribeForCredits(int credits) {
+    return 'Get $credits/month';
+  }
+
+  @override
+  String get autoCaptionsCreditsShort =>
+      'Not enough credits. You can watch an ad instead.';
+
+  @override
+  String get autoCaptionsRetryFree => 'Make captions without an ad';
+
+  @override
+  String get autoCaptionsRetryFreeNote =>
+      'You watched an ad last time but got no captions, so this one is free.';
+
+  @override
+  String get autoCaptionsNoSpeechSaved =>
+      'No speech was found. Your ad view is saved, so your next auto captions need no ad.';
+
+  @override
+  String get autoCaptionsNoSpeechRefunded =>
+      'No speech was found, so your credits were returned.';
+
+  @override
+  String get autoCaptionsFailedSaved =>
+      'Couldn\'t create captions. Your ad view is saved, so trying again needs no ad.';
+
+  @override
+  String get autoCaptionsCreditsShortTitle => 'Not enough credits';
 }

@@ -1741,12 +1741,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoCaptionsFailedRecognize => '字幕を作成できませんでした。もう一度お試しください。';
 
   @override
-  String autoCaptionsAdNote(int minutes) {
-    return '広告を1回見ると字幕を作成します。最大$minutes分の動画に対応しています。';
-  }
-
-  @override
-  String get autoCaptionsWatchAd => '広告を見て字幕を作成';
+  String get autoCaptionsWatchAd => '字幕作成中に広告を視聴';
 
   @override
   String autoCaptionsTooLong(int minutes) {
@@ -1760,11 +1755,86 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoCaptionsOffline => 'ネットワークに接続されていないため、字幕を作成できません。';
 
   @override
-  String get autoCaptionsAdLoading => '広告を読み込み中…';
-
-  @override
   String get autoCaptionsPreparing => '音声を準備中…';
 
   @override
   String get autoCaptionsWorking => '字幕を作成中…';
+
+  @override
+  String get timelineEditAllTexts => 'テキスト一括編集';
+
+  @override
+  String get textBatchEditTitle => 'テキスト一括編集';
+
+  @override
+  String get textBatchEditSave => '保存';
+
+  @override
+  String get textBatchEditSticker => 'ステッカー';
+
+  @override
+  String get textBatchEditDiscardTitle => '変更を破棄しますか？';
+
+  @override
+  String get textBatchEditDiscard => '破棄';
+
+  @override
+  String get textBatchEditKeepEditing => '編集を続ける';
+
+  @override
+  String textBatchEditDone(int count) {
+    return 'テキストを$count件修正しました';
+  }
+
+  @override
+  String get autoCaptionsStylePreview => '字幕はこう表示されます';
+
+  @override
+  String autoCaptionsMaxNote(int minutes) {
+    return '最大$minutes分の動画に対応しています。';
+  }
+
+  @override
+  String autoCaptionsUseCredits(int cost, int balance) {
+    return 'クレジット$costで開始（残高 $balance）';
+  }
+
+  @override
+  String autoCaptionsCreditsShortSubscribed(int cost, int balance) {
+    return '今月のクレジットが足りません（必要 $cost・残高 $balance）。翌月1日に補充されます。';
+  }
+
+  @override
+  String autoCaptionsCreditsShortFree(int cost, int balance) {
+    return 'クレジットが足りません（必要 $cost・残高 $balance）。購読すると毎月クレジットがもらえ、広告なしで作成できます。';
+  }
+
+  @override
+  String autoCaptionsSubscribeForCredits(int credits) {
+    return '購読して毎月$credits獲得';
+  }
+
+  @override
+  String get autoCaptionsCreditsShort => 'クレジットが足りません。広告を見て作成できます。';
+
+  @override
+  String get autoCaptionsRetryFree => '広告なしで字幕を作成';
+
+  @override
+  String get autoCaptionsRetryFreeNote =>
+      '前回は広告を見ても字幕を受け取れなかったため、今回は広告なしで作成します。';
+
+  @override
+  String get autoCaptionsNoSpeechSaved =>
+      '音声が見つかりませんでした。広告視聴は保存されたので、次の自動字幕は広告なしで作成できます。';
+
+  @override
+  String get autoCaptionsNoSpeechRefunded => '音声が見つからなかったため、クレジットをお返ししました。';
+
+  @override
+  String get autoCaptionsFailedSaved =>
+      '字幕を作成できませんでした。広告視聴は保存されたので、もう一度試すと広告なしで作成します。';
+
+  @override
+  String get autoCaptionsCreditsShortTitle => 'クレジットが足りません';
 }

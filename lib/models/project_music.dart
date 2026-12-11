@@ -19,9 +19,9 @@ class ProjectMusic {
     this.source = MusicSource.local,
     this.externalId,
     this.lane = 0,
-  })  : id = id ?? const Uuid().v4(),
-        clipDuration = clipDuration ??
-            _defaultClipDuration(fileDuration, sourceOffset);
+  }) : id = id ?? const Uuid().v4(),
+       clipDuration =
+           clipDuration ?? _defaultClipDuration(fileDuration, sourceOffset);
 
   final String id;
   final String title;
@@ -48,10 +48,13 @@ class ProjectMusic {
   /// Vertical music lane index (0 = top). Overlapping clips go to new lanes.
   final int lane;
 
+  /// A mic take from the editor's voice recorder (see
+  /// `MusicStorageService.importRecording`), not a music track.
+  bool get isRecording => fileName.startsWith('recording_');
+
   Duration get timelineEnd => timelineStart + clipDuration;
 
-  bool containsSourceTime(Duration t) =>
-      t >= timelineStart && t < timelineEnd;
+  bool containsSourceTime(Duration t) => t >= timelineStart && t < timelineEnd;
 
   /// Fades may span almost the whole clip; they only leave a tiny gap between.
   Duration get effectiveFadeIn {
@@ -146,10 +149,12 @@ class ProjectMusic {
   };
 
   factory ProjectMusic.fromJson(Map<String, dynamic> json) {
-    final fileDuration = json['durationMs'] == null && json['fileDurationMs'] == null
+    final fileDuration =
+        json['durationMs'] == null && json['fileDurationMs'] == null
         ? null
         : Duration(
-            milliseconds: (json['fileDurationMs'] as int?) ??
+            milliseconds:
+                (json['fileDurationMs'] as int?) ??
                 (json['durationMs'] as int? ?? 0),
           );
     final clipMs = json['clipDurationMs'] as int?;
@@ -160,13 +165,17 @@ class ProjectMusic {
       fileName: json['fileName'] as String,
       fileDuration: fileDuration,
       clipDuration: clipMs == null ? null : Duration(milliseconds: clipMs),
-      timelineStart: Duration(milliseconds: json['timelineStartMs'] as int? ?? 0),
+      timelineStart: Duration(
+        milliseconds: json['timelineStartMs'] as int? ?? 0,
+      ),
       sourceOffset: Duration(milliseconds: json['sourceOffsetMs'] as int? ?? 0),
       volume: (json['volume'] as num?)?.toDouble() ?? 0.85,
       fadeIn: Duration(milliseconds: json['fadeInMs'] as int? ?? 0),
       fadeOut: Duration(milliseconds: json['fadeOutMs'] as int? ?? 0),
       licenseUrl: json['licenseUrl'] as String?,
-      source: MusicSource.values.asNameMap()[json['source'] as String? ?? 'local'] ??
+      source:
+          MusicSource.values.asNameMap()[json['source'] as String? ??
+              'local'] ??
           MusicSource.local,
       externalId: json['externalId'] as String?,
       lane: json['lane'] as int? ?? 0,
@@ -243,10 +252,7 @@ const maxMusicFade = Duration(seconds: 5);
   final rightDur = clip.timelineEnd - at;
   final intoSource = at - clip.timelineStart;
 
-  final left = clip.copyWith(
-    clipDuration: leftDur,
-    fadeOut: Duration.zero,
-  );
+  final left = clip.copyWith(clipDuration: leftDur, fadeOut: Duration.zero);
   final right = clip.copyWith(
     newId: true,
     timelineStart: at,
@@ -283,8 +289,7 @@ ProjectMusic assignMusicLane(
     return true;
   }
 
-  final maxExisting =
-      others.fold<int>(-1, (m, t) => t.lane > m ? t.lane : m);
+  final maxExisting = others.fold<int>(-1, (m, t) => t.lane > m ? t.lane : m);
 
   if (preferLowestLane) {
     for (var lane = 0; lane <= maxExisting; lane++) {
@@ -311,9 +316,7 @@ ProjectMusic assignMusicLane(
 List<ProjectMusic> compactMusicLanes(List<ProjectMusic> tracks) {
   if (tracks.isEmpty) return tracks;
   final used = tracks.map((t) => t.lane).toSet().toList()..sort();
-  final remap = <int, int>{
-    for (var i = 0; i < used.length; i++) used[i]: i,
-  };
+  final remap = <int, int>{for (var i = 0; i < used.length; i++) used[i]: i};
   return [
     for (final track in tracks)
       remap[track.lane] == track.lane

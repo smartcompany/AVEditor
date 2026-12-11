@@ -270,8 +270,7 @@ class _TikTokCoverPickerScreenState extends State<TikTokCoverPickerScreen> {
             },
             onHorizontalDragStart: (_) => setState(() => _dragging = true),
             onHorizontalDragUpdate: (details) {
-              final next =
-                  (_scrub + details.delta.dx / travel).clamp(0.0, 1.0);
+              final next = (_scrub + details.delta.dx / travel).clamp(0.0, 1.0);
               setState(() => _scrub = next);
             },
             onHorizontalDragEnd: (_) {

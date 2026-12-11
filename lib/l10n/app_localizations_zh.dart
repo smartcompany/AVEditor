@@ -1723,12 +1723,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCaptionsFailedRecognize => '无法生成字幕。请重试。';
 
   @override
-  String autoCaptionsAdNote(int minutes) {
-    return '观看一次广告即可生成字幕。最长支持 $minutes 分钟的视频。';
-  }
-
-  @override
-  String get autoCaptionsWatchAd => '观看广告并生成字幕';
+  String get autoCaptionsWatchAd => '生成字幕期间观看广告';
 
   @override
   String autoCaptionsTooLong(int minutes) {
@@ -1742,11 +1737,83 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCaptionsOffline => '未连接网络，无法生成字幕。';
 
   @override
-  String get autoCaptionsAdLoading => '正在加载广告…';
-
-  @override
   String get autoCaptionsPreparing => '正在准备音频…';
 
   @override
   String get autoCaptionsWorking => '正在生成字幕…';
+
+  @override
+  String get timelineEditAllTexts => '批量编辑文字';
+
+  @override
+  String get textBatchEditTitle => '批量编辑文字';
+
+  @override
+  String get textBatchEditSave => '保存';
+
+  @override
+  String get textBatchEditSticker => '贴纸';
+
+  @override
+  String get textBatchEditDiscardTitle => '放弃所做的修改？';
+
+  @override
+  String get textBatchEditDiscard => '放弃';
+
+  @override
+  String get textBatchEditKeepEditing => '继续编辑';
+
+  @override
+  String textBatchEditDone(int count) {
+    return '已修改 $count 条文字';
+  }
+
+  @override
+  String get autoCaptionsStylePreview => '字幕将这样显示';
+
+  @override
+  String autoCaptionsMaxNote(int minutes) {
+    return '最长支持 $minutes 分钟的视频。';
+  }
+
+  @override
+  String autoCaptionsUseCredits(int cost, int balance) {
+    return '用 $cost 积分开始（余额 $balance）';
+  }
+
+  @override
+  String autoCaptionsCreditsShortSubscribed(int cost, int balance) {
+    return '本月积分不足（需要 $cost · 余额 $balance）。下月 1 日补充。';
+  }
+
+  @override
+  String autoCaptionsCreditsShortFree(int cost, int balance) {
+    return '积分不足（需要 $cost · 余额 $balance）。订阅即可每月获得积分，免广告生成。';
+  }
+
+  @override
+  String autoCaptionsSubscribeForCredits(int credits) {
+    return '订阅每月获得 $credits';
+  }
+
+  @override
+  String get autoCaptionsCreditsShort => '积分不足。可以观看广告来生成。';
+
+  @override
+  String get autoCaptionsRetryFree => '免广告生成字幕';
+
+  @override
+  String get autoCaptionsRetryFreeNote => '上次看了广告却没有得到字幕，这次免广告生成。';
+
+  @override
+  String get autoCaptionsNoSpeechSaved => '未找到语音。已保存本次广告观看，下次自动字幕无需看广告。';
+
+  @override
+  String get autoCaptionsNoSpeechRefunded => '未找到语音，积分已退还。';
+
+  @override
+  String get autoCaptionsFailedSaved => '无法生成字幕。已保存本次广告观看，重试时无需看广告。';
+
+  @override
+  String get autoCaptionsCreditsShortTitle => '积分不足';
 }

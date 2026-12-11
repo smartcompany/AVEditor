@@ -134,17 +134,11 @@ class ReviewPromptService {
 
   Future<void> _ensureFirstOpen(SharedPreferences prefs) async {
     if (prefs.getInt(_firstOpenMsKey) != null) return;
-    await prefs.setInt(
-      _firstOpenMsKey,
-      DateTime.now().millisecondsSinceEpoch,
-    );
+    await prefs.setInt(_firstOpenMsKey, DateTime.now().millisecondsSinceEpoch);
   }
 
   Future<void> _markPrompted() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(
-      _lastPromptMsKey,
-      DateTime.now().millisecondsSinceEpoch,
-    );
+    await prefs.setInt(_lastPromptMsKey, DateTime.now().millisecondsSinceEpoch);
   }
 }

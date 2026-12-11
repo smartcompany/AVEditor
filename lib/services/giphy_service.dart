@@ -47,10 +47,7 @@ class GiphyService {
     if (!hasApiKey) {
       throw StateError('giphy_api_key_missing');
     }
-    final uri = Uri.https('api.giphy.com', path, {
-      'api_key': apiKey,
-      ...query,
-    });
+    final uri = Uri.https('api.giphy.com', path, {'api_key': apiKey, ...query});
     final res = await _client.get(uri);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       debugPrint('[Giphy] ${res.statusCode} ${res.body}');
