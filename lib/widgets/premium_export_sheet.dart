@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:aveditor/services/ad_trace.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/services/effect_ad_unlock_service.dart';
 import 'package:aveditor/services/premium_usage.dart';
@@ -320,7 +321,10 @@ enum AdUnlockResult { unlocked, notFinished, offline }
 ///   effect is NOT unlocked for free.
 /// - Online but no ad to show (no fill / ads off on the server): unlocked so
 ///   a missing ad never hard-blocks.
-Future<AdUnlockResult> watchAdToUnlockEffect() async {
+Future<AdUnlockResult> watchAdToUnlockEffect({
+  String placement = 'export_premium',
+}) async {
+  final trace = AdTrace(placement);
   // Settings are fetched once at launch; if that failed (offline / DNS),
   // retry now so a reconnected device actually shows the ad.
   final ads = AdService.shared;
@@ -335,6 +339,7 @@ Future<AdUnlockResult> watchAdToUnlockEffect() async {
     );
     debugPrint('[ads] settings reload: $ok');
     if (!configured() && !await _adNetworkReachable()) {
+      trace.failed('offline');
       return AdUnlockResult.offline;
     }
   }
@@ -347,17 +352,26 @@ Future<AdUnlockResult> watchAdToUnlockEffect() async {
 
   unawaited(
     ads.showAd(
-      onAdShown: () => shown = true,
+      onAdShown: () {
+        shown = true;
+        final rewarded = ads.rewardedAdId?.isNotEmpty ?? false;
+        trace.shown(rewarded ? 'rewarded' : 'interstitial');
+      },
       onUserEarnedReward: (_) => earned = true,
       onAdDismissed: () {
         if (!shown) {
+          trace.failed('no_fill');
           finish(null);
         } else {
           final rewardedConfigured = ads.rewardedAdId?.isNotEmpty ?? false;
+          trace.closed(earned: earned || !rewardedConfigured);
           finish(earned || !rewardedConfigured);
         }
       },
-      onAdFailedToShow: () => finish(null),
+      onAdFailedToShow: () {
+        trace.failed('show_error');
+        finish(null);
+      },
     ),
   );
   final watched = await completer.future;

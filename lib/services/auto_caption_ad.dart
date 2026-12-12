@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:aveditor/services/ad_trace.dart';
 import 'package:aveditor/widgets/premium_export_sheet.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -118,8 +119,9 @@ Future<AdUnlockResult> watchAutoCaptionAd({
   final unit = await _autoCaptionAdUnit();
   if (unit == null) {
     debugPrint('[ads] auto_subtitle_ads missing — using default rotation');
-    return watchAdToUnlockEffect();
+    return watchAdToUnlockEffect(placement: 'auto_captions');
   }
+  final trace = AdTrace('auto_captions');
   final result = Completer<bool?>();
   var shown = false;
   var earned = false;
@@ -131,15 +133,18 @@ Future<AdUnlockResult> watchAutoCaptionAd({
       FullScreenContentCallback<T>(
         onAdShowedFullScreenContent: (_) {
           shown = true;
+          trace.shown(unit.rewarded ? 'rewarded' : 'interstitial');
           onShown?.call();
         },
         onAdDismissedFullScreenContent: (ad) {
           ad.dispose();
+          trace.closed(earned: unit.rewarded ? earned : true);
           finish(shown ? (unit.rewarded ? earned : true) : null);
         },
         onAdFailedToShowFullScreenContent: (ad, error) {
           ad.dispose();
           debugPrint('[ads] auto caption ad failed to show: $error');
+          trace.failed('show_error');
           finish(null);
         },
       );
@@ -159,6 +164,7 @@ Future<AdUnlockResult> watchAutoCaptionAd({
     ad.fullScreenContentCallback = callbacks<InterstitialAd>();
     unawaited(ad.show());
   } else {
+    trace.failed('no_fill');
     finish(null);
   }
   // Ready for the next run.
@@ -166,13 +172,19 @@ Future<AdUnlockResult> watchAutoCaptionAd({
 
   final watched = await result.future.timeout(
     const Duration(minutes: 3),
-    onTimeout: () => null,
+    onTimeout: () {
+      trace.failed('timeout');
+      return null;
+    },
   );
   if (watched != null) {
     return watched ? AdUnlockResult.unlocked : AdUnlockResult.notFinished;
   }
   // No ad shown: offline → ask to reconnect; online (no fill) → don't block.
-  if (!await _reachable()) return AdUnlockResult.offline;
+  if (!await _reachable()) {
+    trace.failed('offline');
+    return AdUnlockResult.offline;
+  }
   return AdUnlockResult.unlocked;
 }
 

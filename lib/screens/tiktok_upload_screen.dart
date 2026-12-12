@@ -115,7 +115,11 @@ TikTokErrorKind classifyTikTokError(Object error) {
   return TikTokErrorKind.unknown;
 }
 
-class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
+class _TikTokUploadScreenState extends State<TikTokUploadScreen>
+    with AnalyticsScreen {
+  @override
+  String get analyticsScreen => 'tiktok_upload';
+
   late final TikTokAuthService _auth = widget.auth ?? TikTokAuthService();
   late final TikTokPostService _posts = widget.posts ?? TikTokPostService();
   final _captionController = TextEditingController();
@@ -488,6 +492,10 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
       _crossPostNote = null;
     });
     await _preview?.pause();
+    AnalyticsService.instance.log('tiktok_post_started', {
+      'privacy': privacy,
+      'also_youtube': _alsoYouTube,
+    });
     try {
       final maxCoverMs = (_duration.inMilliseconds - 1).clamp(0, 1 << 30);
       final coverMs = _coverTimestampMs.clamp(0, maxCoverMs);
@@ -546,6 +554,9 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen> {
       });
     } catch (error, stack) {
       debugPrint('[TikTokUpload] 게시 실패: $error\n$stack');
+      AnalyticsService.instance.log('tiktok_post_failed', {
+        'error': error.runtimeType.toString(),
+      });
       if (!mounted) return;
       setState(() => _busy = false);
       await _showError(error);

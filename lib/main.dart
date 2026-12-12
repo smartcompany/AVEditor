@@ -83,10 +83,8 @@ Future<void> main() async {
   AppAuthProvider.shared;
 
   runApp(const AveditorApp());
+  // Also listens for background / foreground (sessions, flush on hide).
   unawaited(AnalyticsService.instance.init());
-  AppLifecycleListener(
-    onHide: () => unawaited(AnalyticsService.instance.flush()),
-  );
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(TextTemplatePackService.instance.ensureInitialized());
     unawaited(TransitionCatalogService.instance.ensureInitialized());

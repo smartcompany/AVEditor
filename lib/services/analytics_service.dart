@@ -5,6 +5,7 @@ import 'dart:io' show Platform;
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,6 +26,11 @@ class AnalyticsService {
 
   static const endpoint = 'https://aveditorserver.vercel.app/api/events';
   static const _installIdKey = 'analytics_install_id';
+  static const _installedAtKey = 'analytics_installed_at';
+  static const _sessionCountKey = 'analytics_session_count';
+
+  /// Back after this long in the background counts as a new session.
+  static const sessionGap = Duration(minutes: 30);
   static const _queueKey = 'analytics_queue';
   static const _maxQueued = 500;
   static const _batchSize = 50;
@@ -66,6 +72,20 @@ class AnalyticsService {
         return 'other:$store';
     }
   }
+
+  /// Current session (new on cold start and after [sessionGap] away); sent
+  /// as `sid` with every event so the dashboard can rebuild visits.
+  String _sessionId = const Uuid().v4();
+  DateTime _sessionStartedAt = DateTime.now();
+  DateTime? _hiddenAt;
+  DateTime _shownAt = DateTime.now();
+  int _sessionCount = 0;
+  DateTime? _installedAt;
+
+  /// Screens on top of each other (see [AnalyticsScreen]); the top one is
+  /// sent as `scr` so every event says where it happened.
+  final List<String> _screens = [];
+  String? get currentScreen => _screens.isEmpty ? null : _screens.last;
 
   final List<Map<String, Object?>> _queue = [];
   Timer? _flushTimer;
@@ -114,6 +134,14 @@ class AnalyticsService {
     } catch (e) {
       debugPrint('[analytics] firebase installer property failed: $e');
     }
+    final installedMs = prefs.getInt(_installedAtKey);
+    if (installedMs == null) {
+      _installedAt = DateTime.now();
+      await prefs.setInt(_installedAtKey, _installedAt!.millisecondsSinceEpoch);
+    } else {
+      _installedAt = DateTime.fromMillisecondsSinceEpoch(installedMs);
+    }
+    _sessionCount = prefs.getInt(_sessionCountKey) ?? 0;
     final stored = prefs.getString(_queueKey);
     if (stored != null) {
       try {
@@ -123,20 +151,106 @@ class AnalyticsService {
     }
     // The dashboard counts real store installs by this.
     final source = {'installer': _installer};
-    if (firstRun) log('first_open', source);
-    log('app_open', source);
+    if (firstRun) {
+      log('first_open', {...source, ..._deviceProps()});
+    }
+    // Cold start keeps the id events before init already carry.
+    await _startSession(prefs, keepId: true);
+    log('app_open', {...source, ..._sessionProps()});
+    AppLifecycleListener(onHide: _onHide, onShow: _onShow);
+  }
+
+  Map<String, Object?> _deviceProps() {
+    final locale = WidgetsBinding.instance.platformDispatcher.locale;
+    return {
+      'os': kIsWeb ? 'web' : Platform.operatingSystemVersion,
+      'lang': locale.languageCode,
+      if (locale.countryCode != null) 'country': locale.countryCode,
+    };
+  }
+
+  Map<String, Object?> _sessionProps() => {
+    'n': _sessionCount,
+    'days': _installedAt == null
+        ? 0
+        : DateTime.now().difference(_installedAt!).inDays,
+  };
+
+  Future<void> _startSession(
+    SharedPreferences? prefs, {
+    bool keepId = false,
+  }) async {
+    if (!keepId) _sessionId = const Uuid().v4();
+    _sessionStartedAt = DateTime.now();
+    _sessionCount++;
+    try {
+      prefs ??= await SharedPreferences.getInstance();
+      await prefs.setInt(_sessionCountKey, _sessionCount);
+    } catch (_) {}
+  }
+
+  /// App left the screen: how long this visit lasted, then send the queue.
+  void _onHide() {
+    final now = DateTime.now();
+    _hiddenAt = now;
+    log('app_background', {
+      'fg_s': now.difference(_shownAt).inSeconds,
+      'session_s': now.difference(_sessionStartedAt).inSeconds,
+    });
+    unawaited(flush());
+  }
+
+  /// Back on screen: a new session after [sessionGap], else a short return
+  /// (e.g. after a share sheet or picking files).
+  void _onShow() {
+    final now = DateTime.now();
+    _shownAt = now;
+    final hiddenAt = _hiddenAt;
+    if (hiddenAt == null) return;
+    final away = now.difference(hiddenAt);
+    if (away >= sessionGap) {
+      unawaited(
+        _startSession(null).then((_) {
+          log('session_start', {'away_s': away.inSeconds, ..._sessionProps()});
+        }),
+      );
+    } else {
+      log('app_foreground', {'away_s': away.inSeconds});
+    }
+  }
+
+  /// A screen came on top ([AnalyticsScreen] calls this).
+  void enterScreen(String screen) {
+    _screens.add(screen);
+    log('screen_view', {'screen': screen});
+  }
+
+  /// A screen closed after [shown] time on it.
+  void leaveScreen(String screen, Duration shown) {
+    final i = _screens.lastIndexOf(screen);
+    if (i >= 0) _screens.removeAt(i);
+    log('screen_exit', {'screen': screen, 'dur_s': shown.inSeconds});
   }
 
   /// Queues [event] with small, non-personal [props].
   void log(String event, [Map<String, Object?> props = const {}]) {
     // Off in debug builds and tests unless --dart-define=ANALYTICS_DEBUG=true,
     // so development sessions do not pollute the dashboard.
+    if (kDebugMode) {
+      debugPrint(
+        '[analytics] $event ${props.isEmpty ? '' : props}'
+        ' scr=${currentScreen ?? '-'}${enabled ? '' : ' (not sent)'}',
+      );
+    }
     if (!enabled) return;
     _logFirebase(event, props);
+    final screen = currentScreen;
     _queue.add({
       'event': event,
       if (props.isNotEmpty) 'props': props,
       'ts': DateTime.now().millisecondsSinceEpoch,
+      'sid': _sessionId,
+      'scr': ?screen,
     });
     if (_queue.length > _maxQueued) {
       _queue.removeRange(0, _queue.length - _maxQueued);
@@ -210,5 +324,29 @@ class AnalyticsService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_queueKey, jsonEncode(_queue));
     } catch (_) {}
+  }
+}
+
+/// Logs `screen_view` when the screen opens and `screen_exit` (with time on
+/// screen) when it closes, and tags events in between with the screen name.
+mixin AnalyticsScreen<T extends StatefulWidget> on State<T> {
+  /// Short stable name, e.g. `home`, `editor`, `share`.
+  String get analyticsScreen;
+
+  final DateTime _analyticsShownAt = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsService.instance.enterScreen(analyticsScreen);
+  }
+
+  @override
+  void dispose() {
+    AnalyticsService.instance.leaveScreen(
+      analyticsScreen,
+      DateTime.now().difference(_analyticsShownAt),
+    );
+    super.dispose();
   }
 }

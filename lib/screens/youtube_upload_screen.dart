@@ -52,7 +52,11 @@ class YouTubeUploadScreen extends StatefulWidget {
   State<YouTubeUploadScreen> createState() => _YouTubeUploadScreenState();
 }
 
-class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
+class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
+    with AnalyticsScreen {
+  @override
+  String get analyticsScreen => 'youtube_upload';
+
   final _descriptionController = TextEditingController();
   final _relatedController = TextEditingController();
   final _tagsController = TextEditingController();
@@ -560,6 +564,11 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
       'alsoTikTok=$_alsoTikTok',
     );
     String? videoId;
+    final uploadStarted = DateTime.now();
+    AnalyticsService.instance.log('youtube_upload_started', {
+      'privacy': _privacy,
+      'also_tiktok': _alsoTikTok,
+    });
     try {
       final signedIn = await _auth.isSignedIn;
       debugPrint(
@@ -614,7 +623,9 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
             _setBusyProgress(_UploadBusyPhase.uploadingYouTube, progress),
       );
       debugPrint('[YouTubeUpload] 업로드 완료 videoId=$videoId');
-      AnalyticsService.instance.log('youtube_upload_completed');
+      AnalyticsService.instance.log('youtube_upload_completed', {
+        'seconds': DateTime.now().difference(uploadStarted).inSeconds,
+      });
       _setBusyProgress(_UploadBusyPhase.finishingYouTube);
       final followUp = await _applyDetails(token: token, videoId: videoId);
 
@@ -654,6 +665,10 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen> {
       });
     } catch (e, stack) {
       debugPrint('[YouTubeUpload] 실패: $e\n$stack');
+      AnalyticsService.instance.log('youtube_upload_failed', {
+        'error': e.runtimeType.toString(),
+        'uploaded': videoId != null,
+      });
       if (!mounted) return;
       if (videoId != null) {
         // The video is on YouTube; only the extra settings are missing.

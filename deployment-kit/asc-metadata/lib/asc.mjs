@@ -258,7 +258,7 @@ export function requireAscEnv(scriptDir) {
   const keyPathRaw = process.env.ASC_PRIVATE_KEY_PATH?.trim();
   const appId = process.env.ASC_APP_ID?.trim();
   const bundleId =
-    process.env.ASC_BUNDLE_ID?.trim() || 'com.smartcompany.useByDate';
+    process.env.ASC_BUNDLE_ID?.trim() || 'com.smartcompany.aveditor';
 
   if (!issuerId || !keyId || !keyPathRaw) {
     throw new Error(

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/services/video_filmstrip_cache.dart';
 import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/services/analytics_service.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:video_player/video_player.dart';
@@ -26,7 +27,11 @@ class TikTokCoverPickerScreen extends StatefulWidget {
       _TikTokCoverPickerScreenState();
 }
 
-class _TikTokCoverPickerScreenState extends State<TikTokCoverPickerScreen> {
+class _TikTokCoverPickerScreenState extends State<TikTokCoverPickerScreen>
+    with AnalyticsScreen {
+  @override
+  String get analyticsScreen => 'tiktok_cover';
+
   static const _stripHeight = 58.0;
   static const _frameCount = 14;
 

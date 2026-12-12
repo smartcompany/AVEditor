@@ -111,7 +111,10 @@ class EditorScreen extends StatefulWidget {
 }
 
 class _EditorScreenState extends State<EditorScreen>
-    with TickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver, AnalyticsScreen {
+  @override
+  String get analyticsScreen => 'editor';
+
   /// Gap + always-visible resize affordance between preview and dock.
   static const _dockResizeHandleHeight = 35.0;
 
@@ -493,6 +496,20 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   int _engineClaim = 0;
+
+  /// Editing visit summary, sent as `editor_exit` (where people stop).
+  final DateTime _visitStartedAt = DateTime.now();
+  int _visitActions = 0;
+  String? _visitLastAction;
+  int _visitExports = 0;
+  int _visitPlays = 0;
+
+  /// Logs an editing action and counts it toward the visit summary.
+  void _track(String event, [Map<String, Object?> props = const {}]) {
+    _visitActions++;
+    _visitLastAction = event;
+    AnalyticsService.instance.log(event, props);
+  }
 
   @override
   void initState() {
@@ -1130,6 +1147,12 @@ class _EditorScreenState extends State<EditorScreen>
         _sourceAudioDurations.clear();
       });
       widget.onReady?.call();
+      AnalyticsService.instance.log('editor_loaded', {
+        'segments': project.segments.length,
+        'dur_s': project.duration.inSeconds,
+        'overlays': project.overlays.length,
+        'fresh': stored.duration == Duration.zero,
+      });
       unawaited(_loadFilmstrip(project));
       unawaited(_maybeStartOnboarding());
       unawaited(_loadMusicWaveforms(project));
@@ -1141,6 +1164,9 @@ class _EditorScreenState extends State<EditorScreen>
     } catch (e, st) {
       avEditorLog('editor load failed: $e');
       debugPrint('$st');
+      AnalyticsService.instance.log('editor_load_failed', {
+        'error': e.runtimeType.toString(),
+      });
       if (!mounted) return;
       setState(() {
         _ready = true;
@@ -1250,6 +1276,7 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _openAutoCaptions(AutoCaptionSource source) async {
     final project = _project;
     if (project == null || _exporting) return;
+    _track('auto_captions_open', {'source': source.name});
     if (_transportPlaying) {
       if (NativeVideoEngine.instance.isTimelineActive) {
         unawaited(NativeVideoEngine.instance.pause());
@@ -1262,7 +1289,7 @@ class _EditorScreenState extends State<EditorScreen>
     final maxMinutes = AutoCaptionService.maxAudio.inMinutes;
     if (AutoCaptionService.speechDuration(project, source) >
         AutoCaptionService.maxAudio + const Duration(seconds: 1)) {
-      AnalyticsService.instance.log('auto_captions_failed', {
+      _track('auto_captions_failed', {
         'reason': 'too_long',
       });
       _showSnack(l10n.autoCaptionsTooLong(maxMinutes));
@@ -1272,7 +1299,12 @@ class _EditorScreenState extends State<EditorScreen>
       context,
       maxMinutes: maxMinutes,
     );
-    if (options == null || !mounted) return;
+    if (options == null) {
+      _track('auto_captions_dismissed');
+      return;
+    }
+    if (!mounted) return;
+    _track('auto_captions_start', {'pay': options.payment.name});
     // Credits (any plan) or a saved free run skip the ad; otherwise one ad
     // plays meanwhile.
     final payWithCredits = options.payment == AutoCaptionPayment.credits;
@@ -1298,6 +1330,7 @@ class _EditorScreenState extends State<EditorScreen>
     final cancelSignal = Completer<void>();
     void cancel() {
       cancelled = true;
+      _track('auto_captions_cancelled', {'pay': options.payment.name});
       service.cancel();
       if (!cancelSignal.isCompleted) cancelSignal.complete();
     }
@@ -1429,7 +1462,7 @@ class _EditorScreenState extends State<EditorScreen>
       final ad = await unlock.future;
       if (ad != AdUnlockResult.unlocked) {
         closeDialog();
-        AnalyticsService.instance.log('auto_captions_failed', {
+        _track('auto_captions_failed', {
           'reason': ad == AdUnlockResult.offline ? 'offline' : 'ad_skipped',
         });
         if (mounted) {
@@ -1453,7 +1486,7 @@ class _EditorScreenState extends State<EditorScreen>
           : 0;
       closeDialog();
       if (!mounted) return;
-      AnalyticsService.instance.log('auto_captions_generated', {
+      _track('auto_captions_generated', {
         'count': added,
         'language': language,
         'seconds': DateTime.now().difference(started).inSeconds,
@@ -1473,7 +1506,7 @@ class _EditorScreenState extends State<EditorScreen>
     } on AutoCaptionCancelled {
       closeDialog();
     } on AutoCaptionException catch (e) {
-      AnalyticsService.instance.log('auto_captions_failed', {
+      _track('auto_captions_failed', {
         'reason': e.code,
         'paid': options.payment.name,
       });
@@ -1494,7 +1527,7 @@ class _EditorScreenState extends State<EditorScreen>
       });
     } catch (e) {
       debugPrint('[AutoCaption] failed: $e');
-      AnalyticsService.instance.log('auto_captions_failed', {
+      _track('auto_captions_failed', {
         'reason': 'exception',
         'paid': options.payment.name,
       });
@@ -1548,7 +1581,7 @@ class _EditorScreenState extends State<EditorScreen>
         p.overlays[i] = fitOverlayBoxToText(o.copyWith(text: text));
       }
     });
-    AnalyticsService.instance.log('text_batch_edited', {
+    _track('text_batch_edited', {
       'count': changes.length,
     });
     _showSnack(context.l10n.textBatchEditDone(changes.length));
@@ -1656,7 +1689,7 @@ class _EditorScreenState extends State<EditorScreen>
     // Keep the current selection: the ending is a finishing touch, not
     // something to edit right away.
     await _appendBatch(project, batch, selectAdded: false);
-    AnalyticsService.instance.log('timeline_ending_added');
+    _track('timeline_ending_added');
   }
 
   Future<void> _appendBatch(
@@ -1707,7 +1740,7 @@ class _EditorScreenState extends State<EditorScreen>
       unawaited(_loadFilmstrip(updated));
       unawaited(_loadSourceAudioWaveforms(updated));
       _scheduleSave();
-      AnalyticsService.instance.log('timeline_media_appended');
+      _track('timeline_media_appended');
     } catch (e, st) {
       if (!mounted) return;
       rollback.applyTo(project);
@@ -1909,6 +1942,7 @@ class _EditorScreenState extends State<EditorScreen>
     if (project == null || _applyingHistory) return;
     final previous = _history.undo(_snapshot());
     if (previous == null) return;
+    _track('undo');
     _applyingHistory = true;
     previous.applyTo(project);
     _selectedSegmentId = previous.selectedSegmentId;
@@ -1928,6 +1962,7 @@ class _EditorScreenState extends State<EditorScreen>
     if (project == null || _applyingHistory) return;
     final next = _history.redo(_snapshot());
     if (next == null) return;
+    _track('redo');
     _applyingHistory = true;
     next.applyTo(project);
     _selectedSegmentId = next.selectedSegmentId;
@@ -2090,6 +2125,7 @@ class _EditorScreenState extends State<EditorScreen>
         'sequenceTime': sequenceTime,
         'newSegmentCount': project.segments.length,
       });
+      _track('split_applied', {'segments': project.segments.length});
       unawaited(_requestSplitTransitionTip());
     } on StateError catch (e, st) {
       OverlayEventLog.log('split', 'failed', {
@@ -2123,6 +2159,7 @@ class _EditorScreenState extends State<EditorScreen>
     if (project == null || segmentId == null || _exporting) return;
 
     final updated = deleteSegment(project.segments, segmentId);
+    _track('segment_deleted', {'left': updated.length});
     _mutate((p) {
       p.segments
         ..clear()
@@ -3383,6 +3420,14 @@ class _EditorScreenState extends State<EditorScreen>
 
   @override
   void dispose() {
+    AnalyticsService.instance.log('editor_exit', {
+      'dur_s': DateTime.now().difference(_visitStartedAt).inSeconds,
+      'actions': _visitActions,
+      'last': ?_visitLastAction,
+      'exports': _visitExports,
+      'plays': _visitPlays,
+      'segments': _project?.segments.length ?? 0,
+    });
     WidgetsBinding.instance.removeObserver(this);
     FocusManager.instance.removeListener(_pauseWhenTyping);
     _fullViewChromeTimer?.cancel();
@@ -3721,6 +3766,7 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   void _togglePlay() {
+    if (!_transportPlaying) _visitPlays++;
     final controller = _controller;
     final project = _project;
     if (project == null || (controller == null && !_hasControllerlessTransport))
@@ -3890,7 +3936,7 @@ class _EditorScreenState extends State<EditorScreen>
       timelineStart: _playhead,
       clipDuration: clipDuration,
     );
-    AnalyticsService.instance.log('music_added');
+    _track('music_added');
     _mutate((p) {
       final placed = assignMusicLane(p.musicTracks, clip);
       p.musicTracks.add(placed);
@@ -4061,7 +4107,7 @@ class _EditorScreenState extends State<EditorScreen>
       _voiceTickTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
         _onVoiceRecordTick();
       });
-      AnalyticsService.instance.log('voice_record_started');
+      _track('voice_record_started');
     } catch (e, st) {
       await _cancelVoiceFlow();
       if (mounted) {
@@ -4180,7 +4226,7 @@ class _EditorScreenState extends State<EditorScreen>
       unawaited(_ensureMusicWaveform(committed));
       await _syncMusicPlayback();
       unawaited(_attachTimelineCompositor(resume: false, seekTo: _playhead));
-      AnalyticsService.instance.log('voice_record_committed');
+      _track('voice_record_committed');
 
       try {
         await File(recordedPath).delete();
@@ -4317,7 +4363,7 @@ class _EditorScreenState extends State<EditorScreen>
   void _applyTransitionAtCut(int index, AppliedTransition applied) {
     if (!mounted) return;
     if (!applied.isNone) {
-      AnalyticsService.instance.log('transition_applied', {
+      _track('transition_applied', {
         'id': applied.id,
         'accessTier':
             TransitionCatalogService.instance
@@ -4898,7 +4944,7 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// CapCut-style text — opens the text studio on the Text (effects) tab.
   void _addTextOverlay() {
-    AnalyticsService.instance.log('text_added');
+    _track('text_added');
     _placeNewTextOverlay();
   }
 
@@ -4955,13 +5001,13 @@ class _EditorScreenState extends State<EditorScreen>
               ? selected.id
               : _stickerReplaceOverlayId);
     if (replaceId != null) {
-      AnalyticsService.instance.log('sticker_replaced', {
+      _track('sticker_replaced', {
         'giphyId': pick.sticker.id,
       });
       _replaceStickerOverlay(replaceId, pick);
       return;
     }
-    AnalyticsService.instance.log('sticker_added', {
+    _track('sticker_added', {
       'giphyId': pick.sticker.id,
     });
     _placeNewStickerOverlay(pick);
@@ -5262,6 +5308,7 @@ class _EditorScreenState extends State<EditorScreen>
   void _selectCanvasRatio(CanvasRatio ratio) {
     final project = _project;
     if (project == null || ratio == project.canvas) return;
+    _track('canvas_ratio_changed', {'ratio': ratio.name});
     _mutate((p) => p.canvas = ratio);
   }
 
@@ -5307,7 +5354,7 @@ class _EditorScreenState extends State<EditorScreen>
     if (index == -1) return;
     final newPack = updated.packItemId;
     if (newPack != null && newPack != project.overlays[index].packItemId) {
-      AnalyticsService.instance.log('text_style_applied', {
+      _track('text_style_applied', {
         'id': newPack,
         'accessTier':
             TextTemplatePackService.instance
@@ -5549,7 +5596,7 @@ class _EditorScreenState extends State<EditorScreen>
       _exporting = true;
       _exportProgress = null;
     });
-    AnalyticsService.instance.log('export_tap');
+    _track('export_tap');
     try {
       if (_inTextStudio) {
         _closeTextStudio('export');
@@ -5587,8 +5634,11 @@ class _EditorScreenState extends State<EditorScreen>
         },
       );
       if (!mounted) return;
+      _visitExports++;
       AnalyticsService.instance.log('export_completed', {
         'seconds': DateTime.now().difference(started).inSeconds,
+        'video_s': exportProject.duration.inSeconds,
+        'segments': exportProject.segments.length,
       });
       setState(() => _exportProgress = 1);
       await Navigator.of(context).push(
@@ -5603,7 +5653,9 @@ class _EditorScreenState extends State<EditorScreen>
     } catch (e, st) {
       avEditorLog('inline export failed: $e');
       debugPrint('$st');
-      AnalyticsService.instance.log('export_failed');
+      AnalyticsService.instance.log('export_failed', {
+        'error': e.runtimeType.toString(),
+      });
       if (mounted) {
         showLoggedSnackBar(
           context,

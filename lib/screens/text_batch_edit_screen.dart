@@ -1,6 +1,7 @@
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/services/analytics_service.dart';
 import 'package:flutter/material.dart';
 
 /// Edits the words of every text clip at once (e.g. fixing auto captions):
@@ -17,7 +18,11 @@ class TextBatchEditScreen extends StatefulWidget {
   State<TextBatchEditScreen> createState() => _TextBatchEditScreenState();
 }
 
-class _TextBatchEditScreenState extends State<TextBatchEditScreen> {
+class _TextBatchEditScreenState extends State<TextBatchEditScreen>
+    with AnalyticsScreen {
+  @override
+  String get analyticsScreen => 'text_batch';
+
   late final List<TextOverlay> _items;
   final Map<String, TextEditingController> _controllers = {};
 

@@ -16,6 +16,7 @@ import 'package:aveditor/widgets/basic_text_edit_toolbar.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/widgets/video_preview.dart';
 import 'package:flutter/foundation.dart';
+import 'package:aveditor/services/analytics_service.dart';
 import 'package:flutter/material.dart';
 
 /// Full-screen still picker. Returns the composed thumbnail file path.
@@ -126,7 +127,11 @@ const _filters = <_ThumbFilter>[
   ]),
 ];
 
-class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen> {
+class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
+    with AnalyticsScreen {
+  @override
+  String get analyticsScreen => 'thumbnail';
+
   static const _outWidth = 1080.0;
   static const _outHeight = 1920.0;
   static const _stripHeight = 58.0;

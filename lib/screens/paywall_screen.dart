@@ -124,7 +124,10 @@ String _tierIdForPlan(PlanTier tier) => switch (tier) {
   PlanTier.pro || PlanTier.free => 'pro',
 };
 
-class _PaywallScreenState extends State<PaywallScreen> {
+class _PaywallScreenState extends State<PaywallScreen> with AnalyticsScreen {
+  @override
+  String get analyticsScreen => 'paywall';
+
   ProService get _pro => widget.pro ?? ProService.instance;
 
   List<ProPlan> _plans = const [];

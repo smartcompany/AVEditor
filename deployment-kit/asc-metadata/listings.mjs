@@ -9,7 +9,7 @@
 export default {
   ko: {
     name: 'EasyClip - 쉬운 숏폼 편집',
-    subtitle: '자동 자막부터 업로드까지 한 번에',
+    subtitle: '동영상 자막·쇼츠 만들기 앱',
     promotionalText:
       '말하는 영상에 자막을 자동으로! 자동 자막, 전환 효과 50가지, 텍스트 템플릿으로 쇼츠·릴스를 폰에서 바로 완성하고 유튜브에 올리세요.',
     playShort: '자동 자막·전환 효과·텍스트 템플릿으로 쇼츠·릴스를 폰에서 바로 편집하고 업로드',
@@ -48,11 +48,11 @@ EasyClip은 쇼츠·릴스·틱톡용 짧은 영상을 폰에서 빠르게 완�
 이용약관: https://easyclip.coinpang.org/terms
 `,
     keywords:
-      '쇼츠,릴스,틱톡,유튜브,영상편집,브이로그,전환효과,템플릿,동영상,컷편집',
+      '숏츠,릴스,영상,어플,자동,브이로그,전환,효과,템플릿,자르기,음악,녹음',
   },
   'en-US': {
     name: 'EasyClip - Easy Shorts Editor',
-    subtitle: 'Auto captions, edit & upload',
+    subtitle: 'Video Captions & Reels Maker',
     promotionalText:
       'Turn speech into captions automatically. Auto captions, 50 transitions and animated text templates: finish Shorts and Reels on your phone and upload to YouTube.',
     playShort: 'Auto captions, 50 transitions & text templates. Edit Shorts on your phone.',
@@ -91,11 +91,11 @@ Privacy Policy: https://easyclip.coinpang.org/privacy
 Terms of Use: https://easyclip.coinpang.org/terms
 `,
     keywords:
-      'reels,tiktok,youtube,subtitles,video editor,vlog,transitions,text,template,cut,trim,clip',
+      'subtitles,auto,vlog,transition,effects,text,template,cut,trim,clip,music,voiceover,montage,short',
   },
   ja: {
     name: 'EasyClip - かんたんショート編集',
-    subtitle: '自動字幕から投稿までひとつで',
+    subtitle: '動画に自動字幕・テロップ作成アプリ',
     promotionalText:
       '話している動画に字幕を自動で。自動字幕、50種類のトランジション、テキストテンプレートでショート動画をスマホで仕上げ、YouTubeに投稿できます。',
     playShort: '自動字幕・トランジション・テキストテンプレートでショート動画をスマホで編集',
@@ -129,11 +129,11 @@ EasyClipはShorts・リール・TikTok向けの短い動画をスマホですば
 利用規約: https://easyclip.coinpang.org/terms
 `,
     keywords:
-      'ショーツ,リール,TikTok,YouTube,テロップ,動画編集,Vlog,トランジション,カット',
+      'ショーツ,リール,Vlog,トランジション,カット,エフェクト,文字入れ,BGM,録音',
   },
   'zh-Hans': {
     name: 'EasyClip - 轻松短视频剪辑',
-    subtitle: '自动字幕到上传一站完成',
+    subtitle: '视频自动字幕·短视频制作',
     promotionalText:
       '说话的视频自动生成字幕！自动字幕、50 种转场、动态文字模板，在手机上完成短视频并上传 YouTube。',
     playShort: '自动字幕、50 种转场和文字模板，在手机上剪辑短视频并一键上传',
@@ -166,6 +166,6 @@ EasyClip 是一款在手机上快速完成 Shorts、Reels、TikTok 短视频的�
 隐私政策: https://easyclip.coinpang.org/privacy
 使用条款: https://easyclip.coinpang.org/terms
 `,
-    keywords: 'Shorts,Reels,TikTok,YouTube,转场,文字,模板,Vlog,剪辑,编辑器,视频',
+    keywords: 'Vlog,转场,特效,文字,模板,配乐,音乐,录音,编辑器,裁剪,加字幕,短片',
   },
 };

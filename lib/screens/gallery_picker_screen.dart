@@ -11,6 +11,7 @@ import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/duration_format.dart';
 import 'package:aveditor/widgets/video_trim_bar.dart';
 import 'package:flutter/foundation.dart';
+import 'package:aveditor/services/analytics_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -117,7 +118,11 @@ class GalleryPickerScreen extends StatefulWidget {
   State<GalleryPickerScreen> createState() => _GalleryPickerScreenState();
 }
 
-class _GalleryPickerScreenState extends State<GalleryPickerScreen> {
+class _GalleryPickerScreenState extends State<GalleryPickerScreen>
+    with AnalyticsScreen {
+  @override
+  String get analyticsScreen => 'gallery';
+
   static const _pageSize = 80;
   static const _thumbSize = ThumbnailSize.square(300);
 

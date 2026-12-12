@@ -28,7 +28,10 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
+  @override
+  String get analyticsScreen => 'home';
+
   /// Store link for "앱 공유하기": `down_load_url` from `/api/settings`
   /// (loaded at app start), which sends Android to Google Play and other
   /// devices to the App Store. This is the fallback before settings load.
@@ -137,7 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _pickGallery() async {
-    await _runPickBatch(() => _import.pickFromGallery(context));
+    await _runPickBatch('gallery', () => _import.pickFromGallery(context));
   }
 
   Future<void> _openShareMyContent() async {
@@ -151,11 +154,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _pickFiles() async {
-    await _runPick(_import.pickFromFiles);
+    await _runPick('files', _import.pickFromFiles);
   }
 
   Future<void> _pickCamera() async {
-    await _runPick(_import.pickFromCamera);
+    await _runPick('camera', _import.pickFromCamera);
   }
 
   void _onConvertProgress(double value) {
@@ -166,12 +169,28 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _convertProgress = next);
   }
 
-  Future<void> _runPickBatch(Future<MediaPickBatch> Function() pick) async {
+  Future<void> _runPickBatch(
+    String source,
+    Future<MediaPickBatch> Function() pick,
+  ) async {
+    final analytics = AnalyticsService.instance;
+    analytics.log('media_pick_open', {'source': source});
     try {
       final batch = await pick();
-      if (batch.isEmpty) return;
+      if (batch.isEmpty) {
+        analytics.log('media_pick_cancel', {'source': source});
+        return;
+      }
+      analytics.log('media_pick_done', {
+        'source': source,
+        'count': batch.items.length,
+      });
       await _createProjectFromBatch(batch);
     } catch (e, st) {
+      analytics.log('media_pick_failed', {
+        'source': source,
+        'error': e.runtimeType.toString(),
+      });
       if (!mounted) return;
       final detail = e.toString();
       final message = detail.contains('empty_video')
@@ -181,12 +200,28 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _runPick(Future<List<String>> Function() pick) async {
+  Future<void> _runPick(
+    String source,
+    Future<List<String>> Function() pick,
+  ) async {
+    final analytics = AnalyticsService.instance;
+    analytics.log('media_pick_open', {'source': source});
     try {
       final paths = await pick();
-      if (paths.isEmpty) return;
+      if (paths.isEmpty) {
+        analytics.log('media_pick_cancel', {'source': source});
+        return;
+      }
+      analytics.log('media_pick_done', {
+        'source': source,
+        'count': paths.length,
+      });
       await _createProjectFromBatch(MediaPickBatch.paths(paths));
     } catch (e, st) {
+      analytics.log('media_pick_failed', {
+        'source': source,
+        'error': e.runtimeType.toString(),
+      });
       if (!mounted) return;
       final detail = e.toString();
       final message = detail.contains('empty_video')
@@ -209,13 +244,20 @@ class _HomeScreenState extends State<HomeScreen> {
         _loading = true;
         _convertProgress = null;
       });
+      final importStarted = DateTime.now();
       final projectId = await _projectStorage.createFromImports(
         batch,
         onProgress: _onConvertProgress,
       );
-      AnalyticsService.instance.log('project_created');
+      AnalyticsService.instance.log('project_created', {
+        'count': batch.items.length,
+        'import_ms': DateTime.now().difference(importStarted).inMilliseconds,
+      });
       await _openEditor(projectId);
     } catch (e, st) {
+      AnalyticsService.instance.log('project_create_failed', {
+        'error': e.runtimeType.toString(),
+      });
       if (!mounted) return;
       final detail = e.toString();
       final message = detail.contains('empty_video')
@@ -438,6 +480,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                         if (_selecting) {
                                           _toggleSelected(project.id);
                                         } else {
+                                          AnalyticsService.instance.log(
+                                            'project_opened',
+                                            {'projects': _projects.length},
+                                          );
                                           _openEditor(project.id);
                                         }
                                       },

@@ -12,6 +12,7 @@ import 'package:aveditor/utils/auth_helper.dart';
 import 'package:aveditor/utils/subscription_manage.dart';
 import 'package:aveditor/widgets/notification_preference_sheet.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:aveditor/services/analytics_service.dart';
 import 'package:flutter/material.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -21,7 +22,10 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
+  @override
+  String get analyticsScreen => 'settings';
+
   final _settings = const AppSettingsService();
   ExportQualityProfile? _selected;
   var _notifMaster = true;

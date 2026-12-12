@@ -12,6 +12,7 @@ import 'package:aveditor/utils/duration_format.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:aveditor/services/analytics_service.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
@@ -27,7 +28,10 @@ class MusicPickerScreen extends StatefulWidget {
 }
 
 class _MusicPickerScreenState extends State<MusicPickerScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, AnalyticsScreen {
+  @override
+  String get analyticsScreen => 'music';
+
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
   final _catalog = MusicCatalogService();

@@ -1,0 +1,49 @@
+import 'package:aveditor/services/analytics_service.dart';
+
+/// One full-screen ad attempt, logged for retention analysis: how long the
+/// user waited for it (`ad_shown`), how long it stayed up and whether the
+/// reward came (`ad_closed`), or why nothing showed (`ad_failed`).
+class AdTrace {
+  AdTrace(this.placement) : _startedAt = DateTime.now();
+
+  /// Where the ad was asked for: `auto_captions`, `export_premium`.
+  final String placement;
+  final DateTime _startedAt;
+  DateTime? _shownAt;
+  String? _format;
+  bool _done = false;
+
+  void shown(String format) {
+    if (_shownAt != null || _done) return;
+    _shownAt = DateTime.now();
+    _format = format;
+    AnalyticsService.instance.log('ad_shown', {
+      'placement': placement,
+      'format': format,
+      'wait_ms': _shownAt!.difference(_startedAt).inMilliseconds,
+    });
+  }
+
+  void closed({required bool earned}) {
+    final shownAt = _shownAt;
+    if (_done || shownAt == null) return;
+    _done = true;
+    AnalyticsService.instance.log('ad_closed', {
+      'placement': placement,
+      'format': ?_format,
+      'watch_s': DateTime.now().difference(shownAt).inSeconds,
+      'earned': earned,
+    });
+  }
+
+  /// [reason]: `no_unit`, `no_fill`, `show_error`, `timeout`, `offline`.
+  void failed(String reason) {
+    if (_done || _shownAt != null) return;
+    _done = true;
+    AnalyticsService.instance.log('ad_failed', {
+      'placement': placement,
+      'reason': reason,
+      'wait_ms': DateTime.now().difference(_startedAt).inMilliseconds,
+    });
+  }
+}

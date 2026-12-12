@@ -1,3 +1,4 @@
+import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/av_editor_log.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -24,6 +25,13 @@ void showLoggedSnackBar(
   }
   // Errors shown to the user (export / import / upload failures) are
   // non-fatal reports, so failures in the field are visible.
+  // The error kind (not the text: it can carry file paths) for drop-off
+  // analysis; the screen comes with every event.
+  if (error != null) {
+    AnalyticsService.instance.log('error_shown', {
+      'error': error.runtimeType.toString(),
+    });
+  }
   if (error != null && Firebase.apps.isNotEmpty) {
     FirebaseCrashlytics.instance.recordError(
       error,

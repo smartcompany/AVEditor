@@ -58,7 +58,11 @@ class ExportShareScreen extends StatefulWidget {
   State<ExportShareScreen> createState() => _ExportShareScreenState();
 }
 
-class _ExportShareScreenState extends State<ExportShareScreen> {
+class _ExportShareScreenState extends State<ExportShareScreen>
+    with AnalyticsScreen {
+  @override
+  String get analyticsScreen => 'share';
+
   final _export = ExportService();
   final _save = ExportSaveService();
   final _settings = const AppSettingsService();
@@ -429,7 +433,9 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
         return;
       }
       debugPrint('[ExportShare] 실패: $error\n$stack');
-      AnalyticsService.instance.log('export_failed');
+      AnalyticsService.instance.log('export_failed', {
+        'error': error.runtimeType.toString(),
+      });
       if (!mounted) return;
       setState(() => _error = error.toString());
     }
@@ -497,13 +503,22 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
         _photosAssetId = assetId;
       });
       debugPrint('[ExportShare] 앨범 저장 완료');
+      AnalyticsService.instance.log('album_saved');
       return true;
     } catch (error, stack) {
       if (error.toString().contains('save_cancelled')) {
         debugPrint('[ExportShare] 앨범 저장 취소');
+        AnalyticsService.instance.log('album_save_failed', {
+          'reason': 'cancelled',
+        });
         return false;
       }
       debugPrint('[ExportShare] 앨범 저장 실패: $error\n$stack');
+      AnalyticsService.instance.log('album_save_failed', {
+        'reason': error.toString().contains('photos_permission_denied')
+            ? 'permission'
+            : 'error',
+      });
       if (!mounted) return false;
       final message = error.toString();
       final text = message.contains('photos_permission_denied')
@@ -572,6 +587,10 @@ class _ExportShareScreenState extends State<ExportShareScreen> {
       ),
       ShareTargetKind.youtube => false,
     };
+    AnalyticsService.instance.log('share_handoff', {
+      'target': target.kind.name,
+      'opened': opened,
+    });
     if (!opened && mounted) {
       showLoggedSnackBar(context, context.l10n.shareAppMissing);
     }
