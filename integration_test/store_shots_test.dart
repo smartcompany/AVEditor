@@ -85,7 +85,11 @@ void main() {
     const styleIndex = int.fromEnvironment('SHOT_STYLE', defaultValue: 6);
     await tester.tap(find.byKey(const Key('auto-captions-style')));
     final picker = find.byKey(const Key('caption-style-picker'));
-    await pumpUntil(tester, () => picker.evaluate().isNotEmpty, reason: 'picker');
+    await pumpUntil(
+      tester,
+      () => picker.evaluate().isNotEmpty,
+      reason: 'picker',
+    );
     final tiles = find.descendant(
       of: picker,
       matching: find.byType(EditorDockTile),
@@ -222,10 +226,7 @@ void main() {
       reason: 'template tiles',
       timeout: const Duration(seconds: 30),
     );
-    const templateIndex = int.fromEnvironment(
-      'SHOT_TEMPLATE',
-      defaultValue: 1,
-    );
+    const templateIndex = int.fromEnvironment('SHOT_TEMPLATE', defaultValue: 1);
     await tester.tap(dockTiles.at(templateIndex));
     await settle(tester, const Duration(seconds: 4));
     await hideKeyboard(tester);

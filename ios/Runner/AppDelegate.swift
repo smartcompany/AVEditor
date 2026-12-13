@@ -1,3 +1,4 @@
+import AdServices
 import FBSDKCoreKit
 import FBSDKShareKit
 import Flutter
@@ -83,10 +84,49 @@ import UIKit
     ) {
       MediaShareChannel.register(messenger: registrar.messenger())
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(
+      forPlugin: "AttributionChannel"
+    ) {
+      AttributionChannel.register(messenger: registrar.messenger())
+    }
     // Register after plugins so firebase_messaging can receive the APNS callback
     // (simulator + device). Calling this in didFinishLaunching is too early.
     DispatchQueue.main.async {
       UIApplication.shared.registerForRemoteNotifications()
+    }
+  }
+}
+
+/// Apple Search Ads attribution: the AdServices token the app sends to
+/// Apple's attribution API (no tracking permission needed).
+enum AttributionChannel {
+  static func register(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "aveditor/attribution",
+      binaryMessenger: messenger
+    )
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "token" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      // Generating the token can take a moment; keep it off the main thread.
+      DispatchQueue.global(qos: .utility).async {
+        do {
+          let token = try AAAttribution.attributionToken()
+          DispatchQueue.main.async { result(token) }
+        } catch {
+          DispatchQueue.main.async {
+            result(
+              FlutterError(
+                code: "token_failed",
+                message: error.localizedDescription,
+                details: nil
+              )
+            )
+          }
+        }
+      }
     }
   }
 }

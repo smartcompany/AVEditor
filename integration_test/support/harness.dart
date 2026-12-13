@@ -96,6 +96,7 @@ Future<void> pushEditor(
   WidgetTester tester,
   String id, {
   VideoImportService? importService,
+  bool waitForPreview = true,
 }) async {
   await skipCoachMarks();
   // pumpWidget with the same app keeps the old route stack, so close the
@@ -118,7 +119,12 @@ Future<void> pushEditor(
     ),
   );
   await pumpUntil(tester, () => ready.isCompleted, reason: 'editor ready');
-  await waitForNativePreview(tester);
+  // An empty timeline (every clip deleted) has no preview to wait for.
+  if (waitForPreview) {
+    await waitForNativePreview(tester);
+  } else {
+    await settle(tester, const Duration(seconds: 1));
+  }
 }
 
 /// Waits until the native timeline compositor is live and has settled.
@@ -424,5 +430,8 @@ Future<String> createProject(
 }
 
 /// Opens an already saved project in the editor.
-Future<void> openSavedProject(WidgetTester tester, String id) =>
-    pushEditor(tester, id);
+Future<void> openSavedProject(
+  WidgetTester tester,
+  String id, {
+  bool waitForPreview = true,
+}) => pushEditor(tester, id, waitForPreview: waitForPreview);

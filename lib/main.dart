@@ -8,6 +8,7 @@ import 'package:aveditor/models/app_user.dart';
 import 'package:aveditor/navigation/app_navigator.dart';
 import 'package:aveditor/screens/home_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/services/install_attribution_service.dart';
 import 'package:aveditor/services/background_catalog_service.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/pro_service.dart';
@@ -84,7 +85,12 @@ Future<void> main() async {
 
   runApp(const AveditorApp());
   // Also listens for background / foreground (sessions, flush on hide).
-  unawaited(AnalyticsService.instance.init());
+  unawaited(
+    AnalyticsService.instance.init().then(
+      // Search Ads keyword for this install (once; iOS only).
+      (_) => InstallAttributionService.instance.run(),
+    ),
+  );
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(TextTemplatePackService.instance.ensureInitialized());
     unawaited(TransitionCatalogService.instance.ensureInitialized());

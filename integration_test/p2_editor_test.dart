@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:aveditor/models/media_asset.dart';
 import 'package:aveditor/screens/editor_screen.dart';
+import 'package:aveditor/widgets/timeline_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -135,6 +136,27 @@ void main() {
     expect(find.byType(EditorScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'C8 deleting the only photo leaves an empty editor, also on reopen',
+    (tester) async {
+      final id = await openEditor(tester, [await fixtures.portraitPhoto()]);
+      await selectClipAt(tester, 500);
+      await deleteSelected(tester);
+      await settle(tester, const Duration(seconds: 1));
+      expect(timelineSegments(tester), isEmpty);
+      expect(find.text(l10n(tester).videoLoadError), findsNothing);
+      expect(find.byType(TimelineWidget), findsOneWidget);
+      await screenshot(tester, 'C8_photo_deleted');
+
+      // Saved with no clips: opening it again is the same empty editor.
+      await settle(tester, const Duration(seconds: 2));
+      await openSavedProject(tester, id, waitForPreview: false);
+      expect(find.text(l10n(tester).videoLoadError), findsNothing);
+      expect(find.byType(TimelineWidget), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('G3 project whose media file vanished opens without crashing', (
     tester,

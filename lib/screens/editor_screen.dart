@@ -5910,8 +5910,11 @@ class _EditorScreenState extends State<EditorScreen>
     if (_errorMessage != null ||
         project == null ||
         // Photo-only timelines have no decoder; the native compositor
-        // renders the stills.
-        (controller == null && !_hasControllerlessTransport)) {
+        // renders the stills. Once every clip is deleted neither exists, and
+        // that empty timeline is a valid editor, not a load error.
+        (project.segments.isNotEmpty &&
+            controller == null &&
+            !_hasControllerlessTransport)) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.editorTitle)),
         body: Center(
