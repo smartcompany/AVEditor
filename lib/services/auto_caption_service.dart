@@ -48,11 +48,15 @@ class AutoCaptionCancelled implements Exception {
 }
 
 class AutoCaptionException implements Exception {
-  const AutoCaptionException(this.code);
+  const AutoCaptionException(this.code, {this.recognized = false});
 
   /// `no_speech`, `too_long`, `network`, `transcribe_failed`,
   /// `insufficient_credits`.
   final String code;
+
+  /// The server ran recognition (the API cost is spent) and found nothing
+  /// usable. A watched ad then earns no free retry.
+  final bool recognized;
 
   @override
   String toString() => 'AutoCaptionException($code)';
@@ -362,7 +366,9 @@ class AutoCaptionService {
           ),
         );
       }
-      if (cues.isEmpty) throw const AutoCaptionException('no_speech');
+      if (cues.isEmpty) {
+        throw const AutoCaptionException('no_speech', recognized: true);
+      }
       return cues;
     } finally {
       for (final f in [pcmFile, m4aFile]) {
@@ -397,6 +403,9 @@ class AutoCaptionService {
           // `credits`: the server charges the auto captions cost (refunded
           // on failure). `ad` / `pass` are only logged.
           'x-pay': paidWith,
+          // Credits stay charged when no speech is found; this app gives a
+          // free run instead (older apps still get the refund).
+          'x-no-speech': 'pass',
         })
         ..bodyBytes = audio;
       // The audio is small (≤ ~1.2 MB): the wait is the server, which only

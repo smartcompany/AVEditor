@@ -3408,6 +3408,12 @@ abstract class AppLocalizations {
   /// **'No speech was found, so your credits were returned.'**
   String get autoCaptionsNoSpeechRefunded;
 
+  /// No description provided for @autoCaptionsNoSpeechFreeRun.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech was found. Your next auto captions run is free.'**
+  String get autoCaptionsNoSpeechFreeRun;
+
   /// No description provided for @autoCaptionsFailedSaved.
   ///
   /// In en, this message translates to:

@@ -917,14 +917,23 @@ class _GalleryTile extends StatelessWidget {
               ),
             ),
           ),
-        Positioned(
-          top: 4,
-          right: 4,
-          child: _SelectBadge(
-            index: selectionIndex,
-            selected: selected,
-            onTap: onToggleSelect,
-            semanticLabel: context.l10n.gallerySelectToggle,
+        // Generous hit area (top-right ~half of the cell) so selecting
+        // doesn't keep opening the preview by a near miss.
+        Positioned.fill(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final hit = (box.maxWidth * 0.5).clamp(48.0, 72.0);
+              return Align(
+                alignment: Alignment.topRight,
+                child: _SelectBadge(
+                  index: selectionIndex,
+                  selected: selected,
+                  onTap: onToggleSelect,
+                  hitSize: hit,
+                  semanticLabel: context.l10n.gallerySelectToggle,
+                ),
+              );
+            },
           ),
         ),
       ],
@@ -938,6 +947,7 @@ class _SelectBadge extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.semanticLabel,
+    this.hitSize = 48,
   });
 
   final int? index;
@@ -945,40 +955,52 @@ class _SelectBadge extends StatelessWidget {
   final VoidCallback onTap;
   final String semanticLabel;
 
+  /// Square tap target anchored at the cell's top-right corner; the visible
+  /// circle sits in its corner.
+  final double hitSize;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
       label: semanticLabel,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: Ink(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: selected
-                  ? AppTheme.accent
-                  : Colors.black.withValues(alpha: 0.35),
-              border: Border.all(
-                color: selected ? AppTheme.accent : Colors.white70,
-                width: 1.5,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: hitSize,
+          height: hitSize,
+          child: Align(
+            alignment: Alignment.topRight,
+            child: Padding(
+              padding: const EdgeInsets.all(5),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: selected
+                      ? AppTheme.accent
+                      : Colors.black.withValues(alpha: 0.35),
+                  border: Border.all(
+                    color: selected ? AppTheme.accent : Colors.white,
+                    width: 2,
+                  ),
+                ),
+                child: Center(
+                  child: selected
+                      ? Text(
+                          '${index ?? ''}',
+                          style: GoogleFonts.dmSans(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
               ),
-            ),
-            child: Center(
-              child: selected
-                  ? Text(
-                      '${index ?? ''}',
-                      style: GoogleFonts.dmSans(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    )
-                  : const SizedBox.shrink(),
             ),
           ),
         ),

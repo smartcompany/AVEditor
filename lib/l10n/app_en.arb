@@ -1116,6 +1116,7 @@
   "autoCaptionsRetryFreeNote": "You watched an ad last time but got no captions, so this one is free.",
   "autoCaptionsNoSpeechSaved": "No speech was found. Your ad view is saved, so your next auto captions need no ad.",
   "autoCaptionsNoSpeechRefunded": "No speech was found, so your credits were returned.",
+  "autoCaptionsNoSpeechFreeRun": "No speech was found. Your next auto captions run is free.",
   "autoCaptionsFailedSaved": "Couldn't create captions. Your ad view is saved, so trying again needs no ad.",
   "autoCaptionsCreditsShortTitle": "Not enough credits"
 }

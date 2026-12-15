@@ -19,7 +19,8 @@ import 'support/harness.dart';
 ///
 ///   flutter test integration_test/store_shots_test.dart -d SIM_ID \
 ///     --dart-define=SHOT_VIDEO=/abs/talking.mov \
-///     --dart-define=SHOT_OUT=/abs/out
+///     --dart-define=SHOT_OUT=/abs/out \
+///     --dart-define=SHOT_LOCALE=en-US   # optional: UI language
 ///
 /// Uses a saved free run, so auto captions call the deployed server once
 /// without an ad.
@@ -27,6 +28,7 @@ void main() {
   initBinding();
   const video = String.fromEnvironment('SHOT_VIDEO');
   const out = String.fromEnvironment('SHOT_OUT');
+  const shotLocale = String.fromEnvironment('SHOT_LOCALE');
 
   Future<void> shot(WidgetTester tester, String name) async {
     await settle(tester, const Duration(milliseconds: 600));
@@ -65,6 +67,14 @@ void main() {
       return;
     }
     await ensureFirebase();
+    if (shotLocale.isNotEmpty) {
+      final parts = shotLocale.split('-');
+      final locale = Locale(parts[0], parts.length > 1 ? parts[1] : null);
+      tester.platformDispatcher.localeTestValue = locale;
+      tester.platformDispatcher.localesTestValue = [locale];
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    }
     final tmp = await getTemporaryDirectory();
     final input = File(p.join(tmp.path, 'store_${p.basename(video)}'));
     await File(video).copy(input.path);

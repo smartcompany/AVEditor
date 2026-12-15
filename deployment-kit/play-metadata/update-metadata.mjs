@@ -37,20 +37,34 @@ const IMAGE_FILES = {
   featureGraphic: 'feature-graphic.png',
 };
 
-/** Play image type → folder of PNGs uploaded in file-name order (1.png, 2.png …). */
+/**
+ * Store art lives outside git: AVEditor/docs/store-promo/out/play/<locale>/
+ * holds numbered PNGs (1.png, 2.png …) uploaded in that order. Folder names
+ * use the App Store locale codes (ko, en-US, ja, zh-Hans), mapped from the
+ * Play ones below. Falls back to ./images/phone-screenshots[/<play locale>].
+ */
+const STORE_ART = path.resolve(__dirname, '../../../docs/store-promo/out/play');
+const ART_LOCALE = { 'ko-KR': 'ko', 'en-US': 'en-US', 'ja-JP': 'ja', 'zh-CN': 'zh-Hans' };
 const IMAGE_DIRS = {
   phoneScreenshots: 'phone-screenshots',
 };
 
 /** [{ imageType, files }] — each type is replaced as a whole. */
-function imageUploads() {
+function imageUploads(locale) {
   const uploads = [];
   for (const [imageType, file] of Object.entries(IMAGE_FILES)) {
     const full = path.join(__dirname, 'images', file);
     if (fs.existsSync(full)) uploads.push({ imageType, files: [full] });
   }
   for (const [imageType, dir] of Object.entries(IMAGE_DIRS)) {
-    const full = path.join(__dirname, 'images', dir);
+    const base = path.join(__dirname, 'images', dir);
+    const art =
+      imageType === 'phoneScreenshots' && locale && ART_LOCALE[locale]
+        ? path.join(STORE_ART, ART_LOCALE[locale])
+        : null;
+    const own = locale ? path.join(base, locale) : null;
+    const full =
+      art && fs.existsSync(art) ? art : own && fs.existsSync(own) ? own : base;
     if (!fs.existsSync(full)) continue;
     const files = fs
       .readdirSync(full)
@@ -165,9 +179,12 @@ Fields:
     }
 
     if (wantsImages(args.only)) {
-      console.log('\n=== images (edits.images, every locale) ===');
-      for (const { imageType, files } of imageUploads()) {
-        console.log(`  ${imageType} (${files.length}): ${files.map((f) => path.basename(f)).join(', ')}`);
+      console.log('\n=== images (edits.images) ===');
+      for (const locale of locales) {
+        for (const { imageType, files } of imageUploads(locale)) {
+          const dir = path.relative(path.join(__dirname, 'images'), path.dirname(files[0]));
+          console.log(`  ${locale} ${imageType} (${files.length}) from ${dir}/`);
+        }
       }
     }
 
@@ -214,7 +231,7 @@ Fields:
 
     if (wantsImages(args.only)) {
       for (const locale of locales) {
-        for (const { imageType, files } of imageUploads()) {
+        for (const { imageType, files } of imageUploads(locale)) {
           await androidpublisher.edits.images.deleteall({
             editId,
             packageName,

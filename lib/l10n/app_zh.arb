@@ -758,6 +758,7 @@
   "autoCaptionsRetryFreeNote": "上次看了广告却没有得到字幕，这次免广告生成。",
   "autoCaptionsNoSpeechSaved": "未找到语音。已保存本次广告观看，下次自动字幕无需看广告。",
   "autoCaptionsNoSpeechRefunded": "未找到语音，积分已退还。",
+  "autoCaptionsNoSpeechFreeRun": "未找到语音。下一次自动字幕可免费生成一次。",
   "autoCaptionsFailedSaved": "无法生成字幕。已保存本次广告观看，重试时无需看广告。",
   "autoCaptionsCreditsShortTitle": "积分不足"
 }

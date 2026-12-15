@@ -1,6 +1,6 @@
 {
-  "ko": "• 편집 사용성 개선\n• 버그 수정 및 안정성 개선",
-  "en-US": "• Editing usability improvements\n• Bug fixes and stability improvements",
-  "ja": "• 編集の使いやすさを改善\n• バグ修正と安定性の向上",
-  "zh-Hans": "• 优化编辑使用体验\n• 修复错误并提升稳定性"
+  "ko": "• 편집 사용성 개선\n• 갤러리에서 사진·영상 선택이 더 쉬워졌어요\n• 자동 자막에서 말소리를 찾지 못하면 다음 1회를 무료로 만들 수 있어요\n• 자잘한 버그 수정 및 안정성 개선",
+  "en-US": "• Editing usability improvements\n• Easier photo and video selection in the gallery\n• If auto captions find no speech, your next run is free\n• Minor bug fixes and stability improvements",
+  "ja": "• 編集の使いやすさを改善\n• ギャラリーで写真・動画を選びやすくなりました\n• 自動字幕で音声が見つからない場合、次の1回を無料で作成できます\n• 細かなバグ修正と安定性の向上",
+  "zh-Hans": "• 优化编辑使用体验\n• 图库中选择照片和视频更方便\n• 自动字幕未找到语音时，下一次可免费生成\n• 修复小错误并提升稳定性"
 }

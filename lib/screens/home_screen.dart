@@ -140,7 +140,21 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   }
 
   Future<void> _pickGallery() async {
-    await _runPickBatch('gallery', () => _import.pickFromGallery(context));
+    await _runPickBatch(
+      'gallery',
+      () => _import.pickFromGallery(
+        context,
+        // Progress the moment the picker closes: resolving several videos
+        // takes a while and the home screen looked frozen until import began.
+        onPicked: () {
+          if (!mounted) return;
+          setState(() {
+            _loading = true;
+            _convertProgress = null;
+          });
+        },
+      ),
+    );
   }
 
   Future<void> _openShareMyContent() async {
@@ -197,6 +211,14 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           ? context.l10n.videoPickEmpty
           : context.l10n.videoPickError(detail);
       showLoggedSnackBar(context, message, error: e, stackTrace: st);
+    } finally {
+      // Progress may have started in onPicked; clear it if resolving failed.
+      if (mounted && _loading) {
+        setState(() {
+          _loading = false;
+          _convertProgress = null;
+        });
+      }
     }
   }
 

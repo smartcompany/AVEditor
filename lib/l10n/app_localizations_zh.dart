@@ -1812,6 +1812,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCaptionsNoSpeechRefunded => '未找到语音，积分已退还。';
 
   @override
+  String get autoCaptionsNoSpeechFreeRun => '未找到语音。下一次自动字幕可免费生成一次。';
+
+  @override
   String get autoCaptionsFailedSaved => '无法生成字幕。已保存本次广告观看，重试时无需看广告。';
 
   @override

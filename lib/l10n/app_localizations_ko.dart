@@ -1838,6 +1838,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCaptionsNoSpeechRefunded => '말소리를 찾지 못해 크레딧을 돌려드렸어요.';
 
   @override
+  String get autoCaptionsNoSpeechFreeRun =>
+      '말소리를 찾지 못했어요. 다음 자동 자막 한 번은 크레딧 없이 만들 수 있어요.';
+
+  @override
   String get autoCaptionsFailedSaved =>
       '자막을 만들지 못했어요. 광고 시청은 저장돼서 다시 시도하면 광고 없이 만들어요.';
 

@@ -38,24 +38,33 @@ class VideoImportService {
     BuildContext context, {
     bool askSource = false,
     double? frameAspect,
+    VoidCallback? onPicked,
   }) async {
-    if (!askSource) return _pickFromLibrary(context);
+    if (!askSource) return _pickFromLibrary(context, onPicked: onPicked);
     final source = await showAddMediaSourceSheet(context);
     if (source == null || !context.mounted) {
       return const MediaPickBatch(items: []);
     }
     return switch (source) {
-      AddMediaSource.gallery => _pickFromLibrary(context),
+      AddMediaSource.gallery => _pickFromLibrary(context, onPicked: onPicked),
       AddMediaSource.backgrounds => _pickBackgrounds(context, frameAspect),
     };
   }
 
   /// Photo library only. Android: the system photo picker directly (no
   /// READ_MEDIA_* permission, Play photo policy). iOS: the custom grid.
-  Future<MediaPickBatch> _pickFromLibrary(BuildContext context) async {
+  ///
+  /// [onPicked] runs as soon as the picker closes with a selection, before
+  /// the files are resolved (that can take seconds for several videos), so
+  /// the caller can show progress right away instead of a frozen screen.
+  Future<MediaPickBatch> _pickFromLibrary(
+    BuildContext context, {
+    VoidCallback? onPicked,
+  }) async {
     if (GalleryPickerScreen.usesSystemPicker) {
       final files = await _picker.pickMultipleMedia();
       if (files.isEmpty) return const MediaPickBatch(items: []);
+      onPicked?.call();
       return MediaPickBatch.paths(await _pickerFilePaths(files));
     }
     final result = await GalleryPickerScreen.open(
@@ -65,6 +74,7 @@ class VideoImportService {
     if (result == null || result.isEmpty) {
       return const MediaPickBatch(items: []);
     }
+    onPicked?.call();
     if (result.files.isNotEmpty) {
       return MediaPickBatch.paths(await _pickerFilePaths(result.files));
     }

@@ -758,6 +758,7 @@
   "autoCaptionsRetryFreeNote": "前回は広告を見ても字幕を受け取れなかったため、今回は広告なしで作成します。",
   "autoCaptionsNoSpeechSaved": "音声が見つかりませんでした。広告視聴は保存されたので、次の自動字幕は広告なしで作成できます。",
   "autoCaptionsNoSpeechRefunded": "音声が見つからなかったため、クレジットをお返ししました。",
+  "autoCaptionsNoSpeechFreeRun": "音声が見つかりませんでした。次の自動字幕は1回無料で作成できます。",
   "autoCaptionsFailedSaved": "字幕を作成できませんでした。広告視聴は保存されたので、もう一度試すと広告なしで作成します。",
   "autoCaptionsCreditsShortTitle": "クレジットが足りません"
 }

@@ -1904,6 +1904,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No speech was found, so your credits were returned.';
 
   @override
+  String get autoCaptionsNoSpeechFreeRun =>
+      'No speech was found. Your next auto captions run is free.';
+
+  @override
   String get autoCaptionsFailedSaved =>
       'Couldn\'t create captions. Your ad view is saved, so trying again needs no ad.';
 

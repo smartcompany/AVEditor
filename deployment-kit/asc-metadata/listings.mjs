@@ -11,7 +11,7 @@ export default {
     name: 'EasyClip - 쉬운 숏폼 편집',
     subtitle: '동영상 자막·쇼츠 만들기 앱',
     promotionalText:
-      '말하는 영상에 자막을 자동으로! 자동 자막, 전환 효과 50가지, 텍스트 템플릿으로 쇼츠·릴스를 폰에서 바로 완성하고 유튜브에 올리세요.',
+      '말하는 영상에 자막을 자동으로! 자동 자막, 다양한 전환 효과, 텍스트 템플릿으로 쇼츠·릴스를 폰에서 바로 완성하고 유튜브에 올리세요.',
     playShort: '자동 자막·전환 효과·텍스트 템플릿으로 쇼츠·릴스를 폰에서 바로 편집하고 업로드',
     description: `
 EasyClip은 쇼츠·릴스·틱톡용 짧은 영상을 폰에서 빠르게 완성하는 편집기입니다. 영상을 고르고, 자동 자막을 넣고, 전환과 텍스트로 꾸민 뒤 바로 유튜브에 올리거나 공유하세요.
@@ -24,7 +24,7 @@ EasyClip은 쇼츠·릴스·틱톡용 짧은 영상을 폰에서 빠르게 완�
 
 ■ 편집
 • 타임라인에서 자르기·분할·순서 바꾸기
-• 전환 효과 50가지
+• 다양한 전환 효과
 • 텍스트 효과와 움직이는 텍스트 템플릿, 스티커
 • 배경 음악과 목소리 녹음
 • 세로(9:16) 쇼츠 비율로 내보내기
@@ -54,8 +54,8 @@ EasyClip은 쇼츠·릴스·틱톡용 짧은 영상을 폰에서 빠르게 완�
     name: 'EasyClip - Easy Shorts Editor',
     subtitle: 'Video Captions & Reels Maker',
     promotionalText:
-      'Turn speech into captions automatically. Auto captions, 50 transitions and animated text templates: finish Shorts and Reels on your phone and upload to YouTube.',
-    playShort: 'Auto captions, 50 transitions & text templates. Edit Shorts on your phone.',
+      'Turn speech into captions automatically. Auto captions, smooth transitions and animated text templates: finish Shorts and Reels on your phone and upload to YouTube.',
+    playShort: 'Auto captions, transitions & text templates. Edit Shorts on your phone.',
     description: `
 EasyClip is a phone editor for Shorts, Reels and TikTok videos. Pick your clips, add auto captions, style them with transitions and text, then upload to YouTube or share in a tap.
 
@@ -67,7 +67,7 @@ EasyClip is a phone editor for Shorts, Reels and TikTok videos. Pick your clips,
 
 ■ EDITING
 • Trim, split and reorder clips on a timeline
-• 50 transitions
+• A wide range of transitions
 • Text effects, animated text templates and stickers
 • Background music and voice recording
 • Export vertical (9:16) Shorts
@@ -97,7 +97,7 @@ Terms of Use: https://easyclip.coinpang.org/terms
     name: 'EasyClip - かんたんショート編集',
     subtitle: '動画に自動字幕・テロップ作成アプリ',
     promotionalText:
-      '話している動画に字幕を自動で。自動字幕、50種類のトランジション、テキストテンプレートでショート動画をスマホで仕上げ、YouTubeに投稿できます。',
+      '話している動画に字幕を自動で。自動字幕、豊富なトランジション、テキストテンプレートでショート動画をスマホで仕上げ、YouTubeに投稿できます。',
     playShort: '自動字幕・トランジション・テキストテンプレートでショート動画をスマホで編集',
     description: `
 EasyClipはShorts・リール・TikTok向けの短い動画をスマホですばやく仕上げる編集アプリです。動画を選び、自動字幕を入れ、トランジションとテキストで飾って、そのままYouTubeに投稿・共有できます。
@@ -110,7 +110,7 @@ EasyClipはShorts・リール・TikTok向けの短い動画をスマホですば
 
 ■ 編集
 • タイムラインでカット・分割・並べ替え
-• 50種類のトランジション
+• 豊富なトランジション
 • テキスト効果、動くテキストテンプレート、ステッカー
 • BGMと音声録音
 • 縦型（9:16）ショート比率で書き出し
@@ -135,8 +135,8 @@ EasyClipはShorts・リール・TikTok向けの短い動画をスマホですば
     name: 'EasyClip - 轻松短视频剪辑',
     subtitle: '视频自动字幕·短视频制作',
     promotionalText:
-      '说话的视频自动生成字幕！自动字幕、50 种转场、动态文字模板，在手机上完成短视频并上传 YouTube。',
-    playShort: '自动字幕、50 种转场和文字模板，在手机上剪辑短视频并一键上传',
+      '说话的视频自动生成字幕！自动字幕、丰富转场、动态文字模板，在手机上完成短视频并上传 YouTube。',
+    playShort: '自动字幕、丰富转场和文字模板，在手机上剪辑短视频并一键上传',
     description: `
 EasyClip 是一款在手机上快速完成 Shorts、Reels、TikTok 短视频的剪辑应用。选择视频、加入自动字幕、用转场和文字装饰，然后直接上传 YouTube 或分享。
 
@@ -148,7 +148,7 @@ EasyClip 是一款在手机上快速完成 Shorts、Reels、TikTok 短视频的�
 
 ■ 剪辑
 • 在时间轴上裁剪、分割、调整顺序
-• 50 种转场效果
+• 丰富的转场效果
 • 文字效果、动态文字模板和贴纸
 • 背景音乐和录音
 • 以竖屏（9:16）比例导出

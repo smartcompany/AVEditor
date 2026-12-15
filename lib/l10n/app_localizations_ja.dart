@@ -1832,6 +1832,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoCaptionsNoSpeechRefunded => '音声が見つからなかったため、クレジットをお返ししました。';
 
   @override
+  String get autoCaptionsNoSpeechFreeRun => '音声が見つかりませんでした。次の自動字幕は1回無料で作成できます。';
+
+  @override
   String get autoCaptionsFailedSaved =>
       '字幕を作成できませんでした。広告視聴は保存されたので、もう一度試すと広告なしで作成します。';
 

@@ -758,6 +758,7 @@
   "autoCaptionsRetryFreeNote": "지난번에 광고를 보고도 자막을 받지 못해서 이번 한 번은 광고 없이 만들어요.",
   "autoCaptionsNoSpeechSaved": "말소리를 찾지 못했어요. 광고 시청은 저장돼서 다음 자동 자막은 광고 없이 만들 수 있어요.",
   "autoCaptionsNoSpeechRefunded": "말소리를 찾지 못해 크레딧을 돌려드렸어요.",
+  "autoCaptionsNoSpeechFreeRun": "말소리를 찾지 못했어요. 다음 자동 자막 한 번은 크레딧 없이 만들 수 있어요.",
   "autoCaptionsFailedSaved": "자막을 만들지 못했어요. 광고 시청은 저장돼서 다시 시도하면 광고 없이 만들어요.",
   "autoCaptionsCreditsShortTitle": "크레딧이 부족해요"
 }

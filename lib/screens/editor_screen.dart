@@ -1436,11 +1436,25 @@ class _EditorScreenState extends State<EditorScreen>
       openDialog();
     }
 
-    // The ad was watched (or a free run used) but no captions came: keep a
-    // free run so the next try needs no ad. Credits are refunded by the
-    // server instead.
-    Future<bool> keepFreeRun() async {
-      if (usePass) return true; // not used up; still there
+    // The ad was watched (or credits paid for a run that found no speech)
+    // but no captions came: keep a free run so the next try costs nothing.
+    // A free run that itself ends with recognition finding no speech (music
+    // etc.) is used up, never granted again — otherwise one payment let the
+    // same clip be re-sent forever at our API cost. Credits are refunded by
+    // the server only when recognition itself failed.
+    Future<bool> keepFreeRun({bool recognized = false}) async {
+      if (usePass) {
+        if (recognized) {
+          await AutoCaptionPass.use();
+          return false;
+        }
+        return AutoCaptionPass.failed();
+      }
+      if (payWithCredits) {
+        if (!recognized) return false; // refunded by the server
+        await AutoCaptionPass.grant();
+        return true;
+      }
       if (!withAd || !unlock.isCompleted) return false;
       if (await unlock.future != AdUnlockResult.unlocked) return false;
       await AutoCaptionPass.grant();
@@ -1512,12 +1526,14 @@ class _EditorScreenState extends State<EditorScreen>
       });
       // Let the ad finish so the message is seen.
       await Future.any([adDone.future, cancelSignal.future]);
-      final saved = !cancelled && await keepFreeRun();
+      final saved =
+          !cancelled && await keepFreeRun(recognized: e.recognized);
       closeDialog();
       if (!mounted) return;
       _showSnack(switch (e.code) {
+        'no_speech' when saved && payWithCredits =>
+          l10n.autoCaptionsNoSpeechFreeRun,
         'no_speech' when saved => l10n.autoCaptionsNoSpeechSaved,
-        'no_speech' when payWithCredits => l10n.autoCaptionsNoSpeechRefunded,
         'no_speech' => l10n.autoCaptionsNoSpeech,
         'too_long' => l10n.autoCaptionsTooLong(maxMinutes),
         'insufficient_credits' => l10n.autoCaptionsCreditsShort,
