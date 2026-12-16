@@ -1788,6 +1788,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textBatchEditKeepEditing => '계속 편집';
 
   @override
+  String get textStyleApplyToAll => '모든 텍스트에 적용';
+
+  @override
   String textBatchEditDone(int count) {
     return '텍스트 $count개를 수정했어요';
   }

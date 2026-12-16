@@ -18,6 +18,7 @@ import 'support/harness.dart';
 /// its whole label, opens its sheet, and simply hides once scrolled away.
 /// TB1: "텍스트 전체 편집" chip left of the text lane opens a page that
 /// rewrites every text at once; stickers are listed, not editable.
+/// TB2: the style button right of a text changes only that text's look.
 /// AC2: a photo-only timeline has the chip too (AI scene captions, SC2).
 /// AC6: the style button opens the editor's text panel (both tabs) over
 /// a caption preview; the picked look shows on the button.
@@ -203,6 +204,109 @@ void main() {
     final undoneById = {for (final o in undone.overlays) o.id: o};
     expect(undoneById[first.id]!.text, '첫 번째 자막');
     expect(undoneById[second.id]!.text, '두 번째 자막');
+  });
+
+  testWidgets('TB2 style button restyles one text, one undo step', (
+    tester,
+  ) async {
+    final id = await createProject(
+      [
+        await fixtures.solidVideo(
+          'tb_blue_portrait.mp4',
+          color: 'blue',
+          width: 720,
+          height: 1280,
+        ),
+      ],
+      edit: (p) => p.overlays.addAll([
+        TextOverlay(
+          text: '첫 번째 자막',
+          start: Duration.zero,
+          end: const Duration(milliseconds: 1000),
+        ),
+        TextOverlay(
+          text: '두 번째 자막',
+          start: const Duration(milliseconds: 1500),
+          end: const Duration(milliseconds: 2500),
+        ),
+      ]),
+    );
+    await openSavedProject(tester, id);
+    await panPlayheadTo(tester, 0);
+    final before = await loadSaved(id);
+    final first = before.overlays.firstWhere((o) => o.text == '첫 번째 자막');
+    final second = before.overlays.firstWhere((o) => o.text == '두 번째 자막');
+
+    await tester.tap(find.byKey(const Key('timeline-edit-all-texts')));
+    final page = find.byKey(const Key('text-batch-edit'));
+    await pumpUntil(
+      tester,
+      () => page.evaluate().isNotEmpty,
+      reason: 'batch edit page',
+    );
+    await settle(tester, const Duration(milliseconds: 500));
+    final button = find.byKey(Key('text-batch-style-${first.id}'));
+    expect(
+      tester.getRect(button).left,
+      greaterThanOrEqualTo(
+        tester
+            .getRect(find.byKey(Key('text-batch-field-${first.id}')))
+            .right,
+      ),
+    );
+    await tester.enterText(
+      find.byKey(Key('text-batch-field-${first.id}')),
+      '고친 첫 자막',
+    );
+    await tester.tap(button);
+    final picker = find.byKey(const Key('caption-style-picker'));
+    final tiles = find.descendant(
+      of: picker,
+      matching: find.byType(EditorDockTile),
+    );
+    await pumpUntil(
+      tester,
+      () => tiles.evaluate().length > 2,
+      reason: 'effect tiles loaded',
+      timeout: const Duration(seconds: 20),
+    );
+    await tester.tap(tiles.at(2));
+    await settle(tester, const Duration(seconds: 3));
+    await screenshot(tester, 'tb2_picker');
+    await tester.tap(
+      find.descendant(of: picker, matching: find.byIcon(Icons.close_rounded)),
+    );
+    await pumpUntil(
+      tester,
+      () => picker.evaluate().isEmpty,
+      reason: 'picker closes',
+    );
+    await settle(tester, const Duration(milliseconds: 500));
+    await screenshot(tester, 'tb2_page');
+    await tester.tap(find.byKey(const Key('text-batch-save')));
+    await pumpUntil(
+      tester,
+      () => page.evaluate().isEmpty,
+      reason: 'page closes on save',
+    );
+    await settle(tester, const Duration(seconds: 2));
+
+    final saved = await loadSaved(id);
+    final byId = {for (final o in saved.overlays) o.id: o};
+    expect(byId[first.id]!.packItemId, isNotNull);
+    expect(byId[first.id]!.text, '고친 첫 자막');
+    expect(byId[first.id]!.start, first.start);
+    expect(byId[first.id]!.end, first.end);
+    expect(byId[second.id]!.hasSameLookAs(second), isTrue);
+    await screenshot(tester, 'tb2_after');
+
+    await undo(tester);
+    await settle(tester, const Duration(seconds: 2));
+    final undone = (await loadSaved(id)).overlays.firstWhere(
+      (o) => o.id == first.id,
+    );
+    expect(undone.hasSameLookAs(first), isTrue);
+    expect(undone.text, first.text);
   });
 
   testWidgets('AC5 silent video and recording lane: a chip each', (

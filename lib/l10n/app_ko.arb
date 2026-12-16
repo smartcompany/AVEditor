@@ -746,6 +746,7 @@
   "textBatchEditDiscardTitle": "수정한 내용을 버릴까요?",
   "textBatchEditDiscard": "버리기",
   "textBatchEditKeepEditing": "계속 편집",
+  "textStyleApplyToAll": "모든 텍스트에 적용",
   "textBatchEditDone": "텍스트 {count}개를 수정했어요",
   "autoCaptionsStylePreview": "자막은 이렇게 보여요",
   "autoCaptionsMaxNote": "영상 길이는 최대 {minutes}분까지 지원해요.",

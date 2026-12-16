@@ -1053,6 +1053,7 @@
   "textBatchEditDiscardTitle": "Discard your changes?",
   "textBatchEditDiscard": "Discard",
   "textBatchEditKeepEditing": "Keep editing",
+  "textStyleApplyToAll": "Apply to all texts",
   "textBatchEditDone": "Updated {count} texts",
   "@textBatchEditDone": {
     "placeholders": {

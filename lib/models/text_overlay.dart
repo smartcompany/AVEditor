@@ -172,6 +172,29 @@ class TextOverlay {
     );
   }
 
+  /// This clip wearing [other]'s look (font, colour, effect/template,
+  /// entrance). Words, timing, size and position stay.
+  TextOverlay withLookOf(TextOverlay other) => copyWith(
+    color: other.color,
+    style: other.style,
+    templateId: other.templateId,
+    packItemId: other.packItemId,
+    fontFamily: other.fontFamily,
+    textAlign: other.textAlign,
+    animationId: other.animationId,
+    animationDurationMs: other.animationDurationMs,
+  );
+
+  bool hasSameLookAs(TextOverlay other) =>
+      color == other.color &&
+      style == other.style &&
+      templateId == other.templateId &&
+      packItemId == other.packItemId &&
+      fontFamily == other.fontFamily &&
+      textAlign == other.textAlign &&
+      animationId == other.animationId &&
+      animationDurationMs == other.animationDurationMs;
+
   /// An independent copy — same look and timing, new identity.
   TextOverlay duplicate({Offset? offset}) {
     return TextOverlay(

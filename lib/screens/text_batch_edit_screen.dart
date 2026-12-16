@@ -2,13 +2,16 @@ import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/widgets/caption_style_picker.dart';
+import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:flutter/material.dart';
 
-/// Edits the words of every text clip at once (e.g. fixing auto captions):
-/// time on the left, text on the right, in timeline order. Styles are not
-/// touched. Stickers are listed by time but cannot be edited here.
+/// Edits every text clip at once (e.g. fixing auto captions): time on the
+/// left, text and its style button on the right, in timeline order. Stickers
+/// are listed by time but cannot be edited here.
 ///
-/// Pops with `{overlayId: newText}` for the clips that changed, or null.
+/// Pops with the changed clips (new words and/or look) by overlay id, or null.
+/// Their boxes are not refitted yet.
 class TextBatchEditScreen extends StatefulWidget {
   const TextBatchEditScreen({super.key, required this.overlays});
 
@@ -26,6 +29,9 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
   late final List<TextOverlay> _items;
   final Map<String, TextEditingController> _controllers = {};
 
+  /// Clips in their picked look, by id; only those that were restyled.
+  final Map<String, TextOverlay> _restyled = {};
+
   @override
   void initState() {
     super.initState();
@@ -39,6 +45,14 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
       _controllers[o.id] = TextEditingController(text: o.text)
         ..addListener(_onChanged);
     }
+    _loadFonts();
+  }
+
+  /// The style buttons draw each clip's own font.
+  Future<void> _loadFonts() async {
+    final fonts = {for (final o in _items) ?o.fontFamily};
+    await Future.wait(fonts.map(OverlayFonts.ensureLoaded));
+    if (mounted) setState(() {});
   }
 
   @override
@@ -51,16 +65,48 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
 
   void _onChanged() => setState(() {});
 
-  /// Changed, non-empty texts (an emptied field keeps the original).
-  Map<String, String> get _changes {
-    final out = <String, String>{};
+  /// [o] as edited so far (an emptied field keeps the original words).
+  TextOverlay _edited(TextOverlay o) {
+    final text = _controllers[o.id]?.text.trim() ?? '';
+    final styled = _restyled[o.id] ?? o;
+    return text.isEmpty ? styled : styled.copyWith(text: text);
+  }
+
+  Map<String, TextOverlay> get _changes {
+    final out = <String, TextOverlay>{};
     for (final o in _items) {
-      final c = _controllers[o.id];
-      if (c == null) continue;
-      final text = c.text.trim();
-      if (text.isNotEmpty && text != o.text) out[o.id] = text;
+      if (o.isSticker) continue;
+      final edited = _edited(o);
+      if (edited.text != o.text || !edited.hasSameLookAs(o)) {
+        out[o.id] = edited;
+      }
     }
     return out;
+  }
+
+  Future<void> _pickStyle(TextOverlay o) async {
+    // Or the keyboard comes back over the list when the sheet closes.
+    FocusManager.instance.primaryFocus?.unfocus();
+    // Unticking "all texts" gives the other texts their earlier looks back.
+    final earlier = Map.of(_restyled);
+    await showTextStylePicker(
+      context,
+      _edited(o),
+      offerApplyToAll: _controllers.length > 1,
+      onChanged: (picked, {required toAll}) {
+        if (!mounted) return;
+        setState(() {
+          _restyled
+            ..clear()
+            ..addAll(earlier);
+          for (final item in _items) {
+            if (item.isSticker) continue;
+            if (!toAll && item.id != o.id) continue;
+            _restyled[item.id] = item.withLookOf(picked);
+          }
+        });
+      },
+    );
   }
 
   Future<bool> _confirmDiscard() async {
@@ -204,17 +250,30 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: o.isSticker
                             ? _StickerRow(label: l10n.textBatchEditSticker)
-                            : TextField(
-                                key: Key('text-batch-field-${o.id}'),
-                                controller: _controllers[o.id],
-                                minLines: 1,
-                                maxLines: null,
-                                keyboardType: TextInputType.multiline,
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  border: const OutlineInputBorder(),
-                                  hintText: o.text,
-                                ),
+                            : Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      key: Key('text-batch-field-${o.id}'),
+                                      controller: _controllers[o.id],
+                                      minLines: 1,
+                                      maxLines: null,
+                                      keyboardType: TextInputType.multiline,
+                                      decoration: InputDecoration(
+                                        isDense: true,
+                                        border: const OutlineInputBorder(),
+                                        hintText: o.text,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  TextStyleButton(
+                                    key: Key('text-batch-style-${o.id}'),
+                                    overlay: _restyled[o.id] ?? o,
+                                    onPressed: () => _pickStyle(o),
+                                  ),
+                                ],
                               ),
                       ),
                     ),

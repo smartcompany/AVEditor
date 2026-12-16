@@ -1764,6 +1764,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textBatchEditKeepEditing => '继续编辑';
 
   @override
+  String get textStyleApplyToAll => '应用到所有文字';
+
+  @override
   String textBatchEditDone(int count) {
     return '已修改 $count 条文字';
   }

@@ -746,6 +746,7 @@
   "textBatchEditDiscardTitle": "変更を破棄しますか？",
   "textBatchEditDiscard": "破棄",
   "textBatchEditKeepEditing": "編集を続ける",
+  "textStyleApplyToAll": "すべてのテキストに適用",
   "textBatchEditDone": "テキストを{count}件修正しました",
   "autoCaptionsStylePreview": "字幕はこう表示されます",
   "autoCaptionsMaxNote": "最大{minutes}分の動画に対応しています。",

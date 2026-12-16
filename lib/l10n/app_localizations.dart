@@ -3336,6 +3336,12 @@ abstract class AppLocalizations {
   /// **'Keep editing'**
   String get textBatchEditKeepEditing;
 
+  /// No description provided for @textStyleApplyToAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to all texts'**
+  String get textStyleApplyToAll;
+
   /// No description provided for @textBatchEditDone.
   ///
   /// In en, this message translates to:

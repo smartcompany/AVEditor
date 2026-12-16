@@ -746,6 +746,7 @@
   "textBatchEditDiscardTitle": "放弃所做的修改？",
   "textBatchEditDiscard": "放弃",
   "textBatchEditKeepEditing": "继续编辑",
+  "textStyleApplyToAll": "应用到所有文字",
   "textBatchEditDone": "已修改 {count} 条文字",
   "autoCaptionsStylePreview": "字幕将这样显示",
   "autoCaptionsMaxNote": "最长支持 {minutes} 分钟的视频。",

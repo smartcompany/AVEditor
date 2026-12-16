@@ -1782,6 +1782,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textBatchEditKeepEditing => '編集を続ける';
 
   @override
+  String get textStyleApplyToAll => 'すべてのテキストに適用';
+
+  @override
   String textBatchEditDone(int count) {
     return 'テキストを$count件修正しました';
   }

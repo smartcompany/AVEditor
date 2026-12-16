@@ -1641,7 +1641,7 @@ class _EditorScreenState extends State<EditorScreen>
         unawaited(_controller?.pause());
       }
     }
-    final changes = await Navigator.of(context).push<Map<String, String>>(
+    final changes = await Navigator.of(context).push<Map<String, TextOverlay>>(
       MaterialPageRoute(
         builder: (_) => TextBatchEditScreen(
           overlays: List<TextOverlay>.of(project.overlays),
@@ -1651,21 +1651,26 @@ class _EditorScreenState extends State<EditorScreen>
     if (changes == null || changes.isEmpty || !mounted) return;
     // Fit with each clip's real face loaded, or the box measures too narrow.
     final fonts = {
-      for (final o in project.overlays)
-        if (changes.containsKey(o.id)) o.fontFamily ?? OverlayFonts.defaultId,
+      for (final o in changes.values) o.fontFamily ?? OverlayFonts.defaultId,
     };
     await Future.wait(fonts.map(OverlayFonts.ensureLoaded));
     if (!mounted) return;
+    var restyled = 0;
     _mutate((p) {
       for (var i = 0; i < p.overlays.length; i++) {
         final o = p.overlays[i];
-        final text = changes[o.id];
-        if (text == null || o.isSticker) continue;
-        p.overlays[i] = fitOverlayBoxToText(o.copyWith(text: text));
+        final edited = changes[o.id];
+        if (edited == null) continue;
+        if (!edited.hasSameLookAs(o)) restyled++;
+        _trackStyleApplied(o, edited);
+        p.overlays[i] = fitOverlayBoxToText(
+          o.withLookOf(edited).copyWith(text: edited.text),
+        );
       }
     });
     _track('text_batch_edited', {
       'count': changes.length,
+      'restyled': restyled,
     });
     _showSnack(context.l10n.textBatchEditDone(changes.length));
   }
@@ -5443,27 +5448,24 @@ class _EditorScreenState extends State<EditorScreen>
     });
   }
 
+  void _trackStyleApplied(TextOverlay before, TextOverlay after) {
+    final id = after.packItemId;
+    if (id == null || id == before.packItemId) return;
+    final pack = TextTemplatePackService.instance.itemById(id);
+    _track('text_style_applied', {
+      'id': id,
+      'accessTier': pack?.accessTier.name ?? 'free',
+      'premium': pack?.premium ?? false,
+    });
+  }
+
   void _updateOverlay(TextOverlay updated) {
     final project = _project;
     if (project == null) return;
 
     final index = project.overlays.indexWhere((o) => o.id == updated.id);
     if (index == -1) return;
-    final newPack = updated.packItemId;
-    if (newPack != null && newPack != project.overlays[index].packItemId) {
-      _track('text_style_applied', {
-        'id': newPack,
-        'accessTier':
-            TextTemplatePackService.instance
-                .itemById(newPack)
-                ?.accessTier
-                .name ??
-            'free',
-        'premium':
-            TextTemplatePackService.instance.itemById(newPack)?.premium ??
-            false,
-      });
-    }
+    _trackStyleApplied(project.overlays[index], updated);
 
     // Stickers keep their own box aspect; text-fit would squash them to the
     // Giphy title string (e.g. timeline trim → 1:1 becomes ~2:1).

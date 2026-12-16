@@ -29,7 +29,7 @@ class TextStudioPanel extends StatefulWidget {
     super.key,
     required this.overlay,
     required this.onChanged,
-    required this.onConfirm,
+    this.onConfirm,
     this.textTabKey,
     this.textTemplatesTabKey,
     this.tabs = TextStudioTab.values,
@@ -41,7 +41,9 @@ class TextStudioPanel extends StatefulWidget {
 
   final TextOverlay overlay;
   final ValueChanged<TextOverlay> onChanged;
-  final VoidCallback onConfirm;
+
+  /// Header X. Null hides it (the host sheet has its own).
+  final VoidCallback? onConfirm;
 
   /// Coach-mark targets for the Text / Text Template tab labels.
   final GlobalKey? textTabKey;
@@ -336,10 +338,11 @@ class TextStudioPanelState extends State<TextStudioPanel> {
     return Row(
       children: [
         Expanded(child: _buildTabBar(l10n)),
-        EditorDockChrome.closeButton(
-          onPressed: widget.onConfirm,
-          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-        ),
+        if (widget.onConfirm case final onConfirm?)
+          EditorDockChrome.closeButton(
+            onPressed: onConfirm,
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+          ),
         const SizedBox(width: 4),
       ],
     );

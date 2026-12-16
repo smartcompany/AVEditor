@@ -1852,6 +1852,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textBatchEditKeepEditing => 'Keep editing';
 
   @override
+  String get textStyleApplyToAll => 'Apply to all texts';
+
+  @override
   String textBatchEditDone(int count) {
     return 'Updated $count texts';
   }
