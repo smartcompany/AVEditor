@@ -1913,4 +1913,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoCaptionsCreditsShortTitle => 'Not enough credits';
+
+  @override
+  String get captionModeSpeech => 'Speech';
+
+  @override
+  String get captionModeScene => 'AI scenes';
+
+  @override
+  String get sceneCaptionsNoAudio =>
+      'This video has no sound, so only AI scene captions are available.';
+
+  @override
+  String get sceneCaptionsIntro =>
+      'No speech needed. AI looks at your video and writes captions that fit.';
+
+  @override
+  String get sceneCaptionsPrivacy =>
+      'When you start or find the place, small pictures of your video (1 per second, no sound or location data) and your description are sent through our server to Google Gemini AI. They are not stored.';
+
+  @override
+  String sceneCaptionsFirstSeconds(int seconds) {
+    return 'Captions are made for the first $seconds seconds.';
+  }
+
+  @override
+  String get sceneCaptionsPlace => 'Where is this, and what is it? (optional)';
+
+  @override
+  String get sceneCaptionsPlaceHint => 'e.g. Family trip to Jeju';
+
+  @override
+  String get sceneCaptionsFindPlace => 'Find the place with AI';
+
+  @override
+  String get sceneCaptionsFindingPlace => 'Finding the place…';
+
+  @override
+  String get sceneCaptionsPlaceFound =>
+      'This is the AI\'s guess. Please correct it if it\'s wrong.';
+
+  @override
+  String get sceneCaptionsPlaceNotFound =>
+      'Couldn\'t tell where this is. Type it yourself or leave it empty.';
+
+  @override
+  String get sceneCaptionsPlaceFailed =>
+      'Can\'t look up the place right now. Type it yourself or leave it empty.';
+
+  @override
+  String get sceneCaptionsTone => 'Tone';
+
+  @override
+  String get sceneCaptionsToneInfo => 'Informative';
+
+  @override
+  String get sceneCaptionsToneMood => 'Emotional';
+
+  @override
+  String get sceneCaptionsToneFun => 'Funny';
+
+  @override
+  String get sceneCaptionsPreparing => 'Preparing pictures…';
+
+  @override
+  String sceneCaptionsDone(int count) {
+    return 'Added $count captions. AI wrote them, so please check the facts.';
+  }
+
+  @override
+  String get sceneCaptionsTryInstead => 'Make AI scene captions';
 }

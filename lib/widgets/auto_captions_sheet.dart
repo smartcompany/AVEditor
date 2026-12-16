@@ -5,6 +5,7 @@ import 'package:aveditor/models/text_template_pack.dart';
 import 'package:aveditor/screens/paywall_screen.dart';
 import 'package:aveditor/services/auto_caption_ad.dart';
 import 'package:aveditor/services/auto_caption_pass.dart';
+import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
@@ -26,14 +27,24 @@ enum AutoCaptionPayment {
 class AutoCaptionOptions {
   const AutoCaptionOptions({
     required this.language,
+    this.mode = CaptionMode.speech,
+    this.tone = SceneTone.info,
+    this.place = '',
     this.pack,
     this.payment = AutoCaptionPayment.ad,
   });
 
+  final CaptionMode mode;
+
+  /// Scene captions: voice, and what the user said about the video.
+  final SceneTone tone;
+  final String place;
+
   /// Watch an ad while captions are made, or spend credits instead.
   final AutoCaptionPayment payment;
 
-  /// ISO 639-1 language code, or `auto`.
+  /// Speech: the spoken language (ISO 639-1) or `auto`. Scene captions: the
+  /// language to write in.
   final String language;
 
   /// Text template applied to every caption; null = basic white text.
@@ -62,6 +73,29 @@ const autoCaptionLanguages = <(String, String)>[
 
 const _prefLegacyLanguage = 'auto_captions_language';
 const _prefPack = 'auto_captions_pack';
+const _prefTone = 'scene_captions_tone';
+
+/// Scene captions on the sheet (video clips only, not voice recordings).
+class SceneCaptionChoice {
+  const SceneCaptionChoice({
+    required this.canUseSpeech,
+    required this.startWithScene,
+    required this.firstSecondsOnly,
+    required this.findPlace,
+  });
+
+  /// False when the video has no sound: scene captions are then fixed.
+  final bool canUseSpeech;
+
+  /// Which one is picked first.
+  final bool startWithScene;
+
+  /// Set when the video is longer than scene captions cover.
+  final int? firstSecondsOnly;
+
+  /// Asks the AI where this was filmed; null when it can't tell.
+  final Future<String?> Function(String language) findPlace;
+}
 
 /// Confirm sheet: spoken language (auto by default) and caption style.
 /// Paying: credits when the balance covers [creditCost] (any plan; credits
@@ -69,10 +103,12 @@ const _prefPack = 'auto_captions_pack';
 /// offered a plan (monthly credits) and a subscriber sees when credits
 /// refill. Language always
 /// starts at auto-detect (each video differs); the style is remembered.
+/// With [scene] the user picks between speech and AI scene captions.
 /// Returns null when dismissed.
 Future<AutoCaptionOptions?> showAutoCaptionsSheet(
   BuildContext context, {
   required int maxMinutes,
+  SceneCaptionChoice? scene,
 }) async {
   final credits = CreditService.instance;
   // Fresh balance (cost may have changed on the dashboard too), fetched
@@ -92,6 +128,13 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
   if (!hasPass) preloadAutoCaptionAd();
   var pack = packs.itemById(prefs.getString(_prefPack));
   if (pack != null && !packs.isInstalled(pack)) pack = null;
+  var mode = scene != null && (scene.startWithScene || !scene.canUseSpeech)
+      ? CaptionMode.scene
+      : CaptionMode.speech;
+  var tone =
+      SceneTone.values.asNameMap()[prefs.getString(_prefTone)] ??
+      SceneTone.info;
+  var place = '';
   if (!context.mounted) return null;
 
   final result = await showModalBottomSheet<AutoCaptionOptions>(
@@ -104,9 +147,17 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
       final muted = theme.textTheme.bodySmall?.copyWith(color: AppTheme.muted);
       return StatefulBuilder(
         builder: (context, setSheetState) {
+          final sceneMode = mode == CaptionMode.scene;
+          final sceneLanguage = Localizations.localeOf(context).languageCode;
           return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            child: SingleChildScrollView(
+              // Keeps the place field and the buttons above the keyboard.
+              padding: EdgeInsets.fromLTRB(
+                24,
+                0,
+                24,
+                16 + MediaQuery.viewInsetsOf(context).bottom,
+              ),
               child: Column(
                 key: const Key('auto-captions-sheet'),
                 mainAxisSize: MainAxisSize.min,
@@ -123,36 +174,111 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text(l10n.autoCaptionsIntro),
-                  const SizedBox(height: 8),
-                  Text(l10n.autoCaptionsMaxNote(maxMinutes), style: muted),
-                  const SizedBox(height: 20),
-                  Text(
-                    l10n.autoCaptionsLanguage,
-                    style: theme.textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: 6),
-                  DropdownButtonFormField<String>(
-                    key: const Key('auto-captions-language'),
-                    initialValue: language,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                    items: [
-                      DropdownMenuItem(
-                        value: 'auto',
-                        child: Text(l10n.autoCaptionsLanguageAuto),
+                  if (scene != null) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<CaptionMode>(
+                        key: const Key('caption-mode'),
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(
+                            value: CaptionMode.speech,
+                            enabled: scene.canUseSpeech,
+                            icon: const Icon(Icons.mic_none, size: 18),
+                            label: Text(l10n.captionModeSpeech),
+                          ),
+                          ButtonSegment(
+                            value: CaptionMode.scene,
+                            icon: const Icon(
+                              Icons.landscape_outlined,
+                              size: 18,
+                            ),
+                            label: Text(l10n.captionModeScene),
+                          ),
+                        ],
+                        selected: {mode},
+                        onSelectionChanged: (v) =>
+                            setSheetState(() => mode = v.first),
                       ),
-                      for (final (code, name) in autoCaptionLanguages)
-                        DropdownMenuItem(value: code, child: Text(name)),
+                    ),
+                    if (!scene.canUseSpeech) ...[
+                      const SizedBox(height: 6),
+                      Text(l10n.sceneCaptionsNoAudio, style: muted),
                     ],
-                    onChanged: (v) =>
-                        setSheetState(() => language = v ?? 'auto'),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(l10n.autoCaptionsLanguageHint, style: muted),
+                    const SizedBox(height: 12),
+                  ],
+                  if (sceneMode && scene != null) ...[
+                    Text(l10n.sceneCaptionsIntro),
+                    const SizedBox(height: 8),
+                    Text(l10n.sceneCaptionsPrivacy, style: muted),
+                    if (scene.firstSecondsOnly != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.sceneCaptionsFirstSeconds(scene.firstSecondsOnly!),
+                        key: const Key('scene-captions-first-seconds'),
+                        style: muted,
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    _ScenePlaceField(
+                      initial: place,
+                      onChanged: (v) => place = v,
+                      findPlace: () => scene.findPlace(sceneLanguage),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      l10n.sceneCaptionsTone,
+                      style: theme.textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final t in SceneTone.values)
+                          ChoiceChip(
+                            key: Key('scene-tone-${t.name}'),
+                            label: Text(switch (t) {
+                              SceneTone.info => l10n.sceneCaptionsToneInfo,
+                              SceneTone.mood => l10n.sceneCaptionsToneMood,
+                              SceneTone.fun => l10n.sceneCaptionsToneFun,
+                            }),
+                            selected: tone == t,
+                            onSelected: (_) => setSheetState(() => tone = t),
+                          ),
+                      ],
+                    ),
+                  ] else ...[
+                    Text(l10n.autoCaptionsIntro),
+                    const SizedBox(height: 8),
+                    Text(l10n.autoCaptionsMaxNote(maxMinutes), style: muted),
+                    const SizedBox(height: 20),
+                    Text(
+                      l10n.autoCaptionsLanguage,
+                      style: theme.textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<String>(
+                      key: const Key('auto-captions-language'),
+                      initialValue: language,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: 'auto',
+                          child: Text(l10n.autoCaptionsLanguageAuto),
+                        ),
+                        for (final (code, name) in autoCaptionLanguages)
+                          DropdownMenuItem(value: code, child: Text(name)),
+                      ],
+                      onChanged: (v) =>
+                          setSheetState(() => language = v ?? 'auto'),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(l10n.autoCaptionsLanguageHint, style: muted),
+                  ],
                   const SizedBox(height: 16),
                   Text(
                     l10n.autoCaptionsStyle,
@@ -202,8 +328,19 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                       children: _payButtons(
                         context,
                         sheetContext,
-                        language: language,
-                        pack: pack,
+                        featureId: sceneMode
+                            ? sceneCaptionsFeatureId
+                            : autoCaptionsFeatureId,
+                        onStart: (payment) => Navigator.of(sheetContext).pop(
+                          AutoCaptionOptions(
+                            mode: mode,
+                            language: sceneMode ? sceneLanguage : language,
+                            tone: tone,
+                            place: place.trim(),
+                            pack: pack,
+                            payment: payment,
+                          ),
+                        ),
                         hasPass: hasPass,
                         onCreditsChanged: () => setSheetState(() {}),
                       ),
@@ -218,6 +355,9 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
     },
   );
   if (result != null) {
+    if (result.mode == CaptionMode.scene) {
+      await prefs.setString(_prefTone, result.tone.name);
+    }
     if (result.pack == null) {
       await prefs.remove(_prefPack);
     } else {
@@ -227,8 +367,9 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
   return result;
 }
 
-/// Credit id of auto captions (dashboard "크레딧 · AI" tab sets its cost).
+/// Credit ids (the dashboard "크레딧 · AI" tab sets their costs).
 const autoCaptionsFeatureId = 'auto_captions';
+const sceneCaptionsFeatureId = 'scene_captions';
 
 /// Start buttons: a saved free run alone when there is one. Otherwise the
 /// ad and "크레딧 N으로 시작" (whenever the server prices the feature):
@@ -237,14 +378,14 @@ const autoCaptionsFeatureId = 'auto_captions';
 List<Widget> _payButtons(
   BuildContext context,
   BuildContext sheetContext, {
-  required String language,
-  required TextTemplatePackItem? pack,
+  required String featureId,
+  required void Function(AutoCaptionPayment payment) onStart,
   required bool hasPass,
   required VoidCallback onCreditsChanged,
 }) {
   final l10n = context.l10n;
   final credits = CreditService.instance;
-  final cost = credits.featureCost(autoCaptionsFeatureId);
+  final cost = credits.featureCost(featureId);
   final balance = credits.balance;
   final sellsForCredits = cost > 0;
   final canPay = sellsForCredits && balance >= cost;
@@ -252,10 +393,6 @@ List<Widget> _payButtons(
   final muted = Theme.of(
     context,
   ).textTheme.bodySmall?.copyWith(color: AppTheme.muted);
-
-  void start(AutoCaptionPayment payment) => Navigator.of(
-    sheetContext,
-  ).pop(AutoCaptionOptions(language: language, pack: pack, payment: payment));
 
   // A saved free run (an earlier ad gave no captions): just that button.
   if (hasPass) {
@@ -265,7 +402,7 @@ List<Widget> _payButtons(
         child: FilledButton.icon(
           key: const Key('auto-captions-start-pass'),
           icon: const Icon(Icons.replay),
-          onPressed: () => start(AutoCaptionPayment.pass),
+          onPressed: () => onStart(AutoCaptionPayment.pass),
           label: Text(l10n.autoCaptionsRetryFree),
         ),
       ),
@@ -313,7 +450,7 @@ List<Widget> _payButtons(
     );
     if (!sheetContext.mounted) return;
     if (choice == 'plan') {
-      await PaywallScreen.open(context, source: 'auto_captions');
+      await PaywallScreen.open(context, source: featureId);
       await credits.refresh();
       onCreditsChanged();
     }
@@ -327,7 +464,7 @@ List<Widget> _payButtons(
     child: (canPay ? OutlinedButton.icon : FilledButton.icon)(
       key: const Key('auto-captions-start'),
       icon: const Icon(Icons.play_circle_outline),
-      onPressed: () => start(AutoCaptionPayment.ad),
+      onPressed: () => onStart(AutoCaptionPayment.ad),
       label: Text(l10n.autoCaptionsWatchAd),
     ),
   );
@@ -337,7 +474,7 @@ List<Widget> _payButtons(
       key: const Key('auto-captions-start-credits'),
       icon: const Icon(Icons.toll_outlined),
       onPressed: canPay
-          ? () => start(AutoCaptionPayment.credits)
+          ? () => onStart(AutoCaptionPayment.credits)
           : explainShort,
       label: Text(l10n.autoCaptionsUseCredits(cost, balance)),
     ),
@@ -346,4 +483,118 @@ List<Widget> _payButtons(
   return canPay
       ? [creditsButton, const SizedBox(height: 8), adButton]
       : [adButton, const SizedBox(height: 8), creditsButton];
+}
+
+/// "Where / what was filmed" with a button that lets the AI guess the place.
+/// The guess lands in the field, so the user confirms or fixes it there.
+class _ScenePlaceField extends StatefulWidget {
+  const _ScenePlaceField({
+    required this.initial,
+    required this.onChanged,
+    required this.findPlace,
+  });
+
+  final String initial;
+  final ValueChanged<String> onChanged;
+  final Future<String?> Function() findPlace;
+
+  @override
+  State<_ScenePlaceField> createState() => _ScenePlaceFieldState();
+}
+
+enum _PlaceSearch { idle, running, found, notFound, failed }
+
+class _ScenePlaceFieldState extends State<_ScenePlaceField> {
+  late final _controller = TextEditingController(text: widget.initial);
+  var _search = _PlaceSearch.idle;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _find() async {
+    final before = _controller.text;
+    setState(() => _search = _PlaceSearch.running);
+    String? place;
+    var failed = false;
+    try {
+      place = await widget.findPlace();
+    } catch (e) {
+      debugPrint('[SceneCaptions] find place failed: $e');
+      failed = true;
+    }
+    if (!mounted) return;
+    // Never overwrite what the user typed meanwhile.
+    final typed = _controller.text != before;
+    if (place != null && !typed) {
+      _controller.text = place;
+      widget.onChanged(place);
+    }
+    setState(() {
+      _search = typed
+          ? _PlaceSearch.idle
+          : failed
+          ? _PlaceSearch.failed
+          : place == null
+          ? _PlaceSearch.notFound
+          : _PlaceSearch.found;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final running = _search == _PlaceSearch.running;
+    final note = switch (_search) {
+      _PlaceSearch.idle || _PlaceSearch.running => null,
+      _PlaceSearch.found => l10n.sceneCaptionsPlaceFound,
+      _PlaceSearch.notFound => l10n.sceneCaptionsPlaceNotFound,
+      _PlaceSearch.failed => l10n.sceneCaptionsPlaceFailed,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l10n.sceneCaptionsPlace, style: theme.textTheme.labelLarge),
+        const SizedBox(height: 6),
+        TextField(
+          key: const Key('scene-place'),
+          controller: _controller,
+          maxLength: 80,
+          textInputAction: TextInputAction.done,
+          decoration: InputDecoration(
+            isDense: true,
+            counterText: '',
+            border: const OutlineInputBorder(),
+            hintText: l10n.sceneCaptionsPlaceHint,
+          ),
+          onChanged: widget.onChanged,
+        ),
+        const SizedBox(height: 4),
+        TextButton.icon(
+          key: const Key('scene-find-place'),
+          onPressed: running ? null : _find,
+          icon: running
+              ? const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.location_searching, size: 18),
+          label: Text(
+            running
+                ? l10n.sceneCaptionsFindingPlace
+                : l10n.sceneCaptionsFindPlace,
+          ),
+        ),
+        if (note != null)
+          Text(
+            note,
+            key: const Key('scene-place-note'),
+            style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+          ),
+      ],
+    );
+  }
 }

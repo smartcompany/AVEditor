@@ -1819,4 +1819,69 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get autoCaptionsCreditsShortTitle => '积分不足';
+
+  @override
+  String get captionModeSpeech => '语音字幕';
+
+  @override
+  String get captionModeScene => 'AI 画面字幕';
+
+  @override
+  String get sceneCaptionsNoAudio => '此视频没有声音，只能使用 AI 画面字幕。';
+
+  @override
+  String get sceneCaptionsIntro => '没有人声也可以，AI 会看画面写出合适的字幕。';
+
+  @override
+  String get sceneCaptionsPrivacy =>
+      '开始制作或查找地点时，会将缩小的画面（每秒 1 张，不含声音和位置信息）和您填写的说明通过服务器发送给 Google Gemini AI，不会保存。';
+
+  @override
+  String sceneCaptionsFirstSeconds(int seconds) {
+    return '仅为前 $seconds 秒制作字幕。';
+  }
+
+  @override
+  String get sceneCaptionsPlace => '在哪里拍的？拍了什么？（可选）';
+
+  @override
+  String get sceneCaptionsPlaceHint => '例如：济州岛家庭旅行';
+
+  @override
+  String get sceneCaptionsFindPlace => '用 AI 查找地点';
+
+  @override
+  String get sceneCaptionsFindingPlace => '正在查找地点…';
+
+  @override
+  String get sceneCaptionsPlaceFound => '这是 AI 推测的地点，如有错误请修改。';
+
+  @override
+  String get sceneCaptionsPlaceNotFound => '无法识别地点，请自行填写或留空。';
+
+  @override
+  String get sceneCaptionsPlaceFailed => '暂时无法查找地点，请自行填写或留空。';
+
+  @override
+  String get sceneCaptionsTone => '语气';
+
+  @override
+  String get sceneCaptionsToneInfo => '资讯';
+
+  @override
+  String get sceneCaptionsToneMood => '文艺';
+
+  @override
+  String get sceneCaptionsToneFun => '搞笑';
+
+  @override
+  String get sceneCaptionsPreparing => '正在准备画面…';
+
+  @override
+  String sceneCaptionsDone(int count) {
+    return '已添加 $count 条字幕。内容由 AI 撰写，请核对是否属实。';
+  }
+
+  @override
+  String get sceneCaptionsTryInstead => '制作 AI 画面字幕';
 }

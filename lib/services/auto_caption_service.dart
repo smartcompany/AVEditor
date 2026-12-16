@@ -9,6 +9,7 @@ import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/media_concat_service.dart';
 import 'package:aveditor/services/music_storage_service.dart';
+import 'package:aveditor/services/scene_clip_service.dart';
 import 'package:characters/characters.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/return_code.dart';
@@ -35,6 +36,12 @@ enum AutoCaptionPhase { prepare, upload, transcribe }
 /// What to caption: the video clips' own audio, or voice recordings.
 enum AutoCaptionSource { video, recordings }
 
+/// Where the words come from: speech, or what the pictures show.
+enum CaptionMode { speech, scene }
+
+/// Voice of AI scene captions. Names are sent to the server.
+enum SceneTone { info, mood, fun }
+
 typedef _AudioPiece = ({
   String id,
   String path,
@@ -51,7 +58,7 @@ class AutoCaptionException implements Exception {
   const AutoCaptionException(this.code, {this.recognized = false});
 
   /// `no_speech`, `too_long`, `network`, `transcribe_failed`,
-  /// `insufficient_credits`.
+  /// `insufficient_credits`, `scene_unreadable`.
   final String code;
 
   /// The server ran recognition (the API cost is spent) and found nothing
@@ -384,38 +391,140 @@ class AutoCaptionService {
     required String paidWith,
     required VoidCallback onUploaded,
   }) async {
-    final uri = Uri.parse(
-      '$_baseUrl/api/captions/transcribe',
-    ).replace(queryParameters: language == 'auto' ? null : {'lang': language});
     final client = http.Client();
     _client = client;
     try {
+      // The audio is small (≤ ~1.2 MB): the wait is the server, which only
+      // answers once recognition is done (its limit is 60 s).
+      onUploaded();
+      final data = await _post(
+        client,
+        'transcribe',
+        audio,
+        query: {if (language != 'auto') 'lang': language},
+        headers: {
+          'Content-Type': 'audio/mp4',
+          'x-audio-seconds': seconds.toStringAsFixed(2),
+          'x-pay': paidWith,
+          // Credits stay charged when no speech is found; this app gives a
+          // free run instead (older apps still get the refund).
+          'x-no-speech': 'pass',
+        },
+      );
+      return _readCues(data);
+    } finally {
+      _client = null;
+      client.close();
+    }
+  }
+
+  /// Captions written from what the first [SceneClipService.maxDuration] of
+  /// the timeline shows, in timeline (sequence) time.
+  ///
+  /// [language] is the language to write in, [place] what the user said about
+  /// the video (may be empty), [paidWith] as in [generate].
+  Future<List<CaptionCue>> generateFromScenes(
+    VideoProject project, {
+    required String language,
+    required SceneTone tone,
+    required String place,
+    required String paidWith,
+    required void Function(AutoCaptionPhase phase, double progress) onProgress,
+  }) async {
+    _cancelled = false;
+    final clip = await SceneClipService.instance.build(
+      project,
+      onProgress: (v) => onProgress(AutoCaptionPhase.prepare, v),
+      cancelled: () => _cancelled,
+    );
+    _checkCancel();
+    if (clip == null) throw const AutoCaptionException('scene_unreadable');
+    final client = http.Client();
+    _client = client;
+    try {
+      onProgress(AutoCaptionPhase.transcribe, 0);
+      final data = await _post(
+        client,
+        'scene',
+        clip.bytes,
+        query: {
+          'lang': language,
+          'tone': tone.name,
+          if (place.isNotEmpty) 'place': place,
+        },
+        headers: {..._sceneHeaders(clip), 'x-pay': paidWith},
+      );
+      final cues = [
+        for (final c in _readCues(data))
+          if (c.text.trim().isNotEmpty && c.end > c.start) c,
+      ];
+      if (cues.isEmpty) throw const AutoCaptionException('transcribe_failed');
+      return cues;
+    } finally {
+      _client = null;
+      client.close();
+    }
+  }
+
+  /// Asks where the video was filmed; null when the AI can't tell. The name
+  /// is a guess for the user to confirm.
+  Future<String?> findPlace(
+    VideoProject project, {
+    required String language,
+  }) async {
+    final clip = await SceneClipService.instance.build(project);
+    if (clip == null) throw const AutoCaptionException('scene_unreadable');
+    final client = http.Client();
+    try {
+      final data = await _post(
+        client,
+        'place',
+        clip.bytes,
+        query: {'lang': language},
+        headers: {..._sceneHeaders(clip), 'x-pay': 'free'},
+      );
+      final place = data['place'];
+      return place is String && place.isNotEmpty ? place : null;
+    } finally {
+      client.close();
+    }
+  }
+
+  static Map<String, String> _sceneHeaders(SceneClip clip) => {
+    'Content-Type': 'video/mp4',
+    'x-video-seconds': (clip.duration.inMilliseconds / 1000).toStringAsFixed(2),
+  };
+
+  /// Posts [body] to `/api/captions/[action]` and returns the JSON answer.
+  ///
+  /// `x-pay` in [headers]: with `credits` the server charges the feature's
+  /// cost (refunded on failure); other values are only logged.
+  Future<Map<String, dynamic>> _post(
+    http.Client client,
+    String action,
+    Uint8List body, {
+    required Map<String, String> query,
+    required Map<String, String> headers,
+  }) async {
+    final uri = Uri.parse(
+      '$_baseUrl/api/captions/$action',
+    ).replace(queryParameters: query.isEmpty ? null : query);
+    try {
       final req = http.Request('POST', uri)
         ..headers.addAll({
-          'Content-Type': 'audio/mp4',
           'x-app-key': _appKey,
-          'x-audio-seconds': seconds.toStringAsFixed(2),
           // Lets the dashboard attribute API cost; debug runs are flagged.
           'x-install-id': ?AnalyticsService.instance.installId,
           'x-platform': AnalyticsService.instance.platform,
           'x-app-version': AnalyticsService.instance.appVersion,
           if (kDebugMode) 'x-app-debug': '1',
-          // `credits`: the server charges the auto captions cost (refunded
-          // on failure). `ad` / `pass` are only logged.
-          'x-pay': paidWith,
-          // Credits stay charged when no speech is found; this app gives a
-          // free run instead (older apps still get the refund).
-          'x-no-speech': 'pass',
+          ...headers,
         })
-        ..bodyBytes = audio;
-      // The audio is small (≤ ~1.2 MB): the wait is the server, which only
-      // answers once recognition is done (its limit is 60 s).
-      onUploaded();
+        ..bodyBytes = body;
       final res = await client
           .send(req)
           .then(http.Response.fromStream)
           .timeout(const Duration(seconds: 90));
-      _checkCancel();
       if (res.statusCode == 413) {
         throw const AutoCaptionException('too_long');
       }
@@ -428,34 +537,42 @@ class AutoCaptionService {
         throw const AutoCaptionException('transcribe_failed');
       }
       final data = jsonDecode(utf8.decode(res.bodyBytes));
-      final balance = data is Map ? data['balance'] : null;
+      if (data is! Map<String, dynamic>) {
+        throw const AutoCaptionException('transcribe_failed');
+      }
+      final balance = data['balance'];
       if (balance is num) CreditService.instance.applyBalance(balance.toInt());
-      final list = data is Map ? data['cues'] : null;
-      if (list is! List) throw const AutoCaptionException('transcribe_failed');
-      Duration sec(Object? v) =>
-          Duration(microseconds: ((v as num) * 1e6).round());
-      return [
-        for (final c in list)
-          if (c is Map &&
-              c['start'] is num &&
-              c['end'] is num &&
-              c['text'] is String)
-            CaptionCue(
-              start: sec(c['start']),
-              end: sec(c['end']),
-              text: c['text'] as String,
-            ),
-      ];
+      return data;
     } on AutoCaptionException {
       rethrow;
     } catch (e) {
-      if (_cancelled) throw const AutoCaptionCancelled();
+      // [cancel] closes [_client] under a running request.
+      if (_cancelled && identical(client, _client)) {
+        throw const AutoCaptionCancelled();
+      }
       debugPrint('[AutoCaption] request failed: $e');
       throw const AutoCaptionException('network');
-    } finally {
-      _client = null;
-      client.close();
     }
+  }
+
+  List<CaptionCue> _readCues(Map<String, dynamic> data) {
+    _checkCancel();
+    final list = data['cues'];
+    if (list is! List) throw const AutoCaptionException('transcribe_failed');
+    Duration sec(Object? v) =>
+        Duration(microseconds: ((v as num) * 1e6).round());
+    return [
+      for (final c in list)
+        if (c is Map &&
+            c['start'] is num &&
+            c['end'] is num &&
+            c['text'] is String)
+          CaptionCue(
+            start: sec(c['start']),
+            end: sec(c['end']),
+            text: c['text'] as String,
+          ),
+    ];
   }
 
   /// Display width of [text] in "units": CJK / Hangul count 2, others 1.

@@ -1840,4 +1840,69 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get autoCaptionsCreditsShortTitle => 'クレジットが足りません';
+
+  @override
+  String get captionModeSpeech => '音声字幕';
+
+  @override
+  String get captionModeScene => 'AIシーン字幕';
+
+  @override
+  String get sceneCaptionsNoAudio => '音声のない動画のため、AIシーン字幕のみ作成できます。';
+
+  @override
+  String get sceneCaptionsIntro => '話し声がなくても、AIが映像を見てぴったりの字幕を書きます。';
+
+  @override
+  String get sceneCaptionsPrivacy =>
+      '開始または場所の検索をすると、縮小した画像（1秒に1枚、音声・位置情報なし）と入力した説明が、サーバーを経由してGoogle Gemini AIに送信されます。保存はしません。';
+
+  @override
+  String sceneCaptionsFirstSeconds(int seconds) {
+    return '最初の$seconds秒まで字幕を作成します。';
+  }
+
+  @override
+  String get sceneCaptionsPlace => 'どこで何を撮りましたか？（任意）';
+
+  @override
+  String get sceneCaptionsPlaceHint => '例：済州島の家族旅行';
+
+  @override
+  String get sceneCaptionsFindPlace => 'AIで場所を探す';
+
+  @override
+  String get sceneCaptionsFindingPlace => '場所を探しています…';
+
+  @override
+  String get sceneCaptionsPlaceFound => 'AIが推測した場所です。違う場合は直してください。';
+
+  @override
+  String get sceneCaptionsPlaceNotFound => '場所を特定できませんでした。入力するか、空欄のままにしてください。';
+
+  @override
+  String get sceneCaptionsPlaceFailed => '今は場所を探せません。入力するか、空欄のままにしてください。';
+
+  @override
+  String get sceneCaptionsTone => '口調';
+
+  @override
+  String get sceneCaptionsToneInfo => '情報';
+
+  @override
+  String get sceneCaptionsToneMood => 'エモい';
+
+  @override
+  String get sceneCaptionsToneFun => 'おもしろ';
+
+  @override
+  String get sceneCaptionsPreparing => '映像を準備中…';
+
+  @override
+  String sceneCaptionsDone(int count) {
+    return '字幕を$count件追加しました。AIが書いた内容のため、事実をご確認ください。';
+  }
+
+  @override
+  String get sceneCaptionsTryInstead => 'AIシーン字幕を作成';
 }

@@ -1118,5 +1118,39 @@
   "autoCaptionsNoSpeechRefunded": "No speech was found, so your credits were returned.",
   "autoCaptionsNoSpeechFreeRun": "No speech was found. Your next auto captions run is free.",
   "autoCaptionsFailedSaved": "Couldn't create captions. Your ad view is saved, so trying again needs no ad.",
-  "autoCaptionsCreditsShortTitle": "Not enough credits"
+  "autoCaptionsCreditsShortTitle": "Not enough credits",
+  "captionModeSpeech": "Speech",
+  "captionModeScene": "AI scenes",
+  "sceneCaptionsNoAudio": "This video has no sound, so only AI scene captions are available.",
+  "sceneCaptionsIntro": "No speech needed. AI looks at your video and writes captions that fit.",
+  "sceneCaptionsPrivacy": "When you start or find the place, small pictures of your video (1 per second, no sound or location data) and your description are sent through our server to Google Gemini AI. They are not stored.",
+  "sceneCaptionsFirstSeconds": "Captions are made for the first {seconds} seconds.",
+  "@sceneCaptionsFirstSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "sceneCaptionsPlace": "Where is this, and what is it? (optional)",
+  "sceneCaptionsPlaceHint": "e.g. Family trip to Jeju",
+  "sceneCaptionsFindPlace": "Find the place with AI",
+  "sceneCaptionsFindingPlace": "Finding the place…",
+  "sceneCaptionsPlaceFound": "This is the AI's guess. Please correct it if it's wrong.",
+  "sceneCaptionsPlaceNotFound": "Couldn't tell where this is. Type it yourself or leave it empty.",
+  "sceneCaptionsPlaceFailed": "Can't look up the place right now. Type it yourself or leave it empty.",
+  "sceneCaptionsTone": "Tone",
+  "sceneCaptionsToneInfo": "Informative",
+  "sceneCaptionsToneMood": "Emotional",
+  "sceneCaptionsToneFun": "Funny",
+  "sceneCaptionsPreparing": "Preparing pictures…",
+  "sceneCaptionsDone": "Added {count} captions. AI wrote them, so please check the facts.",
+  "@sceneCaptionsDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sceneCaptionsTryInstead": "Make AI scene captions"
 }

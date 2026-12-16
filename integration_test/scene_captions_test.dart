@@ -1,0 +1,123 @@
+import 'dart:io';
+
+import 'package:aveditor/services/auto_caption_pass.dart';
+import 'package:aveditor/services/scene_clip_service.dart';
+import 'package:aveditor/widgets/auto_captions_sheet.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import 'support/fixtures.dart';
+import 'support/harness.dart';
+
+/// TEST_CASES.md SC1–SC4: AI scene captions on the auto captions sheet.
+/// SC4 takes `--dart-define=IT_SCENE_VIDEO=<host path>` and, to look at what
+/// would be sent, `IT_SCENE_OUT=<host path>.mp4`.
+void main() {
+  initBinding();
+  late Fixtures fixtures;
+
+  setUpAll(() async {
+    await ensureFirebase();
+    fixtures = await Fixtures.create();
+    await AutoCaptionPass.use();
+  });
+
+  final chip = find.byKey(const Key('timeline-auto-captions'));
+  final sheet = find.byKey(const Key('auto-captions-sheet'));
+  final place = find.byKey(const Key('scene-place'));
+  final language = find.byKey(const Key('auto-captions-language'));
+
+  Future<void> openSheet(WidgetTester tester, String media) async {
+    final id = await createProject([media]);
+    await openSavedProject(tester, id);
+    await panPlayheadTo(tester, 0);
+    await pumpUntil(tester, () => chip.evaluate().isNotEmpty, reason: 'chip');
+    // The clip's sound is looked at in the background.
+    await settle(tester, const Duration(seconds: 2));
+    await tester.tap(chip);
+    await pumpUntil(tester, () => sheet.evaluate().isNotEmpty, reason: 'sheet');
+    await settle(tester, const Duration(milliseconds: 500));
+  }
+
+  Future<void> closeSheet(WidgetTester tester) async {
+    Navigator.of(tester.element(sheet)).pop();
+    await settle(tester, const Duration(milliseconds: 600));
+  }
+
+  testWidgets('SC1 silent video: scene captions are fixed', (tester) async {
+    await openSheet(tester, await fixtures.silentVideo());
+    expect(place, findsOneWidget);
+    expect(language, findsNothing);
+    await screenshot(tester, 'sc1_sheet');
+    await tester.tap(find.byIcon(Icons.mic_none).last, warnIfMissed: false);
+    await settle(tester, const Duration(milliseconds: 300));
+    expect(place, findsOneWidget, reason: 'speech is disabled');
+    await closeSheet(tester);
+  });
+
+  testWidgets('SC2 photo-only timeline gets scene captions', (tester) async {
+    await openSheet(tester, await fixtures.portraitPhoto());
+    expect(place, findsOneWidget);
+    await closeSheet(tester);
+  });
+
+  testWidgets('SC3 video with sound: starts on speech, can switch', (
+    tester,
+  ) async {
+    await openSheet(
+      tester,
+      await fixtures.solidVideo(
+        'sc_red_portrait.mp4',
+        color: 'red',
+        width: 720,
+        height: 1280,
+      ),
+    );
+    expect(language, findsOneWidget);
+    expect(place, findsNothing);
+    await tester.tap(find.byIcon(Icons.landscape_outlined));
+    await settle(tester, const Duration(milliseconds: 400));
+    expect(place, findsOneWidget);
+    expect(language, findsNothing);
+    await tester.enterText(place, '제주도 가족 여행');
+    await tester.tap(find.byKey(const Key('scene-tone-fun')));
+    await settle(tester, const Duration(milliseconds: 600));
+    expect(tester.takeException(), isNull, reason: 'no overflow');
+    await screenshot(tester, 'sc3_keyboard');
+    // Back and forth keeps what was typed.
+    await tester.ensureVisible(find.byKey(const Key('caption-mode')));
+    await tester.tap(find.byIcon(Icons.mic_none).last);
+    await settle(tester, const Duration(milliseconds: 300));
+    await tester.tap(find.byIcon(Icons.landscape_outlined));
+    await settle(tester, const Duration(milliseconds: 300));
+    expect(tester.widget<TextField>(place).controller!.text, '제주도 가족 여행');
+    expect(sceneCaptionsFeatureId, 'scene_captions');
+    await closeSheet(tester);
+  });
+
+  testWidgets('SC4 the clip sent is small, silent and 1 fps', (tester) async {
+    const host = String.fromEnvironment('IT_SCENE_VIDEO');
+    final String media;
+    if (host.isEmpty) {
+      media = await fixtures.silentVideo();
+    } else {
+      final tmp = await getTemporaryDirectory();
+      media = (await File(host).copy(p.join(tmp.path, 'scene_in.mov'))).path;
+    }
+    final project = await loadSaved(await createProject([media]));
+    final clock = Stopwatch()..start();
+    final clip = await SceneClipService.instance.build(project);
+    expect(clip, isNotNull);
+    // ignore: avoid_print
+    print(
+      'SC4 ${clip!.bytes.length}B ${clip.duration.inMilliseconds}ms '
+      'built in ${clock.elapsedMilliseconds}ms',
+    );
+    expect(clip.duration, SceneClipService.coveredDuration(project));
+    expect(clip.bytes.length, lessThan(3 * 1024 * 1024));
+    const out = String.fromEnvironment('IT_SCENE_OUT');
+    if (out.isNotEmpty) await File(out).writeAsBytes(clip.bytes);
+  });
+}

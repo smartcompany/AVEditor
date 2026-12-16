@@ -44,6 +44,7 @@ import 'package:aveditor/utils/platform_helper.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
+import 'package:aveditor/services/scene_clip_service.dart';
 import 'package:aveditor/services/timeline_thumbnail_service.dart';
 import 'package:aveditor/services/video_probe_service.dart';
 import 'package:aveditor/utils/av_editor_log.dart';
@@ -316,6 +317,9 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Some video clip has an audio track (even a quiet one): auto captions.
   bool _hasSourceAudioTrack = false;
+
+  /// The clips' sound has been looked at, so [_hasSourceAudioTrack] holds.
+  bool _sourceAudioChecked = false;
 
   Timer? _saveDebounce;
 
@@ -1143,6 +1147,7 @@ class _EditorScreenState extends State<EditorScreen>
         // stale audio band from a previous video project.
         _hasSourceAudio = false;
         _hasSourceAudioTrack = false;
+        _sourceAudioChecked = false;
         _sourceAudioWaveforms.clear();
         _sourceAudioDurations.clear();
       });
@@ -1270,10 +1275,14 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Timeline "+ 엔딩" chip: appends the bundled EasyClip ending as a normal
   /// clip (trim / delete like any other).
-  /// Auto captions (timeline chip): confirm → clips' audio to our server
-  /// (Gemini) while a rewarded ad plays (free plan) → text clips at the
-  /// bottom.
-  Future<void> _openAutoCaptions(AutoCaptionSource source) async {
+  /// Auto captions (timeline chip): confirm → clips' audio, or small frames
+  /// for AI scene captions, to our server (Gemini) while a rewarded ad plays
+  /// (free plan) → text clips at the bottom. [preferScene] opens the sheet on
+  /// scene captions.
+  Future<void> _openAutoCaptions(
+    AutoCaptionSource source, {
+    bool preferScene = false,
+  }) async {
     final project = _project;
     if (project == null || _exporting) return;
     _track('auto_captions_open', {'source': source.name});
@@ -1287,24 +1296,58 @@ class _EditorScreenState extends State<EditorScreen>
     final l10n = context.l10n;
     final service = AutoCaptionService.instance;
     final maxMinutes = AutoCaptionService.maxAudio.inMinutes;
-    if (AutoCaptionService.speechDuration(project, source) >
-        AutoCaptionService.maxAudio + const Duration(seconds: 1)) {
-      _track('auto_captions_failed', {
-        'reason': 'too_long',
-      });
-      _showSnack(l10n.autoCaptionsTooLong(maxMinutes));
-      return;
-    }
+    final hasVideoClip =
+        AutoCaptionService.speechDuration(project) > Duration.zero;
+    final canUseSpeech =
+        hasVideoClip && (_hasSourceAudioTrack || !_sourceAudioChecked);
+    final sceneLength = SceneClipService.contentDuration(project);
     final options = await showAutoCaptionsSheet(
       context,
       maxMinutes: maxMinutes,
+      scene: source != AutoCaptionSource.video || sceneLength <= Duration.zero
+          ? null
+          : SceneCaptionChoice(
+              canUseSpeech: canUseSpeech,
+              // Nearly silent clips rarely hold speech.
+              startWithScene:
+                  preferScene ||
+                  (_sourceAudioChecked &&
+                      !_sourceAudioWaveforms.values.any(
+                        AudioWaveformService.loudEnoughForSpeech,
+                      )),
+              firstSecondsOnly: sceneLength > SceneClipService.maxDuration
+                  ? SceneClipService.maxDuration.inSeconds
+                  : null,
+              findPlace: (language) async {
+                final place = await service.findPlace(
+                  project,
+                  language: language,
+                );
+                _track('scene_place_searched', {'found': place != null});
+                return place;
+              },
+            ),
     );
     if (options == null) {
       _track('auto_captions_dismissed');
       return;
     }
     if (!mounted) return;
-    _track('auto_captions_start', {'pay': options.payment.name});
+    final sceneMode = options.mode == CaptionMode.scene;
+    if (!sceneMode &&
+        AutoCaptionService.speechDuration(project, source) >
+            AutoCaptionService.maxAudio + const Duration(seconds: 1)) {
+      _track('auto_captions_failed', {
+        'reason': 'too_long',
+        'mode': options.mode.name,
+      });
+      _showSnack(l10n.autoCaptionsTooLong(maxMinutes));
+      return;
+    }
+    _track('auto_captions_start', {
+      'pay': options.payment.name,
+      'mode': options.mode.name,
+    });
     // Credits (any plan) or a saved free run skip the ad; otherwise one ad
     // plays meanwhile.
     final payWithCredits = options.payment == AutoCaptionPayment.credits;
@@ -1350,7 +1393,9 @@ class _EditorScreenState extends State<EditorScreen>
             canPop: false,
             child: AlertDialog(
               key: const Key('auto-captions-progress'),
-              title: Text(l10n.autoCaptionsTitle),
+              title: Text(
+                sceneMode ? l10n.captionModeScene : l10n.autoCaptionsTitle,
+              ),
               content: ValueListenableBuilder<(AutoCaptionPhase, double)>(
                 valueListenable: phase,
                 builder: (context, value, _) {
@@ -1360,9 +1405,11 @@ class _EditorScreenState extends State<EditorScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        preparing
-                            ? l10n.autoCaptionsPreparing
-                            : l10n.autoCaptionsWorking,
+                        !preparing
+                            ? l10n.autoCaptionsWorking
+                            : sceneMode
+                            ? l10n.sceneCaptionsPreparing
+                            : l10n.autoCaptionsPreparing,
                       ),
                       const SizedBox(height: 12),
                       // Server work has no progress to report.
@@ -1464,13 +1511,23 @@ class _EditorScreenState extends State<EditorScreen>
     final language = options.language;
     final started = DateTime.now();
     try {
-      final cues = await service.generate(
-        project,
-        source: source,
-        language: language,
-        paidWith: options.payment.name,
-        onProgress: (ph, v) => phase.value = (ph, v),
-      );
+      void onProgress(AutoCaptionPhase ph, double v) => phase.value = (ph, v);
+      final cues = sceneMode
+          ? await service.generateFromScenes(
+              project,
+              language: language,
+              tone: options.tone,
+              place: options.place,
+              paidWith: options.payment.name,
+              onProgress: onProgress,
+            )
+          : await service.generate(
+              project,
+              source: source,
+              language: language,
+              paidWith: options.payment.name,
+              onProgress: onProgress,
+            );
       await Future.any([unlock.future, cancelSignal.future]);
       if (cancelled) throw const AutoCaptionCancelled();
       final ad = await unlock.future;
@@ -1502,6 +1559,9 @@ class _EditorScreenState extends State<EditorScreen>
       if (!mounted) return;
       _track('auto_captions_generated', {
         'count': added,
+        'mode': options.mode.name,
+        if (sceneMode) 'tone': options.tone.name,
+        if (sceneMode) 'place': options.place.isNotEmpty,
         'language': language,
         'seconds': DateTime.now().difference(started).inSeconds,
         'audioSeconds': AutoCaptionService.speechDuration(
@@ -1516,13 +1576,20 @@ class _EditorScreenState extends State<EditorScreen>
       if (usePass) await AutoCaptionPass.use();
       // Shown once the ad is gone so it isn't missed behind it.
       await adDone.future;
-      if (mounted) _showSnack(l10n.autoCaptionsDone(added));
+      if (mounted) {
+        _showSnack(
+          sceneMode
+              ? l10n.sceneCaptionsDone(added)
+              : l10n.autoCaptionsDone(added),
+        );
+      }
     } on AutoCaptionCancelled {
       closeDialog();
     } on AutoCaptionException catch (e) {
       _track('auto_captions_failed', {
         'reason': e.code,
         'paid': options.payment.name,
+        'mode': options.mode.name,
       });
       // Let the ad finish so the message is seen.
       await Future.any([adDone.future, cancelSignal.future]);
@@ -1530,22 +1597,32 @@ class _EditorScreenState extends State<EditorScreen>
           !cancelled && await keepFreeRun(recognized: e.recognized);
       closeDialog();
       if (!mounted) return;
+      // Scenery without talking: the pictures can still be captioned.
+      final suggestScene =
+          e.code == 'no_speech' && source == AutoCaptionSource.video;
       _showSnack(switch (e.code) {
         'no_speech' when saved && payWithCredits =>
           l10n.autoCaptionsNoSpeechFreeRun,
         'no_speech' when saved => l10n.autoCaptionsNoSpeechSaved,
         'no_speech' => l10n.autoCaptionsNoSpeech,
-        'too_long' => l10n.autoCaptionsTooLong(maxMinutes),
+        'too_long' when !sceneMode => l10n.autoCaptionsTooLong(maxMinutes),
         'insufficient_credits' => l10n.autoCaptionsCreditsShort,
         _ when saved => l10n.autoCaptionsFailedSaved,
         'network' => l10n.autoCaptionsFailed,
         _ => l10n.autoCaptionsFailedRecognize,
-      });
+      }, action: suggestScene
+          ? (
+              label: l10n.sceneCaptionsTryInstead,
+              onPressed: () =>
+                  unawaited(_openAutoCaptions(source, preferScene: true)),
+            )
+          : null);
     } catch (e) {
       debugPrint('[AutoCaption] failed: $e');
       _track('auto_captions_failed', {
         'reason': 'exception',
         'paid': options.payment.name,
+        'mode': options.mode.name,
       });
       await Future.any([adDone.future, cancelSignal.future]);
       final saved = !cancelled && await keepFreeRun();
@@ -2209,9 +2286,22 @@ class _EditorScreenState extends State<EditorScreen>
     };
   }
 
-  void _showSnack(String message, {Object? error, StackTrace? stackTrace}) {
+  void _showSnack(
+    String message, {
+    Object? error,
+    StackTrace? stackTrace,
+    AppSnackAction? action,
+  }) {
     if (!mounted) return;
-    showLoggedSnackBar(context, message, error: error, stackTrace: stackTrace);
+    showLoggedSnackBar(
+      context,
+      message,
+      error: error,
+      stackTrace: stackTrace,
+      // Time to read the message and reach the button.
+      duration: Duration(seconds: action == null ? 4 : 8),
+      action: action,
+    );
   }
 
   String _timelineSig = '';
@@ -3331,6 +3421,7 @@ class _EditorScreenState extends State<EditorScreen>
     setState(() {
       _hasSourceAudio = anyAudio;
       _hasSourceAudioTrack = anyTrack || anyAudio;
+      _sourceAudioChecked = true;
       _sourceAudioWaveforms
         ..clear()
         ..addAll(peaksByMedia);
@@ -6721,15 +6812,12 @@ class _EditorScreenState extends State<EditorScreen>
             ? null
             : _addEnding,
         addEndingLabel: context.l10n.timelineAddEnding,
-        // Video lane: any clip with an audio track (however quiet). Voice
-        // recording lane: recordings loud enough to hold speech.
+        // Video lane: always (without sound the pictures are captioned).
+        // Voice recording lane: recordings loud enough to hold speech.
         onAutoCaptions:
             !_exporting &&
                 !_appendingMedia &&
-                _hasSourceAudioTrack &&
-                project.segments.any(
-                  (seg) => !(project.assetById(seg.mediaId)?.isImage ?? true),
-                )
+                SceneClipService.contentDuration(project) > Duration.zero
             ? () => _openAutoCaptions(AutoCaptionSource.video)
             : null,
         onAutoCaptionsRecording:

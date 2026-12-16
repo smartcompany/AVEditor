@@ -18,7 +18,7 @@ import 'support/harness.dart';
 /// its whole label, opens its sheet, and simply hides once scrolled away.
 /// TB1: "텍스트 전체 편집" chip left of the text lane opens a page that
 /// rewrites every text at once; stickers are listed, not editable.
-/// AC2: a photo-only timeline has nothing to transcribe, so no chip.
+/// AC2: a photo-only timeline has the chip too (AI scene captions, SC2).
 /// AC6: the style button opens the editor's text panel (both tabs) over
 /// a caption preview; the picked look shows on the button.
 /// AC7: with enough credits the sheet offers "크레딧 N 사용"; paying with
@@ -27,8 +27,8 @@ import 'support/harness.dart';
 /// AC8: a saved free run (an earlier ad gave no captions) shows only
 /// "광고 없이 자막 만들기"; a successful run uses it up.
 /// AC9: any audio track gets the chip, however quiet (no loudness floor).
-/// AC5: a video without sound gets no chip; a voice recording lane gets its
-/// own chip even then.
+/// AC5: a video without sound keeps the chip (scene captions, SC1); a voice
+/// recording lane gets its own, speech only.
 /// AC3: real recognition — Korean speech becomes plain text clips at the
 /// bottom through the server (Gemini). Needs `--dart-define=IT_SPEECH_KO=`
 /// (host mp4 path or http URL), `IT_SKIP_CAPTION_AD=true` (a native ad can't
@@ -205,7 +205,7 @@ void main() {
     expect(undoneById[second.id]!.text, '두 번째 자막');
   });
 
-  testWidgets('AC5 silent video: no chip; recording lane: chip', (
+  testWidgets('AC5 silent video and recording lane: a chip each', (
     tester,
   ) async {
     final tone = await fixtures.tone(seconds: 2);
@@ -235,7 +235,7 @@ void main() {
       reason: 'chip on the recording lane',
     );
     await settle(tester, const Duration(seconds: 2));
-    expect(chip, findsNothing, reason: 'video has no sound');
+    expect(chip, findsOneWidget, reason: 'scene captions need no sound');
     await screenshot(tester, 'ac5_recording_chip');
 
     // Tapping it opens the same confirm sheet.
@@ -244,6 +244,11 @@ void main() {
       tester,
       () => sheet.evaluate().isNotEmpty,
       reason: 'sheet from the recording chip',
+    );
+    expect(
+      find.byKey(const Key('caption-mode')),
+      findsNothing,
+      reason: 'recordings are speech only',
     );
     await tester.tapAt(const Offset(20, 120));
     await settle(tester, const Duration(milliseconds: 600));
@@ -437,11 +442,11 @@ void main() {
     expect(credits.balance, before - cost, reason: 'charged once');
   });
 
-  testWidgets('AC2 photo-only timeline shows no chip', (tester) async {
+  testWidgets('AC2 photo-only timeline shows the chip', (tester) async {
     final id = await createProject([await fixtures.portraitPhoto()]);
     await openSavedProject(tester, id);
     await panPlayheadTo(tester, 0);
-    expect(chip, findsNothing);
+    expect(chip, findsOneWidget);
     expect(pinned, findsNothing);
   });
 

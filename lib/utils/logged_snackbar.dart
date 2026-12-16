@@ -14,6 +14,7 @@ void showLoggedSnackBar(
   Object? error,
   StackTrace? stackTrace,
   Duration duration = const Duration(seconds: 4),
+  AppSnackAction? action,
 }) {
   final buf = StringBuffer('SNACK $message');
   if (error != null) {
@@ -42,13 +43,31 @@ void showLoggedSnackBar(
 
   final messenger = ScaffoldMessenger.of(context);
   messenger.hideCurrentSnackBar();
-  messenger.showSnackBar(buildAppSnackBar(message, duration: duration));
+  messenger.showSnackBar(
+    buildAppSnackBar(
+      message,
+      duration: duration,
+      action: action == null
+          ? null
+          : (
+              label: action.label,
+              onPressed: () {
+                messenger.hideCurrentSnackBar();
+                action.onPressed();
+              },
+            ),
+    ),
+  );
 }
+
+/// A button under the toast's message.
+typedef AppSnackAction = ({String label, VoidCallback onPressed});
 
 /// Floating toast aligned with Concept A (ambient cards / brand edge).
 SnackBar buildAppSnackBar(
   String message, {
   Duration duration = const Duration(seconds: 4),
+  AppSnackAction? action,
 }) {
   return SnackBar(
     duration: duration,
@@ -98,14 +117,28 @@ SnackBar buildAppSnackBar(
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    message,
-                    style: GoogleFonts.dmSans(
-                      color: AppTheme.ink,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      height: 1.35,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        message,
+                        style: GoogleFonts.dmSans(
+                          color: AppTheme.ink,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                        ),
+                      ),
+                      if (action != null)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            key: const Key('app-snack-action'),
+                            onPressed: action.onPressed,
+                            child: Text(action.label),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ],

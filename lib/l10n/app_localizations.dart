@@ -3425,6 +3425,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not enough credits'**
   String get autoCaptionsCreditsShortTitle;
+
+  /// No description provided for @captionModeSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech'**
+  String get captionModeSpeech;
+
+  /// No description provided for @captionModeScene.
+  ///
+  /// In en, this message translates to:
+  /// **'AI scenes'**
+  String get captionModeScene;
+
+  /// No description provided for @sceneCaptionsNoAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'This video has no sound, so only AI scene captions are available.'**
+  String get sceneCaptionsNoAudio;
+
+  /// No description provided for @sceneCaptionsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech needed. AI looks at your video and writes captions that fit.'**
+  String get sceneCaptionsIntro;
+
+  /// No description provided for @sceneCaptionsPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'When you start or find the place, small pictures of your video (1 per second, no sound or location data) and your description are sent through our server to Google Gemini AI. They are not stored.'**
+  String get sceneCaptionsPrivacy;
+
+  /// No description provided for @sceneCaptionsFirstSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Captions are made for the first {seconds} seconds.'**
+  String sceneCaptionsFirstSeconds(int seconds);
+
+  /// No description provided for @sceneCaptionsPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Where is this, and what is it? (optional)'**
+  String get sceneCaptionsPlace;
+
+  /// No description provided for @sceneCaptionsPlaceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Family trip to Jeju'**
+  String get sceneCaptionsPlaceHint;
+
+  /// No description provided for @sceneCaptionsFindPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Find the place with AI'**
+  String get sceneCaptionsFindPlace;
+
+  /// No description provided for @sceneCaptionsFindingPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding the place…'**
+  String get sceneCaptionsFindingPlace;
+
+  /// No description provided for @sceneCaptionsPlaceFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the AI\'s guess. Please correct it if it\'s wrong.'**
+  String get sceneCaptionsPlaceFound;
+
+  /// No description provided for @sceneCaptionsPlaceNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t tell where this is. Type it yourself or leave it empty.'**
+  String get sceneCaptionsPlaceNotFound;
+
+  /// No description provided for @sceneCaptionsPlaceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t look up the place right now. Type it yourself or leave it empty.'**
+  String get sceneCaptionsPlaceFailed;
+
+  /// No description provided for @sceneCaptionsTone.
+  ///
+  /// In en, this message translates to:
+  /// **'Tone'**
+  String get sceneCaptionsTone;
+
+  /// No description provided for @sceneCaptionsToneInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Informative'**
+  String get sceneCaptionsToneInfo;
+
+  /// No description provided for @sceneCaptionsToneMood.
+  ///
+  /// In en, this message translates to:
+  /// **'Emotional'**
+  String get sceneCaptionsToneMood;
+
+  /// No description provided for @sceneCaptionsToneFun.
+  ///
+  /// In en, this message translates to:
+  /// **'Funny'**
+  String get sceneCaptionsToneFun;
+
+  /// No description provided for @sceneCaptionsPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing pictures…'**
+  String get sceneCaptionsPreparing;
+
+  /// No description provided for @sceneCaptionsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {count} captions. AI wrote them, so please check the facts.'**
+  String sceneCaptionsDone(int count);
+
+  /// No description provided for @sceneCaptionsTryInstead.
+  ///
+  /// In en, this message translates to:
+  /// **'Make AI scene captions'**
+  String get sceneCaptionsTryInstead;
 }
 
 class _AppLocalizationsDelegate

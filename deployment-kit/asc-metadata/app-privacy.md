@@ -14,6 +14,7 @@ App Store Connect API와 Play API 모두 이 항목을 바꾸는 API가 없어�
 | 로그인 (Apple/Google/Kakao) | 이름, 이메일, 사용자 ID | 앱 기능 |
 | FCM 푸시 | 푸시 토큰 | 앱 기능 |
 | 자동 자막 (`/api/captions/transcribe` → Gemini API) | 영상 클립의 오디오(최대 5분), 저장하지 않음 | 앱 기능 |
+| AI 장면 자막 (`/api/captions/scene`, `/place` → Gemini API) | 1초 1장으로 줄인 영상 화면(앞 60초, 소리·위치 정보 없음), 사용자가 적은 설명, 저장하지 않음 | 앱 기능 |
 
 설정:
 - Analytics에 사용자 ID(`setUserId`)를 넣지 않는다 → 사용자와 **연결되지 않음**
@@ -52,3 +53,10 @@ App Store Connect API와 Play API 모두 이 항목을 바꾸는 API가 없어�
 
 - App Store Connect: **User Content → Audio Data** 추가 · 용도 App Functionality · 사용자와 연결 안 됨 · 추적 아님
 - Google Play: **오디오 → 음성 또는 소리 녹음** · 수집 예 · 공유 아니요 (Google은 서비스 제공업체) · **일시적으로 처리됨** 체크 · 용도 앱 기능 · 선택 사항 예 (기능을 쓸 때만)
+
+## AI 장면 자막 (2026-12-16 추가, Gemini 클라우드 인식)
+
+이 기능이 든 버전을 제출하기 전에 추가한다. 화면은 서버를 거쳐 Gemini API로만 가고 저장하지 않는다(일시 처리).
+
+- App Store Connect: **User Content → Photos or Videos**, **Other User Content**(장소·설명 글) 추가 · 용도 App Functionality · 사용자와 연결 안 됨 · 추적 아님
+- Google Play: **사진 및 동영상 → 동영상**(사진 프로젝트도 있으니 **사진**도) · 수집 예 · 공유 아니요 (Google은 서비스 제공업체) · **일시적으로 처리됨** 체크 · 용도 앱 기능 · 선택 사항 예
