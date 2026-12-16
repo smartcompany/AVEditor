@@ -243,6 +243,7 @@ class FakeImportService extends VideoImportService {
     BuildContext context, {
     bool askSource = false,
     double? frameAspect,
+    VoidCallback? onPicked,
   }) async {
     return MediaPickBatch.paths(next);
   }

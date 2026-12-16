@@ -165,6 +165,12 @@ try {
         status: c.status,
         servingStatus: c.servingStatus,
         dailyBudget: c.dailyBudgetAmount,
+        // MAX_CONVERSIONS bids automatically toward targetCpa; ad group and
+        // keyword bids then read 0, which does not mean "no bid".
+        biddingStrategy: c.biddingStrategy,
+        targetCpa: c.targetCpa,
+        startTime: c.startTime, // UTC
+        endTime: c.endTime, // UTC
         countries: c.countriesOrRegions,
         groupSettings: groups,
         adgroups: adgroups.error ?? rows(adgroups),

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/navigation/app_navigator.dart';
 import 'package:aveditor/screens/editor_screen.dart';
 import 'package:aveditor/services/auto_caption_pass.dart';
@@ -274,6 +275,15 @@ void main() {
       timeout: const Duration(minutes: 3),
     );
     await settle(tester, const Duration(seconds: 2));
+    // The rating prompt may cover the share screen.
+    final shareContext = tester.element(
+      find.byKey(const Key('share-play-button')),
+    );
+    final later = find.text(AppLocalizations.of(shareContext).reviewPromptNo);
+    if (later.evaluate().isNotEmpty) {
+      await tester.tap(later);
+      await settle(tester, const Duration(seconds: 1));
+    }
     await shot(tester, 'share');
   });
 }

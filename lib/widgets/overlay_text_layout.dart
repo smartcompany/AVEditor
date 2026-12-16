@@ -52,6 +52,12 @@ const List<String> overlayCjkFontFallback = [
   'Noto Sans CJK KR',
   'Malgun Gothic',
   'Source Han Sans K',
+  // Korean faces lack Japanese and Simplified Chinese forms (録, 涼, 终),
+  // which then painted as `?` boxes.
+  'Hiragino Sans',
+  'Noto Sans CJK JP',
+  'PingFang SC',
+  'Noto Sans CJK SC',
   'sans-serif',
 ];
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Replace iPhone screenshots of the editable App Store version via the API.
+# Replace iPhone screenshots, search-result image and header of the editable
+# App Store version via the API.
 #   ./upload-screenshots.sh --dry-run
-#   ./upload-screenshots.sh [--locale ko] [--version 1.0.8]
-# Files: AVEditor/docs/store-promo/out/ios/<locale>/1.png, 2.png …
+#   ./upload-screenshots.sh [--locale ko] [--version 1.0.8] [--only screenshots|assets]
+# Files: AVEditor/docs/store-promo/out/ios/<locale>/1.png, 2.png …, search.png, header.png
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KIT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
