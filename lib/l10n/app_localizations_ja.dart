@@ -1851,37 +1851,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sceneCaptionsNoAudio => '音声のない動画のため、AIシーン字幕のみ作成できます。';
 
   @override
-  String get sceneCaptionsIntro => '話し声がなくても、AIが映像を見てぴったりの字幕を書きます。';
+  String get sceneCaptionsIntro => '話し声がなくても、AIが映像から場所を読み取り、ぴったりの字幕を書きます。';
 
   @override
   String get sceneCaptionsPrivacy =>
-      '開始または場所の検索をすると、縮小した画像（1秒に1枚、音声・位置情報なし）と入力した説明が、サーバーを経由してGoogle Gemini AIに送信されます。保存はしません。';
+      '開始すると、縮小した画像（1秒に1枚、音声・位置情報なし）が、サーバーを経由してGoogle Gemini AIに送信されます。保存はしません。';
 
   @override
   String sceneCaptionsFirstSeconds(int seconds) {
     return '最初の$seconds秒まで字幕を作成します。';
   }
-
-  @override
-  String get sceneCaptionsPlace => 'どこで何を撮りましたか？（任意）';
-
-  @override
-  String get sceneCaptionsPlaceHint => '例：済州島の家族旅行';
-
-  @override
-  String get sceneCaptionsFindPlace => 'AIで場所を探す';
-
-  @override
-  String get sceneCaptionsFindingPlace => '場所を探しています…';
-
-  @override
-  String get sceneCaptionsPlaceFound => 'AIが推測した場所です。違う場合は直してください。';
-
-  @override
-  String get sceneCaptionsPlaceNotFound => '場所を特定できませんでした。入力するか、空欄のままにしてください。';
-
-  @override
-  String get sceneCaptionsPlaceFailed => '今は場所を探せません。入力するか、空欄のままにしてください。';
 
   @override
   String get sceneCaptionsTone => '口調';

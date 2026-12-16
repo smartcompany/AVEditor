@@ -421,13 +421,12 @@ class AutoCaptionService {
   /// Captions written from what the first [SceneClipService.maxDuration] of
   /// the timeline shows, in timeline (sequence) time.
   ///
-  /// [language] is the language to write in, [place] what the user said about
-  /// the video (may be empty), [paidWith] as in [generate].
+  /// The AI names the place by itself when it is sure. [language] is the
+  /// language to write in, [paidWith] as in [generate].
   Future<List<CaptionCue>> generateFromScenes(
     VideoProject project, {
     required String language,
     required SceneTone tone,
-    required String place,
     required String paidWith,
     required void Function(AutoCaptionPhase phase, double progress) onProgress,
   }) async {
@@ -447,12 +446,13 @@ class AutoCaptionService {
         client,
         'scene',
         clip.bytes,
-        query: {
-          'lang': language,
-          'tone': tone.name,
-          if (place.isNotEmpty) 'place': place,
+        query: {'lang': language, 'tone': tone.name},
+        headers: {
+          'Content-Type': 'video/mp4',
+          'x-video-seconds': (clip.duration.inMilliseconds / 1000)
+              .toStringAsFixed(2),
+          'x-pay': paidWith,
         },
-        headers: {..._sceneHeaders(clip), 'x-pay': paidWith},
       );
       final cues = [
         for (final c in _readCues(data))
@@ -465,35 +465,6 @@ class AutoCaptionService {
       client.close();
     }
   }
-
-  /// Asks where the video was filmed; null when the AI can't tell. The name
-  /// is a guess for the user to confirm.
-  Future<String?> findPlace(
-    VideoProject project, {
-    required String language,
-  }) async {
-    final clip = await SceneClipService.instance.build(project);
-    if (clip == null) throw const AutoCaptionException('scene_unreadable');
-    final client = http.Client();
-    try {
-      final data = await _post(
-        client,
-        'place',
-        clip.bytes,
-        query: {'lang': language},
-        headers: {..._sceneHeaders(clip), 'x-pay': 'free'},
-      );
-      final place = data['place'];
-      return place is String && place.isNotEmpty ? place : null;
-    } finally {
-      client.close();
-    }
-  }
-
-  static Map<String, String> _sceneHeaders(SceneClip clip) => {
-    'Content-Type': 'video/mp4',
-    'x-video-seconds': (clip.duration.inMilliseconds / 1000).toStringAsFixed(2),
-  };
 
   /// Posts [body] to `/api/captions/[action]` and returns the JSON answer.
   ///

@@ -29,16 +29,14 @@ class AutoCaptionOptions {
     required this.language,
     this.mode = CaptionMode.speech,
     this.tone = SceneTone.info,
-    this.place = '',
     this.pack,
     this.payment = AutoCaptionPayment.ad,
   });
 
   final CaptionMode mode;
 
-  /// Scene captions: voice, and what the user said about the video.
+  /// Scene captions: voice.
   final SceneTone tone;
-  final String place;
 
   /// Watch an ad while captions are made, or spend credits instead.
   final AutoCaptionPayment payment;
@@ -81,7 +79,6 @@ class SceneCaptionChoice {
     required this.canUseSpeech,
     required this.startWithScene,
     required this.firstSecondsOnly,
-    required this.findPlace,
   });
 
   /// False when the video has no sound: scene captions are then fixed.
@@ -92,9 +89,6 @@ class SceneCaptionChoice {
 
   /// Set when the video is longer than scene captions cover.
   final int? firstSecondsOnly;
-
-  /// Asks the AI where this was filmed; null when it can't tell.
-  final Future<String?> Function(String language) findPlace;
 }
 
 /// Confirm sheet: spoken language (auto by default) and caption style.
@@ -134,7 +128,6 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
   var tone =
       SceneTone.values.asNameMap()[prefs.getString(_prefTone)] ??
       SceneTone.info;
-  var place = '';
   if (!context.mounted) return null;
 
   final result = await showModalBottomSheet<AutoCaptionOptions>(
@@ -219,12 +212,6 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                         style: muted,
                       ),
                     ],
-                    const SizedBox(height: 16),
-                    _ScenePlaceField(
-                      initial: place,
-                      onChanged: (v) => place = v,
-                      findPlace: () => scene.findPlace(sceneLanguage),
-                    ),
                     const SizedBox(height: 16),
                     Text(
                       l10n.sceneCaptionsTone,
@@ -336,7 +323,6 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                             mode: mode,
                             language: sceneMode ? sceneLanguage : language,
                             tone: tone,
-                            place: place.trim(),
                             pack: pack,
                             payment: payment,
                           ),
@@ -483,118 +469,4 @@ List<Widget> _payButtons(
   return canPay
       ? [creditsButton, const SizedBox(height: 8), adButton]
       : [adButton, const SizedBox(height: 8), creditsButton];
-}
-
-/// "Where / what was filmed" with a button that lets the AI guess the place.
-/// The guess lands in the field, so the user confirms or fixes it there.
-class _ScenePlaceField extends StatefulWidget {
-  const _ScenePlaceField({
-    required this.initial,
-    required this.onChanged,
-    required this.findPlace,
-  });
-
-  final String initial;
-  final ValueChanged<String> onChanged;
-  final Future<String?> Function() findPlace;
-
-  @override
-  State<_ScenePlaceField> createState() => _ScenePlaceFieldState();
-}
-
-enum _PlaceSearch { idle, running, found, notFound, failed }
-
-class _ScenePlaceFieldState extends State<_ScenePlaceField> {
-  late final _controller = TextEditingController(text: widget.initial);
-  var _search = _PlaceSearch.idle;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _find() async {
-    final before = _controller.text;
-    setState(() => _search = _PlaceSearch.running);
-    String? place;
-    var failed = false;
-    try {
-      place = await widget.findPlace();
-    } catch (e) {
-      debugPrint('[SceneCaptions] find place failed: $e');
-      failed = true;
-    }
-    if (!mounted) return;
-    // Never overwrite what the user typed meanwhile.
-    final typed = _controller.text != before;
-    if (place != null && !typed) {
-      _controller.text = place;
-      widget.onChanged(place);
-    }
-    setState(() {
-      _search = typed
-          ? _PlaceSearch.idle
-          : failed
-          ? _PlaceSearch.failed
-          : place == null
-          ? _PlaceSearch.notFound
-          : _PlaceSearch.found;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final running = _search == _PlaceSearch.running;
-    final note = switch (_search) {
-      _PlaceSearch.idle || _PlaceSearch.running => null,
-      _PlaceSearch.found => l10n.sceneCaptionsPlaceFound,
-      _PlaceSearch.notFound => l10n.sceneCaptionsPlaceNotFound,
-      _PlaceSearch.failed => l10n.sceneCaptionsPlaceFailed,
-    };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(l10n.sceneCaptionsPlace, style: theme.textTheme.labelLarge),
-        const SizedBox(height: 6),
-        TextField(
-          key: const Key('scene-place'),
-          controller: _controller,
-          maxLength: 80,
-          textInputAction: TextInputAction.done,
-          decoration: InputDecoration(
-            isDense: true,
-            counterText: '',
-            border: const OutlineInputBorder(),
-            hintText: l10n.sceneCaptionsPlaceHint,
-          ),
-          onChanged: widget.onChanged,
-        ),
-        const SizedBox(height: 4),
-        TextButton.icon(
-          key: const Key('scene-find-place'),
-          onPressed: running ? null : _find,
-          icon: running
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.location_searching, size: 18),
-          label: Text(
-            running
-                ? l10n.sceneCaptionsFindingPlace
-                : l10n.sceneCaptionsFindPlace,
-          ),
-        ),
-        if (note != null)
-          Text(
-            note,
-            key: const Key('scene-place-note'),
-            style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.muted),
-          ),
-      ],
-    );
-  }
 }

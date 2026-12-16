@@ -1,6 +1,7 @@
 # App Privacy (App Store) / 데이터 보안 (Google Play) 답변
 
-App Store Connect API와 Play API 모두 이 항목을 바꾸는 API가 없어서, 콘솔에서 직접 입력한다.
+App Store는 이 항목을 바꾸는 공개 API가 없어서 App Store Connect에서 직접 입력한다.
+Google Play는 API(`applications.dataSafety`)로 올릴 수 있다. 전체 답변을 CSV로 덮어쓰는 방식이라 Play Console에서 내보낸 현재 CSV를 고쳐서 써야 한다(스크립트는 아직 없음, 2026-12-16 확인).
 아래는 2026-12-09 Firebase Analytics 추가 이후 기준이다.
 
 ## SDK별로 수집하는 데이터
@@ -14,7 +15,7 @@ App Store Connect API와 Play API 모두 이 항목을 바꾸는 API가 없어�
 | 로그인 (Apple/Google/Kakao) | 이름, 이메일, 사용자 ID | 앱 기능 |
 | FCM 푸시 | 푸시 토큰 | 앱 기능 |
 | 자동 자막 (`/api/captions/transcribe` → Gemini API) | 영상 클립의 오디오(최대 5분), 저장하지 않음 | 앱 기능 |
-| AI 장면 자막 (`/api/captions/scene`, `/place` → Gemini API) | 1초 1장으로 줄인 영상 화면(앞 60초, 소리·위치 정보 없음), 사용자가 적은 설명, 저장하지 않음 | 앱 기능 |
+| AI 장면 자막 (`/api/captions/scene` → Gemini API) | 1초 1장으로 줄인 영상 화면(앞 60초, 소리·위치 정보 없음), 저장하지 않음 | 앱 기능 |
 
 설정:
 - Analytics에 사용자 ID(`setUserId`)를 넣지 않는다 → 사용자와 **연결되지 않음**
@@ -58,5 +59,5 @@ App Store Connect API와 Play API 모두 이 항목을 바꾸는 API가 없어�
 
 이 기능이 든 버전을 제출하기 전에 추가한다. 화면은 서버를 거쳐 Gemini API로만 가고 저장하지 않는다(일시 처리).
 
-- App Store Connect: **User Content → Photos or Videos**, **Other User Content**(장소·설명 글) 추가 · 용도 App Functionality · 사용자와 연결 안 됨 · 추적 아님
+- App Store Connect: **User Content → Photos or Videos** 추가 · 용도 App Functionality · 사용자와 연결 안 됨 · 추적 아님
 - Google Play: **사진 및 동영상 → 동영상**(사진 프로젝트도 있으니 **사진**도) · 수집 예 · 공유 아니요 (Google은 서비스 제공업체) · **일시적으로 처리됨** 체크 · 용도 앱 기능 · 선택 사항 예

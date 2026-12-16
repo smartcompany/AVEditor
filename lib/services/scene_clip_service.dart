@@ -39,7 +39,7 @@ class SceneClipService {
 
   static const _longSide = 512;
 
-  /// Last clip built, reused when captions follow "Find the place".
+  /// Last clip built, reused when the same timeline is captioned again.
   (String, SceneClip)? _last;
 
   /// Timeline length the AI would see: the bundled ending doesn't count.

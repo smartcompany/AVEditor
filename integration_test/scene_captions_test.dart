@@ -26,7 +26,7 @@ void main() {
 
   final chip = find.byKey(const Key('timeline-auto-captions'));
   final sheet = find.byKey(const Key('auto-captions-sheet'));
-  final place = find.byKey(const Key('scene-place'));
+  final tone = find.byKey(const Key('scene-tone-fun'));
   final language = find.byKey(const Key('auto-captions-language'));
 
   Future<void> openSheet(WidgetTester tester, String media) async {
@@ -48,18 +48,18 @@ void main() {
 
   testWidgets('SC1 silent video: scene captions are fixed', (tester) async {
     await openSheet(tester, await fixtures.silentVideo());
-    expect(place, findsOneWidget);
+    expect(tone, findsOneWidget);
     expect(language, findsNothing);
     await screenshot(tester, 'sc1_sheet');
     await tester.tap(find.byIcon(Icons.mic_none).last, warnIfMissed: false);
     await settle(tester, const Duration(milliseconds: 300));
-    expect(place, findsOneWidget, reason: 'speech is disabled');
+    expect(tone, findsOneWidget, reason: 'speech is disabled');
     await closeSheet(tester);
   });
 
   testWidgets('SC2 photo-only timeline gets scene captions', (tester) async {
     await openSheet(tester, await fixtures.portraitPhoto());
-    expect(place, findsOneWidget);
+    expect(tone, findsOneWidget);
     await closeSheet(tester);
   });
 
@@ -76,23 +76,22 @@ void main() {
       ),
     );
     expect(language, findsOneWidget);
-    expect(place, findsNothing);
+    expect(tone, findsNothing);
     await tester.tap(find.byIcon(Icons.landscape_outlined));
     await settle(tester, const Duration(milliseconds: 400));
-    expect(place, findsOneWidget);
+    expect(tone, findsOneWidget);
     expect(language, findsNothing);
-    await tester.enterText(place, '제주도 가족 여행');
-    await tester.tap(find.byKey(const Key('scene-tone-fun')));
+    await tester.tap(tone);
     await settle(tester, const Duration(milliseconds: 600));
     expect(tester.takeException(), isNull, reason: 'no overflow');
-    await screenshot(tester, 'sc3_keyboard');
-    // Back and forth keeps what was typed.
+    await screenshot(tester, 'sc3_sheet');
+    // Back and forth keeps the tone.
     await tester.ensureVisible(find.byKey(const Key('caption-mode')));
     await tester.tap(find.byIcon(Icons.mic_none).last);
     await settle(tester, const Duration(milliseconds: 300));
     await tester.tap(find.byIcon(Icons.landscape_outlined));
     await settle(tester, const Duration(milliseconds: 300));
-    expect(tester.widget<TextField>(place).controller!.text, '제주도 가족 여행');
+    expect(tester.widget<ChoiceChip>(tone).selected, isTrue);
     expect(sceneCaptionsFeatureId, 'scene_captions');
     await closeSheet(tester);
   });

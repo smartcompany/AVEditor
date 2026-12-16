@@ -1318,14 +1318,6 @@ class _EditorScreenState extends State<EditorScreen>
               firstSecondsOnly: sceneLength > SceneClipService.maxDuration
                   ? SceneClipService.maxDuration.inSeconds
                   : null,
-              findPlace: (language) async {
-                final place = await service.findPlace(
-                  project,
-                  language: language,
-                );
-                _track('scene_place_searched', {'found': place != null});
-                return place;
-              },
             ),
     );
     if (options == null) {
@@ -1517,7 +1509,6 @@ class _EditorScreenState extends State<EditorScreen>
               project,
               language: language,
               tone: options.tone,
-              place: options.place,
               paidWith: options.payment.name,
               onProgress: onProgress,
             )
@@ -1561,7 +1552,6 @@ class _EditorScreenState extends State<EditorScreen>
         'count': added,
         'mode': options.mode.name,
         if (sceneMode) 'tone': options.tone.name,
-        if (sceneMode) 'place': options.place.isNotEmpty,
         'language': language,
         'seconds': DateTime.now().difference(started).inSeconds,
         'audioSeconds': AutoCaptionService.speechDuration(

@@ -1858,37 +1858,17 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sceneCaptionsNoAudio => '소리가 없는 영상이라 AI 장면 자막만 만들 수 있어요.';
 
   @override
-  String get sceneCaptionsIntro => '말이 없어도 AI가 화면을 보고 어울리는 자막을 써 드려요.';
+  String get sceneCaptionsIntro =>
+      '말이 없어도 AI가 화면을 보고 어디인지 파악해서 어울리는 자막을 써 드려요.';
 
   @override
   String get sceneCaptionsPrivacy =>
-      '시작하거나 장소를 찾으면 화면을 작게 줄인 사진(1초에 1장, 소리·위치 정보 제외)과 입력한 설명을 서버를 거쳐 Google Gemini AI로 보내요. 저장하지 않아요.';
+      '시작하면 화면을 작게 줄인 사진(1초에 1장, 소리·위치 정보 제외)을 서버를 거쳐 Google Gemini AI로 보내요. 저장하지 않아요.';
 
   @override
   String sceneCaptionsFirstSeconds(int seconds) {
     return '앞 $seconds초까지만 자막을 만들어요.';
   }
-
-  @override
-  String get sceneCaptionsPlace => '어디서, 무엇을 찍었나요? (선택)';
-
-  @override
-  String get sceneCaptionsPlaceHint => '예: 제주도 가족 여행';
-
-  @override
-  String get sceneCaptionsFindPlace => 'AI로 장소 찾기';
-
-  @override
-  String get sceneCaptionsFindingPlace => '장소 찾는 중…';
-
-  @override
-  String get sceneCaptionsPlaceFound => 'AI가 추측한 장소예요. 다르면 고쳐 주세요.';
-
-  @override
-  String get sceneCaptionsPlaceNotFound => '장소를 알아내지 못했어요. 직접 적거나 비워 두세요.';
-
-  @override
-  String get sceneCaptionsPlaceFailed => '지금은 장소를 찾을 수 없어요. 직접 적거나 비워 두세요.';
 
   @override
   String get sceneCaptionsTone => '말투';
