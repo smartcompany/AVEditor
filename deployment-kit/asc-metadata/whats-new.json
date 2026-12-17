@@ -1,6 +1,6 @@
 {
-  "ko": "• UI 개선",
-  "en-US": "• UI improvements",
-  "ja": "• UIを改善しました",
-  "zh-Hans": "• 优化界面"
+  "ko": "• AI 자동 자막: 말이 없는 영상도 AI가 장면을 보고 자막을 써 줘요\n• 텍스트 전체 편집에서 스타일도 한 번에 바꿀 수 있어요",
+  "en-US": "• AI auto captions: no talking in your video? AI looks at the scene and writes the captions\n• Edit all text: change the style of every text at once, too",
+  "ja": "• AI自動字幕：話し声のない動画も、AIが映像を見て字幕を書きます\n• テキスト一括編集で、スタイルもまとめて変更できます",
+  "zh-Hans": "• AI 自动字幕：没人说话的视频，AI 也会看画面写出字幕\n• 批量编辑文字时，样式也能一次全部更换"
 }

@@ -1673,10 +1673,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get timelineAddEnding => 'エンディング';
 
   @override
-  String get timelineAutoCaptions => '自動字幕';
+  String get timelineAutoCaptions => 'AI自動字幕';
 
   @override
-  String get autoCaptionsTitle => '自動字幕';
+  String get autoCaptionsTitle => 'AI自動字幕';
 
   @override
   String get subscriptionManage => 'サブスクリプションの管理';
@@ -1745,7 +1745,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String autoCaptionsTooLong(int minutes) {
-    return '自動字幕は動画クリップ合計$minutes分まで対応しています。クリップを短くしてもう一度お試しください。';
+    return 'AI自動字幕は動画クリップ合計$minutes分まで対応しています。クリップを短くしてもう一度お試しください。';
   }
 
   @override
@@ -1829,13 +1829,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get autoCaptionsNoSpeechSaved =>
-      '音声が見つかりませんでした。広告視聴は保存されたので、次の自動字幕は広告なしで作成できます。';
+      '音声が見つかりませんでした。広告視聴は保存されたので、次のAI自動字幕は広告なしで作成できます。';
 
   @override
   String get autoCaptionsNoSpeechRefunded => '音声が見つからなかったため、クレジットをお返ししました。';
 
   @override
-  String get autoCaptionsNoSpeechFreeRun => '音声が見つかりませんでした。次の自動字幕は1回無料で作成できます。';
+  String get autoCaptionsNoSpeechFreeRun =>
+      '音声が見つかりませんでした。次のAI自動字幕は1回無料で作成できます。';
 
   @override
   String get autoCaptionsFailedSaved =>

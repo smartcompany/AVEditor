@@ -1679,10 +1679,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get timelineAddEnding => '엔딩';
 
   @override
-  String get timelineAutoCaptions => '자동 자막';
+  String get timelineAutoCaptions => 'AI 자동 자막';
 
   @override
-  String get autoCaptionsTitle => '자동 자막';
+  String get autoCaptionsTitle => 'AI 자동 자막';
 
   @override
   String get subscriptionManage => '구독 관리';
@@ -1751,7 +1751,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String autoCaptionsTooLong(int minutes) {
-    return '자동 자막은 영상 클립 합계 $minutes분까지 지원해요. 클립을 줄인 뒤 다시 시도해 주세요.';
+    return 'AI 자동 자막은 영상 클립 합계 $minutes분까지 지원해요. 클립을 줄인 뒤 다시 시도해 주세요.';
   }
 
   @override
@@ -1835,14 +1835,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get autoCaptionsNoSpeechSaved =>
-      '말소리를 찾지 못했어요. 광고 시청은 저장돼서 다음 자동 자막은 광고 없이 만들 수 있어요.';
+      '말소리를 찾지 못했어요. 광고 시청은 저장돼서 다음 AI 자동 자막은 광고 없이 만들 수 있어요.';
 
   @override
   String get autoCaptionsNoSpeechRefunded => '말소리를 찾지 못해 크레딧을 돌려드렸어요.';
 
   @override
   String get autoCaptionsNoSpeechFreeRun =>
-      '말소리를 찾지 못했어요. 다음 자동 자막 한 번은 크레딧 없이 만들 수 있어요.';
+      '말소리를 찾지 못했어요. 다음 AI 자동 자막 한 번은 크레딧 없이 만들 수 있어요.';
 
   @override
   String get autoCaptionsFailedSaved =>

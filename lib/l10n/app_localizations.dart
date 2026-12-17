@@ -3147,13 +3147,13 @@ abstract class AppLocalizations {
   /// Auto captions (speech to text) entry on the editor timeline
   ///
   /// In en, this message translates to:
-  /// **'Auto captions'**
+  /// **'AI auto captions'**
   String get timelineAutoCaptions;
 
   /// Auto captions (speech to text) entry on the editor timeline
   ///
   /// In en, this message translates to:
-  /// **'Auto captions'**
+  /// **'AI auto captions'**
   String get autoCaptionsTitle;
 
   /// Subscription management across App Store / Google Play
@@ -3267,7 +3267,7 @@ abstract class AppLocalizations {
   /// No description provided for @autoCaptionsTooLong.
   ///
   /// In en, this message translates to:
-  /// **'Auto captions support up to {minutes} minutes of video clips in total. Shorten the clips and try again.'**
+  /// **'AI auto captions support up to {minutes} minutes of video clips in total. Shorten the clips and try again.'**
   String autoCaptionsTooLong(int minutes);
 
   /// No description provided for @autoCaptionsAdNotFinished.
@@ -3405,7 +3405,7 @@ abstract class AppLocalizations {
   /// No description provided for @autoCaptionsNoSpeechSaved.
   ///
   /// In en, this message translates to:
-  /// **'No speech was found. Your ad view is saved, so your next auto captions need no ad.'**
+  /// **'No speech was found. Your ad view is saved, so your next AI auto captions need no ad.'**
   String get autoCaptionsNoSpeechSaved;
 
   /// No description provided for @autoCaptionsNoSpeechRefunded.
@@ -3417,7 +3417,7 @@ abstract class AppLocalizations {
   /// No description provided for @autoCaptionsNoSpeechFreeRun.
   ///
   /// In en, this message translates to:
-  /// **'No speech was found. Your next auto captions run is free.'**
+  /// **'No speech was found. Your next AI auto captions run is free.'**
   String get autoCaptionsNoSpeechFreeRun;
 
   /// No description provided for @autoCaptionsFailedSaved.

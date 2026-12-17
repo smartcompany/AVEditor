@@ -1738,10 +1738,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timelineAddEnding => 'Ending';
 
   @override
-  String get timelineAutoCaptions => 'Auto captions';
+  String get timelineAutoCaptions => 'AI auto captions';
 
   @override
-  String get autoCaptionsTitle => 'Auto captions';
+  String get autoCaptionsTitle => 'AI auto captions';
 
   @override
   String get subscriptionManage => 'Manage subscription';
@@ -1813,7 +1813,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String autoCaptionsTooLong(int minutes) {
-    return 'Auto captions support up to $minutes minutes of video clips in total. Shorten the clips and try again.';
+    return 'AI auto captions support up to $minutes minutes of video clips in total. Shorten the clips and try again.';
   }
 
   @override
@@ -1900,7 +1900,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoCaptionsNoSpeechSaved =>
-      'No speech was found. Your ad view is saved, so your next auto captions need no ad.';
+      'No speech was found. Your ad view is saved, so your next AI auto captions need no ad.';
 
   @override
   String get autoCaptionsNoSpeechRefunded =>
@@ -1908,7 +1908,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoCaptionsNoSpeechFreeRun =>
-      'No speech was found. Your next auto captions run is free.';
+      'No speech was found. Your next AI auto captions run is free.';
 
   @override
   String get autoCaptionsFailedSaved =>

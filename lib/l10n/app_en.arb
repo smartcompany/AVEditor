@@ -924,11 +924,11 @@
   "@timelineAddEnding": {
     "description": "Timeline chip after the last clip that appends the EasyClip ending"
   },
-  "timelineAutoCaptions": "Auto captions",
+  "timelineAutoCaptions": "AI auto captions",
   "@timelineAutoCaptions": {
     "description": "Auto captions (speech to text) entry on the editor timeline"
   },
-  "autoCaptionsTitle": "Auto captions",
+  "autoCaptionsTitle": "AI auto captions",
   "@autoCaptionsTitle": {
     "description": "Auto captions (speech to text) entry on the editor timeline"
   },
@@ -1031,7 +1031,7 @@
   },
   "autoCaptionsFailedRecognize": "Couldn't create captions. Please try again.",
   "autoCaptionsWatchAd": "Watch an ad while captions are made",
-  "autoCaptionsTooLong": "Auto captions support up to {minutes} minutes of video clips in total. Shorten the clips and try again.",
+  "autoCaptionsTooLong": "AI auto captions support up to {minutes} minutes of video clips in total. Shorten the clips and try again.",
   "@autoCaptionsTooLong": {
     "placeholders": {
       "minutes": {
@@ -1115,9 +1115,9 @@
   "autoCaptionsCreditsShort": "Not enough credits. You can watch an ad instead.",
   "autoCaptionsRetryFree": "Make captions without an ad",
   "autoCaptionsRetryFreeNote": "You watched an ad last time but got no captions, so this one is free.",
-  "autoCaptionsNoSpeechSaved": "No speech was found. Your ad view is saved, so your next auto captions need no ad.",
+  "autoCaptionsNoSpeechSaved": "No speech was found. Your ad view is saved, so your next AI auto captions need no ad.",
   "autoCaptionsNoSpeechRefunded": "No speech was found, so your credits were returned.",
-  "autoCaptionsNoSpeechFreeRun": "No speech was found. Your next auto captions run is free.",
+  "autoCaptionsNoSpeechFreeRun": "No speech was found. Your next AI auto captions run is free.",
   "autoCaptionsFailedSaved": "Couldn't create captions. Your ad view is saved, so trying again needs no ad.",
   "autoCaptionsCreditsShortTitle": "Not enough credits",
   "captionModeSpeech": "Speech",

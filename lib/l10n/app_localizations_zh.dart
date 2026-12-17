@@ -1656,10 +1656,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timelineAddEnding => '片尾';
 
   @override
-  String get timelineAutoCaptions => '自动字幕';
+  String get timelineAutoCaptions => 'AI 自动字幕';
 
   @override
-  String get autoCaptionsTitle => '自动字幕';
+  String get autoCaptionsTitle => 'AI 自动字幕';
 
   @override
   String get subscriptionManage => '管理订阅';
@@ -1727,7 +1727,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String autoCaptionsTooLong(int minutes) {
-    return '自动字幕最多支持视频片段合计 $minutes 分钟。请缩短片段后重试。';
+    return 'AI 自动字幕最多支持视频片段合计 $minutes 分钟。请缩短片段后重试。';
   }
 
   @override
@@ -1809,13 +1809,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCaptionsRetryFreeNote => '上次看了广告却没有得到字幕，这次免广告生成。';
 
   @override
-  String get autoCaptionsNoSpeechSaved => '未找到语音。已保存本次广告观看，下次自动字幕无需看广告。';
+  String get autoCaptionsNoSpeechSaved => '未找到语音。已保存本次广告观看，下次AI 自动字幕无需看广告。';
 
   @override
   String get autoCaptionsNoSpeechRefunded => '未找到语音，积分已退还。';
 
   @override
-  String get autoCaptionsNoSpeechFreeRun => '未找到语音。下一次自动字幕可免费生成一次。';
+  String get autoCaptionsNoSpeechFreeRun => '未找到语音。下一次AI 自动字幕可免费生成一次。';
 
   @override
   String get autoCaptionsFailedSaved => '无法生成字幕。已保存本次广告观看，重试时无需看广告。';

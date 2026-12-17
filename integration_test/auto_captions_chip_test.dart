@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/fixtures.dart';
 import 'support/harness.dart';
 
-/// TEST_CASES.md AC1: the "자동 자막" chip sits before the first clip with
+/// TEST_CASES.md AC1: the "AI 자동 자막" chip sits before the first clip with
 /// its whole label, opens its sheet, and simply hides once scrolled away.
 /// TB1: "텍스트 전체 편집" chip left of the text lane opens a page that
 /// rewrites every text at once; stickers are listed, not editable.

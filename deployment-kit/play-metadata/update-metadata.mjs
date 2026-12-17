@@ -40,6 +40,7 @@ const IMAGE_FILES = {
 /**
  * Store art lives outside git: AVEditor/docs/store-promo/out/play/<locale>/
  * holds numbered PNGs (1.png, 2.png …) uploaded in that order. Folder names
+ * plus feature.png (feature graphic, 1024×500). Folder names
  * use the App Store locale codes (ko, en-US, ja, zh-Hans), mapped from the
  * Play ones below. Falls back to ./images/phone-screenshots[/<play locale>].
  */
@@ -53,7 +54,12 @@ const IMAGE_DIRS = {
 function imageUploads(locale) {
   const uploads = [];
   for (const [imageType, file] of Object.entries(IMAGE_FILES)) {
-    const full = path.join(__dirname, 'images', file);
+    const own =
+      imageType === 'featureGraphic' && ART_LOCALE[locale]
+        ? path.join(STORE_ART, ART_LOCALE[locale], 'feature.png')
+        : null;
+    const full =
+      own && fs.existsSync(own) ? own : path.join(__dirname, 'images', file);
     if (fs.existsSync(full)) uploads.push({ imageType, files: [full] });
   }
   for (const [imageType, dir] of Object.entries(IMAGE_DIRS)) {
@@ -68,7 +74,7 @@ function imageUploads(locale) {
     if (!fs.existsSync(full)) continue;
     const files = fs
       .readdirSync(full)
-      .filter((name) => name.toLowerCase().endsWith('.png'))
+      .filter((name) => name.toLowerCase().endsWith('.png') && name !== 'feature.png')
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
       .map((name) => path.join(full, name));
     if (files.length > 0) uploads.push({ imageType, files });
