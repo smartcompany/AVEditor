@@ -114,7 +114,6 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
     void choose(PremiumExportChoice c) => Navigator.of(context).pop(c);
 
@@ -125,25 +124,9 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                const Icon(Icons.workspace_premium, color: AppTheme.accent),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    l10n.premiumExportTitle,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              l10n.premiumExportBody,
-              style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.muted),
-            ),
+            Text(l10n.premiumExportTitle, style: AppType.title),
+            const SizedBox(height: AppSpace.s),
+            Text(l10n.premiumExportBody, style: AppType.caption),
             const SizedBox(height: 14),
             ConstrainedBox(
               constraints: BoxConstraints(
@@ -171,15 +154,11 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton.icon(
+            FilledButton(
               onPressed: _busyKey == null
                   ? () => choose(PremiumExportChoice.subscribe)
                   : null,
-              icon: const Icon(Icons.workspace_premium),
-              label: Text(l10n.premiumExportWithPro),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-              ),
+              child: Text(l10n.premiumExportWithPro),
             ),
             const SizedBox(height: 4),
             TextButton(
@@ -218,18 +197,12 @@ class _EffectUnlockRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tier = use.accessTier.badgeLabel;
-    final isPro = use.accessTier.name == 'pro';
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
       decoration: BoxDecoration(
         color: AppTheme.surfaceElevated,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: unlocked
-              ? AppTheme.accent.withValues(alpha: 0.45)
-              : Colors.white10,
-        ),
+        borderRadius: BorderRadius.circular(AppRadius.m),
       ),
       child: Row(
         children: [
@@ -238,7 +211,7 @@ class _EffectUnlockRow extends StatelessWidget {
                 ? Icons.auto_awesome_motion
                 : Icons.text_fields,
             size: 20,
-            color: unlocked ? AppTheme.accent : AppTheme.muted,
+            color: AppTheme.ink,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -258,9 +231,7 @@ class _EffectUnlockRow extends StatelessWidget {
                   Text(
                     tier,
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: isPro
-                          ? const Color(0xFFB388FF)
-                          : const Color(0xFF60A5FA),
+                      color: AppTheme.muted,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -276,14 +247,14 @@ class _EffectUnlockRow extends StatelessWidget {
                 const Icon(
                   Icons.check_circle,
                   size: 16,
-                  color: AppTheme.accent,
+                  color: AppTheme.success,
                 ),
                 const SizedBox(width: 4),
                 Text(
                   unlockedLabel,
                   style: theme.textTheme.labelMedium?.copyWith(
-                    color: AppTheme.accent,
-                    fontWeight: FontWeight.w700,
+                    color: AppTheme.success,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],

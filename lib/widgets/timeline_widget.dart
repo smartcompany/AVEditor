@@ -5,6 +5,7 @@ import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/media_asset.dart';
 import 'package:aveditor/models/project_music.dart';
 import 'package:aveditor/models/text_overlay.dart';
+import 'package:aveditor/models/timeline_filmstrip.dart';
 import 'package:aveditor/models/timeline_filmstrip_frame.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/clip_segment_ops.dart';
@@ -19,18 +20,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
-/// Music / source-audio waveform colors (icon cyan ↔ warm palette).
-const _capCutAudioBg = Color(0xFF1A1230);
-const _capCutAudioBar = Color(0xFF5B9DFF);
-const _capCutAudioPeakTip = Color(0xFFFF8A3D);
-const _capCutAudioBaseline = Color(0x66FFFFFF);
+/// Music / source-audio waveform colors.
+const _capCutAudioBg = AppTheme.laneAudio;
+const _capCutAudioBar = AppTheme.laneAudioWave;
+const _capCutAudioPeakTip = AppTheme.laneAudioPeak;
+const _capCutAudioBaseline = AppTheme.hairline;
 const _capCutAudioTitleBg = Color(0x99000000);
 
 /// Text-lane clip fill — distinct from music; white label sits on top.
-const _textClipFill = Color(0xFF5A2A6E);
+const _textClipFill = AppTheme.laneText;
 
-/// Sticker clip fill on the shared overlay track — yellow vs text purple.
-const _stickerClipFill = Color(0xFFC9A227);
+/// Sticker clip fill on the shared overlay track — ochre vs text plum.
+const _stickerClipFill = AppTheme.laneSticker;
+
+/// Corner of an unselected bar; a selected one is square under its caps.
+const _clipRadius = Radius.circular(5);
+
+/// The fixed + button and its distance from the right edge.
+const _addButtonSize = 36.0;
+const _addButtonInset = 10.0;
 
 /// Height of the fixed clip track at the top; it never scrolls away.
 /// Filmstrip on top, source-audio waveform + envelope along the bottom.
@@ -71,11 +79,11 @@ const _pictureEndGuidePx = 48.0;
 
 /// Fade knobs — painted size; hit radius matches the painted knob.
 /// Slightly larger than trim-handle width so the circle is easier to grab.
-const _audioFadeKnobDiameter = 24.0;
+const _audioFadeKnobDiameter = 16.0;
 const _audioFadeKnobRadius = _audioFadeKnobDiameter / 2;
 
 /// Hit-test radius for fade knobs — match the painted knob exactly.
-const _musicFadeHitSlop = _audioFadeKnobRadius;
+const _musicFadeHitSlop = 12.0;
 
 /// Half-height of the volume *line* hit strip (not the whole audio band).
 const _musicVolumeHitSlop = 5.0;
@@ -154,7 +162,9 @@ double audioFadeHandleInset(double width) {
   required Duration duration,
 }) {
   final width = right - left;
-  if (width <= 0) return (inX: left, outX: right);
+  // NaN / infinite edges (e.g. a zero-length clip at an odd zoom) would make
+  // every bound below NaN, and double.clamp throws on a NaN bound.
+  if (!width.isFinite || width <= 0) return (inX: left, outX: right);
 
   final spanMs = duration.inMilliseconds.clamp(1, 1 << 31);
   final inset = audioFadeHandleInset(width);
@@ -167,10 +177,18 @@ double audioFadeHandleInset(double width) {
     return (inX: left + width * 0.28, outX: left + width * 0.72);
   }
 
-  var inX = inRaw.clamp(minIn, maxOut - _minFadeHandleGap);
-  var outX = outRaw.clamp(inX + _minFadeHandleGap, maxOut);
-  inX = inX.clamp(minIn, outX - _minFadeHandleGap);
-  return (inX: inX, outX: outX);
+  // min/max instead of clamp: rounding can leave inX + gap a hair past
+  // maxOut, and clamp throws when its lower bound passes the upper one.
+  final inX = _within(inRaw, minIn, maxOut - _minFadeHandleGap);
+  final outX = _within(outRaw, inX + _minFadeHandleGap, maxOut);
+  return (inX: math.min(inX, outX - _minFadeHandleGap), outX: outX);
+}
+
+/// Like clamp, but never throws: NaN [value] gives [low], and an upper bound
+/// below [low] gives [low].
+double _within(double value, double low, double high) {
+  if (value.isNaN) return low;
+  return math.max(low, math.min(value, high));
 }
 
 /// Text overlays share lanes when they do not overlap in time; overlapping
@@ -295,7 +313,7 @@ class TimelineWidget extends StatefulWidget {
     this.onTogglePlay,
     this.onHandleDragUpdate,
     this.onHandleDragEnd,
-    this.filmstripFrames = const [],
+    required this.filmstrip,
     this.sourceAudioWaveforms = const {},
     this.sourceAudioDurations = const {},
     this.hasSourceAudio = false,
@@ -361,7 +379,7 @@ class TimelineWidget extends StatefulWidget {
   /// collapsing the editor chrome.
   final GestureDragUpdateCallback? onHandleDragUpdate;
   final GestureDragEndCallback? onHandleDragEnd;
-  final List<TimelineFilmstripFrame> filmstripFrames;
+  final TimelineFilmstrip filmstrip;
 
   /// Peak bars for each clip's embedded audio, keyed by [MediaAsset.id].
   final Map<String, List<double>> sourceAudioWaveforms;
@@ -3310,8 +3328,11 @@ class TimelineWidgetState extends State<TimelineWidget>
   /// Always pinned to the video-track viewport's trailing edge (never follows
   /// the last clip, including when scrubbed past picture end).
   Widget _buildAddMediaButton() {
-    const size = 32.0;
-    final left = (_viewportWidth - size - 4).clamp(0.0, double.infinity);
+    const size = _addButtonSize;
+    final left = (_viewportWidth - size - _addButtonInset).clamp(
+      0.0,
+      double.infinity,
+    );
     final top = ((_videoTrackHeight - size) / 2).clamp(0.0, _videoTrackHeight);
 
     return Positioned(
@@ -3322,16 +3343,12 @@ class TimelineWidgetState extends State<TimelineWidget>
       child: Tooltip(
         message: widget.addMediaTooltip ?? '+',
         child: Material(
-          color: const Color(0xFF2A2433),
-          shape: const CircleBorder(
-            side: BorderSide(color: Color(0x66FFFFFF), width: 1),
-          ),
-          elevation: 2,
-          shadowColor: Colors.black54,
+          color: AppTheme.ink,
+          shape: const CircleBorder(),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: widget.onAddMedia,
-            child: const Icon(Icons.add, size: 20, color: Colors.white),
+            child: const Icon(Icons.add, size: 22, color: AppTheme.background),
           ),
         ),
       ),
@@ -3352,7 +3369,7 @@ class TimelineWidgetState extends State<TimelineWidget>
         _viewportXForSequence(_pictureEnd) +
         gap +
         (lastSelected ? _overlayHandleWidth : 0);
-    final plusLeft = _viewportWidth - 32 - 4;
+    final plusLeft = _viewportWidth - _addButtonSize - _addButtonInset;
     if (left < 0 || left > plusLeft - 70) return null;
     // Same box as a clip: full video track height, square corners.
     return Positioned(
@@ -3361,10 +3378,9 @@ class TimelineWidgetState extends State<TimelineWidget>
       height: _videoTrackHeight,
       child: Material(
         key: const Key('timeline-add-ending'),
-        color: const Color(0xFF2A2433),
-        shape: const Border.fromBorderSide(
-          BorderSide(color: Color(0x66FFFFFF), width: 1),
-        ),
+        color: AppTheme.surfaceElevated,
+        borderRadius: const BorderRadius.all(_clipRadius),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: widget.onAddEnding,
           child: Padding(
@@ -3407,6 +3423,7 @@ class TimelineWidgetState extends State<TimelineWidget>
       key: const Key('timeline-auto-captions'),
       label: widget.autoCaptionsLabel ?? 'Auto captions',
       icon: Icons.auto_awesome,
+      iconColor: AppTheme.accent,
       top: 0,
       height: _videoTrackHeight,
       handleShift: firstSelected,
@@ -3437,6 +3454,7 @@ class TimelineWidgetState extends State<TimelineWidget>
       key: const Key('timeline-auto-captions-recording'),
       label: widget.autoCaptionsLabel ?? 'Auto captions',
       icon: Icons.auto_awesome,
+      iconColor: AppTheme.accent,
       top: top,
       height: _musicTrackHeight,
       handleShift: selectedAtStart,
@@ -3481,6 +3499,7 @@ class TimelineWidgetState extends State<TimelineWidget>
     required double height,
     required bool handleShift,
     required VoidCallback? onTap,
+    Color iconColor = AppTheme.ink,
   }) {
     const gap = 6.0;
     const edge = 4.0;
@@ -3516,20 +3535,15 @@ class TimelineWidgetState extends State<TimelineWidget>
       width: fullWidth,
       child: Material(
         key: key,
-        color: AppTheme.accent.withValues(alpha: 0.16),
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: AppTheme.accent.withValues(alpha: 0.55),
-            width: 1,
-          ),
-        ),
+        color: AppTheme.surfaceElevated,
+        shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 15, color: const Color(0xFFFF9BE6)),
+              Icon(icon, size: 15, color: iconColor),
               const SizedBox(width: 5),
               Text(label, maxLines: 1, softWrap: false, style: style),
             ],
@@ -3546,54 +3560,63 @@ class TimelineWidgetState extends State<TimelineWidget>
     return MediaQuery.withClampedTextScaling(
       // A dense numeric strip; past this it cannot fit a small phone at all.
       maxScaleFactor: 1.3,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.onTogglePlay != null) ...[
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 44,
-                    minHeight: 44,
-                  ),
-                  tooltip: widget.isPlaying ? 'Pause' : 'Play',
-                  onPressed: widget.onTogglePlay,
-                  icon: Icon(
-                    widget.isPlaying ? Icons.pause : Icons.play_arrow,
-                    size: 36,
-                    color: AppTheme.accent,
-                  ),
+      // Time · play · zoom: play sits dead centre, over the playhead.
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.l),
+        child: Row(
+          children: [
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: _buildClockReadout(labelStyle),
+              ),
+            ),
+            if (widget.onTogglePlay != null)
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 56, minHeight: 44),
+                tooltip: widget.isPlaying ? 'Pause' : 'Play',
+                onPressed: widget.onTogglePlay,
+                icon: Icon(
+                  widget.isPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
+                  size: 36,
+                  color: AppTheme.ink,
                 ),
-                const SizedBox(width: 2),
-              ],
-              _buildClockReadout(labelStyle),
-            ],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Zoom out',
-                onPressed: _zoom <= minTimelineZoom
-                    ? null
-                    : () => _zoomByFactor(1 / 1.4),
-                icon: const Icon(Icons.remove, size: 18),
               ),
-              Text(_formatZoomLabel(_zoom), style: labelStyle),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Zoom in',
-                onPressed: _zoom >= _maxZoom ? null : () => _zoomByFactor(1.4),
-                icon: const Icon(Icons.add, size: 18),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Zoom out',
+                      onPressed: _zoom <= minTimelineZoom
+                          ? null
+                          : () => _zoomByFactor(1 / 1.4),
+                      icon: const Icon(Icons.remove, size: 18),
+                    ),
+                    Text(_formatZoomLabel(_zoom), style: labelStyle),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Zoom in',
+                      onPressed: _zoom >= _maxZoom
+                          ? null
+                          : () => _zoomByFactor(1.4),
+                      icon: const Icon(Icons.add, size: 18),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -3727,7 +3750,7 @@ class TimelineWidgetState extends State<TimelineWidget>
                         hasSourceAudio: widget.hasSourceAudio,
                         sourceDuration: widget.duration,
                         mediaAssets: widget.mediaAssets,
-                        filmstripFrames: widget.filmstripFrames,
+                        filmstrip: widget.filmstrip,
                         selectedOverlayId: widget.selectedOverlayId,
                         selectedSegmentId: widget.selectedSegmentId,
                         selectedMusicId: widget.selectedMusicId,
@@ -3795,14 +3818,9 @@ class TimelineWidgetState extends State<TimelineWidget>
         final tight = widget.expandToFill && maxH.isFinite && maxH < 88;
         // Keep play row whenever it fits; never force it into a sub-44px dock.
         final showTransport = !maxH.isFinite || maxH >= 48;
-        return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 0),
-          padding: EdgeInsets.fromLTRB(12, tight ? 4 : 8, 12, tight ? 4 : 8),
-          decoration: BoxDecoration(
-            color: AppTheme.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-          ),
+        // Edge to edge: tracks use the whole width of the phone.
+        return Padding(
+          padding: EdgeInsets.only(bottom: tight ? 2 : 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -3862,7 +3880,7 @@ class _TimelinePainter extends CustomPainter {
     required this.musicContentHeight,
     required this.laneLabelStyle,
     this.mediaAssets = const [],
-    this.filmstripFrames = const [],
+    required this.filmstrip,
     this.selectedOverlayId,
     this.selectedSegmentId,
     this.selectedMusicId,
@@ -3910,7 +3928,7 @@ class _TimelinePainter extends CustomPainter {
   final double lanesContentHeight;
   final double musicContentHeight;
   final TextStyle laneLabelStyle;
-  final List<TimelineFilmstripFrame> filmstripFrames;
+  final TimelineFilmstrip filmstrip;
   final String? selectedOverlayId;
   final String? selectedSegmentId;
   final String? selectedMusicId;
@@ -3970,7 +3988,7 @@ class _TimelinePainter extends CustomPainter {
     final x = _x(videoPacked);
     if (x < -2 || x > size.width + 2) return;
     final paint = Paint()
-      ..color = AppTheme.accentWarm.withValues(alpha: 0.92)
+      ..color = AppTheme.accent.withValues(alpha: 0.92)
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
     // Dashed vertical through filmstrip + music/text lanes.
@@ -4020,7 +4038,7 @@ class _TimelinePainter extends CustomPainter {
           Rect.fromLTRB(0, top, size.width, top + _musicTrackHeight),
           const Radius.circular(4),
         ),
-        Paint()..color = const Color(0xFF1A1230),
+        Paint()..color = AppTheme.surface,
       );
     }
 
@@ -4056,7 +4074,9 @@ class _TimelinePainter extends CustomPainter {
     final rect = Rect.fromLTRB(left, top, right, bottom);
 
     canvas.save();
-    canvas.clipRect(rect);
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(rect, selected ? Radius.zero : _clipRadius),
+    );
 
     canvas.drawRect(rect, Paint()..color = _capCutAudioBg);
 
@@ -4237,7 +4257,7 @@ class _TimelinePainter extends CustomPainter {
     canvas.drawCircle(
       center,
       _audioFadeKnobRadius,
-      Paint()..color = pressed ? AppTheme.accentCyan : AppTheme.accentWarm,
+      Paint()..color = pressed ? AppTheme.accent : AppTheme.ink,
     );
     canvas.drawCircle(
       center,
@@ -4410,6 +4430,7 @@ class _TimelinePainter extends CustomPainter {
         filmTop: filmTop,
         filmBottom: filmBottom,
         audioTop: audioTop,
+        viewWidth: size.width,
         audioBottom: audioBottom,
       );
       return;
@@ -4456,7 +4477,7 @@ class _TimelinePainter extends CustomPainter {
         clipFilmBottom,
       );
 
-      _paintFilmstrip(canvas, filmRect, segment);
+      _paintFilmstrip(canvas, filmRect, segment, viewWidth: size.width);
 
       canvas.drawRect(
         filmRect,
@@ -4512,6 +4533,7 @@ class _TimelinePainter extends CustomPainter {
     required double filmBottom,
     required double audioTop,
     required double audioBottom,
+    required double viewWidth,
   }) {
     final cell = _videoTrackHeight;
     final stride = cell + _segmentReorderCellGap;
@@ -4551,7 +4573,7 @@ class _TimelinePainter extends CustomPainter {
           ? _videoFilmstripHeight
           : _videoTrackHeight;
       final clipFilmRect = Rect.fromLTRB(left, filmTop, right, clipFilmBottom);
-      _paintFilmstrip(canvas, clipFilmRect, segment);
+      _paintFilmstrip(canvas, clipFilmRect, segment, viewWidth: viewWidth);
       canvas.drawRect(
         clipFilmRect,
         Paint()..color = Colors.black.withValues(alpha: 0.12),
@@ -4589,7 +4611,7 @@ class _TimelinePainter extends CustomPainter {
       RRect.fromRectAndRadius(floatRect, const Radius.circular(6)),
       Paint()..color = Colors.black.withValues(alpha: 0.5),
     );
-    _paintFilmstrip(canvas, filmFloat, floating);
+    _paintFilmstrip(canvas, filmFloat, floating, viewWidth: viewWidth);
     canvas.drawRect(
       filmFloat,
       Paint()..color = Colors.black.withValues(alpha: 0.08),
@@ -4693,7 +4715,7 @@ class _TimelinePainter extends CustomPainter {
           canvas.drawRRect(
             RRect.fromRectAndRadius(band, const Radius.circular(3)),
             Paint()
-              ..color = AppTheme.accentWarm.withValues(
+              ..color = AppTheme.accent.withValues(
                 alpha: selected ? 0.38 : 0.28,
               ),
           );
@@ -4751,7 +4773,7 @@ class _TimelinePainter extends CustomPainter {
   }) {
     // Selected: warm amber so the cut chip alone reads as focused.
     final color = selected
-        ? AppTheme.accentWarm
+        ? AppTheme.accent
         : const Color(0xFF1F1F1F).withValues(alpha: 0.88);
     if (!hasTransition) {
       paintHardCutIcon(canvas, chip, color: color);
@@ -4954,7 +4976,7 @@ class _TimelinePainter extends CustomPainter {
           Rect.fromLTRB(0, laneTop, size.width, laneTop + _laneHeight),
           const Radius.circular(4),
         ),
-        Paint()..color = const Color(0xFF1E1628),
+        Paint()..color = AppTheme.surface,
       );
     }
 
@@ -4992,7 +5014,14 @@ class _TimelinePainter extends CustomPainter {
 
     // Stickers share the text track but use a yellow fill for at-a-glance.
     final fill = overlay.isSticker ? _stickerClipFill : _textClipFill;
-    canvas.drawRect(rect, Paint()..color = fill);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        // A hairline of lane between neighbours so each bar reads apart.
+        selected ? rect : Rect.fromLTRB(left, rect.top, right - 1, rect.bottom),
+        selected ? Radius.zero : _clipRadius,
+      ),
+      Paint()..color = fill,
+    );
     _paintLaneLabel(
       canvas,
       rect,
@@ -5028,7 +5057,7 @@ class _TimelinePainter extends CustomPainter {
     bool railsPressed = false,
   }) {
     final sw = strokeWidth.clamp(1.0, content.height / 2);
-    final railColor = railsPressed ? AppTheme.accentCyan : Colors.white;
+    final railColor = railsPressed ? AppTheme.accent : Colors.white;
     final paint = Paint()..color = railColor;
     canvas.drawRect(
       Rect.fromLTRB(content.left, content.top, content.right, content.top + sw),
@@ -5056,7 +5085,7 @@ class _TimelinePainter extends CustomPainter {
       content.left,
       top: content.top,
       bottom: content.bottom,
-      color: startPressed ? AppTheme.accentCyan : Colors.white,
+      color: startPressed ? AppTheme.accent : Colors.white,
       atStart: true,
       pressed: startPressed,
     );
@@ -5065,7 +5094,7 @@ class _TimelinePainter extends CustomPainter {
       content.right,
       top: content.top,
       bottom: content.bottom,
-      color: endPressed ? AppTheme.accentCyan : Colors.white,
+      color: endPressed ? AppTheme.accent : Colors.white,
       atStart: false,
       pressed: endPressed,
     );
@@ -5094,7 +5123,7 @@ class _TimelinePainter extends CustomPainter {
       end: atStart ? Alignment.centerRight : Alignment.centerLeft,
       colors: [
         Colors.white.withValues(alpha: 0.72 * strength),
-        AppTheme.accentCyan.withValues(alpha: 0.38 * strength),
+        AppTheme.accent.withValues(alpha: 0.38 * strength),
         Colors.transparent,
       ],
       stops: const [0.0, 0.4, 1.0],
@@ -5165,8 +5194,13 @@ class _TimelinePainter extends CustomPainter {
     );
   }
 
-  void _paintFilmstrip(Canvas canvas, Rect rect, ClipSegment segment) {
-    if (filmstripFrames.isEmpty ||
+  void _paintFilmstrip(
+    Canvas canvas,
+    Rect rect,
+    ClipSegment segment, {
+    required double viewWidth,
+  }) {
+    if (filmstrip.frames.isEmpty ||
         rect.width <= 0 ||
         segment.duration <= Duration.zero) {
       return;
@@ -5176,9 +5210,14 @@ class _TimelinePainter extends CustomPainter {
     canvas.clipRect(rect);
 
     final tileCount = math.max(1, (rect.width / _filmstripTileWidth).ceil());
-    for (var i = 0; i < tileCount; i++) {
+    // Zoomed in, a clip is thousands of tiles wide; only those on screen draw.
+    final firstVisible = math.max(
+      0,
+      (-rect.left / _filmstripTileWidth).floor(),
+    );
+    for (var i = firstVisible; i < tileCount; i++) {
       final left = rect.left + i * _filmstripTileWidth;
-      if (left >= rect.right) break;
+      if (left >= rect.right || left >= viewWidth) break;
 
       // Fixed tile width — only the last tile stretches to the segment edge.
       // Using (rect.right - left) for every tile made sampleX the midpoint of
@@ -5230,49 +5269,16 @@ class _TimelinePainter extends CustomPainter {
 
   TimelineFilmstripFrame? _nearestFilmstripFrame(
     Duration sourceTime, {
-    ClipSegment? within,
+    required ClipSegment within,
   }) {
-    TimelineFilmstripFrame? bestInSegment;
-    var bestInDelta = 1 << 62;
-    final mediaId = within?.mediaId;
-    final imageClip = within != null && _segmentIsImage(within);
-    final hasTaggedFrames =
-        mediaId != null && filmstripFrames.any((f) => f.mediaId == mediaId);
-    for (final frame in filmstripFrames) {
-      // Never paint another clip's frames onto this one — but if this media
-      // has no tagged frames yet, allow untagged frames (legacy strip).
-      if (mediaId != null && hasTaggedFrames) {
-        if (frame.mediaId != mediaId) continue;
-      } else if (mediaId != null && frame.mediaId != null) {
-        if (frame.mediaId != mediaId) continue;
-      }
-      final deltaMs = (frame.sourceTime - sourceTime).inMilliseconds.abs();
-      if (within == null) {
-        if (deltaMs < bestInDelta) {
-          bestInDelta = deltaMs;
-          bestInSegment = frame;
-        }
-        continue;
-      }
-      // Image holds: one still tiles across the whole clip width.
-      if (imageClip) {
-        if (deltaMs < bestInDelta) {
-          bestInDelta = deltaMs;
-          bestInSegment = frame;
-        }
-        continue;
-      }
-      // Prefer frames inside the clip's local in/out; otherwise nearest on
-      // the same media (handles sparse strips).
-      final inRange =
-          frame.sourceTime >= within.start && frame.sourceTime < within.end;
-      final score = inRange ? deltaMs : deltaMs + 1_000_000;
-      if (score < bestInDelta) {
-        bestInDelta = score;
-        bestInSegment = frame;
-      }
-    }
-    return bestInSegment;
+    // Image holds: one still tiles across the whole clip width.
+    final still = _segmentIsImage(within);
+    return filmstrip.nearest(
+      sourceTime,
+      mediaId: within.mediaId,
+      start: still ? null : within.start,
+      end: still ? null : within.end,
+    );
   }
 
   void _drawHandle(
@@ -5367,7 +5373,7 @@ class _TimelinePainter extends CustomPainter {
         oldDelegate.segmentReorderFingerX != segmentReorderFingerX ||
         oldDelegate.segmentReorderStripLeft != segmentReorderStripLeft ||
         oldDelegate.musicContentHeight != musicContentHeight ||
-        oldDelegate.filmstripFrames != filmstripFrames ||
+        oldDelegate.filmstrip != filmstrip ||
         oldDelegate.mediaAssets != mediaAssets ||
         oldDelegate.musicTracks != musicTracks ||
         oldDelegate.musicWaveforms != musicWaveforms ||

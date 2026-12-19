@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
-import 'package:aveditor/models/effect_access_tier.dart';
 import 'package:aveditor/models/text_composition.dart';
 import 'package:aveditor/models/text_entrance_animation.dart';
 import 'package:aveditor/models/text_overlay.dart';
@@ -18,7 +17,6 @@ import 'package:aveditor/widgets/text_entrance.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/widgets/text_template_pack_browser.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 enum TextStudioTab { templates, textTemplates }
 
@@ -235,7 +233,8 @@ class TextStudioPanelState extends State<TextStudioPanel> {
       final seed = _packSampleBody(item);
       final t = current.text.trim();
       final hint = context.l10n.textOverlayHint.trim();
-      final unset = t.isEmpty ||
+      final unset =
+          t.isEmpty ||
           t == kEmptyOverlayLayoutSample ||
           t == hint ||
           t == context.l10n.addText.trim();
@@ -289,10 +288,7 @@ class TextStudioPanelState extends State<TextStudioPanel> {
           return const SizedBox.shrink();
         }
 
-        final header = KeyedSubtree(
-          key: _tabBarKey,
-          child: _buildHeader(l10n),
-        );
+        final header = KeyedSubtree(key: _tabBarKey, child: _buildHeader(l10n));
 
         // Dock can be dragged under the preferred header height; clip instead
         // of asserting (IconButton / tab bar want ~48px).
@@ -315,10 +311,7 @@ class TextStudioPanelState extends State<TextStudioPanel> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: TextStudioPanel.headerHeight,
-              child: header,
-            ),
+            SizedBox(height: TextStudioPanel.headerHeight, child: header),
             if (applyingUpdate) EditorDockChrome.progressBar(),
             Expanded(
               child: !showCache || applyingUpdate
@@ -382,11 +375,7 @@ class TextStudioPanelState extends State<TextStudioPanel> {
   Widget _buildTabBody(AppLocalizations l10n) {
     switch (_tab) {
       case TextStudioTab.templates:
-        return _buildPackGrid(
-          l10n,
-          kind: 'effect',
-          includeDefault: true,
-        );
+        return _buildPackGrid(l10n, kind: 'effect', includeDefault: true);
       case TextStudioTab.textTemplates:
         return _buildPackGrid(
           l10n,
@@ -406,8 +395,7 @@ class TextStudioPanelState extends State<TextStudioPanel> {
     final wantTemplates = kind == 'template';
     final packItems = <TextTemplatePackItem>[
       for (final category in _packService.catalog.categories)
-        if (wantTemplates == (category.id == 'templates'))
-          ...category.items,
+        if (wantTemplates == (category.id == 'templates')) ...category.items,
     ];
     final defaultOffset = includeDefault ? 1 : 0;
     final defaultTileText = kind == 'template'
@@ -424,7 +412,7 @@ class TextStudioPanelState extends State<TextStudioPanel> {
                 ? 'No catalog items'
                 : 'Catalog unavailable\n$err',
             textAlign: TextAlign.center,
-            style: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 13),
+            style: TextStyle(color: AppTheme.muted, fontSize: 13),
           ),
         ),
       );
@@ -469,12 +457,10 @@ class TextStudioPanelState extends State<TextStudioPanel> {
           badge: pack.accessTier.isPaid
               ? Text(
                   pack.accessTier.badgeLabel,
-                  style: GoogleFonts.dmSans(
+                  style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w700,
-                    color: pack.accessTier == EffectAccessTier.pro
-                        ? AppTheme.gradientPurple
-                        : AppTheme.accentCyan,
+                    color: AppTheme.muted,
                   ),
                 )
               : downloading
@@ -550,6 +536,7 @@ class _PackAaPreviewState extends State<_PackAaPreview>
   late final AnimationController _loop;
 
   static const _holdMs = 700;
+
   /// Star Crawl / Credits are ~16–18s on the canvas; compress for the tile.
   static const _continuousTileMs = 4200;
 
@@ -631,8 +618,7 @@ class _PackAaPreviewState extends State<_PackAaPreview>
     final entranceMs = anim.isContinuous
         ? _continuousTileMs.toDouble()
         : anim.durationMs.clamp(100, 10000).toDouble();
-    final totalMs =
-        anim.isContinuous ? entranceMs : entranceMs + _holdMs;
+    final totalMs = anim.isContinuous ? entranceMs : entranceMs + _holdMs;
     final elapsed = controllerValue * totalMs;
     final progress = (elapsed / entranceMs).clamp(0.0, 1.0);
     return evaluateTextEntrance(
@@ -648,12 +634,8 @@ class _PackAaPreviewState extends State<_PackAaPreview>
   @override
   Widget build(BuildContext context) {
     final multiline = widget.text.contains('\n');
-    final fontSize = multiline
-        ? 11.0
-        : (widget.text.length > 2 ? 14.0 : 18.0);
-    final maxWidth = multiline
-        ? 78.0
-        : (widget.text.length > 2 ? 72.0 : 64.0);
+    final fontSize = multiline ? 11.0 : (widget.text.length > 2 ? 14.0 : 18.0);
+    final maxWidth = multiline ? 78.0 : (widget.text.length > 2 ? 72.0 : 64.0);
 
     // Until Google Fonts finish loading, paint with the bundled overlay font
     // so tiles like Pastel are never blank.
@@ -680,4 +662,3 @@ class _PackAaPreviewState extends State<_PackAaPreview>
     );
   }
 }
-

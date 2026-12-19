@@ -29,7 +29,7 @@
   "galleryPhotoPreview": "Photo",
   "galleryVideoPreview": "Video",
   "galleryBackToGrid": "Back",
-  "galleryManageAccess": "Manage",
+  "galleryManageAccess": "Add media",
   "galleryRetry": "Retry",
   "galleryTabGallery": "Gallery",
   "galleryTabBackgrounds": "Backgrounds",
@@ -236,13 +236,13 @@
   "notificationPrefSheetLater": "Not now",
   "exportQualitySection": "Export quality",
   "exportQualityRecommendedTitle": "Recommended",
-  "exportQualityRecommendedBody": "1080p cap, no upscale. Stream copy when only trimming — like CapCut's default.",
+  "exportQualityRecommendedBody": "Up to 1080p. Right for most videos.",
   "exportQualityHighTitle": "Higher quality",
-  "exportQualityHighBody": "Best detail (CRF 18). Always re-encodes; takes longer.",
+  "exportQualityHighBody": "The sharpest result. Takes longer to export.",
   "exportQualitySmallerTitle": "Smaller file",
-  "exportQualitySmallerBody": "Faster export and smaller files. Stream copy when only trimming.",
+  "exportQualitySmallerBody": "Exports faster and takes less space.",
   "exportQualityOriginalTitle": "Match original",
-  "exportQualityOriginalBody": "Keeps the source bitstream when possible. Light encode only when text or rotation is added.",
+  "exportQualityOriginalBody": "Keeps the original quality as much as possible.",
   "addMusic": "Add music",
   "recordVoice": "Record",
   "startVoiceRecording": "Start recording",
@@ -281,7 +281,7 @@
   "sfxGenreTech": "Tech",
   "sfxGenreUi": "UI",
   "musicCatalogAttribution": "Free for commercial use. Attribution not required (Pixabay / Mixkit).",
-  "musicCatalogUnavailable": "Could not load the music catalog. Import a file, or check the text template server URL.",
+  "musicCatalogUnavailable": "Could not load the music list. Try again later, or import your own file.",
   "musicLocalOnlyHint": "Import an MP3, M4A, or WAV file from your device.",
   "musicNoResults": "No tracks found.",
   "musicImportFailed": "Could not add music: {message}",
@@ -1124,11 +1124,11 @@
   "captionModeScene": "AI scenes",
   "sceneCaptionsNoAudio": "This video has no sound, so only AI scene captions are available.",
   "sceneCaptionsIntro": "No speech needed. AI looks at your video, recognizes well-known places and writes captions that fit.",
-  "sceneCaptionsPrivacy": "When you start, small pictures of your video (1 per second, no sound or location data) are sent through our server to Google Gemini AI. They are not stored.",
-  "sceneCaptionsFirstSeconds": "Captions are made for the first {seconds} seconds.",
-  "@sceneCaptionsFirstSeconds": {
+  "sceneCaptionsPrivacy": "When you start, small pictures of your video (1 every 2 seconds, no sound or location data) are sent through our server to Google Gemini AI. They are not stored.",
+  "sceneCaptionsFirstMinutes": "Captions are made for the first {minutes} minutes.",
+  "@sceneCaptionsFirstMinutes": {
     "placeholders": {
-      "seconds": {
+      "minutes": {
         "type": "int"
       }
     }
@@ -1146,5 +1146,57 @@
       }
     }
   },
-  "sceneCaptionsTryInstead": "Make AI scene captions"
+  "sceneCaptionsTryInstead": "Make AI scene captions",
+  "editorToolText": "Text",
+  "editorToolSticker": "Sticker",
+  "editorToolMusic": "Music",
+  "editorToolVoice": "Voice",
+  "editorToolSplit": "Split",
+  "editorToolEdit": "Edit",
+  "editorToolDelete": "Delete",
+  "homeNewVideo": "New video",
+  "homeNewVideoHint": "Pick photos or videos to start",
+  "homeEmptyTitle": "No videos yet",
+  "homeEmptyBody": "Your projects are saved here automatically",
+  "homeToolFiles": "Files",
+  "homeToolRecord": "Record",
+  "homeToolShare": "Share",
+  "cameraAccessDenied": "Camera access is off. Allow the camera in Settings to start recording.",
+  "videoPickFailed": "Couldn't open the video. Please try again, or pick another video if it keeps failing.",
+  "exportFailedRetry": "Export failed. Please try again in a moment. If it keeps failing, restart the app and try again.",
+  "icloudDownloadTitle": "Downloading from iCloud",
+  "icloudDownloadBody": "This video is stored in iCloud, so it is being downloaded to your phone. Long videos can take a little while.",
+  "icloudDownloadProgress": "{percent}%",
+  "@icloudDownloadProgress": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "icloudDownloadProgressMany": "{current} of {total} · {percent}%",
+  "@icloudDownloadProgressMany": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "icloudDownloadFailed": "Couldn't download the video from iCloud. Check your internet connection and try again.",
+  "exportSourceMissingTitle": "Can't find the original video",
+  "exportSourceMissingBody": "{count, plural, =1{1 video was deleted from Photos or can't be opened.} other{{count} videos were deleted from Photos or can't be opened.}} Delete the selected clip or swap in another video, then export again.",
+  "@exportSourceMissingBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportSourceMissingOk": "OK"
 }

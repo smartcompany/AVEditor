@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:aveditor/services/auto_caption_pass.dart';
 import 'package:aveditor/services/scene_clip_service.dart';
+import 'package:aveditor/services/video_frame_grab.dart';
+import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/auto_captions_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import 'support/fixtures.dart';
 import 'support/harness.dart';
 
-/// TEST_CASES.md SC1–SC4: AI scene captions on the auto captions sheet.
+/// TEST_CASES.md SC1–SC4, SC6, SC7: AI scene captions on the auto captions sheet.
 /// SC4 takes `--dart-define=IT_SCENE_VIDEO=<host path>` and, to look at what
 /// would be sent, `IT_SCENE_OUT=<host path>.mp4`.
 void main() {
@@ -91,12 +93,12 @@ void main() {
     await settle(tester, const Duration(milliseconds: 300));
     await tester.tap(find.byIcon(Icons.landscape_outlined));
     await settle(tester, const Duration(milliseconds: 300));
-    expect(tester.widget<ChoiceChip>(tone).selected, isTrue);
+    expect(tester.widget<AppPill>(tone).selected, isTrue);
     expect(sceneCaptionsFeatureId, 'scene_captions');
     await closeSheet(tester);
   });
 
-  testWidgets('SC4 the clip sent is small, silent and 1 fps', (tester) async {
+  testWidgets('SC4 the clip sent is small, silent, 1 picture every 2 s', (tester) async {
     const host = String.fromEnvironment('IT_SCENE_VIDEO');
     final String media;
     if (host.isEmpty) {
@@ -118,5 +120,28 @@ void main() {
     expect(clip.bytes.length, lessThan(3 * 1024 * 1024));
     const out = String.fromEnvironment('IT_SCENE_OUT');
     if (out.isNotEmpty) await File(out).writeAsBytes(clip.bytes);
+  });
+
+  testWidgets('SC6 one failed thumbnail keeps the fast frame reader', (
+    tester,
+  ) async {
+    final media = await fixtures.silentVideo();
+    const grab = VideoFrameGrab();
+    // Far past the last frame: the platform thumbnailer fails.
+    await grab.jpegFile(video: media, timeMs: 60000, maxHeight: 96);
+    expect(
+      await grab.nativeBatch(video: media, timesMs: [500], exact: true),
+      isNotNull,
+      reason: 'the whole file was sent to the slow ffmpeg path',
+    );
+  });
+
+  testWidgets('SC7 cancelling stops the clip being built', (tester) async {
+    final media = await fixtures.silentVideo();
+    final project = await loadSaved(await createProject([media]));
+    expect(
+      await SceneClipService.instance.build(project, cancelled: () => true),
+      isNull,
+    );
   });
 }

@@ -7,14 +7,10 @@ import 'package:aveditor/services/sticker_storage_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/widgets/editor_dock_chrome.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Result of picking a Giphy sticker and caching it under the project.
 class GiphyStickerPick {
-  const GiphyStickerPick({
-    required this.relativePath,
-    required this.sticker,
-  });
+  const GiphyStickerPick({required this.relativePath, required this.sticker});
 
   final String relativePath;
   final GiphySticker sticker;
@@ -47,7 +43,7 @@ class GiphyStickerPickerPanel extends StatefulWidget {
     required this.onConfirm,
   });
 
-  static const headerHeight = EditorDockChrome.headerHeight;
+  static const headerHeight = EditorDockChrome.headerHeight + AppSpace.m;
 
   final String projectDir;
   final ValueChanged<GiphyStickerPick> onPicked;
@@ -197,14 +193,15 @@ class _GiphyStickerPickerPanelState extends State<GiphyStickerPickerPanel> {
               SizedBox(
                 height: GiphyStickerPickerPanel.headerHeight,
                 child: Padding(
-                  padding: const EdgeInsets.only(left: 12, right: 4),
+                  padding: const EdgeInsets.only(
+                    left: 12,
+                    top: AppSpace.m,
+                    right: 4,
+                  ),
                   child: header,
                 ),
               ),
-              SizedBox(
-                height: 40,
-                child: _buildTabBar(),
-              ),
+              SizedBox(height: 40, child: _buildTabBar()),
               if (_loading && _items.isNotEmpty) EditorDockChrome.progressBar(),
               Expanded(child: _buildBody(l10n)),
               Padding(
@@ -212,7 +209,7 @@ class _GiphyStickerPickerPanelState extends State<GiphyStickerPickerPanel> {
                 child: Text(
                   l10n.stickerPoweredByGiphy,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.dmSans(
+                  style: TextStyle(
                     fontSize: 11,
                     color: AppTheme.muted.withValues(alpha: 0.85),
                   ),
@@ -235,11 +232,11 @@ class _GiphyStickerPickerPanelState extends State<GiphyStickerPickerPanel> {
             controller: _search,
             onChanged: _onQueryChanged,
             textInputAction: TextInputAction.search,
-            style: GoogleFonts.dmSans(color: AppTheme.ink, fontSize: 14),
+            style: TextStyle(color: AppTheme.ink, fontSize: 14),
             cursorColor: AppTheme.accent,
             decoration: InputDecoration(
               hintText: l10n.stickerSearchHint,
-              hintStyle: GoogleFonts.dmSans(
+              hintStyle: TextStyle(
                 color: AppTheme.muted.withValues(alpha: 0.8),
                 fontSize: 14,
               ),
@@ -255,20 +252,8 @@ class _GiphyStickerPickerPanelState extends State<GiphyStickerPickerPanel> {
                 vertical: 10,
               ),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: AppTheme.muted.withValues(alpha: 0.22),
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: AppTheme.muted.withValues(alpha: 0.22),
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: AppTheme.accent, width: 1.4),
+                borderRadius: BorderRadius.circular(AppRadius.m),
+                borderSide: BorderSide.none,
               ),
             ),
           ),
@@ -309,7 +294,7 @@ class _GiphyStickerPickerPanelState extends State<GiphyStickerPickerPanel> {
           child: Text(
             l10n.stickerApiKeyMissing,
             textAlign: TextAlign.center,
-            style: GoogleFonts.dmSans(color: AppTheme.muted),
+            style: TextStyle(color: AppTheme.muted),
           ),
         ),
       );
@@ -324,7 +309,7 @@ class _GiphyStickerPickerPanelState extends State<GiphyStickerPickerPanel> {
           children: [
             Text(
               l10n.stickerLoadFailed,
-              style: GoogleFonts.dmSans(color: AppTheme.muted),
+              style: TextStyle(color: AppTheme.muted),
             ),
             const SizedBox(height: 8),
             TextButton(
@@ -338,10 +323,7 @@ class _GiphyStickerPickerPanelState extends State<GiphyStickerPickerPanel> {
     }
     if (_items.isEmpty) {
       return Center(
-        child: Text(
-          l10n.stickerEmpty,
-          style: GoogleFonts.dmSans(color: AppTheme.muted),
-        ),
+        child: Text(l10n.stickerEmpty, style: TextStyle(color: AppTheme.muted)),
       );
     }
 

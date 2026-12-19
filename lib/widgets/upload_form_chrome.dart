@@ -1,9 +1,14 @@
 import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/widgets/app_ui.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Shared chrome for YouTube / TikTok upload screens — matches [AppTheme].
 abstract final class UploadFormChrome {
+  static OutlineInputBorder _border(BorderSide side) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(AppRadius.m),
+    borderSide: side,
+  );
+
   static InputDecoration fieldDecoration({
     required String label,
     String? hint,
@@ -12,31 +17,19 @@ abstract final class UploadFormChrome {
       labelText: label,
       hintText: hint,
       filled: true,
-      fillColor: AppTheme.surfaceElevated,
-      labelStyle: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 13),
-      hintStyle: GoogleFonts.dmSans(
-        color: AppTheme.muted.withValues(alpha: 0.7),
-        fontSize: 14,
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: AppTheme.muted.withValues(alpha: 0.22)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: AppTheme.muted.withValues(alpha: 0.22)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppTheme.accent, width: 1.4),
-      ),
+      fillColor: AppTheme.surface,
+      labelStyle: AppType.caption,
+      hintStyle: AppType.body.copyWith(color: AppTheme.muted),
+      contentPadding: const EdgeInsets.all(AppSpace.l),
+      border: _border(BorderSide.none),
+      enabledBorder: _border(BorderSide.none),
+      focusedBorder: _border(const BorderSide(color: AppTheme.muted)),
     );
   }
 }
 
-class UploadAmbientScaffold extends StatelessWidget {
-  const UploadAmbientScaffold({
+class UploadScaffold extends StatelessWidget {
+  const UploadScaffold({
     super.key,
     required this.title,
     required this.body,
@@ -54,32 +47,20 @@ class UploadAmbientScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
         automaticallyImplyLeading: automaticallyImplyLeading,
-        title: Text(
-          title,
-          style: GoogleFonts.spaceGrotesk(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            color: AppTheme.ink,
-          ),
-        ),
+        title: Text(title),
         actions: actions,
       ),
-      body: DecoratedBox(
-        decoration: AppTheme.ambientBackgroundDecoration(),
-        // Edge-to-edge: keep the last list item (upload button) and the
-        // keyboard bar clear of the system navigation bar.
-        child: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              Expanded(child: body),
-              ?bottom,
-            ],
-          ),
+      // Edge-to-edge: keep the last list item (upload button) and the
+      // keyboard bar clear of the system navigation bar.
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Expanded(child: body),
+            ?bottom,
+          ],
         ),
       ),
     );
@@ -93,33 +74,7 @@ class UploadSectionLabel extends StatelessWidget {
   final String? help;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          text,
-          style: GoogleFonts.spaceGrotesk(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.ink,
-            letterSpacing: 0.2,
-          ),
-        ),
-        if (help != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            help!,
-            style: GoogleFonts.dmSans(
-              fontSize: 12,
-              height: 1.35,
-              color: AppTheme.muted,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
+  Widget build(BuildContext context) => AppSectionLabel(text, help: help);
 }
 
 class UploadSurfaceCard extends StatelessWidget {
@@ -137,11 +92,8 @@ class UploadSurfaceCard extends StatelessWidget {
     // Material (not DecoratedBox) so ListTile / CheckboxListTile ink & splash
     // paint on this ancestor instead of being covered by a colored box.
     return Material(
-      color: AppTheme.surface.withValues(alpha: 0.92),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: AppTheme.muted.withValues(alpha: 0.22)),
-      ),
+      color: AppTheme.surface,
+      borderRadius: BorderRadius.circular(AppRadius.l),
       clipBehavior: Clip.antiAlias,
       child: Padding(padding: padding, child: child),
     );
@@ -169,63 +121,13 @@ class UploadChoiceChips<T> extends StatelessWidget {
       runSpacing: 8,
       children: [
         for (final (option, label) in options)
-          _Chip(
+          AppPill(
             label: label,
             selected: value == option,
             enabled: enabled,
             onTap: onChanged == null ? null : () => onChanged!(option),
           ),
       ],
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    required this.selected,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = selected
-        ? AppTheme.ink
-        : enabled
-        ? AppTheme.ink.withValues(alpha: 0.85)
-        : AppTheme.muted;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(20),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: selected ? AppTheme.brandGradientHorizontal : null,
-            color: selected ? null : AppTheme.surfaceElevated,
-            border: selected
-                ? null
-                : Border.all(color: AppTheme.muted.withValues(alpha: 0.28)),
-          ),
-          child: Text(
-            label,
-            style: GoogleFonts.dmSans(
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              color: fg,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -255,15 +157,10 @@ class UploadCrossPostToggle extends StatelessWidget {
         activeColor: AppTheme.accent,
         title: Text(
           title,
-          style: GoogleFonts.dmSans(
-            fontWeight: FontWeight.w700,
-            color: AppTheme.ink,
-          ),
+          style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.ink),
         ),
         value: value,
-        onChanged: enabled
-            ? (next) => onChanged(next ?? false)
-            : null,
+        onChanged: enabled ? (next) => onChanged(next ?? false) : null,
       ),
     );
   }
@@ -299,7 +196,7 @@ class UploadToggleTile extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: GoogleFonts.dmSans(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.ink,
@@ -309,7 +206,7 @@ class UploadToggleTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       subtitle!,
-                      style: GoogleFonts.dmSans(
+                      style: TextStyle(
                         fontSize: 12,
                         color: AppTheme.muted,
                         height: 1.3,
@@ -322,7 +219,6 @@ class UploadToggleTile extends StatelessWidget {
             Switch.adaptive(
               value: value,
               onChanged: enabled ? onChanged : null,
-              activeThumbColor: AppTheme.ink,
               activeTrackColor: AppTheme.accent,
             ),
           ],
@@ -332,7 +228,7 @@ class UploadToggleTile extends StatelessWidget {
   }
 }
 
-/// Percent / phase text shown on [UploadGradientButton] while posting.
+/// Percent / phase text shown on [UploadPrimaryButton] while posting.
 class UploadBusyStatusLabel extends StatelessWidget {
   const UploadBusyStatusLabel(this.text, {super.key});
 
@@ -343,16 +239,13 @@ class UploadBusyStatusLabel extends StatelessWidget {
     return Text(
       text,
       textAlign: TextAlign.center,
-      style: GoogleFonts.spaceGrotesk(
-        fontWeight: FontWeight.w700,
-        color: AppTheme.ink,
-      ),
+      style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.ink),
     );
   }
 }
 
-class UploadGradientButton extends StatelessWidget {
-  const UploadGradientButton({
+class UploadPrimaryButton extends StatelessWidget {
+  const UploadPrimaryButton({
     super.key,
     required this.label,
     required this.onPressed,
@@ -379,16 +272,17 @@ class UploadGradientButton extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: enabled ? onPressed : null,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.m),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadius.m),
             child: SizedBox(
               width: double.infinity,
               height: 52,
               child: busy
                   ? _BusyFill(
                       progress: busyProgress ?? 0,
-                      child: busyLabel ??
+                      child:
+                          busyLabel ??
                           const SizedBox(
                             width: 22,
                             height: 22,
@@ -398,14 +292,12 @@ class UploadGradientButton extends StatelessWidget {
                             ),
                           ),
                     )
-                  : DecoratedBox(
-                      decoration: AppTheme.brandGradientDecoration(
-                        borderRadius: 14,
-                      ),
+                  : ColoredBox(
+                      color: AppTheme.accent,
                       child: Center(
                         child: Text(
                           label,
-                          style: GoogleFonts.spaceGrotesk(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: AppTheme.ink,
@@ -421,7 +313,7 @@ class UploadGradientButton extends StatelessWidget {
   }
 }
 
-/// Full-width secondary action under [UploadGradientButton]: outlined, same
+/// Full-width secondary action under [UploadPrimaryButton]: outlined, same
 /// size, with a strong pressed highlight so taps read in screen recordings.
 class UploadOutlinedButton extends StatelessWidget {
   const UploadOutlinedButton({
@@ -435,7 +327,7 @@ class UploadOutlinedButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onPressed;
 
-  static const _radius = 14.0;
+  static const _radius = AppRadius.m;
   static const _height = 52.0;
 
   @override
@@ -452,10 +344,7 @@ class UploadOutlinedButton extends StatelessWidget {
           child: Text(
             label,
             maxLines: 1,
-            style: GoogleFonts.spaceGrotesk(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
         ),
         style: ButtonStyle(
@@ -468,21 +357,17 @@ class UploadOutlinedButton extends StatelessWidget {
                 ? AppTheme.muted.withValues(alpha: 0.5)
                 : AppTheme.ink,
           ),
-          side: WidgetStateProperty.resolveWith(
-            (states) => BorderSide(
-              color: states.contains(WidgetState.disabled)
-                  ? AppTheme.muted.withValues(alpha: 0.2)
-                  : AppTheme.accentCyan.withValues(alpha: 0.6),
-              width: 1.2,
-            ),
+          side: const WidgetStatePropertyAll(BorderSide.none),
+          backgroundColor: const WidgetStatePropertyAll(
+            AppTheme.surfaceElevated,
           ),
           overlayColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.pressed)) {
-              return AppTheme.accentCyan.withValues(alpha: 0.3);
+              return AppTheme.ink.withValues(alpha: 0.24);
             }
             if (states.contains(WidgetState.hovered) ||
                 states.contains(WidgetState.focused)) {
-              return AppTheme.accentCyan.withValues(alpha: 0.08);
+              return AppTheme.ink.withValues(alpha: 0.06);
             }
             return null;
           }),
@@ -521,36 +406,9 @@ class _BusyFill extends StatelessWidget {
               child: FractionallySizedBox(
                 widthFactor: fill,
                 heightFactor: 1,
-                child: const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: AppTheme.brandGradientHorizontal,
-                  ),
-                ),
+                child: const ColoredBox(color: AppTheme.accent),
               ),
             ),
-            if (fill > 0 && fill < 1)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: fill,
-                  heightFactor: 1,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Container(
-                      width: 20,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Colors.white.withValues(alpha: 0.0),
-                            Colors.white.withValues(alpha: 0.2),
-                            Colors.white.withValues(alpha: 0.0),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             Center(child: label),
           ],
         );
@@ -568,16 +426,9 @@ class UploadCheckBadge extends StatelessWidget {
     return Container(
       width: 76,
       height: 76,
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        gradient: AppTheme.brandGradient,
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.accent.withValues(alpha: 0.35),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: AppTheme.accent,
       ),
       child: const Icon(Icons.check_rounded, size: 42, color: AppTheme.ink),
     );

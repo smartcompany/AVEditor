@@ -303,10 +303,10 @@ Future<void> undo(WidgetTester tester) => tapIcon(tester, Icons.undo);
 Future<void> redo(WidgetTester tester) => tapIcon(tester, Icons.redo);
 
 Future<void> deleteSelected(WidgetTester tester) =>
-    tapIcon(tester, Icons.delete_outline);
+    tapIcon(tester, Icons.delete_outline_rounded);
 
 Future<void> splitAtPlayhead(WidgetTester tester) =>
-    tapIcon(tester, Icons.content_cut);
+    tapIcon(tester, Icons.content_cut_rounded);
 
 /// Pans the strip slowly (no fling) so the playhead lands on [ms].
 Future<void> panPlayheadTo(WidgetTester tester, int ms) async {

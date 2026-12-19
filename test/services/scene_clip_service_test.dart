@@ -51,43 +51,51 @@ void main() {
       (s.path, s.sourceTime.inMilliseconds),
   ];
 
-  test('one picture per second, in source time, across cuts', () {
+  test('one stored picture every 2 s, in source time, across cuts', () {
     expect(
       plan(
         project([
-          ('/m/a.mp4', 10000, 11200),
-          ('/m/b.jpg', 0, 1000),
-          ('/m/a.mp4', 2000, 3000),
+          ('/m/a.mp4', 10000, 13200),
+          ('/m/b.jpg', 0, 2000),
+          ('/m/a.mp4', 2000, 4000),
         ]),
       ),
       [
-        ('/m/a.mp4', 10500),
-        ('/m/b.jpg', 300), // timeline 1.5 s
-        ('/m/a.mp4', 2300), // timeline 2.5 s
-        ('/m/a.mp4', 2900), // last partial second: 3.0–3.2
+        ('/m/a.mp4', 11500), // timeline 1 s
+        ('/m/a.mp4', 13000), // timeline 3 s: 13.5 s was cut away
+        ('/m/b.jpg', 1800), // timeline 5 s
+        ('/m/a.mp4', 3500), // timeline 7 s: source 3.8 s
       ],
     );
   });
 
-  test('stops at 60 s', () {
-    final p = project([('/m/a.mp4', 0, 90000)]);
-    expect(SceneClipService.coveredDuration(p), const Duration(seconds: 60));
-    expect(plan(p).length, 60);
-    expect(plan(p).last, ('/m/a.mp4', 59500));
+  test('a picture that was cut away is never used', () {
+    // Timeline 1 s is source 11.7 s: 11.5 s is inside the clip.
+    expect(plan(project([('/m/a.mp4', 10700, 12300)])), [('/m/a.mp4', 11500)]);
+    // A 0.8 s clip from 11.6 s: 12.5 s is past its end, the exact time is used.
+    expect(plan(project([('/m/a.mp4', 11600, 12400)])), [('/m/a.mp4', 12000)]);
+  });
+
+  test('stops at 3 minutes', () {
+    final p = project([('/m/a.mp4', 0, 300000)]);
+    expect(SceneClipService.coveredDuration(p), const Duration(minutes: 3));
+    expect(plan(p).length, 90);
+    expect(plan(p).last, ('/m/a.mp4', 179500));
   });
 
   test('the bundled ending is left out', () {
     final p = project([('/m/a.mp4', 0, 2000)], ending: true);
     expect(SceneClipService.contentDuration(p), const Duration(seconds: 2));
-    expect(plan(p), [('/m/a.mp4', 500), ('/m/a.mp4', 1500)]);
+    expect(plan(p), [('/m/a.mp4', 1500)]);
   });
 
-  test('a clip under a second still gives a picture', () {
+  test('a clip under 2 s still gives a picture', () {
     expect(plan(project([('/m/a.mp4', 1000, 1400)])), [('/m/a.mp4', 1200)]);
   });
 
-  test('cuts shorter than a second are skipped without drifting', () {
-    final p = project([for (var i = 0; i < 10; i++) ('/m/$i.mp4', 0, 300)]);
-    expect(plan(p), [('/m/1.mp4', 200), ('/m/5.mp4', 0), ('/m/8.mp4', 100)]);
+  test('cuts shorter than 2 s are skipped without drifting', () {
+    final p = project([for (var i = 0; i < 20; i++) ('/m/$i.mp4', 0, 300)]);
+    // Timeline 1, 3 and 5 s.
+    expect(plan(p), [('/m/3.mp4', 100), ('/m/10.mp4', 0), ('/m/16.mp4', 200)]);
   });
 }

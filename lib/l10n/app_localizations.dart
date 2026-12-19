@@ -195,7 +195,7 @@ abstract class AppLocalizations {
   /// No description provided for @galleryManageAccess.
   ///
   /// In en, this message translates to:
-  /// **'Manage'**
+  /// **'Add media'**
   String get galleryManageAccess;
 
   /// No description provided for @galleryRetry.
@@ -999,7 +999,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportQualityRecommendedBody.
   ///
   /// In en, this message translates to:
-  /// **'1080p cap, no upscale. Stream copy when only trimming — like CapCut\'s default.'**
+  /// **'Up to 1080p. Right for most videos.'**
   String get exportQualityRecommendedBody;
 
   /// No description provided for @exportQualityHighTitle.
@@ -1011,7 +1011,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportQualityHighBody.
   ///
   /// In en, this message translates to:
-  /// **'Best detail (CRF 18). Always re-encodes; takes longer.'**
+  /// **'The sharpest result. Takes longer to export.'**
   String get exportQualityHighBody;
 
   /// No description provided for @exportQualitySmallerTitle.
@@ -1023,7 +1023,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportQualitySmallerBody.
   ///
   /// In en, this message translates to:
-  /// **'Faster export and smaller files. Stream copy when only trimming.'**
+  /// **'Exports faster and takes less space.'**
   String get exportQualitySmallerBody;
 
   /// No description provided for @exportQualityOriginalTitle.
@@ -1035,7 +1035,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportQualityOriginalBody.
   ///
   /// In en, this message translates to:
-  /// **'Keeps the source bitstream when possible. Light encode only when text or rotation is added.'**
+  /// **'Keeps the original quality as much as possible.'**
   String get exportQualityOriginalBody;
 
   /// No description provided for @addMusic.
@@ -1269,7 +1269,7 @@ abstract class AppLocalizations {
   /// No description provided for @musicCatalogUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Could not load the music catalog. Import a file, or check the text template server URL.'**
+  /// **'Could not load the music list. Try again later, or import your own file.'**
   String get musicCatalogUnavailable;
 
   /// No description provided for @musicLocalOnlyHint.
@@ -3459,14 +3459,14 @@ abstract class AppLocalizations {
   /// No description provided for @sceneCaptionsPrivacy.
   ///
   /// In en, this message translates to:
-  /// **'When you start, small pictures of your video (1 per second, no sound or location data) are sent through our server to Google Gemini AI. They are not stored.'**
+  /// **'When you start, small pictures of your video (1 every 2 seconds, no sound or location data) are sent through our server to Google Gemini AI. They are not stored.'**
   String get sceneCaptionsPrivacy;
 
-  /// No description provided for @sceneCaptionsFirstSeconds.
+  /// No description provided for @sceneCaptionsFirstMinutes.
   ///
   /// In en, this message translates to:
-  /// **'Captions are made for the first {seconds} seconds.'**
-  String sceneCaptionsFirstSeconds(int seconds);
+  /// **'Captions are made for the first {minutes} minutes.'**
+  String sceneCaptionsFirstMinutes(int minutes);
 
   /// No description provided for @sceneCaptionsTone.
   ///
@@ -3509,6 +3509,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Make AI scene captions'**
   String get sceneCaptionsTryInstead;
+
+  /// No description provided for @editorToolText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get editorToolText;
+
+  /// No description provided for @editorToolSticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker'**
+  String get editorToolSticker;
+
+  /// No description provided for @editorToolMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Music'**
+  String get editorToolMusic;
+
+  /// No description provided for @editorToolVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get editorToolVoice;
+
+  /// No description provided for @editorToolSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Split'**
+  String get editorToolSplit;
+
+  /// No description provided for @editorToolEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get editorToolEdit;
+
+  /// No description provided for @editorToolDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get editorToolDelete;
+
+  /// No description provided for @homeNewVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'New video'**
+  String get homeNewVideo;
+
+  /// No description provided for @homeNewVideoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick photos or videos to start'**
+  String get homeNewVideoHint;
+
+  /// No description provided for @homeEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No videos yet'**
+  String get homeEmptyTitle;
+
+  /// No description provided for @homeEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your projects are saved here automatically'**
+  String get homeEmptyBody;
+
+  /// No description provided for @homeToolFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get homeToolFiles;
+
+  /// No description provided for @homeToolRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Record'**
+  String get homeToolRecord;
+
+  /// No description provided for @homeToolShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get homeToolShare;
+
+  /// No description provided for @cameraAccessDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera access is off. Allow the camera in Settings to start recording.'**
+  String get cameraAccessDenied;
+
+  /// No description provided for @videoPickFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the video. Please try again, or pick another video if it keeps failing.'**
+  String get videoPickFailed;
+
+  /// No description provided for @exportFailedRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed. Please try again in a moment. If it keeps failing, restart the app and try again.'**
+  String get exportFailedRetry;
+
+  /// No description provided for @icloudDownloadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading from iCloud'**
+  String get icloudDownloadTitle;
+
+  /// No description provided for @icloudDownloadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This video is stored in iCloud, so it is being downloaded to your phone. Long videos can take a little while.'**
+  String get icloudDownloadBody;
+
+  /// No description provided for @icloudDownloadProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String icloudDownloadProgress(int percent);
+
+  /// No description provided for @icloudDownloadProgressMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} of {total} · {percent}%'**
+  String icloudDownloadProgressMany(int current, int total, int percent);
+
+  /// No description provided for @icloudDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t download the video from iCloud. Check your internet connection and try again.'**
+  String get icloudDownloadFailed;
+
+  /// No description provided for @exportSourceMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t find the original video'**
+  String get exportSourceMissingTitle;
+
+  /// No description provided for @exportSourceMissingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 video was deleted from Photos or can\'t be opened.} other{{count} videos were deleted from Photos or can\'t be opened.}} Delete the selected clip or swap in another video, then export again.'**
+  String exportSourceMissingBody(int count);
+
+  /// No description provided for @exportSourceMissingOk.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get exportSourceMissingOk;
 }
 
 class _AppLocalizationsDelegate

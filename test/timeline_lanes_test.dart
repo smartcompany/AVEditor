@@ -1,3 +1,4 @@
+import 'package:aveditor/models/timeline_filmstrip.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/utils/clip_segment_ops.dart';
 import 'package:aveditor/widgets/timeline_widget.dart';
@@ -276,6 +277,7 @@ class _LaneHarness extends StatelessWidget {
           child: SizedBox(
             width: viewportWidth + chrome,
             child: TimelineWidget(
+              filmstrip: TimelineFilmstrip.empty,
               duration: total,
               trimStart: Duration.zero,
               trimEnd: total,

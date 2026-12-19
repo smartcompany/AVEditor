@@ -2,7 +2,6 @@ import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/text_template_pack.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
-import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/widgets/editor_dock_chrome.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/widgets/text_studio_panel.dart';
@@ -63,54 +62,55 @@ Future<void> showTextStylePicker(
           }
 
           // One panel: compact preview card on top, the text panel below.
-          return DecoratedBox(
+          return KeyedSubtree(
             key: const Key('caption-style-picker'),
-            decoration: EditorDockChrome.panelDecoration(),
-            child: SizedBox(
-              height: height,
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: _pickerHeaderHeight,
-                    child: Row(
-                      children: [
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Text(
-                            context.l10n.textStyle,
-                            style: Theme.of(context).textTheme.titleMedium,
+            child: EditorDockChrome.shell(
+              child: SizedBox(
+                height: height,
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: _pickerHeaderHeight,
+                      child: Row(
+                        children: [
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Text(
+                              context.l10n.textStyle,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                           ),
-                        ),
-                        if (offerApplyToAll)
-                          _ApplyToAllCheckbox(
-                            value: toAll,
-                            onChanged: (value) => update(() => toAll = value),
+                          if (offerApplyToAll)
+                            _ApplyToAllCheckbox(
+                              value: toAll,
+                              onChanged: (value) => update(() => toAll = value),
+                            ),
+                          EditorDockChrome.closeButton(
+                            onPressed: () => Navigator.of(sheetContext).pop(),
+                            tooltip: MaterialLocalizations.of(
+                              context,
+                            ).closeButtonTooltip,
                           ),
-                        EditorDockChrome.closeButton(
-                          onPressed: () => Navigator.of(sheetContext).pop(),
-                          tooltip: MaterialLocalizations.of(
-                            context,
-                          ).closeButtonTooltip,
-                        ),
-                        const SizedBox(width: 4),
-                      ],
+                          const SizedBox(width: 4),
+                        ],
+                      ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: _CaptionPreview(overlay: overlay),
-                  ),
-                  Expanded(
-                    child: TextStudioPanel(
-                      overlay: overlay,
-                      chrome: false,
-                      // Only the look changes: templates would swap in their
-                      // sample text, and scrolling ones a longer duration.
-                      onChanged: (next) =>
-                          update(() => overlay = initial.withLookOf(next)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: _CaptionPreview(overlay: overlay),
                     ),
-                  ),
-                ],
+                    Expanded(
+                      child: TextStudioPanel(
+                        overlay: overlay,
+                        chrome: false,
+                        // Only the look changes: templates would swap in their
+                        // sample text, and scrolling ones a longer duration.
+                        onChanged: (next) =>
+                            update(() => overlay = initial.withLookOf(next)),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
@@ -158,11 +158,7 @@ class _ApplyToAllCheckbox extends StatelessWidget {
 }
 
 /// Soft "footage" tone so light and dark looks both read.
-const _footageGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFF3B3350), Color(0xFF1E1A2B), Color(0xFF2B2338)],
-);
+const _footageTone = Color(0xFF3A3A42);
 
 /// Square button showing a sample in [overlay]'s look; opens the style picker.
 class TextStyleButton extends StatelessWidget {
@@ -193,7 +189,7 @@ class TextStyleButton extends StatelessWidget {
             height: _size,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
-              gradient: _footageGradient,
+              color: _footageTone,
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(8),
@@ -255,8 +251,7 @@ class _CaptionPreview extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.muted.withValues(alpha: 0.18)),
-        gradient: _footageGradient,
+        color: _footageTone,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Center(

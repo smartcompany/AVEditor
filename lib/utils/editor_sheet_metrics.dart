@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 /// Four stages (absolute heights), largest video → largest panel:
 /// 1. `0` — full video (panel hidden)
 /// 2. [compactHeight] — short panel, video still dominant
-/// 3. [entryHeight] — mid / initial panel (~0.45 screen)
+/// 3. [entryHeight] — mid / initial panel (~0.40 screen)
 /// 4. [maxHeight] — panel = 2/3 screen → video area ≈ 1/3
 class EditorSheetMetrics {
   const EditorSheetMetrics({
@@ -30,7 +30,7 @@ class EditorSheetMetrics {
   /// Peek dock between full-video and the default mid stage.
   /// Tall enough for transport + filmstrip + tool chips (+ home indicator).
   static const compactFractionValue = 0.30;
-  static const entryFractionValue = 0.45;
+  static const entryFractionValue = 0.40;
   static const maxFractionValue = 2 / 3;
   static const minFractionValue = 0.12;
 

@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/models/applied_transition.dart';
-import 'package:aveditor/models/effect_access_tier.dart';
 import 'package:aveditor/models/transition_item.dart';
 import 'package:aveditor/services/transition_asset_store.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
@@ -282,7 +281,7 @@ class _TransitionPickerPanelState extends State<TransitionPickerPanel> {
     final showDuration = _hasEffect && !showSpinner && items.length > 1;
 
     return Material(
-      color: const Color(0xFF12141A),
+      color: AppTheme.surface,
       elevation: 8,
       shadowColor: Colors.black54,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
@@ -325,7 +324,7 @@ class _TransitionPickerPanelState extends State<TransitionPickerPanel> {
               if (applyingUpdate)
                 const LinearProgressIndicator(
                   minHeight: 2,
-                  backgroundColor: Color(0xFF1C1F28),
+                  backgroundColor: AppTheme.surfaceElevated,
                   color: Color(0xFF4CC9F0),
                 ),
               if (showChips)
@@ -653,9 +652,6 @@ class _TransitionTileState extends State<_TransitionTile>
                                   top: 4,
                                   child: _AccessBadge(
                                     label: widget.item.accessTier.badgeLabel,
-                                    pro:
-                                        widget.item.accessTier ==
-                                        EffectAccessTier.pro,
                                   ),
                                 ),
                               if (widget.downloading)
@@ -709,26 +705,26 @@ class _TransitionTileState extends State<_TransitionTile>
 }
 
 class _AccessBadge extends StatelessWidget {
-  const _AccessBadge({required this.label, required this.pro});
+  const _AccessBadge({required this.label});
 
   final String label;
-  final bool pro;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       decoration: BoxDecoration(
-        color: pro ? const Color(0xFF7C3AED) : const Color(0xFF2563EB),
+        color: const Color(0xB3000000),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
         label,
         style: const TextStyle(
           color: Colors.white,
-          fontSize: 8,
+          fontSize: 9,
           fontWeight: FontWeight.w700,
           height: 1.2,
+          letterSpacing: 0,
         ),
       ),
     );
@@ -854,15 +850,14 @@ class _DurationBar extends StatelessWidget {
     final value = duration.inMilliseconds.toDouble().clamp(minMs, maxMs);
     final seconds = (duration.inMilliseconds / 1000).toStringAsFixed(1);
     return Material(
-      color: const Color(0xFF12141A),
+      color: AppTheme.surface,
       child: Container(
         height: 52,
         margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
         padding: const EdgeInsets.only(left: 12, right: 6),
         decoration: BoxDecoration(
-          color: const Color(0xFF1E2130),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppTheme.accent.withValues(alpha: 0.35)),
+          color: AppTheme.surfaceElevated,
+          borderRadius: BorderRadius.circular(AppRadius.m),
         ),
         child: Row(
           children: [
@@ -879,14 +874,14 @@ class _DurationBar extends StatelessWidget {
             Expanded(
               child: SliderTheme(
                 data: SliderTheme.of(context).copyWith(
-                  trackHeight: 6,
-                  activeTrackColor: AppTheme.accent,
+                  trackHeight: 4,
+                  activeTrackColor: AppTheme.ink,
                   inactiveTrackColor: Colors.white24,
                   thumbColor: Colors.white,
-                  overlayColor: AppTheme.accent.withValues(alpha: 0.2),
+                  overlayColor: AppTheme.hairline,
                   thumbShape: const RoundSliderThumbShape(
                     enabledThumbRadius: 10,
-                    elevation: 3,
+                    elevation: 0,
                   ),
                   overlayShape: const RoundSliderOverlayShape(
                     overlayRadius: 20,
@@ -902,19 +897,14 @@ class _DurationBar extends StatelessWidget {
               ),
             ),
             Container(
-              constraints: const BoxConstraints(minWidth: 52),
+              constraints: const BoxConstraints(minWidth: 44),
               alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppTheme.accent,
-                borderRadius: BorderRadius.circular(999),
-              ),
               child: Text(
                 '${seconds}s',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 15,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),

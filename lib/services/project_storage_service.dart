@@ -311,6 +311,20 @@ class ProjectStorageService {
     return anchorPath;
   }
 
+  /// Media the timeline uses whose file is gone or empty (deleted from
+  /// Photos, an expired library session file, a cleared cache).
+  Future<List<MediaAsset>> missingSources(VideoProject project) async {
+    final used = {for (final segment in project.segments) segment.mediaId};
+    final missing = <MediaAsset>[];
+    for (final asset in project.mediaAssets) {
+      if (!used.contains(asset.id)) continue;
+      final file = File(project.absoluteMediaPath(asset));
+      if (await file.exists() && await file.length() > 0) continue;
+      missing.add(asset);
+    }
+    return missing;
+  }
+
   /// Re-resolves gallery library assets whose session paths expired.
   Future<VideoProject> resolveLibraryReferences(VideoProject project) async {
     var changed = false;

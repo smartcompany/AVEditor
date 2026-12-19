@@ -58,7 +58,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get galleryBackToGrid => '戻る';
 
   @override
-  String get galleryManageAccess => '管理';
+  String get galleryManageAccess => 'メディアを追加';
 
   @override
   String get galleryRetry => '再試行';
@@ -498,27 +498,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exportQualityRecommendedTitle => 'おすすめ';
 
   @override
-  String get exportQualityRecommendedBody =>
-      '1080p上限・アップスケールなし。トリムのみのときはストリームコピー（CapCutの既定に近い）。';
+  String get exportQualityRecommendedBody => '最大1080p。ほとんどの動画に適しています。';
 
   @override
   String get exportQualityHighTitle => '高画質';
 
   @override
-  String get exportQualityHighBody => '最高のディテール（CRF 18）。常に再エンコードし、時間がかかります。';
+  String get exportQualityHighBody => '最も鮮明です。書き出しに時間がかかります。';
 
   @override
   String get exportQualitySmallerTitle => '小さいファイル';
 
   @override
-  String get exportQualitySmallerBody => '高速でファイルサイズが小さい。トリムのみのときはストリームコピー。';
+  String get exportQualitySmallerBody => '書き出しが速く、容量も小さくなります。';
 
   @override
   String get exportQualityOriginalTitle => 'オリジナルに合わせる';
 
   @override
-  String get exportQualityOriginalBody =>
-      '可能なら元のビットストリームを維持。テキストや回転があるときだけ軽くエンコード。';
+  String get exportQualityOriginalBody => '元の画質をできるだけそのまま保ちます。';
 
   @override
   String get addMusic => '音楽を追加';
@@ -636,7 +634,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get musicCatalogUnavailable =>
-      '音楽カタログを読み込めません。ファイルを読み込むか、テキストテンプレートサーバーのURLを確認してください。';
+      '音楽一覧を読み込めませんでした。しばらくしてからもう一度試すか、ファイルを読み込んでください。';
 
   @override
   String get musicLocalOnlyHint => '端末から MP3、M4A、WAV ファイルを読み込んでください。';
@@ -1859,11 +1857,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sceneCaptionsPrivacy =>
-      '開始すると、縮小した画像（1秒に1枚、音声・位置情報なし）が、サーバーを経由してGoogle Gemini AIに送信されます。保存はしません。';
+      '開始すると、縮小した画像（2秒に1枚、音声・位置情報なし）が、サーバーを経由してGoogle Gemini AIに送信されます。保存はしません。';
 
   @override
-  String sceneCaptionsFirstSeconds(int seconds) {
-    return '最初の$seconds秒まで字幕を作成します。';
+  String sceneCaptionsFirstMinutes(int minutes) {
+    return '最初の$minutes分まで字幕を作成します。';
   }
 
   @override
@@ -1888,4 +1886,89 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sceneCaptionsTryInstead => 'AIシーン字幕を作成';
+
+  @override
+  String get editorToolText => 'テキスト';
+
+  @override
+  String get editorToolSticker => 'ステッカー';
+
+  @override
+  String get editorToolMusic => '音楽';
+
+  @override
+  String get editorToolVoice => '録音';
+
+  @override
+  String get editorToolSplit => '分割';
+
+  @override
+  String get editorToolEdit => '編集';
+
+  @override
+  String get editorToolDelete => '削除';
+
+  @override
+  String get homeNewVideo => '新しい動画を作成';
+
+  @override
+  String get homeNewVideoHint => '写真や動画を選ぶとすぐ始まります';
+
+  @override
+  String get homeEmptyTitle => 'まだ動画がありません';
+
+  @override
+  String get homeEmptyBody => '作成した動画はここに自動保存されます';
+
+  @override
+  String get homeToolFiles => 'ファイル';
+
+  @override
+  String get homeToolRecord => '撮影';
+
+  @override
+  String get homeToolShare => '共有';
+
+  @override
+  String get cameraAccessDenied => 'カメラへのアクセスがオフです。設定でカメラを許可すると撮影できます。';
+
+  @override
+  String get videoPickFailed =>
+      '動画を読み込めませんでした。もう一度お試しください。うまくいかない場合は別の動画を選んでください。';
+
+  @override
+  String get exportFailedRetry =>
+      '書き出しに失敗しました。少し待ってからもう一度お試しください。続く場合はアプリを再起動してください。';
+
+  @override
+  String get icloudDownloadTitle => 'iCloudからダウンロード中';
+
+  @override
+  String get icloudDownloadBody =>
+      'この動画はiCloudにあるため、端末にダウンロードしています。長い動画は少し時間がかかります。';
+
+  @override
+  String icloudDownloadProgress(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String icloudDownloadProgressMany(int current, int total, int percent) {
+    return '$current/$total件 · $percent%';
+  }
+
+  @override
+  String get icloudDownloadFailed =>
+      'iCloudから動画をダウンロードできませんでした。インターネット接続を確認して、もう一度お試しください。';
+
+  @override
+  String get exportSourceMissingTitle => '元の動画が見つかりません';
+
+  @override
+  String exportSourceMissingBody(int count) {
+    return '写真アプリから削除されたか、開けない動画が$count件あります。選択中のクリップを削除するか別の動画に替えてから、もう一度書き出してください。';
+  }
+
+  @override
+  String get exportSourceMissingOk => 'OK';
 }

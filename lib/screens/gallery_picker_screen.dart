@@ -14,7 +14,6 @@ import 'package:flutter/foundation.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:video_player/video_player.dart';
@@ -152,6 +151,15 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
 
   bool _openingSystemPicker = false;
 
+  /// Items the library holds for this screen (all of them, or only the ones
+  /// shared under limited access); null until access is known.
+  int? _libraryCount;
+
+  /// Set when the screen closes with a pick, so [dispose] logs only closes
+  /// without one.
+  bool _picked = false;
+  final DateTime _openedAt = DateTime.now();
+
   RequestType get _requestType =>
       _singleVideo ? RequestType.video : RequestType.common;
 
@@ -174,12 +182,34 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
   @override
   void dispose() {
     _bgService.removeListener(_onBgCatalog);
+    _logClosedWithoutPick();
     super.dispose();
+  }
+
+  /// Why people leave the library without a pick: no access, nothing shared,
+  /// or a real cancel after looking.
+  void _logClosedWithoutPick() {
+    if (_picked || _backgroundsOnly || usesSystemPicker) return;
+    AnalyticsService.instance.log('gallery_closed', {
+      'mode': widget.mode.name,
+      'access': _permission.name,
+      'count': _libraryCount ?? -1,
+      'selected': _selected.length,
+      'secs': DateTime.now().difference(_openedAt).inSeconds,
+    });
   }
 
   void _onBgCatalog() {
     if (mounted) setState(() {});
   }
+
+  PermissionRequestOption get _permissionOption => PermissionRequestOption(
+    iosAccessLevel: IosAccessLevel.readWrite,
+    androidPermission: AndroidPermission(
+      type: _requestType,
+      mediaLocation: false,
+    ),
+  );
 
   Future<void> _bootstrap() async {
     setState(() {
@@ -188,17 +218,12 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
     });
 
     final permission = await PhotoManager.requestPermissionExtend(
-      requestOption: PermissionRequestOption(
-        iosAccessLevel: IosAccessLevel.readWrite,
-        androidPermission: AndroidPermission(
-          type: _requestType,
-          mediaLocation: false,
-        ),
-      ),
+      requestOption: _permissionOption,
     );
     if (!mounted) return;
 
     if (!permission.hasAccess) {
+      _logAccess(permission, count: null);
       setState(() {
         _permission = permission;
         _loading = false;
@@ -217,6 +242,10 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
     final album = albums.isEmpty
         ? null
         : albums.firstWhere((a) => a.isAll, orElse: () => albums.first);
+    final count = album == null ? 0 : await album.assetCountAsync;
+    if (!mounted) return;
+    _libraryCount = count;
+    _logAccess(permission, count: count);
 
     setState(() {
       _permission = permission;
@@ -224,6 +253,17 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
       _album = album;
     });
     await _reloadAssets();
+  }
+
+  void _logAccess(
+    PermissionState permission, {
+    required int? count,
+  }) {
+    AnalyticsService.instance.log('gallery_access', {
+      'mode': widget.mode.name,
+      'access': permission.name,
+      'count': count ?? -1,
+    });
   }
 
   Future<void> _reloadAssets() async {
@@ -371,6 +411,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
     try {
       final files = await ImagePicker().pickMultipleMedia();
       if (!mounted || files.isEmpty) return;
+      _picked = true;
       Navigator.of(context).pop(GalleryPickerResult(files: files));
     } finally {
       if (mounted) setState(() => _openingSystemPicker = false);
@@ -379,6 +420,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
 
   void _confirmGallery() {
     if (_selected.isEmpty) return;
+    _picked = true;
     Navigator.of(context).pop(
       GalleryPickerResult(
         assets: List<AssetEntity>.from(_selected),
@@ -417,6 +459,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
         }
       }
       if (!mounted) return;
+      _picked = true;
       Navigator.of(context).pop(
         GalleryPickerResult(backgroundItems: picked, imageHoldDuration: hold),
       );
@@ -461,13 +504,13 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
               return ListTile(
                 title: Text(
                   album.name,
-                  style: GoogleFonts.dmSans(
+                  style: TextStyle(
                     color: AppTheme.ink,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),
                 trailing: selected
-                    ? const Icon(Icons.check, color: AppTheme.accentCyan)
+                    ? const Icon(Icons.check, color: AppTheme.accent)
                     : null,
                 onTap: () => Navigator.pop(sheetContext, album),
               );
@@ -498,12 +541,15 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
         ),
         actions: [
           if (!onBackgrounds && !usesSystemPicker && _permission.isLimited)
-            TextButton(
+            // Limited access: adds items the app may see ("Manage" read as
+            // settings, so people missed it on an empty grid).
+            TextButton.icon(
               onPressed: () async {
                 await PhotoManager.presentLimited(type: _requestType);
                 await _bootstrap();
               },
-              child: Text(l10n.galleryManageAccess),
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(l10n.galleryManageAccess),
             ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -533,7 +579,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
                               child: Text(
                                 _album?.name ?? l10n.galleryPickerTitle,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.dmSans(
+                                style: TextStyle(
                                   color: AppTheme.ink,
                                   fontWeight: FontWeight.w600,
                                   fontSize: 15,
@@ -578,10 +624,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
   Widget _screenTitle(String text) {
     return Text(
       text,
-      style: GoogleFonts.dmSans(
-        color: AppTheme.ink,
-        fontWeight: FontWeight.w600,
-      ),
+      style: TextStyle(color: AppTheme.ink, fontWeight: FontWeight.w600),
     );
   }
 
@@ -599,7 +642,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
                 context.l10n.backgroundsOffline,
                 key: const Key('backgrounds-offline'),
                 textAlign: TextAlign.center,
-                style: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 15),
+                style: TextStyle(color: AppTheme.muted, fontSize: 15),
               ),
               const SizedBox(height: 12),
               TextButton(
@@ -619,7 +662,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
       return Center(
         child: Text(
           context.l10n.galleryBackgroundsEmpty,
-          style: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 15),
+          style: TextStyle(color: AppTheme.muted, fontSize: 15),
         ),
       );
     }
@@ -684,13 +727,13 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
                           height: 24,
                           alignment: Alignment.center,
                           decoration: const BoxDecoration(
-                            color: AppTheme.accentCyan,
+                            color: AppTheme.accent,
                             shape: BoxShape.circle,
                           ),
                           child: Text(
                             '${selectedIndex + 1}',
-                            style: GoogleFonts.dmSans(
-                              color: Colors.black,
+                            style: TextStyle(
+                              color: Colors.white,
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
                             ),
@@ -706,7 +749,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.dmSans(
+                style: TextStyle(
                   color: AppTheme.ink,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -735,7 +778,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
             Text(
               l10n.gallerySystemPickerHint,
               textAlign: TextAlign.center,
-              style: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 15),
+              style: TextStyle(color: AppTheme.muted, fontSize: 15),
             ),
             const SizedBox(height: 20),
             FilledButton.icon(
@@ -768,7 +811,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
       return Center(
         child: Text(
           l10n.galleryPickerEmpty,
-          style: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 15),
+          style: TextStyle(color: AppTheme.muted, fontSize: 15),
         ),
       );
     }
@@ -906,7 +949,7 @@ class _GalleryTile extends StatelessWidget {
                       formatDuration(
                         trim?.length ?? Duration(seconds: asset.duration),
                       ),
-                      style: GoogleFonts.dmSans(
+                      style: TextStyle(
                         color: Colors.white,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -976,8 +1019,8 @@ class _SelectBadge extends StatelessWidget {
               padding: const EdgeInsets.all(5),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 120),
-                width: 30,
-                height: 30,
+                width: 26,
+                height: 26,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: selected
@@ -985,14 +1028,14 @@ class _SelectBadge extends StatelessWidget {
                       : Colors.black.withValues(alpha: 0.35),
                   border: Border.all(
                     color: selected ? AppTheme.accent : Colors.white,
-                    width: 2,
+                    width: 1.5,
                   ),
                 ),
                 child: Center(
                   child: selected
                       ? Text(
                           '${index ?? ''}',
-                          style: GoogleFonts.dmSans(
+                          style: TextStyle(
                             color: Colors.white,
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -1025,13 +1068,8 @@ class _SelectionBar extends StatelessWidget {
     final l10n = context.l10n;
     return SafeArea(
       top: false,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppTheme.surface,
-          border: Border(
-            top: BorderSide(color: AppTheme.accent.withValues(alpha: 0.18)),
-          ),
-        ),
+      child: ColoredBox(
+        color: AppTheme.background,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           child: Row(
@@ -1041,25 +1079,15 @@ class _SelectionBar extends StatelessWidget {
                   count == 0
                       ? l10n.galleryPickerHint
                       : l10n.gallerySelectedCount(count),
-                  style: GoogleFonts.dmSans(
-                    color: AppTheme.muted,
-                    fontSize: 14,
-                  ),
+                  style: TextStyle(color: AppTheme.muted, fontSize: 14),
                 ),
               ),
               FilledButton(
                 onPressed: busy ? null : onConfirm,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.accent,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: AppTheme.surfaceElevated,
-                  disabledForegroundColor: AppTheme.muted,
+                  minimumSize: const Size(0, 46),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    horizontal: AppSpace.page,
                   ),
                 ),
                 child: busy
@@ -1072,7 +1100,7 @@ class _SelectionBar extends StatelessWidget {
                         count == 0
                             ? l10n.galleryAddSelected
                             : l10n.galleryAddSelectedCount(count),
-                        style: GoogleFonts.dmSans(fontWeight: FontWeight.w600),
+                        style: TextStyle(fontWeight: FontWeight.w600),
                       ),
               ),
             ],
@@ -1106,7 +1134,7 @@ class _PermissionOrError extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: GoogleFonts.dmSans(color: AppTheme.ink, fontSize: 15),
+              style: TextStyle(color: AppTheme.ink, fontSize: 15),
             ),
             const SizedBox(height: 16),
             Row(
@@ -1408,7 +1436,7 @@ class _MediaPreviewScreenState extends State<_MediaPreviewScreen> {
                             const SizedBox(height: 8),
                             Text(
                               formatDuration(_end - _start),
-                              style: GoogleFonts.dmSans(
+                              style: TextStyle(
                                 color: Colors.white70,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,

@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/services/media_concat_service.dart';
-import 'package:aveditor/services/video_frame_grab.dart';
+import 'package:aveditor/services/source_frame_store.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/return_code.dart';
 import 'package:flutter/foundation.dart';
@@ -25,8 +25,8 @@ class SceneClip {
   final Duration duration;
 }
 
-/// Shrinks the edited timeline to a tiny silent mp4 (1 frame per second,
-/// ≤ [_longSide] px, first [maxDuration]) for AI scene captions. Frames are
+/// Shrinks the edited timeline to a tiny silent mp4 (1 frame every
+/// [frameSpacing], ≤ [_longSide] px, first [maxDuration]) for AI scene captions. Frames are
 /// redrawn, so no sound, location or other metadata leaves the device.
 class SceneClipService {
   SceneClipService._();
@@ -35,9 +35,13 @@ class SceneClipService {
 
   /// Longest part of the timeline scene captions cover. The server has the
   /// same limit.
-  static const maxDuration = Duration(seconds: 60);
+  static const maxDuration = Duration(minutes: 3);
 
-  static const _longSide = 512;
+  /// Time between the pictures the AI sees. Captions stay 2 to 4 s on screen,
+  /// so this still gives each one a picture of its own.
+  static const frameSpacing = Duration(seconds: 2);
+
+  static const _longSide = SourceFrameStore.longSide;
 
   /// Last clip built, reused when the same timeline is captioned again.
   (String, SceneClip)? _last;
@@ -57,36 +61,43 @@ class SceneClipService {
     return total > maxDuration ? maxDuration : total;
   }
 
-  /// The middle of every timeline second, in order.
+  /// The middle of every [frameSpacing] of the timeline, in order. Videos use
+  /// the stored picture of that source second (see [SourceFrameStore]), at
+  /// most half a second off, unless it was cut away.
   @visibleForTesting
   static List<SceneSample> samples(VideoProject project) {
     final covered = coveredDuration(project);
     final out = <SceneSample>[];
     var offset = Duration.zero;
-    var second = 0;
+    final spacing = frameSpacing.inMilliseconds;
+    var step = 0;
     for (final seg in project.segments) {
       if (offset >= covered) break;
       final end = offset + seg.duration;
       final path = project.pathForSegment(seg);
-      while (second * 1000 < covered.inMilliseconds) {
-        // A last partial second is sampled in its own middle.
-        final from = Duration(seconds: second);
+      while (step * spacing < covered.inMilliseconds) {
+        // A last partial step is sampled in its own middle.
+        final from = Duration(milliseconds: step * spacing);
         final length = covered - from;
-        final at =
-            from +
-            (length < const Duration(seconds: 1)
-                ? length ~/ 2
-                : const Duration(milliseconds: 500));
+        final at = from + (length < frameSpacing ? length : frameSpacing) ~/ 2;
         if (at >= end) break;
-        second++;
+        step++;
         if (path == null) continue;
-        out.add((
-          path: path,
-          isImage:
-              (project.assetById(seg.mediaId)?.isImage ?? false) ||
-              MediaConcatService.isImagePath(path),
-          sourceTime: seg.start + (at - offset),
-        ));
+        final isImage =
+            (project.assetById(seg.mediaId)?.isImage ?? false) ||
+            MediaConcatService.isImagePath(path);
+        var time = seg.start + (at - offset);
+        if (!isImage) {
+          final stored = Duration(
+            milliseconds: SourceFrameStore.slotOf(time.inMilliseconds),
+          );
+          final before = out.lastOrNull;
+          final repeats = before?.path == path && before?.sourceTime == stored;
+          if (stored >= seg.start && stored < seg.end && !repeats) {
+            time = stored;
+          }
+        }
+        out.add((path: path, isImage: isImage, sourceTime: time));
       }
       offset = end;
     }
@@ -124,7 +135,14 @@ class SceneClipService {
         }
         final run = plan.sublist(i, j);
         i = j;
-        final pictures = await _pictures(run);
+        // Reading the pictures is the slow part, so it moves the progress;
+        // drawing them takes a moment.
+        final pictures = await _pictures(
+          run,
+          onRead: () => onProgress?.call(++done / plan.length),
+          cancelled: cancelled,
+        );
+        if (pictures == null) return null;
         for (final bytes in pictures) {
           if (cancelled?.call() ?? false) return null;
           final frame = bytes == null ? null : await _decode(bytes);
@@ -145,7 +163,6 @@ class SceneClipService {
             sink.add(pixels);
             await sink.flush();
           }
-          onProgress?.call(++done / plan.length);
         }
       }
       await sink.close();
@@ -160,7 +177,7 @@ class SceneClipService {
         '-s',
         '${size.width}x${size.height}',
         '-r',
-        '1',
+        '${1000 / frameSpacing.inMilliseconds}',
         '-i',
         raw.path,
         '-an',
@@ -198,42 +215,41 @@ class SceneClipService {
     }
   }
 
-  /// Encoded pictures for [run], all from the same file.
-  Future<List<Uint8List?>> _pictures(List<SceneSample> run) async {
+  /// Encoded pictures for [run], all from the same file. [onRead] is called
+  /// once for each; null when [cancelled].
+  Future<List<Uint8List?>?> _pictures(
+    List<SceneSample> run, {
+    required void Function() onRead,
+    bool Function()? cancelled,
+  }) async {
     final path = run.first.path;
     if (run.first.isImage) {
       final file = File(path);
       final bytes = await file.exists() ? await file.readAsBytes() : null;
+      for (var i = 0; i < run.length; i++) {
+        onRead();
+      }
       return List.filled(run.length, bytes);
     }
-    const grab = VideoFrameGrab();
-    // One pass only moves forward, so a file used out of order is read in
-    // time order and put back.
-    final times = [for (final s in run) s.sourceTime.inMilliseconds];
-    final order = [for (var i = 0; i < times.length; i++) i]
-      ..sort((a, b) => times[a].compareTo(times[b]));
+    // A second used twice is read once.
+    final uses = <int, List<int>>{};
+    for (var i = 0; i < run.length; i++) {
+      (uses[run[i].sourceTime.inMilliseconds] ??= []).add(i);
+    }
     final out = List<Uint8List?>.filled(run.length, null);
-    final batch = await grab.nativeBatch(
+    final finished = await SourceFrameStore.instance.load(
       video: path,
-      timesMs: [for (final i in order) times[i]],
-      maxWidth: _longSide,
-      maxHeight: _longSide,
-      exact: true,
+      timesMs: uses.keys,
+      cancelled: cancelled,
+      onFrame: (timeMs, file) async {
+        final bytes = await file?.readAsBytes();
+        for (final i in uses[timeMs]!) {
+          out[i] = bytes;
+          onRead();
+        }
+      },
     );
-    if (batch != null) {
-      for (var k = 0; k < order.length; k++) {
-        out[order[k]] = batch[k];
-      }
-    }
-    for (var i = 0; i < out.length; i++) {
-      out[i] ??= await grab.jpegBytes(
-        video: path,
-        timeMs: times[i],
-        maxWidth: _longSide,
-        maxHeight: _longSide,
-      );
-    }
-    return out;
+    return finished ? out : null;
   }
 
   static Future<ui.Image?> _decode(Uint8List bytes) async {

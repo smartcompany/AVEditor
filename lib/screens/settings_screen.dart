@@ -8,6 +8,7 @@ import 'package:aveditor/services/app_settings_service.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/utils/auth_helper.dart';
 import 'package:aveditor/utils/subscription_manage.dart';
 import 'package:aveditor/widgets/notification_preference_sheet.dart';
@@ -139,7 +140,7 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.danger),
             child: Text(l10n.accountDeleteConfirm),
           ),
         ],
@@ -210,299 +211,217 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.settingsTitle)),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              // Edge-to-edge: scroll the last row above the system nav bar.
+              padding: EdgeInsets.fromLTRB(
+                AppSpace.page,
+                AppSpace.s,
+                AppSpace.page,
+                AppSpace.xxl + MediaQuery.viewPaddingOf(context).bottom,
+              ),
+              children: [
+                _section(l10n.accountSection, _buildAccount(l10n)),
+                _section(
+                  l10n.proSection,
+                  ListenableBuilder(
+                    listenable: ProService.instance,
+                    builder: (context, _) => _buildPlan(l10n),
+                  ),
+                ),
+                _section(
+                  l10n.settingsNotificationsSection,
+                  _buildNotifications(l10n),
+                ),
+                _section(l10n.exportQualitySection, _buildQuality(l10n)),
+                _section(
+                  l10n.musicCatalogSection,
+                  AppGroup(
+                    children: [
+                      AppRow(
+                        icon: Icons.library_music_outlined,
+                        title: l10n.musicCatalogReady,
+                        subtitle: Text(l10n.musicCatalogBody),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _section(String label, Widget child) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(
+              left: AppSpace.l,
+              bottom: AppSpace.s,
+            ),
+            child: AppSectionLabel(label),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccount(AppLocalizations l10n) {
     final auth = AppAuthProvider.shared;
     final loggedIn = auth.isLoggedIn();
     final user = auth.userProfile;
-    final display =
-        user?.displayName ??
-        user?.email ??
-        (loggedIn ? '—' : l10n.accountSignIn);
+    final display = user?.displayName ?? user?.email ?? '—';
+    return AppGroup(
+      children: [
+        AppRow(
+          icon: loggedIn ? Icons.account_circle_outlined : Icons.login_rounded,
+          title: loggedIn
+              ? l10n.accountSignedInAs(display)
+              : l10n.accountSignIn,
+          subtitle: ListenableBuilder(
+            listenable: CreditService.instance,
+            builder: (context, _) {
+              final credits = CreditService.instance;
+              final balance = credits.isReady ? credits.balance : 0;
+              return Text(l10n.creditsBalanceLabel(balance));
+            },
+          ),
+          trailing: loggedIn
+              ? AppPillButton(label: l10n.accountSignOut, onPressed: _signOut)
+              : AppRow.chevron,
+          onTap: loggedIn ? null : _signIn,
+        ),
+        if (loggedIn)
+          AppRow(
+            icon: Icons.delete_outline_rounded,
+            destructive: true,
+            title: l10n.accountDelete,
+            subtitle: Text(l10n.accountDeleteTitle),
+            onTap: _deleteAccount,
+          ),
+      ],
+    );
+  }
 
-    return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        flexibleSpace: const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF1A0A18), AppTheme.background],
+  Widget _buildPlan(AppLocalizations l10n) {
+    final pro = ProService.instance;
+    final names = storeNamesFor(
+      pro.activePlatform ?? ProService.devicePlatform,
+    );
+    return AppGroup(
+      children: [
+        AppRow(
+          icon: Icons.workspace_premium_outlined,
+          title: _tierLabel(context),
+          subtitle: Text(_tierSubtitle(context)),
+          trailing: AppRow.chevron,
+          onTap: () => PaywallScreen.open(context),
+        ),
+        if (pro.isPro)
+          AppRow(
+            key: const Key('settings-manage-subscription'),
+            icon: Icons.manage_accounts_outlined,
+            title: l10n.subscriptionManage,
+            subtitle: Text(
+              pro.subscribedOnOtherStore
+                  ? l10n.subscriptionOtherStoreTitle(names.device)
+                  : l10n.subscriptionManageHint(names.store),
             ),
+            trailing: Icon(
+              pro.subscribedOnOtherStore
+                  ? Icons.info_outline
+                  : Icons.open_in_new_rounded,
+              size: 18,
+              color: AppTheme.muted,
+            ),
+            onTap: () => openManageSubscription(context),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildNotifications(AppLocalizations l10n) {
+    AppRow category(
+      PushNotificationCategory kind,
+      IconData icon,
+      String title,
+      String body,
+      bool value,
+    ) {
+      return AppRow(
+        icon: icon,
+        title: title,
+        subtitle: Text(body),
+        enabled: _notifMaster,
+        trailing: Switch.adaptive(
+          value: value,
+          activeTrackColor: AppTheme.accent,
+          onChanged: _notifMaster ? (v) => _setNotifCategory(kind, v) : null,
+        ),
+      );
+    }
+
+    return AppGroup(
+      children: [
+        AppRow(
+          icon: Icons.notifications_outlined,
+          title: l10n.settingsNotificationsMasterTitle,
+          subtitle: Text(l10n.settingsNotificationsMasterBody),
+          trailing: Switch.adaptive(
+            value: _notifMaster,
+            activeTrackColor: AppTheme.accent,
+            onChanged: _setNotifMaster,
           ),
         ),
-        title: Text(l10n.settingsTitle),
-      ),
-      body: DecoratedBox(
-        decoration: AppTheme.ambientBackgroundDecoration(),
-        child: Stack(
-          children: [
-            const Positioned(
-              top: -40,
-              left: -60,
-              child: _AmbientBlob(diameter: 220, color: Color(0x38E835C1)),
-            ),
-            const Positioned(
-              top: 100,
-              right: -50,
-              child: _AmbientBlob(diameter: 200, color: Color(0x2E5B9DFF)),
-            ),
-            const Positioned(
-              bottom: 80,
-              left: 30,
-              child: _AmbientBlob(diameter: 180, color: Color(0x22FF8A3D)),
-            ),
-            if (_loading)
-              const Center(child: CircularProgressIndicator())
-            else
-              ListView(
-                // Edge-to-edge: scroll the last row above the system nav bar.
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  8,
-                  16,
-                  32 + MediaQuery.viewPaddingOf(context).bottom,
-                ),
-                children: [
-                  _SectionLabel(l10n.accountSection),
-                  const SizedBox(height: 10),
-                  _SettingsCard(
-                    child: _SettingsRow(
-                      leading: _LeadingGlyph(
-                        icon: loggedIn
-                            ? Icons.account_circle
-                            : Icons.login_rounded,
-                        gradient: loggedIn,
-                      ),
-                      title: loggedIn
-                          ? l10n.accountSignedInAs(display)
-                          : l10n.accountSignIn,
-                      subtitle: ListenableBuilder(
-                        listenable: CreditService.instance,
-                        builder: (context, _) {
-                          final credits = CreditService.instance;
-                          final balance = credits.isReady ? credits.balance : 0;
-                          return Text(
-                            l10n.creditsBalanceLabel(balance),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppTheme.muted),
-                          );
-                        },
-                      ),
-                      trailing: loggedIn
-                          ? _SignOutCapsule(
-                              label: l10n.accountSignOut,
-                              onPressed: _signOut,
-                            )
-                          : Icon(
-                              Icons.chevron_right,
-                              color: AppTheme.ink.withValues(alpha: 0.7),
-                            ),
-                      onTap: loggedIn ? null : _signIn,
-                    ),
-                  ),
-                  if (loggedIn) ...[
-                    const SizedBox(height: 10),
-                    _SettingsCard(
-                      child: _SettingsRow(
-                        leading: const _LeadingGlyph(
-                          icon: Icons.delete_forever_rounded,
-                          gradient: false,
-                        ),
-                        title: l10n.accountDelete,
-                        subtitle: Text(
-                          l10n.accountDeleteTitle,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppTheme.muted),
-                        ),
-                        trailing: Icon(
-                          Icons.chevron_right,
-                          color: AppTheme.ink.withValues(alpha: 0.7),
-                        ),
-                        onTap: _deleteAccount,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 22),
-                  _SectionLabel(l10n.proSection),
-                  const SizedBox(height: 10),
-                  ListenableBuilder(
-                    listenable: ProService.instance,
-                    builder: (context, _) {
-                      final pro = ProService.instance;
-                      final planRow = _SettingsRow(
-                        leading: _LeadingGlyph(
-                          icon: Icons.workspace_premium,
-                          gradient: true,
-                        ),
-                        title: _tierLabel(context),
-                        subtitle: Text(
-                          _tierSubtitle(context),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: AppTheme.muted),
-                        ),
-                        trailing: Icon(
-                          Icons.chevron_right,
-                          color: AppTheme.ink.withValues(alpha: 0.7),
-                        ),
-                        onTap: () => PaywallScreen.open(context),
-                      );
-                      if (!pro.isPro) {
-                        return _SettingsCard(child: planRow);
-                      }
-                      final names = storeNamesFor(
-                        pro.activePlatform ?? ProService.devicePlatform,
-                      );
-                      return _SettingsCard(
-                        highlighted: true,
-                        child: Column(
-                          children: [
-                            planRow,
-                            Divider(
-                              height: 1,
-                              indent: 68,
-                              color: AppTheme.muted.withValues(alpha: 0.2),
-                            ),
-                            _SettingsRow(
-                              key: const Key('settings-manage-subscription'),
-                              leading: const _LeadingGlyph(
-                                icon: Icons.manage_accounts_outlined,
-                              ),
-                              title: l10n.subscriptionManage,
-                              subtitle: Text(
-                                pro.subscribedOnOtherStore
-                                    ? l10n.subscriptionOtherStoreTitle(
-                                        names.device,
-                                      )
-                                    : l10n.subscriptionManageHint(names.store),
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: AppTheme.muted),
-                              ),
-                              trailing: Icon(
-                                pro.subscribedOnOtherStore
-                                    ? Icons.info_outline
-                                    : Icons.open_in_new,
-                                size: 18,
-                                color: AppTheme.ink.withValues(alpha: 0.7),
-                              ),
-                              onTap: () => openManageSubscription(context),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 22),
-                  _SectionLabel(l10n.settingsNotificationsSection),
-                  const SizedBox(height: 10),
-                  _SettingsCard(
-                    child: Column(
-                      children: [
-                        _SettingsRow(
-                          leading: const _LeadingGlyph(
-                            icon: Icons.notifications_outlined,
-                            gradient: true,
-                          ),
-                          title: l10n.settingsNotificationsMasterTitle,
-                          subtitle: Text(
-                            l10n.settingsNotificationsMasterBody,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppTheme.muted),
-                          ),
-                          trailing: Switch.adaptive(
-                            value: _notifMaster,
-                            activeThumbColor: AppTheme.accent,
-                            onChanged: _setNotifMaster,
-                          ),
-                        ),
-                        Divider(
-                          height: 1,
-                          indent: 68,
-                          color: AppTheme.muted.withValues(alpha: 0.2),
-                        ),
-                        _NotificationToggleRow(
-                          enabled: _notifMaster,
-                          icon: Icons.edit_note_rounded,
-                          title: l10n.settingsNotificationsDraftTitle,
-                          body: l10n.settingsNotificationsDraftBody,
-                          value: _notifDraft,
-                          onChanged: (v) => _setNotifCategory(
-                            PushNotificationCategory.draft,
-                            v,
-                          ),
-                        ),
-                        Divider(
-                          height: 1,
-                          indent: 68,
-                          color: AppTheme.muted.withValues(alpha: 0.2),
-                        ),
-                        _NotificationToggleRow(
-                          enabled: _notifMaster,
-                          icon: Icons.ios_share_rounded,
-                          title: l10n.settingsNotificationsShareTitle,
-                          body: l10n.settingsNotificationsShareBody,
-                          value: _notifShare,
-                          onChanged: (v) => _setNotifCategory(
-                            PushNotificationCategory.share,
-                            v,
-                          ),
-                        ),
-                        Divider(
-                          height: 1,
-                          indent: 68,
-                          color: AppTheme.muted.withValues(alpha: 0.2),
-                        ),
-                        _NotificationToggleRow(
-                          enabled: _notifMaster,
-                          icon: Icons.auto_awesome_outlined,
-                          title: l10n.settingsNotificationsCatalogTitle,
-                          body: l10n.settingsNotificationsCatalogBody,
-                          value: _notifCatalog,
-                          onChanged: (v) => _setNotifCategory(
-                            PushNotificationCategory.catalog,
-                            v,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  _SectionLabel(l10n.exportQualitySection),
-                  const SizedBox(height: 10),
-                  ...ExportQualityProfile.values.map(
-                    (profile) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _QualityTile(
-                        selected: _selected == profile,
-                        title: _titleFor(profile, l10n),
-                        subtitle: _subtitleFor(profile, l10n),
-                        onTap: () => _select(profile),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  _SectionLabel(l10n.musicCatalogSection),
-                  const SizedBox(height: 10),
-                  _SettingsCard(
-                    child: _SettingsRow(
-                      leading: const _LeadingGlyph(
-                        icon: Icons.library_music_outlined,
-                        gradient: true,
-                      ),
-                      title: l10n.musicCatalogReady,
-                      subtitle: Text(
-                        l10n.musicCatalogBody,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-          ],
+        category(
+          PushNotificationCategory.draft,
+          Icons.edit_note_rounded,
+          l10n.settingsNotificationsDraftTitle,
+          l10n.settingsNotificationsDraftBody,
+          _notifDraft,
         ),
-      ),
+        category(
+          PushNotificationCategory.share,
+          Icons.ios_share_rounded,
+          l10n.settingsNotificationsShareTitle,
+          l10n.settingsNotificationsShareBody,
+          _notifShare,
+        ),
+        category(
+          PushNotificationCategory.catalog,
+          Icons.auto_awesome_outlined,
+          l10n.settingsNotificationsCatalogTitle,
+          l10n.settingsNotificationsCatalogBody,
+          _notifCatalog,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuality(AppLocalizations l10n) {
+    return AppGroup(
+      dividerIndent: AppSpace.l,
+      children: [
+        for (final profile in ExportQualityProfile.values)
+          AppRow(
+            title: _titleFor(profile, l10n),
+            subtitle: Text(_subtitleFor(profile, l10n)),
+            trailing: SizedBox(
+              width: 24,
+              child: _selected == profile
+                  ? const Icon(Icons.check_rounded, color: AppTheme.accent)
+                  : null,
+            ),
+            onTap: () => _select(profile),
+          ),
+      ],
     );
   }
 
@@ -522,356 +441,5 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
       ExportQualityProfile.smaller => l10n.exportQualitySmallerBody,
       ExportQualityProfile.original => l10n.exportQualityOriginalBody,
     };
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      label.toUpperCase(),
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: AppTheme.muted,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.8,
-      ),
-    );
-  }
-}
-
-class _SettingsCard extends StatelessWidget {
-  const _SettingsCard({required this.child, this.highlighted = false});
-
-  final Widget child;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) {
-    final card = DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF2A1B3D), Color(0xFF171022)],
-        ),
-        border: Border.all(
-          color: highlighted
-              ? AppTheme.accent.withValues(alpha: 0.35)
-              : AppTheme.muted.withValues(alpha: 0.14),
-        ),
-        boxShadow: highlighted
-            ? [
-                BoxShadow(
-                  color: AppTheme.accent.withValues(alpha: 0.12),
-                  blurRadius: 18,
-                ),
-              ]
-            : null,
-      ),
-      child: child,
-    );
-
-    if (!highlighted) return card;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(17),
-        gradient: AppTheme.brandGradientHorizontal,
-      ),
-      child: Padding(padding: const EdgeInsets.all(1.2), child: card),
-    );
-  }
-}
-
-class _NotificationToggleRow extends StatelessWidget {
-  const _NotificationToggleRow({
-    required this.enabled,
-    required this.icon,
-    required this.title,
-    required this.body,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final bool enabled;
-  final IconData icon;
-  final String title;
-  final String body;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = AppTheme.muted.withValues(alpha: enabled ? 1 : 0.45);
-    return Opacity(
-      opacity: enabled ? 1 : 0.55,
-      child: _SettingsRow(
-        leading: _LeadingGlyph(icon: icon),
-        title: title,
-        subtitle: Text(
-          body,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted),
-        ),
-        trailing: Switch.adaptive(
-          value: value,
-          activeThumbColor: AppTheme.accent,
-          onChanged: enabled ? onChanged : null,
-        ),
-      ),
-    );
-  }
-}
-
-class _SettingsRow extends StatelessWidget {
-  const _SettingsRow({
-    super.key,
-    required this.leading,
-    required this.title,
-    this.subtitle,
-    this.trailing,
-    this.onTap,
-  });
-
-  final Widget leading;
-  final String title;
-  final Widget? subtitle;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final content = Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
-      child: Row(
-        children: [
-          leading,
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.ink,
-                  ),
-                ),
-                if (subtitle != null) ...[const SizedBox(height: 3), subtitle!],
-              ],
-            ),
-          ),
-          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-        ],
-      ),
-    );
-
-    if (onTap == null) return content;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: content,
-      ),
-    );
-  }
-}
-
-class _LeadingGlyph extends StatelessWidget {
-  const _LeadingGlyph({required this.icon, this.gradient = false});
-
-  final IconData icon;
-  final bool gradient;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(
-        width: 44,
-        height: 44,
-        child: DecoratedBox(
-          decoration: gradient
-              ? AppTheme.brandGradientDecoration(borderRadius: 12)
-              : BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  color: Colors.white.withValues(alpha: 0.06),
-                  border: Border.all(
-                    color: AppTheme.muted.withValues(alpha: 0.2),
-                  ),
-                ),
-          child: Icon(icon, color: Colors.white.withValues(alpha: 0.95)),
-        ),
-      ),
-    );
-  }
-}
-
-class _SignOutCapsule extends StatelessWidget {
-  const _SignOutCapsule({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(999),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: AppTheme.muted.withValues(alpha: 0.35)),
-            color: Colors.white.withValues(alpha: 0.04),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: AppTheme.ink.withValues(alpha: 0.9),
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _QualityTile extends StatelessWidget {
-  const _QualityTile({
-    required this.selected,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final bool selected;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final inner = Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF2A1B3D), Color(0xFF171022)],
-            ),
-            border: selected
-                ? null
-                : Border.all(color: AppTheme.muted.withValues(alpha: 0.14)),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: AppTheme.accent.withValues(alpha: 0.16),
-                      blurRadius: 16,
-                    ),
-                  ]
-                : null,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: selected
-                      ? ShaderMask(
-                          shaderCallback: (bounds) => AppTheme
-                              .brandGradientHorizontal
-                              .createShader(bounds),
-                          child: const Icon(
-                            Icons.check_circle,
-                            color: Colors.white,
-                            size: 22,
-                          ),
-                        )
-                      : Icon(
-                          Icons.circle_outlined,
-                          color: AppTheme.muted.withValues(alpha: 0.7),
-                          size: 22,
-                        ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.ink,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppTheme.muted,
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
-    if (!selected) return inner;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(17),
-        gradient: AppTheme.brandGradientHorizontal,
-      ),
-      child: Padding(padding: const EdgeInsets.all(1.4), child: inner),
-    );
-  }
-}
-
-class _AmbientBlob extends StatelessWidget {
-  const _AmbientBlob({required this.diameter, required this.color});
-
-  final double diameter;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: diameter,
-        height: diameter,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
-        ),
-      ),
-    );
   }
 }

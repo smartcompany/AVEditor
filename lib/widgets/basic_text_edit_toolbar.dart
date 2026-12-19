@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/text_overlay.dart';
@@ -106,9 +107,9 @@ class BasicTextEditToolbar extends StatefulWidget {
 
   static const barBackground = _barBg;
   static const barHeight = 52.0;
-  static const _barBg = Color(0xFF12141A);
-  static const _controlsBg = Color(0xFF1A1C22);
-  static const _trayBg = Color(0xFF2A2F3A);
+  static const _barBg = AppTheme.surface;
+  static const _controlsBg = AppTheme.surface;
+  static const _trayBg = AppTheme.surface;
 
   @override
   State<BasicTextEditToolbar> createState() => _BasicTextEditToolbarState();
@@ -288,7 +289,7 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
           shape: BoxShape.circle,
           border: Border.all(
             color: selected
-                ? const Color(0xFF4CC9F0)
+                ? AppTheme.ink
                 : (isLight ? Colors.white38 : Colors.white24),
             width: selected ? 3 : 1,
           ),
@@ -326,28 +327,28 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
                     child: _fontsOpen
                         ? _buildFontPickerRow(l10n)
                         : _colorsOpen
-                            ? _buildColorPickerRow()
-                            : Row(
-                                children: [
-                                  ColoredBox(
-                                    color: BasicTextEditToolbar._controlsBg,
-                                    child: _buildMainControls(l10n),
-                                  ),
-                                  Container(width: 1, color: Colors.white12),
-                                  Expanded(
-                                    child: ColoredBox(
-                                      color: BasicTextEditToolbar._trayBg,
-                                      child: _FontSizeSlider(
-                                        value: _overlay.fontSize,
-                                        onChanged: (size) => _emit(
-                                          _overlay.copyWith(fontSize: size),
-                                        ),
-                                        onDismissKeyboard: _dismissKeyboard,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                        ? _buildColorPickerRow()
+                        : Row(
+                            children: [
+                              ColoredBox(
+                                color: BasicTextEditToolbar._controlsBg,
+                                child: _buildMainControls(l10n),
                               ),
+                              Container(width: 1, color: Colors.white12),
+                              Expanded(
+                                child: ColoredBox(
+                                  color: BasicTextEditToolbar._trayBg,
+                                  child: _FontSizeSlider(
+                                    value: _overlay.fontSize,
+                                    onChanged: (size) => _emit(
+                                      _overlay.copyWith(fontSize: size),
+                                    ),
+                                    onDismissKeyboard: _dismissKeyboard,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                   ),
                 ),
               ),
@@ -380,7 +381,7 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
     );
   }
 
-  static const _accent = Color(0xFF4CC9F0);
+  static const _accent = AppTheme.ink;
   static const _customPanelSpace = 148.0;
 
   Widget _buildMainControls(AppLocalizations l10n) {
@@ -418,10 +419,7 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
           margin: const EdgeInsets.symmetric(horizontal: 2),
           color: Colors.white24,
         ),
-        _ToolbarChip(
-          onTap: _cycleStyle,
-          child: _buildStyleGlyph(),
-        ),
+        _ToolbarChip(onTap: _cycleStyle, child: _buildStyleGlyph()),
         Material(
           color: Colors.transparent,
           child: InkWell(
@@ -430,11 +428,7 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
             child: SizedBox(
               width: 38,
               height: 44,
-              child: Icon(
-                _alignIcon,
-                color: Colors.white,
-                size: 22,
-              ),
+              child: Icon(_alignIcon, color: Colors.white, size: 22),
             ),
           ),
         ),
@@ -554,17 +548,15 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
                       selected: _customColorOpen,
                       onTap: () {
                         BasicTextEditDismissGuard.arm();
-                        setState(
-                          () => _customColorOpen = !_customColorOpen,
-                        );
+                        setState(() => _customColorOpen = !_customColorOpen);
                       },
                     ),
                   );
                 }
-                final color =
-                    index < palette.length ? palette[index] : _overlay.color;
-                final selected =
-                    color.toARGB32() == _overlay.color.toARGB32();
+                final color = index < palette.length
+                    ? palette[index]
+                    : _overlay.color;
+                final selected = color.toARGB32() == _overlay.color.toARGB32();
                 return Center(
                   child: _buildColorSwatch(
                     color: color,
@@ -579,7 +571,6 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
       ),
     );
   }
-
 }
 
 class _ToolbarChip extends StatelessWidget {
@@ -597,7 +588,7 @@ class _ToolbarChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? const Color(0xFF2A2E38) : Colors.transparent,
+      color: selected ? AppTheme.surfaceElevated : Colors.transparent,
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         onTap: onTap,
@@ -648,7 +639,7 @@ class _CustomColorButton extends StatelessWidget {
               ],
             ),
             border: Border.all(
-              color: selected ? const Color(0xFF4CC9F0) : Colors.white24,
+              color: selected ? AppTheme.ink : Colors.white24,
               width: selected ? 3 : 1,
             ),
           ),
@@ -737,7 +728,7 @@ class _CustomColorPanelState extends State<_CustomColorPanel> {
   Widget build(BuildContext context) {
     final hueColor = HSVColor.fromAHSV(1, _hsv.hue, 1, 1).toColor();
     return Material(
-      color: const Color(0xF21A1C22),
+      color: AppTheme.surface,
       borderRadius: BorderRadius.circular(12),
       child: SizedBox(
         height: _CustomColorPanel.height,
@@ -818,7 +809,7 @@ class _CustomColorPanelState extends State<_CustomColorPanel> {
                       width: double.infinity,
                       height: 30,
                       child: Material(
-                        color: const Color(0xFF4CC9F0),
+                        color: AppTheme.ink,
                         borderRadius: BorderRadius.circular(8),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(8),
@@ -827,7 +818,7 @@ class _CustomColorPanelState extends State<_CustomColorPanel> {
                             child: Text(
                               widget.doneLabel,
                               style: const TextStyle(
-                                color: Color(0xFF0B0D12),
+                                color: AppTheme.background,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -1082,7 +1073,7 @@ class _SizeBubble extends StatelessWidget {
       child: Text(
         label,
         style: const TextStyle(
-          color: Color(0xFF12141A),
+          color: AppTheme.surface,
           fontSize: 13,
           fontWeight: FontWeight.w800,
           fontFeatures: [FontFeature.tabularFigures()],
@@ -1107,14 +1098,14 @@ class _FontSizeTrackPainter extends CustomPainter {
         Rect.fromLTWH(0, cy - trackH / 2, size.width, trackH),
         const Radius.circular(2),
       ),
-      Paint()..color = const Color(0xFF3A3F4A),
+      Paint()..color = AppTheme.surfaceElevated,
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(0, cy - trackH / 2, thumbCenterX, trackH),
         const Radius.circular(2),
       ),
-      Paint()..color = const Color(0xFF4CC9F0),
+      Paint()..color = AppTheme.ink,
     );
     canvas.drawCircle(
       Offset(thumbCenterX, cy),

@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/navigation/editor_route.dart';
 import 'package:aveditor/screens/export_share_screen.dart';
 import 'package:aveditor/screens/settings_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/utils/error_props.dart';
+import 'package:aveditor/utils/pick_error_message.dart';
 import 'package:aveditor/services/export_share_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/services/project_storage_service.dart';
@@ -14,11 +18,12 @@ import 'package:aveditor/services/video_import_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/utils/platform_helper.dart';
+import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/convert_progress_view.dart';
 import 'package:aveditor/widgets/notification_preference_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 import 'package:share_lib/share_lib.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -41,8 +46,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     final url = AdService.shared.downloadUrl;
     return url != null && url.isNotEmpty ? url : _fallbackShareUrl;
   }
-
-  static const _danger = Color(0xFFE53935);
 
   final _import = VideoImportService();
   final _projectStorage = const ProjectStorageService();
@@ -203,14 +206,10 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     } catch (e, st) {
       analytics.log('media_pick_failed', {
         'source': source,
-        'error': e.runtimeType.toString(),
+        ...errorProps(e),
       });
       if (!mounted) return;
-      final detail = e.toString();
-      final message = detail.contains('empty_video')
-          ? context.l10n.videoPickEmpty
-          : context.l10n.videoPickError(detail);
-      showLoggedSnackBar(context, message, error: e, stackTrace: st);
+      _showPickError(e, st);
     } finally {
       // Progress may have started in onPicked; clear it if resolving failed.
       if (mounted && _loading) {
@@ -242,15 +241,37 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     } catch (e, st) {
       analytics.log('media_pick_failed', {
         'source': source,
-        'error': e.runtimeType.toString(),
+        ...errorProps(e),
       });
       if (!mounted) return;
-      final detail = e.toString();
-      final message = detail.contains('empty_video')
-          ? context.l10n.videoPickEmpty
-          : context.l10n.videoPickError(detail);
-      showLoggedSnackBar(context, message, error: e, stackTrace: st);
+      _showPickError(e, st);
     }
+  }
+
+  /// Plain-language reason for a failed pick or import; the raw error goes to
+  /// the logs and analytics only.
+  void _showPickError(Object error, StackTrace stackTrace) {
+    final l10n = context.l10n;
+    if (CameraAccessDenied.matches(error)) {
+      showLoggedSnackBar(
+        context,
+        l10n.cameraAccessDenied,
+        error: error,
+        stackTrace: stackTrace,
+        duration: const Duration(seconds: 6),
+        action: (
+          label: l10n.openSettings,
+          onPressed: () => unawaited(openAppSettings()),
+        ),
+      );
+      return;
+    }
+    showLoggedSnackBar(
+      context,
+      pickErrorMessage(l10n, error),
+      error: error,
+      stackTrace: stackTrace,
+    );
   }
 
   Future<void> _createProjectFromBatch(MediaPickBatch batch) async {
@@ -278,14 +299,10 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       await _openEditor(projectId);
     } catch (e, st) {
       AnalyticsService.instance.log('project_create_failed', {
-        'error': e.runtimeType.toString(),
+        ...errorProps(e),
       });
       if (!mounted) return;
-      final detail = e.toString();
-      final message = detail.contains('empty_video')
-          ? context.l10n.videoPickEmpty
-          : context.l10n.videoPickError(detail);
-      showLoggedSnackBar(context, message, error: e, stackTrace: st);
+      _showPickError(e, st);
     } finally {
       if (mounted) {
         setState(() {
@@ -350,8 +367,19 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   String _projectTitle(ProjectSummary summary) {
     final name = summary.name?.trim();
     if (name != null && name.isNotEmpty) return name;
-    return DateFormat.yMMMd().add_jm().format(summary.updatedAt.toLocal());
+    return _updatedLabel(summary);
   }
+
+  /// Last edit time under a named project; unnamed ones show it as the title.
+  String? _projectSubtitle(ProjectSummary summary) {
+    final name = summary.name?.trim();
+    if (name == null || name.isEmpty) return null;
+    return _updatedLabel(summary);
+  }
+
+  String _updatedLabel(ProjectSummary summary) => DateFormat.yMMMd(
+    Localizations.localeOf(context).toString(),
+  ).add_jm().format(summary.updatedAt.toLocal());
 
   Future<void> _shareApp() async {
     final text = context.l10n.shareAppMessage(_appShareUrl);
@@ -366,11 +394,14 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.appTitle),
+        centerTitle: false,
+        titleSpacing: AppSpace.page,
+        toolbarHeight: 64,
+        title: Text(l10n.appTitle, style: AppType.largeTitle),
         actions: [
           IconButton(
             onPressed: _loading ? null : _shareApp,
-            icon: const Icon(Icons.ios_share_outlined),
+            icon: const Icon(Icons.ios_share_rounded),
             tooltip: l10n.share,
           ),
           IconButton(
@@ -386,164 +417,198 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
             icon: const Icon(Icons.settings_outlined),
             tooltip: l10n.settingsTitle,
           ),
+          const SizedBox(width: AppSpace.s),
         ],
       ),
-      body: DecoratedBox(
-        decoration: AppTheme.ambientBackgroundDecoration(),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 8),
-                if (_loading)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: ConvertProgressView(
-                      label: _convertProgress == null
-                          ? l10n.openingVideo
-                          : l10n.convertingVideo,
-                      progress: _convertProgress,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.page,
+                      AppSpace.s,
+                      AppSpace.page,
+                      0,
                     ),
-                  )
-                else ...[
-                  if (PlatformHelper.supportsGallery)
-                    _ActionButton(
-                      icon: Icons.photo_library_outlined,
-                      label: l10n.pickFromGallery,
-                      onPressed: _pickGallery,
-                    ),
-                  if (PlatformHelper.supportsFilePicker) ...[
-                    const SizedBox(height: 12),
-                    _ActionButton(
-                      icon: Icons.folder_open_outlined,
-                      label: l10n.pickFromFiles,
-                      onPressed: _pickFiles,
-                      outlined: true,
-                    ),
-                  ],
-                  if (PlatformHelper.supportsCamera) ...[
-                    const SizedBox(height: 12),
-                    _ActionButton(
-                      icon: Icons.videocam_outlined,
-                      label: l10n.recordVideo,
-                      onPressed: _pickCamera,
-                      outlined: true,
-                    ),
-                  ],
-                  if (PlatformHelper.supportsGallery) ...[
-                    const SizedBox(height: 12),
-                    _ActionButton(
-                      icon: Icons.ios_share_outlined,
-                      label: l10n.shareMyContent,
-                      onPressed: _openShareMyContent,
-                      outlined: true,
-                    ),
-                  ],
-                ],
-                if (showProjectsHeader) ...[
-                  const SizedBox(height: 28),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.projectsSection,
-                          style: GoogleFonts.dmSans(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.ink,
-                          ),
-                        ),
-                      ),
-                      if (!_projectsLoading && _projects.isNotEmpty)
-                        TextButton(
-                          onPressed: _loading ? null : _toggleSelecting,
-                          child: Text(
-                            _selecting ? l10n.projectsDone : l10n.projectsEdit,
-                          ),
-                        ),
-                    ],
+                    sliver: SliverToBoxAdapter(child: _buildStart(l10n)),
                   ),
-                  const SizedBox(height: 10),
-                ],
-                Expanded(
-                  child: _projectsLoading
-                      ? const Center(child: CircularProgressIndicator())
-                      : _projects.isEmpty
-                      ? const SizedBox.shrink()
-                      : ListView(
-                          children: [
-                            for (var i = 0; i < _projects.length; i++) ...[
-                              if (i > 0) const SizedBox(height: 10),
-                              Builder(
-                                builder: (context) {
-                                  final project = _projects[i];
-                                  final selected = _selectedIds.contains(
-                                    project.id,
-                                  );
-                                  return _SwipeToDelete(
-                                    enabled:
-                                        !_selecting &&
-                                        !_loading &&
-                                        _openingProjectId == null,
-                                    deleteLabel: l10n.deleteSelected,
-                                    onDelete: () => _deleteProject(project),
-                                    child: _ProjectTile(
-                                      cover: _coverFor(project),
-                                      title: _projectTitle(project),
-                                      opening: _openingProjectId == project.id,
-                                      enabled:
-                                          !_loading &&
-                                          _openingProjectId == null,
-                                      selecting: _selecting,
-                                      selected: selected,
-                                      onOpen: () {
-                                        if (_selecting) {
-                                          _toggleSelected(project.id);
-                                        } else {
-                                          AnalyticsService.instance.log(
-                                            'project_opened',
-                                            {'projects': _projects.length},
-                                          );
-                                          _openEditor(project.id);
-                                        }
-                                      },
-                                      onToggleSelect: () =>
-                                          _toggleSelected(project.id),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ],
-                          ],
-                        ),
-                ),
-                if (_selecting && _projects.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: FilledButton.icon(
-                      onPressed: _selectedIds.isEmpty || _loading
-                          ? null
-                          : _deleteSelected,
-                      icon: const Icon(Icons.delete_outline),
-                      label: Text(
-                        _selectedIds.isEmpty
-                            ? l10n.deleteSelected
-                            : '${l10n.deleteSelected} (${_selectedIds.length})',
+                  if (showProjectsHeader)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.page,
+                        AppSpace.xxl,
+                        AppSpace.s,
+                        AppSpace.xs,
                       ),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _danger,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: _danger.withValues(
-                          alpha: 0.35,
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      sliver: SliverToBoxAdapter(
+                        child: _buildProjectsHeader(l10n),
                       ),
                     ),
-                  ),
-              ],
+                  _buildProjects(l10n),
+                ],
+              ),
             ),
+            if (_selecting && _projects.isNotEmpty) _buildDeleteBar(l10n),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Import progress, or the ways to begin: one main action, quiet extras.
+  Widget _buildStart(AppLocalizations l10n) {
+    if (_loading) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.m),
+        child: ConvertProgressView(
+          label: _convertProgress == null
+              ? l10n.openingVideo
+              : l10n.convertingVideo,
+          progress: _convertProgress,
+        ),
+      );
+    }
+    final tools = [
+      if (PlatformHelper.supportsFilePicker)
+        _StartTool(
+          icon: Icons.folder_open_rounded,
+          label: l10n.homeToolFiles,
+          tooltip: l10n.pickFromFiles,
+          onPressed: _pickFiles,
+        ),
+      if (PlatformHelper.supportsCamera)
+        _StartTool(
+          icon: Icons.videocam_outlined,
+          label: l10n.homeToolRecord,
+          tooltip: l10n.recordVideo,
+          onPressed: _pickCamera,
+        ),
+      if (PlatformHelper.supportsGallery)
+        _StartTool(
+          icon: Icons.send_rounded,
+          label: l10n.homeToolShare,
+          tooltip: l10n.shareMyContent,
+          onPressed: _openShareMyContent,
+        ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (PlatformHelper.supportsGallery)
+          _NewVideoButton(
+            title: l10n.homeNewVideo,
+            hint: l10n.homeNewVideoHint,
+            tooltip: l10n.pickFromGallery,
+            onPressed: _pickGallery,
+          ),
+        if (tools.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.m),
+          Row(
+            children: [
+              for (var i = 0; i < tools.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppSpace.m),
+                Expanded(child: tools[i]),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildProjectsHeader(AppLocalizations l10n) {
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          Expanded(child: Text(l10n.projectsSection, style: AppType.title)),
+          if (!_projectsLoading && _projects.isNotEmpty)
+            TextButton(
+              onPressed: _loading ? null : _toggleSelecting,
+              style: TextButton.styleFrom(foregroundColor: AppTheme.muted),
+              child: Text(_selecting ? l10n.projectsDone : l10n.projectsEdit),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProjects(AppLocalizations l10n) {
+    if (_projectsLoading) {
+      return const SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
+      );
+    }
+    if (_projects.isEmpty) {
+      if (_loading) return const SliverToBoxAdapter(child: SizedBox.shrink());
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: _EmptyProjects(
+          title: l10n.homeEmptyTitle,
+          body: l10n.homeEmptyBody,
+        ),
+      );
+    }
+    return SliverPadding(
+      padding: const EdgeInsets.only(bottom: AppSpace.xl),
+      sliver: SliverList.builder(
+        itemCount: _projects.length,
+        itemBuilder: (context, i) => _buildProjectRow(l10n, _projects[i]),
+      ),
+    );
+  }
+
+  Widget _buildProjectRow(AppLocalizations l10n, ProjectSummary project) {
+    final idle = !_loading && _openingProjectId == null;
+    return _SwipeToDelete(
+      key: ValueKey(project.id),
+      enabled: !_selecting && idle,
+      deleteLabel: l10n.deleteSelected,
+      onDelete: () => _deleteProject(project),
+      child: _ProjectTile(
+        cover: _coverFor(project),
+        title: _projectTitle(project),
+        subtitle: _projectSubtitle(project),
+        opening: _openingProjectId == project.id,
+        enabled: idle,
+        selecting: _selecting,
+        selected: _selectedIds.contains(project.id),
+        onOpen: () {
+          if (_selecting) {
+            _toggleSelected(project.id);
+            return;
+          }
+          AnalyticsService.instance.log('project_opened', {
+            'projects': _projects.length,
+          });
+          _openEditor(project.id);
+        },
+        onToggleSelect: () => _toggleSelected(project.id),
+      ),
+    );
+  }
+
+  Widget _buildDeleteBar(AppLocalizations l10n) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.page,
+        AppSpace.s,
+        AppSpace.page,
+        AppSpace.l,
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: _selectedIds.isEmpty || _loading ? null : _deleteSelected,
+          style: FilledButton.styleFrom(backgroundColor: AppTheme.danger),
+          child: Text(
+            _selectedIds.isEmpty
+                ? l10n.deleteSelected
+                : '${l10n.deleteSelected} (${_selectedIds.length})',
           ),
         ),
       ),
@@ -554,6 +619,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
 /// Swipe left to reveal a delete action (iOS-style).
 class _SwipeToDelete extends StatefulWidget {
   const _SwipeToDelete({
+    super.key,
     required this.child,
     required this.onDelete,
     required this.deleteLabel,
@@ -572,8 +638,6 @@ class _SwipeToDelete extends StatefulWidget {
 class _SwipeToDeleteState extends State<_SwipeToDelete>
     with SingleTickerProviderStateMixin {
   static const _actionWidth = 88.0;
-  static const _danger = Color(0xFFE53935);
-
   late final AnimationController _controller;
   double _dragExtent = 0;
 
@@ -624,8 +688,7 @@ class _SwipeToDeleteState extends State<_SwipeToDelete>
         ? 0.0
         : (_dragExtent / _actionWidth).clamp(0.0, 1.0);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+    return ClipRect(
       child: Stack(
         children: [
           Positioned.fill(
@@ -634,7 +697,7 @@ class _SwipeToDeleteState extends State<_SwipeToDelete>
               child: SizedBox(
                 width: math.max(_dragExtent, 0.001),
                 child: Material(
-                  color: _danger,
+                  color: AppTheme.danger,
                   child: InkWell(
                     onTap: openFraction > 0.85
                         ? () {
@@ -656,7 +719,7 @@ class _SwipeToDeleteState extends State<_SwipeToDelete>
                             const SizedBox(height: 2),
                             Text(
                               widget.deleteLabel,
-                              style: GoogleFonts.dmSans(
+                              style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -694,12 +757,14 @@ class _ProjectTile extends StatelessWidget {
     required this.selecting,
     required this.selected,
     required this.onToggleSelect,
+    this.subtitle,
     this.opening = false,
   });
 
   /// Path of the cover JPEG (first frame), or null when none could be made.
   final Future<String?> cover;
   final String title;
+  final String? subtitle;
   final bool opening;
   final bool enabled;
   final bool selecting;
@@ -707,81 +772,115 @@ class _ProjectTile extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback onToggleSelect;
 
-  static const double _accentBarWidth = 4;
+  Widget _trailing() {
+    if (opening) {
+      return const SizedBox.square(
+        dimension: 20,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      );
+    }
+    if (!selecting) return AppRow.chevron;
+    return Checkbox(
+      value: selected,
+      onChanged: enabled ? (_) => onToggleSelect() : null,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.transparent,
+      // Opaque: the delete action sits behind the row while swiping.
+      color: AppTheme.background,
       child: InkWell(
         onTap: enabled ? onOpen : null,
-        borderRadius: BorderRadius.circular(16),
-        child: Ink(
-          decoration: BoxDecoration(
-            color: AppTheme.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: selected
-                  ? AppTheme.accent.withValues(alpha: 0.55)
-                  : opening
-                  ? AppTheme.accent.withValues(alpha: 0.45)
-                  : AppTheme.accent.withValues(alpha: 0.18),
-            ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.page,
+            vertical: AppSpace.s,
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            // No IntrinsicHeight: ListTile's intrinsic height measures the
-            // title at full width (ignoring leading/trailing), so a title
-            // that wraps on narrow phones got clipped.
-            child: Stack(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: _accentBarWidth),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    leading: _ProjectCover(cover: cover),
-                    title: Text(
+          child: Row(
+            children: [
+              _ProjectCover(cover: cover),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
                       title,
-                      maxLines: 3,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
+                      style: AppType.headline,
                     ),
-                    trailing: selecting
-                        ? Checkbox(
-                            value: selected,
-                            onChanged: enabled ? (_) => onToggleSelect() : null,
-                            activeColor: AppTheme.accent,
-                          )
-                        : const Icon(Icons.chevron_right),
-                  ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 3),
+                      Text(subtitle!, style: AppType.caption),
+                    ],
+                  ],
                 ),
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: _accentBarWidth,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: const BorderRadius.horizontal(
-                        left: Radius.circular(16),
+              ),
+              const SizedBox(width: AppSpace.s),
+              _trailing(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The screen's one main action.
+class _NewVideoButton extends StatelessWidget {
+  const _NewVideoButton({
+    required this.title,
+    required this.hint,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final String title;
+  final String hint;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: AppTheme.accent,
+        borderRadius: BorderRadius.circular(AppRadius.l),
+        child: InkWell(
+          key: const Key('home-new-video'),
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(AppRadius.l),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.page,
+              vertical: 22,
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.add_rounded, size: 32, color: Colors.white),
+                const SizedBox(width: AppSpace.l),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: AppType.title.copyWith(color: Colors.white),
                       ),
-                      gradient: AppTheme.brandGradient,
-                    ),
+                      const SizedBox(height: 3),
+                      Text(
+                        hint,
+                        style: AppType.caption.copyWith(
+                          color: Colors.white.withValues(alpha: 0.88),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (opening)
-                  const Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: LinearProgressIndicator(
-                      minHeight: 3,
-                      backgroundColor: Color(0x22FFFFFF),
-                      color: AppTheme.accent,
-                    ),
-                  ),
               ],
             ),
           ),
@@ -791,60 +890,48 @@ class _ProjectTile extends StatelessWidget {
   }
 }
 
-class _ActionButton extends StatelessWidget {
-  const _ActionButton({
+class _StartTool extends StatelessWidget {
+  const _StartTool({
     required this.icon,
     required this.label,
+    required this.tooltip,
     required this.onPressed,
-    this.outlined = false,
   });
 
   final IconData icon;
   final String label;
+  final String tooltip;
   final VoidCallback onPressed;
-  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
-    final child = Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [Icon(icon, size: 22), const SizedBox(width: 10), Text(label)],
-    );
-
-    if (outlined) {
-      return OutlinedButton(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppTheme.ink,
-          side: BorderSide(color: AppTheme.accentCyan.withValues(alpha: 0.45)),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-        child: child,
-      );
-    }
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(12),
-        child: Ink(
-          decoration: AppTheme.brandGradientDecoration(borderRadius: 12),
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.l),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(AppRadius.l),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: DefaultTextStyle(
-              style: GoogleFonts.dmSans(
-                color: AppTheme.ink,
-                fontWeight: FontWeight.w600,
-                fontSize: 15,
-              ),
-              child: IconTheme(
-                data: const IconThemeData(color: AppTheme.ink, size: 22),
-                child: child,
-              ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.xs,
+              vertical: AppSpace.l,
+            ),
+            child: Column(
+              children: [
+                Icon(icon, size: 24, color: AppTheme.ink),
+                const SizedBox(height: AppSpace.s),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.caption.copyWith(
+                    color: AppTheme.ink,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -853,40 +940,68 @@ class _ActionButton extends StatelessWidget {
   }
 }
 
-/// 9:16 cover of the project's first frame; the movie icon while loading or
+class _EmptyProjects extends StatelessWidget {
+  const _EmptyProjects({required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(AppSpace.xxl),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.movie_creation_outlined,
+            size: 40,
+            color: AppTheme.muted.withValues(alpha: 0.6),
+          ),
+          const SizedBox(height: AppSpace.l),
+          Text(title, textAlign: TextAlign.center, style: AppType.headline),
+          const SizedBox(height: AppSpace.xs),
+          Text(body, textAlign: TextAlign.center, style: AppType.caption),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cover from the project's first frame; the movie icon while loading or
 /// when no frame could be read.
 class _ProjectCover extends StatelessWidget {
   const _ProjectCover({required this.cover});
 
   final Future<String?> cover;
 
-  static const _width = 40.0;
-  static const _height = _width * 16 / 9;
+  static const _width = 64.0;
+  static const _height = 80.0;
 
   @override
   Widget build(BuildContext context) {
-    final placeholder = Icon(
-      Icons.movie_outlined,
-      color: AppTheme.accentCyan.withValues(alpha: 0.9),
+    const placeholder = ColoredBox(
+      color: AppTheme.surfaceElevated,
+      child: Center(child: Icon(Icons.movie_outlined, color: AppTheme.muted)),
     );
-    return SizedBox(
-      width: _width,
-      height: _height,
-      child: FutureBuilder<String?>(
-        future: cover,
-        builder: (context, snapshot) {
-          final path = snapshot.data;
-          if (path == null) return Center(child: placeholder);
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: Image.file(
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.s),
+      child: SizedBox(
+        width: _width,
+        height: _height,
+        child: FutureBuilder<String?>(
+          future: cover,
+          builder: (context, snapshot) {
+            final path = snapshot.data;
+            if (path == null) return placeholder;
+            return Image.file(
               File(path),
               fit: BoxFit.cover,
               gaplessPlayback: true,
-              errorBuilder: (_, _, _) => Center(child: placeholder),
-            ),
-          );
-        },
+              errorBuilder: (_, _, _) => placeholder,
+            );
+          },
+        ),
       ),
     );
   }

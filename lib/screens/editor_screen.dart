@@ -7,6 +7,9 @@ import 'package:aveditor/models/text_template_pack.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/utils/error_props.dart';
+import 'package:aveditor/utils/pick_error_message.dart';
+import 'package:aveditor/widgets/icloud_download_dialog.dart';
 import 'package:aveditor/services/auto_caption_ad.dart';
 import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/l10n/app_localizations.dart';
@@ -17,7 +20,7 @@ import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/clip_trim.dart';
 import 'package:aveditor/models/project_music.dart';
 import 'package:aveditor/models/text_overlay.dart';
-import 'package:aveditor/models/timeline_filmstrip_frame.dart';
+import 'package:aveditor/models/timeline_filmstrip.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/screens/text_batch_edit_screen.dart';
 import 'package:aveditor/screens/paywall_screen.dart';
@@ -42,6 +45,7 @@ import 'package:aveditor/services/video_import_service.dart';
 import 'package:aveditor/services/voice_record_service.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:path/path.dart' as p;
+import 'package:photo_manager/photo_manager.dart' show AssetEntity;
 import 'package:uuid/uuid.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
 import 'package:aveditor/services/scene_clip_service.dart';
@@ -70,6 +74,7 @@ import 'package:aveditor/services/transition_engine.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/services/composition_segments.dart';
 import 'package:aveditor/services/native_video_engine.dart';
+import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/auto_captions_sheet.dart';
 import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
@@ -77,7 +82,6 @@ import 'package:aveditor/widgets/video_preview.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:video_player/video_player.dart';
 
 /// One frame at 30 fps; the end-of-picture tolerance.
@@ -117,10 +121,10 @@ class _EditorScreenState extends State<EditorScreen>
   String get analyticsScreen => 'editor';
 
   /// Gap + always-visible resize affordance between preview and dock.
-  static const _dockResizeHandleHeight = 35.0;
+  static const _dockResizeHandleHeight = 26.0;
 
   /// Resize-strip fill; preview letterbox uses the same so the strip disappears.
-  static const _previewChromeColor = Colors.black;
+  static const _previewChromeColor = AppTheme.background;
 
   /// Drag speed past which the dock finishes in the flung direction.
   static const _dockFlingVelocity = 320.0;
@@ -309,7 +313,10 @@ class _EditorScreenState extends State<EditorScreen>
   String? _syncedMusicId;
   int _musicSyncGen = 0;
 
-  List<TimelineFilmstripFrame> _filmstripFrames = [];
+  var _filmstrip = TimelineFilmstrip.empty;
+
+  /// Bumped to stop the filmstrip still being read.
+  var _filmstripGen = 0;
   final Map<String, List<double>> _musicWaveforms = {};
   final Map<String, List<double>> _sourceAudioWaveforms = {};
   final Map<String, Duration> _sourceAudioDurations = {};
@@ -659,7 +666,7 @@ class _EditorScreenState extends State<EditorScreen>
     return metrics.maxHeight.clamp(0.0, _availableDockHeight());
   }
 
-  /// Mid / initial dock (~0.45 of the screen).
+  /// Mid / initial dock (~0.40 of the screen).
   double _entryDockHeight() {
     final maxH = _maxDockHeight();
     if (!mounted) {
@@ -1170,7 +1177,7 @@ class _EditorScreenState extends State<EditorScreen>
       avEditorLog('editor load failed: $e');
       debugPrint('$st');
       AnalyticsService.instance.log('editor_load_failed', {
-        'error': e.runtimeType.toString(),
+        ...errorProps(e),
       });
       if (!mounted) return;
       setState(() {
@@ -1221,26 +1228,42 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   Future<void> _loadFilmstrip(VideoProject project) async {
-    late final List<TimelineFilmstripFrame> frames;
+    final gen = ++_filmstripGen;
+    bool stale() => !mounted || gen != _filmstripGen;
+    var first = true;
     try {
-      frames = await _thumbnailService.loadProjectFilmstrip(project);
+      await _thumbnailService.loadProjectFilmstrip(
+        project,
+        cancelled: stale,
+        // Reading frames must not cost the preview or an export any.
+        busy: () => _transportPlaying || _exporting,
+        onFrames: (frames) {
+          if (stale()) {
+            for (final frame in frames) {
+              frame.image.dispose();
+            }
+            return;
+          }
+          if (!first) {
+            setState(() => _filmstrip = _filmstrip.withAdded(frames));
+            return;
+          }
+          first = false;
+          // Swap first, then dispose — painting a disposed ui.Image blanks
+          // tiles.
+          final previous = _filmstrip;
+          setState(() => _filmstrip = TimelineFilmstrip(frames));
+          for (final frame in previous.frames) {
+            frame.image.dispose();
+          }
+        },
+      );
     } catch (error, stack) {
       avEditorLog('filmstrip failed: $error\n$stack');
       return;
     }
-    if (!mounted) {
-      for (final frame in frames) {
-        frame.image.dispose();
-      }
-      return;
-    }
-    // Swap first, then dispose — painting a disposed ui.Image blanks tiles.
-    final previous = _filmstripFrames;
-    setState(() => _filmstripFrames = frames);
-    for (final frame in previous) {
-      frame.image.dispose();
-    }
-    avEditorLog('filmstrip loaded frames=${frames.length}');
+    if (stale()) return;
+    avEditorLog('filmstrip loaded frames=${_filmstrip.frames.length}');
   }
 
   Future<void> _addTimelineMedia() async {
@@ -1262,11 +1285,12 @@ class _EditorScreenState extends State<EditorScreen>
       }
     } catch (e, st) {
       if (!mounted) return;
-      final detail = e.toString();
-      final message = detail.contains('empty_video')
-          ? context.l10n.videoPickEmpty
-          : context.l10n.videoPickError(detail);
-      showLoggedSnackBar(context, message, error: e, stackTrace: st);
+      showLoggedSnackBar(
+        context,
+        pickErrorMessage(context.l10n, e),
+        error: e,
+        stackTrace: st,
+      );
       return;
     }
     if (!mounted || batch.isEmpty) return;
@@ -1315,8 +1339,8 @@ class _EditorScreenState extends State<EditorScreen>
                       !_sourceAudioWaveforms.values.any(
                         AudioWaveformService.loudEnoughForSpeech,
                       )),
-              firstSecondsOnly: sceneLength > SceneClipService.maxDuration
-                  ? SceneClipService.maxDuration.inSeconds
+              firstMinutesOnly: sceneLength > SceneClipService.maxDuration
+                  ? SceneClipService.maxDuration.inMinutes
                   : null,
             ),
     );
@@ -1583,30 +1607,32 @@ class _EditorScreenState extends State<EditorScreen>
       });
       // Let the ad finish so the message is seen.
       await Future.any([adDone.future, cancelSignal.future]);
-      final saved =
-          !cancelled && await keepFreeRun(recognized: e.recognized);
+      final saved = !cancelled && await keepFreeRun(recognized: e.recognized);
       closeDialog();
       if (!mounted) return;
       // Scenery without talking: the pictures can still be captioned.
       final suggestScene =
           e.code == 'no_speech' && source == AutoCaptionSource.video;
-      _showSnack(switch (e.code) {
-        'no_speech' when saved && payWithCredits =>
-          l10n.autoCaptionsNoSpeechFreeRun,
-        'no_speech' when saved => l10n.autoCaptionsNoSpeechSaved,
-        'no_speech' => l10n.autoCaptionsNoSpeech,
-        'too_long' when !sceneMode => l10n.autoCaptionsTooLong(maxMinutes),
-        'insufficient_credits' => l10n.autoCaptionsCreditsShort,
-        _ when saved => l10n.autoCaptionsFailedSaved,
-        'network' => l10n.autoCaptionsFailed,
-        _ => l10n.autoCaptionsFailedRecognize,
-      }, action: suggestScene
-          ? (
-              label: l10n.sceneCaptionsTryInstead,
-              onPressed: () =>
-                  unawaited(_openAutoCaptions(source, preferScene: true)),
-            )
-          : null);
+      _showSnack(
+        switch (e.code) {
+          'no_speech' when saved && payWithCredits =>
+            l10n.autoCaptionsNoSpeechFreeRun,
+          'no_speech' when saved => l10n.autoCaptionsNoSpeechSaved,
+          'no_speech' => l10n.autoCaptionsNoSpeech,
+          'too_long' when !sceneMode => l10n.autoCaptionsTooLong(maxMinutes),
+          'insufficient_credits' => l10n.autoCaptionsCreditsShort,
+          _ when saved => l10n.autoCaptionsFailedSaved,
+          'network' => l10n.autoCaptionsFailed,
+          _ => l10n.autoCaptionsFailedRecognize,
+        },
+        action: suggestScene
+            ? (
+                label: l10n.sceneCaptionsTryInstead,
+                onPressed: () =>
+                    unawaited(_openAutoCaptions(source, preferScene: true)),
+              )
+            : null,
+      );
     } catch (e) {
       debugPrint('[AutoCaption] failed: $e');
       _track('auto_captions_failed', {
@@ -1841,11 +1867,12 @@ class _EditorScreenState extends State<EditorScreen>
         _appendingMedia = false;
         _convertProgress = null;
       });
-      final detail = e.toString();
-      final message = detail.contains('empty_video')
-          ? context.l10n.videoPickEmpty
-          : context.l10n.videoPickError(detail);
-      showLoggedSnackBar(context, message, error: e, stackTrace: st);
+      showLoggedSnackBar(
+        context,
+        pickErrorMessage(context.l10n, e),
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 
@@ -1858,10 +1885,11 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   void _disposeFilmstrip() {
-    for (final frame in _filmstripFrames) {
+    _filmstripGen++;
+    for (final frame in _filmstrip.frames) {
       frame.image.dispose();
     }
-    _filmstripFrames = [];
+    _filmstrip = TimelineFilmstrip.empty;
   }
 
   void _scheduleSave() {
@@ -5103,15 +5131,11 @@ class _EditorScreenState extends State<EditorScreen>
               ? selected.id
               : _stickerReplaceOverlayId);
     if (replaceId != null) {
-      _track('sticker_replaced', {
-        'giphyId': pick.sticker.id,
-      });
+      _track('sticker_replaced', {'giphyId': pick.sticker.id});
       _replaceStickerOverlay(replaceId, pick);
       return;
     }
-    _track('sticker_added', {
-      'giphyId': pick.sticker.id,
-    });
+    _track('sticker_added', {'giphyId': pick.sticker.id});
     _placeNewStickerOverlay(pick);
   }
 
@@ -5708,6 +5732,7 @@ class _EditorScreenState extends State<EditorScreen>
       }
       await _pausePlaybackForExport();
       if (!mounted) return;
+      if (!await _ensureSourcesForExport(project) || !mounted) return;
       final exportProject = await _resolvePremiumForExport(project);
       if (exportProject == null || !mounted) return;
       await _pausePlaybackForExport();
@@ -5753,12 +5778,12 @@ class _EditorScreenState extends State<EditorScreen>
       avEditorLog('inline export failed: $e');
       debugPrint('$st');
       AnalyticsService.instance.log('export_failed', {
-        'error': e.runtimeType.toString(),
+        ...errorProps(e),
       });
       if (mounted) {
         showLoggedSnackBar(
           context,
-          context.l10n.exportFailedWithMessage(e.toString()),
+          context.l10n.exportFailedRetry,
           error: e,
           stackTrace: st,
         );
@@ -5772,6 +5797,78 @@ class _EditorScreenState extends State<EditorScreen>
         });
       }
     }
+  }
+
+  /// Before export, every source clip must be readable. Library clips whose
+  /// session file expired are fetched again (with iCloud progress) and the
+  /// project is updated in place. False when export should stop; the reason
+  /// has been shown.
+  Future<bool> _ensureSourcesForExport(VideoProject project) async {
+    final missing = await _projectStorage.missingSources(project);
+    if (missing.isEmpty) return true;
+    avEditorLog('export sources missing: ${missing.map((a) => a.id)}');
+
+    final entities = <AssetEntity>[];
+    for (final asset in missing) {
+      final id = asset.libraryAssetId;
+      if (id == null || id.trim().isEmpty) continue;
+      try {
+        final entity = await AssetEntity.fromId(id.trim());
+        if (entity != null) entities.add(entity);
+      } catch (error) {
+        avEditorLog('export source lookup failed id=$id: $error');
+      }
+    }
+    if (!mounted) return false;
+    final download = await ICloudDownloadDialog.ensureLocal(
+      context,
+      entities,
+      source: 'export',
+    );
+    if (!mounted || download == ICloudDownloadResult.cancelled) return false;
+    if (download == ICloudDownloadResult.failed) {
+      showLoggedSnackBar(
+        context,
+        context.l10n.icloudDownloadFailed,
+        error: const ICloudDownloadFailed(),
+      );
+      return false;
+    }
+
+    final resolved = await _projectStorage.resolveLibraryReferences(project);
+    for (final asset in resolved.mediaAssets) {
+      final index = project.mediaAssets.indexWhere((a) => a.id == asset.id);
+      if (index >= 0) project.mediaAssets[index] = asset;
+    }
+    final stillMissing = await _projectStorage.missingSources(project);
+    AnalyticsService.instance.log('export_source_check', {
+      'missing': missing.length,
+      'library': entities.length,
+      'unresolved': stillMissing.length,
+    });
+    if (stillMissing.isEmpty || !mounted) return mounted;
+
+    // Point at the first broken clip so it is easy to delete or replace.
+    final brokenIds = {for (final a in stillMissing) a.id};
+    final broken = project.segments
+        .where((s) => brokenIds.contains(s.mediaId))
+        .firstOrNull;
+    if (broken != null) setState(() => _selectedSegmentId = broken.id);
+    final l10n = context.l10n;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.exportSourceMissingTitle),
+        content: Text(l10n.exportSourceMissingBody(stillMissing.length)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(l10n.exportSourceMissingOk),
+          ),
+        ],
+      ),
+    );
+    return false;
   }
 
   /// Effects are gated by plan (Plus / Pro) or per-effect ad unlocks.
@@ -6086,30 +6183,23 @@ class _EditorScreenState extends State<EditorScreen>
                 tooltip: l10n.redo,
               ),
               Padding(
-                padding: const EdgeInsets.only(right: 10),
+                padding: const EdgeInsets.only(left: 4, right: AppSpace.m),
                 child: FilledButton(
                   // Nothing to export once every clip is deleted.
                   onPressed: _exporting || (_project?.segments.isEmpty ?? true)
                       ? null
                       : _presentExport,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.accent,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: AppTheme.surfaceElevated,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    minimumSize: const Size(0, 34),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    minimumSize: const Size(0, 36),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(17),
+                    shape: const StadiumBorder(),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  child: Text(
-                    l10n.export,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  child: Text(l10n.export),
                 ),
               ),
             ],
@@ -6790,7 +6880,7 @@ class _EditorScreenState extends State<EditorScreen>
         sourceAudioWaveforms: _sourceAudioWaveforms,
         sourceAudioDurations: _sourceAudioDurations,
         hasSourceAudio: _hasSourceAudio,
-        filmstripFrames: _filmstripFrames,
+        filmstrip: _filmstrip,
         playhead: _timelinePlayhead,
         isPlaying: _transportPlaying,
         onTogglePlay: _togglePlay,
@@ -7135,98 +7225,84 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
+  VoidCallback? get _deleteSelectionAction {
+    if (_exporting) return null;
+    if (_selectedMusicId != null) return _removeSelectedMusic;
+    final overlayId = _selectedOverlayId;
+    if (overlayId != null) return () => _deleteOverlay(overlayId);
+    if (_selectedSegmentId != null) return _deleteSelectedSegment;
+    return null;
+  }
+
+  /// Every tool on one line, icon over name: things to add first, then what
+  /// to do with the selection (dimmed until there is one).
   Widget _buildBottomActions(AppLocalizations l10n) {
+    final voiceIdle = _voicePhase == _VoiceRecordPhase.idle;
+    final tools = <Widget>[
+      KeyedSubtree(
+        key: _onboardTextKey,
+        child: AppToolButton(
+          icon: const Icon(Icons.title_rounded),
+          label: l10n.editorToolText,
+          tooltip: l10n.addText,
+          onPressed: _exporting ? null : _addTextOverlay,
+        ),
+      ),
+      AppToolButton(
+        icon: const Icon(Icons.emoji_emotions_outlined),
+        label: l10n.editorToolSticker,
+        tooltip: l10n.addSticker,
+        onPressed: _exporting ? null : _openStickerStudio,
+      ),
+      AppToolButton(
+        icon: const Icon(Icons.music_note_rounded),
+        label: l10n.editorToolMusic,
+        tooltip: l10n.addMusic,
+        onPressed: _exporting || !voiceIdle ? null : _openMusicPicker,
+      ),
+      AppToolButton(
+        icon: Icon(
+          _voicePhase == _VoiceRecordPhase.recording
+              ? Icons.mic
+              : Icons.mic_none,
+        ),
+        label: l10n.editorToolVoice,
+        tooltip: l10n.recordVoice,
+        active: !voiceIdle,
+        onPressed: _exporting || _appendingMedia
+            ? null
+            : () => unawaited(_onVoiceRecordPressed()),
+      ),
+      KeyedSubtree(
+        key: _onboardSplitKey,
+        child: AppToolButton(
+          icon: const Icon(Icons.content_cut_rounded),
+          label: l10n.editorToolSplit,
+          tooltip: l10n.splitVideo,
+          onPressed: _exporting ? null : _splitAtPlayhead,
+        ),
+      ),
+      AppToolButton(
+        icon: const Icon(Icons.edit_outlined),
+        label: l10n.editorToolEdit,
+        tooltip: l10n.editText,
+        onPressed: _exporting || _selectedOverlay == null
+            ? null
+            : _editSelectedOverlay,
+      ),
+      AppToolButton(
+        icon: const Icon(Icons.delete_outline_rounded),
+        label: l10n.editorToolDelete,
+        tooltip: l10n.deleteSegment,
+        onPressed: _deleteSelectionAction,
+      ),
+    ];
     return Padding(
       // Dock already clears the home indicator; keep a small gap only.
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Column(
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                KeyedSubtree(
-                  key: _onboardTextKey,
-                  child: IconButton.outlined(
-                    onPressed: _exporting ? null : _addTextOverlay,
-                    icon: _TextAddIcon(enabled: !_exporting, sparkle: true),
-                    tooltip: l10n.addText,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.outlined(
-                  onPressed: _exporting ? null : _openStickerStudio,
-                  icon: const Icon(Icons.sticky_note_2_outlined),
-                  tooltip: l10n.addSticker,
-                ),
-                const SizedBox(width: 8),
-                IconButton.outlined(
-                  onPressed: _exporting || _selectedOverlay == null
-                      ? null
-                      : _editSelectedOverlay,
-                  icon: const Icon(Icons.edit_outlined),
-                  tooltip: l10n.editText,
-                ),
-                const SizedBox(width: 8),
-                KeyedSubtree(
-                  key: _onboardSplitKey,
-                  child: IconButton.outlined(
-                    onPressed: _exporting ? null : _splitAtPlayhead,
-                    icon: const Icon(Icons.content_cut),
-                    tooltip: l10n.splitVideo,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.outlined(
-                  onPressed:
-                      (_selectedSegmentId == null &&
-                              _selectedMusicId == null &&
-                              _selectedOverlayId == null) ||
-                          _exporting
-                      ? null
-                      : () {
-                          if (_selectedMusicId != null) {
-                            _removeSelectedMusic();
-                          } else if (_selectedOverlayId != null) {
-                            _deleteOverlay(_selectedOverlayId!);
-                          } else {
-                            _deleteSelectedSegment();
-                          }
-                        },
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: l10n.deleteSegment,
-                ),
-                const SizedBox(width: 8),
-                IconButton.outlined(
-                  onPressed: _exporting || _voicePhase != _VoiceRecordPhase.idle
-                      ? null
-                      : _openMusicPicker,
-                  icon: const Icon(Icons.music_note),
-                  tooltip: l10n.addMusic,
-                ),
-                const SizedBox(width: 8),
-                IconButton.outlined(
-                  onPressed: _exporting || _appendingMedia
-                      ? null
-                      : () => unawaited(_onVoiceRecordPressed()),
-                  style: _voicePhase == _VoiceRecordPhase.idle
-                      ? null
-                      : IconButton.styleFrom(
-                          foregroundColor: AppTheme.accent,
-                          side: const BorderSide(color: AppTheme.accent),
-                        ),
-                  icon: Icon(
-                    _voicePhase == _VoiceRecordPhase.recording
-                        ? Icons.mic
-                        : Icons.mic_none,
-                  ),
-                  tooltip: l10n.recordVoice,
-                ),
-              ],
-            ),
-          ),
-        ],
+      padding: const EdgeInsets.fromLTRB(AppSpace.s, 0, AppSpace.s, 4),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Row(children: [for (final t in tools) Expanded(child: t)]),
       ),
     );
   }
@@ -7261,7 +7337,7 @@ class _EditorScreenState extends State<EditorScreen>
           bottom: 16,
           child: Center(
             child: Material(
-              color: recording ? const Color(0xFFE53935) : AppTheme.accent,
+              color: recording ? AppTheme.danger : AppTheme.accent,
               borderRadius: BorderRadius.circular(28),
               elevation: 4,
               shadowColor: Colors.black54,
@@ -7326,20 +7402,31 @@ class _CanvasRatioButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.black54,
-      borderRadius: BorderRadius.circular(8),
+      color: AppTheme.background.withValues(alpha: 0.72),
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(8),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.aspect_ratio_rounded,
+                size: 16,
+                color: AppTheme.ink,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: AppType.caption.copyWith(
+                  color: AppTheme.ink,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -7349,7 +7436,8 @@ class _CanvasRatioButton extends StatelessWidget {
 
 enum _DockResizeHint { up, down, both }
 
-/// CapCut-style capsule + chevron grip between preview and timeline dock.
+/// Grip between preview and timeline dock; a chevron only at the two ends,
+/// where just one direction is left.
 class _DockResizeGrip extends StatelessWidget {
   const _DockResizeGrip({required this.lit, required this.hint});
 
@@ -7358,7 +7446,7 @@ class _DockResizeGrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final barAlpha = lit ? 0.92 : 0.55;
+    final barAlpha = lit ? 0.92 : 0.32;
     final tipAlpha = lit ? 0.7 : 0.4;
     final bar = Colors.white.withValues(alpha: barAlpha);
     final tip = Colors.white.withValues(alpha: tipAlpha);
@@ -7371,7 +7459,7 @@ class _DockResizeGrip extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (hint == _DockResizeHint.up || hint == _DockResizeHint.both) ...[
+        if (hint == _DockResizeHint.up) ...[
           chevron(true),
           const SizedBox(height: 3),
         ],
@@ -7379,20 +7467,13 @@ class _DockResizeGrip extends StatelessWidget {
           duration: const Duration(milliseconds: 140),
           curve: Curves.easeOut,
           width: lit ? 46 : 40,
-          height: 5,
+          height: 4,
           decoration: BoxDecoration(
             color: bar,
-            borderRadius: BorderRadius.circular(999),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: lit ? 0.35 : 0.18),
-                blurRadius: lit ? 6 : 3,
-                offset: const Offset(0, 1),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
         ),
-        if (hint == _DockResizeHint.down || hint == _DockResizeHint.both) ...[
+        if (hint == _DockResizeHint.down) ...[
           const SizedBox(height: 3),
           chevron(false),
         ],
@@ -7427,72 +7508,6 @@ class _MiniChevronPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _MiniChevronPainter oldDelegate) {
     return oldDelegate.color != color || oldDelegate.up != up;
-  }
-}
-
-/// Bottom-bar text affordance: plain **T+**, or template **T+** with ✨.
-class _TextAddIcon extends StatelessWidget {
-  const _TextAddIcon({required this.enabled, this.sparkle = false});
-
-  final bool enabled;
-  final bool sparkle;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = enabled ? AppTheme.ink : AppTheme.ink.withValues(alpha: 0.38);
-    final accent = enabled
-        ? AppTheme.accentCyan
-        : AppTheme.accentCyan.withValues(alpha: 0.4);
-
-    return SizedBox(
-      width: 26,
-      height: 24,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Center(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: 'T',
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      height: 1,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  TextSpan(
-                    text: '+',
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      height: 1,
-                    ),
-                  ),
-                ],
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          if (sparkle) ...[
-            Positioned(
-              right: -1,
-              top: -3,
-              child: Icon(Icons.auto_awesome, size: 11, color: accent),
-            ),
-            Positioned(
-              right: 8,
-              top: -1,
-              child: Icon(Icons.auto_awesome, size: 7, color: accent),
-            ),
-          ],
-        ],
-      ),
-    );
   }
 }
 
@@ -7573,24 +7588,13 @@ class _ExportPreviewPercent extends StatelessWidget {
             widthFactor: 1,
             heightFactor: p <= 0 ? 0.02 : p,
             alignment: Alignment.bottomCenter,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    AppTheme.accent.withValues(alpha: 0.2),
-                    AppTheme.accent.withValues(alpha: 0.62),
-                  ],
-                ),
-              ),
-            ),
+            child: ColoredBox(color: AppTheme.accent.withValues(alpha: 0.4)),
           ),
         ),
         Center(
           child: Text(
             '$percent%',
-            style: GoogleFonts.spaceGrotesk(
+            style: TextStyle(
               fontSize: 48,
               fontWeight: FontWeight.w700,
               letterSpacing: -1.2,
@@ -7628,105 +7632,45 @@ class _ExportGateBusyOverlay extends StatelessWidget {
   }
 }
 
-/// Dimmed timeline dock with scissors mascot + exporting label only.
-class _ExportDockBusyOverlay extends StatefulWidget {
+/// Dimmed timeline dock with the exporting label and a thin progress line.
+class _ExportDockBusyOverlay extends StatelessWidget {
   const _ExportDockBusyOverlay({required this.label, required this.progress});
 
   final String label;
   final double progress;
 
   @override
-  State<_ExportDockBusyOverlay> createState() => _ExportDockBusyOverlayState();
-}
-
-class _ExportDockBusyOverlayState extends State<_ExportDockBusyOverlay>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _motion = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _motion.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return AbsorbPointer(
-      child: DecoratedBox(
-        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72)),
+      child: ColoredBox(
+        color: AppTheme.background.withValues(alpha: 0.86),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final maxH = constraints.maxHeight;
-            final maxW = constraints.maxWidth;
-            // Fullscreen collapse can leave a few pixels of dock height —
-            // keep the dimmer, skip the mascot until there is room.
-            if (!maxH.isFinite || maxH < 24) {
-              return const SizedBox.expand();
-            }
-
-            // Compact dock (video maximized) — shrink mascot / drop label.
-            final showLabel = maxH >= 110;
-            final bounceAmp = showLabel ? 7.0 : (maxH >= 48 ? 3.0 : 0.0);
-            final gap = showLabel ? 10.0 : 0.0;
-            final labelH = showLabel ? 24.0 : 0.0;
-            final budget = (maxH - gap - labelH - bounceAmp * 2).clamp(
-              16.0,
-              maxH,
-            );
-            final mascot = showLabel
-                ? (maxH * 0.48).clamp(36.0, math.min(78.0, budget)).toDouble()
-                : (maxH * 0.55).clamp(16.0, math.min(56.0, budget)).toDouble();
-
+            // Full-video collapse leaves only a few pixels of dock.
+            if (constraints.maxHeight < 24) return const SizedBox.expand();
+            final showLabel = constraints.maxHeight >= 110;
             return Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: maxW < 200 ? 12 : 28,
-                  vertical: 4,
-                ),
-                // Scale the intrinsic content down — never constrain the
-                // Column to a tiny maxHeight (that overflows before scale).
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedBuilder(
-                        animation: _motion,
-                        builder: (context, _) {
-                          final t = _motion.value;
-                          final bounce = math.sin(t * math.pi * 2) * bounceAmp;
-                          final wobble = math.sin(t * math.pi * 4) * 0.18;
-                          return Transform.translate(
-                            offset: Offset(0, bounce),
-                            child: Transform.rotate(
-                              angle: wobble,
-                              child: CustomPaint(
-                                size: Size(mascot, mascot),
-                                painter: _ScissorsMascotPainter(phase: t),
-                              ),
-                            ),
-                          );
-                        },
+              child: SizedBox(
+                width: math.min(220, constraints.maxWidth * 0.6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (showLabel) ...[
+                      Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.headline,
                       ),
-                      if (showLabel) ...[
-                        SizedBox(height: gap),
-                        Text(
-                          widget.label,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.dmSans(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.ink,
-                          ),
-                        ),
-                      ],
+                      const SizedBox(height: AppSpace.l),
                     ],
-                  ),
+                    LinearProgressIndicator(
+                      value: progress.clamp(0.0, 1.0),
+                      minHeight: 4,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                  ],
                 ),
               ),
             );
@@ -7734,60 +7678,5 @@ class _ExportDockBusyOverlayState extends State<_ExportDockBusyOverlay>
         ),
       ),
     );
-  }
-}
-
-/// Little scissors character snipping while the export runs.
-class _ScissorsMascotPainter extends CustomPainter {
-  _ScissorsMascotPainter({required this.phase});
-
-  final double phase;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final cy = size.height / 2 + 4;
-    final open = 0.35 + math.sin(phase * math.pi * 2) * 0.22;
-
-    final blade = Paint()
-      ..shader = AppTheme.brandGradient.createShader(
-        Rect.fromLTWH(0, 0, size.width, size.height),
-      );
-    final grip = Paint()..color = const Color(0xFFFF8A3D);
-    final rivet = Paint()..color = Colors.white;
-    final spark = Paint()..color = Colors.white.withValues(alpha: 0.9);
-
-    void bladePath(double angle, {required bool mirror}) {
-      canvas.save();
-      canvas.translate(cx, cy);
-      canvas.rotate(angle);
-      final path = Path()
-        ..moveTo(0, 0)
-        ..quadraticBezierTo(18, mirror ? -10 : 10, 34, mirror ? -4 : 4)
-        ..quadraticBezierTo(22, mirror ? -2 : 2, 8, 0)
-        ..close();
-      canvas.drawPath(path, blade);
-      canvas.drawCircle(Offset(-10, mirror ? -8 : 8), 7, grip);
-      canvas.drawCircle(
-        Offset(-10, mirror ? -8 : 8),
-        3.2,
-        Paint()..color = const Color(0xFF0B0610),
-      );
-      canvas.restore();
-    }
-
-    bladePath(-open, mirror: false);
-    bladePath(open, mirror: true);
-    canvas.drawCircle(Offset(cx, cy), 4.5, rivet);
-
-    // Tiny sparkles near the tips.
-    final sparkY = cy - 22 - math.sin(phase * math.pi * 2) * 4;
-    canvas.drawCircle(Offset(cx + 26, sparkY), 2.2, spark);
-    canvas.drawCircle(Offset(cx - 22, sparkY + 8), 1.6, spark);
-  }
-
-  @override
-  bool shouldRepaint(covariant _ScissorsMascotPainter oldDelegate) {
-    return oldDelegate.phase != phase;
   }
 }

@@ -1,10 +1,9 @@
 import 'package:aveditor/services/analytics_service.dart';
-import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/av_editor_log.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Shows a brand-styled [SnackBar] and mirrors the text to the debug console
 /// so failures are easy to copy from Xcode / `flutter run` logs.
@@ -30,7 +29,7 @@ void showLoggedSnackBar(
   // analysis; the screen comes with every event.
   if (error != null) {
     AnalyticsService.instance.log('error_shown', {
-      'error': error.runtimeType.toString(),
+      ...errorProps(error),
     });
   }
   if (error != null && Firebase.apps.isNotEmpty) {
@@ -63,7 +62,7 @@ void showLoggedSnackBar(
 /// A button under the toast's message.
 typedef AppSnackAction = ({String label, VoidCallback onPressed});
 
-/// Floating toast aligned with Concept A (ambient cards / brand edge).
+/// Floating toast: message and, when there is one, its action on one line.
 SnackBar buildAppSnackBar(
   String message, {
   Duration duration = const Duration(seconds: 4),
@@ -71,81 +70,23 @@ SnackBar buildAppSnackBar(
 }) {
   return SnackBar(
     duration: duration,
-    behavior: SnackBarBehavior.floating,
-    elevation: 0,
-    backgroundColor: Colors.transparent,
-    padding: EdgeInsets.zero,
     margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-    content: DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: AppTheme.brandGradientHorizontal,
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.accent.withValues(alpha: 0.22),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+    padding: EdgeInsets.fromLTRB(
+      16,
+      action == null ? 14 : 4,
+      8,
+      action == null ? 14 : 4,
+    ),
+    content: Row(
+      children: [
+        Expanded(child: Text(message)),
+        if (action != null)
+          TextButton(
+            key: const Key('app-snack-action'),
+            onPressed: action.onPressed,
+            child: Text(action.label),
           ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(1.2),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14.8),
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF2A1B3D), Color(0xFF171022)],
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  alignment: Alignment.center,
-                  decoration: AppTheme.brandGradientDecoration(borderRadius: 9),
-                  child: const Icon(
-                    Icons.info_outline_rounded,
-                    size: 16,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        message,
-                        style: GoogleFonts.dmSans(
-                          color: AppTheme.ink,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          height: 1.35,
-                        ),
-                      ),
-                      if (action != null)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            key: const Key('app-snack-action'),
-                            onPressed: action.onPressed,
-                            child: Text(action.label),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      ],
     ),
   );
 }

@@ -7,6 +7,7 @@ import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/screens/tiktok_cover_picker_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/services/app_settings_service.dart';
 import 'package:aveditor/services/export_service.dart';
 import 'package:aveditor/services/tiktok_auth_service.dart';
@@ -22,7 +23,6 @@ import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/widgets/upload_form_chrome.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
@@ -555,7 +555,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
     } catch (error, stack) {
       debugPrint('[TikTokUpload] 게시 실패: $error\n$stack');
       AnalyticsService.instance.log('tiktok_post_failed', {
-        'error': error.runtimeType.toString(),
+        ...errorProps(error),
       });
       if (!mounted) return;
       setState(() => _busy = false);
@@ -684,7 +684,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope(
       canPop: !_busy,
-      child: UploadAmbientScaffold(
+      child: UploadScaffold(
         title: l10n.tiktokUploadTitle,
         bottom: keyboardOpen ? _buildKeyboardDismissBar(l10n) : null,
         body: ListView(
@@ -698,7 +698,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(
                   l10n.tiktokConnectHelp,
-                  style: GoogleFonts.dmSans(
+                  style: TextStyle(
                     fontSize: 13,
                     color: AppTheme.muted,
                     height: 1.35,
@@ -803,17 +803,14 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
                       activeColor: AppTheme.accent,
                       title: Text(
                         l10n.tiktokYourBrand,
-                        style: GoogleFonts.dmSans(
+                        style: TextStyle(
                           fontWeight: FontWeight.w600,
                           color: AppTheme.ink,
                         ),
                       ),
                       subtitle: Text(
                         l10n.tiktokYourBrandHelp,
-                        style: GoogleFonts.dmSans(
-                          fontSize: 12,
-                          color: AppTheme.muted,
-                        ),
+                        style: TextStyle(fontSize: 12, color: AppTheme.muted),
                       ),
                       value: _yourBrand,
                       onChanged: _busy
@@ -827,17 +824,14 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
                       activeColor: AppTheme.accent,
                       title: Text(
                         l10n.tiktokBrandedContent,
-                        style: GoogleFonts.dmSans(
+                        style: TextStyle(
                           fontWeight: FontWeight.w600,
                           color: AppTheme.ink,
                         ),
                       ),
                       subtitle: Text(
                         l10n.tiktokBrandedContentHelp,
-                        style: GoogleFonts.dmSans(
-                          fontSize: 12,
-                          color: AppTheme.muted,
-                        ),
+                        style: TextStyle(fontSize: 12, color: AppTheme.muted),
                       ),
                       value: _branded,
                       onChanged: _busy
@@ -919,7 +913,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
                           l10n.uploadAccountNone,
-                          style: GoogleFonts.dmSans(
+                          style: TextStyle(
                             fontSize: 13,
                             color: AppTheme.muted,
                             height: 1.35,
@@ -933,7 +927,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
             const SizedBox(height: 16),
             KeyedSubtree(
               key: const Key('tiktok-post'),
-              child: UploadGradientButton(
+              child: UploadPrimaryButton(
                 label: _alsoYouTube
                     ? l10n.tiktokPostAndYouTube
                     : l10n.tiktokPost,
@@ -968,7 +962,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
       padding: const EdgeInsets.only(top: 8),
       child: Text(
         text,
-        style: GoogleFonts.dmSans(
+        style: TextStyle(
           color: const Color(0xFFFF6B8A),
           fontSize: 12,
           height: 1.35,
@@ -994,8 +988,8 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
   }
 
   Widget _buildConsent(AppLocalizations l10n) {
-    final linkStyle = GoogleFonts.dmSans(
-      color: AppTheme.accentCyan,
+    final linkStyle = TextStyle(
+      color: AppTheme.ink,
       decoration: TextDecoration.underline,
       fontSize: 12,
     );
@@ -1017,11 +1011,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
     ];
     return Text.rich(
       TextSpan(
-        style: GoogleFonts.dmSans(
-          color: AppTheme.muted,
-          fontSize: 12,
-          height: 1.4,
-        ),
+        style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4),
         children: [
           TextSpan(text: parts.first),
           ...policies,
@@ -1054,10 +1044,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
                 (_youtubeAccountLoading ? '' : l10n.uploadAccountNone),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.dmSans(
-              fontWeight: FontWeight.w700,
-              color: AppTheme.ink,
-            ),
+            style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.ink),
           ),
         ),
         if (_youtubeAccountLoading)
@@ -1075,8 +1062,8 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
               account == null
                   ? l10n.uploadAccountConnect
                   : l10n.uploadAccountSwitch,
-              style: GoogleFonts.dmSans(
-                color: AppTheme.accentCyan,
+              style: TextStyle(
+                color: AppTheme.ink,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1112,7 +1099,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
               children: [
                 Text(
                   l10n.tiktokAccountTitle,
-                  style: GoogleFonts.dmSans(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.muted,
@@ -1123,7 +1110,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
                 if (creator == null)
                   Text(
                     _accountLoading ? '' : l10n.uploadAccountNone,
-                    style: GoogleFonts.dmSans(color: AppTheme.ink),
+                    style: TextStyle(color: AppTheme.ink),
                   )
                 else ...[
                   Text(
@@ -1132,7 +1119,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
                         : creator.nickname,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.dmSans(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: AppTheme.ink,
                     ),
@@ -1142,10 +1129,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
                       '@${creator.username}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 12,
-                        color: AppTheme.muted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: AppTheme.muted),
                     ),
                 ],
               ],
@@ -1168,8 +1152,8 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
                 creator == null
                     ? l10n.uploadAccountConnect
                     : l10n.uploadAccountSwitch,
-                style: GoogleFonts.dmSans(
-                  color: AppTheme.accentCyan,
+                style: TextStyle(
+                  color: AppTheme.ink,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1250,12 +1234,15 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
                                   horizontal: 6,
                                   vertical: 2,
                                 ),
-                                child: Text(
-                                  l10n.uploadThumbnail,
-                                  style: GoogleFonts.dmSans(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    l10n.uploadThumbnail,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1284,7 +1271,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
             maxLines: 6,
             maxLength: 2200,
             textInputAction: TextInputAction.newline,
-            style: GoogleFonts.spaceGrotesk(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
               color: AppTheme.ink,
@@ -1292,17 +1279,14 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
             ),
             decoration: InputDecoration(
               hintText: l10n.tiktokCaptionHint,
-              hintStyle: GoogleFonts.spaceGrotesk(
+              hintStyle: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w500,
                 color: AppTheme.muted.withValues(alpha: 0.7),
               ),
               border: InputBorder.none,
               isCollapsed: true,
-              counterStyle: GoogleFonts.dmSans(
-                fontSize: 11,
-                color: AppTheme.muted,
-              ),
+              counterStyle: TextStyle(fontSize: 11, color: AppTheme.muted),
             ),
           ),
         ),
@@ -1318,7 +1302,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
   Widget _buildKeyboardDismissBar(AppLocalizations l10n) {
     return Material(
       color: AppTheme.surfaceElevated,
-      elevation: 6,
+      elevation: 0,
       child: SafeArea(
         top: false,
         child: SizedBox(
@@ -1330,8 +1314,8 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
                 onPressed: _dismissKeyboard,
                 child: Text(
                   l10n.uploadDoneClose,
-                  style: GoogleFonts.dmSans(
-                    color: AppTheme.accentCyan,
+                  style: TextStyle(
+                    color: AppTheme.ink,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1352,7 +1336,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
         : postId == null
         ? 'https://www.tiktok.com/@$username'
         : 'https://www.tiktok.com/@$username/video/$postId';
-    return UploadAmbientScaffold(
+    return UploadScaffold(
       key: const Key('tiktok-upload-done'),
       automaticallyImplyLeading: false,
       title: l10n.tiktokUploadTitle,
@@ -1361,10 +1345,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
           onPressed: () => Navigator.of(context).pop(),
           child: Text(
             l10n.uploadDoneClose,
-            style: GoogleFonts.dmSans(
-              color: AppTheme.ink,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(color: AppTheme.ink, fontWeight: FontWeight.w600),
           ),
         ),
       ],
@@ -1376,7 +1357,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
           Text(
             l10n.tiktokDoneTitle,
             textAlign: TextAlign.center,
-            style: GoogleFonts.spaceGrotesk(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w700,
               color: AppTheme.ink,
@@ -1387,24 +1368,24 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
             Text(
               l10n.uploadDoneVisibility(_privacyLabel(l10n, _privacy!)),
               textAlign: TextAlign.center,
-              style: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 14),
+              style: TextStyle(color: AppTheme.muted, fontSize: 14),
             ),
           if (_crossPostNote != null) ...[
             const SizedBox(height: 8),
             Text(
               _crossPostNote!,
               textAlign: TextAlign.center,
-              style: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 13),
+              style: TextStyle(color: AppTheme.muted, fontSize: 13),
             ),
           ],
           const SizedBox(height: 12),
           Text(
             l10n.tiktokDoneProcessing,
             textAlign: TextAlign.center,
-            style: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 12),
+            style: TextStyle(color: AppTheme.muted, fontSize: 12),
           ),
           const SizedBox(height: 28),
-          UploadGradientButton(
+          UploadPrimaryButton(
             label: l10n.tiktokOpen,
             onPressed: () =>
                 launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
@@ -1422,7 +1403,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
               ),
               child: Text(
                 l10n.uploadDoneOpen,
-                style: GoogleFonts.spaceGrotesk(fontWeight: FontWeight.w700),
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ],

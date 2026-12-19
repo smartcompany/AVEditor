@@ -22,7 +22,7 @@ class CanvasRatioBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppTheme.surface.withValues(alpha: 0.9),
+      color: AppTheme.background.withValues(alpha: 0.88),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 6, 0, 6),
         child: Row(
@@ -51,7 +51,7 @@ class CanvasRatioBar extends StatelessWidget {
             IconButton(
               onPressed: onClose,
               icon: const Icon(Icons.close),
-              color: Colors.white,
+              color: AppTheme.ink,
               tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
             ),
           ],
@@ -82,7 +82,7 @@ class _RatioChip extends StatelessWidget {
     final aspect = ratio.frameAspect(sourceAspect);
     final width = aspect >= 1 ? box : box * aspect;
     final height = aspect >= 1 ? box / aspect : box;
-    final border = selected ? AppTheme.accent : AppTheme.muted;
+    final border = selected ? AppTheme.ink : AppTheme.muted;
 
     return InkWell(
       onTap: onTap,
@@ -99,11 +99,9 @@ class _RatioChip extends StatelessWidget {
                   width: width,
                   height: height,
                   decoration: BoxDecoration(
-                    color: selected
-                        ? AppTheme.accent.withValues(alpha: 0.25)
-                        : Colors.white10,
+                    color: selected ? AppTheme.ink : Colors.transparent,
                     borderRadius: BorderRadius.circular(3),
-                    border: Border.all(color: border, width: selected ? 2 : 1),
+                    border: Border.all(color: border, width: 1.5),
                   ),
                 ),
               ),
@@ -114,9 +112,9 @@ class _RatioChip extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: selected ? AppTheme.ink : AppTheme.muted,
-                    fontSize: 11,
-                  ),
+                color: selected ? AppTheme.ink : AppTheme.muted,
+                fontSize: 11,
+              ),
             ),
           ],
         ),

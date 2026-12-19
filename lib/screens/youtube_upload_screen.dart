@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/clip_segment.dart';
@@ -21,7 +22,6 @@ import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/widgets/upload_form_chrome.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
@@ -666,7 +666,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
     } catch (e, stack) {
       debugPrint('[YouTubeUpload] 실패: $e\n$stack');
       AnalyticsService.instance.log('youtube_upload_failed', {
-        'error': e.runtimeType.toString(),
+        ...errorProps(e),
         'uploaded': videoId != null,
       });
       if (!mounted) return;
@@ -733,7 +733,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
     if (uploadedId != null) return _buildDone(l10n, uploadedId);
 
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-    return UploadAmbientScaffold(
+    return UploadScaffold(
       title: l10n.uploadShorts,
       bottom: keyboardOpen ? _buildKeyboardDismissBar(l10n) : null,
       body: ListView(
@@ -789,7 +789,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                     enabled: !_busy,
                     textInputAction: TextInputAction.done,
                     onEditingComplete: _dismissKeyboard,
-                    style: GoogleFonts.dmSans(color: AppTheme.ink),
+                    style: TextStyle(color: AppTheme.ink),
                     decoration: UploadFormChrome.fieldDecoration(
                       label: l10n.uploadRelatedVideo,
                       hint: l10n.uploadRelatedVideoHint,
@@ -818,7 +818,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                     enabled: !_busy,
                     textInputAction: TextInputAction.done,
                     onEditingComplete: _dismissKeyboard,
-                    style: GoogleFonts.dmSans(color: AppTheme.ink),
+                    style: TextStyle(color: AppTheme.ink),
                     decoration: UploadFormChrome.fieldDecoration(
                       label: l10n.uploadTags,
                       hint: l10n.uploadTagsHint,
@@ -904,7 +904,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                         activeColor: AppTheme.accent,
                         title: Text(
                           l10n.tiktokYourBrand,
-                          style: GoogleFonts.dmSans(
+                          style: TextStyle(
                             fontWeight: FontWeight.w600,
                             color: AppTheme.ink,
                           ),
@@ -921,7 +921,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                         activeColor: AppTheme.accent,
                         title: Text(
                           l10n.tiktokBrandedContent,
-                          style: GoogleFonts.dmSans(
+                          style: TextStyle(
                             fontWeight: FontWeight.w600,
                             color: AppTheme.ink,
                           ),
@@ -946,7 +946,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
                         l10n.tiktokConnectHelp,
-                        style: GoogleFonts.dmSans(
+                        style: TextStyle(
                           fontSize: 13,
                           color: AppTheme.muted,
                           height: 1.35,
@@ -968,14 +968,14 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
             ),
             label: Text(
               _moreOpen ? l10n.uploadFewerDetails : l10n.uploadMoreDetails,
-              style: GoogleFonts.dmSans(
+              style: TextStyle(
                 color: AppTheme.muted,
                 fontWeight: FontWeight.w600,
               ),
             ),
           ),
           const SizedBox(height: 8),
-          UploadGradientButton(
+          UploadPrimaryButton(
             label: _alsoTikTok ? l10n.uploadShortsAndTikTok : l10n.uploadShorts,
             onPressed: _busy ? null : _submit,
             busy: _busy,
@@ -1023,10 +1023,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                       : creator.nickname),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.dmSans(
-              fontWeight: FontWeight.w700,
-              color: AppTheme.ink,
-            ),
+            style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.ink),
           ),
         ),
         if (_tikTokAccountLoading)
@@ -1044,8 +1041,8 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
               creator == null
                   ? l10n.uploadAccountConnect
                   : l10n.uploadAccountSwitch,
-              style: GoogleFonts.dmSans(
-                color: AppTheme.accentCyan,
+              style: TextStyle(
+                color: AppTheme.ink,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1073,7 +1070,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
     final preview = _preview;
     void close() => Navigator.of(context).pop();
 
-    return UploadAmbientScaffold(
+    return UploadScaffold(
       key: const Key('youtube-upload-done'),
       automaticallyImplyLeading: false,
       title: l10n.uploadShorts,
@@ -1082,10 +1079,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
           onPressed: close,
           child: Text(
             l10n.uploadDoneClose,
-            style: GoogleFonts.dmSans(
-              color: AppTheme.ink,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(color: AppTheme.ink, fontWeight: FontWeight.w600),
           ),
         ),
       ],
@@ -1097,7 +1091,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
           Text(
             l10n.uploadDoneTitle,
             textAlign: TextAlign.center,
-            style: GoogleFonts.spaceGrotesk(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w700,
               color: AppTheme.ink,
@@ -1107,14 +1101,14 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
           Text(
             l10n.uploadDoneVisibility(_privacyLabel(l10n)),
             textAlign: TextAlign.center,
-            style: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 14),
+            style: TextStyle(color: AppTheme.muted, fontSize: 14),
           ),
           if (_crossPostNote != null) ...[
             const SizedBox(height: 8),
             Text(
               _crossPostNote!,
               textAlign: TextAlign.center,
-              style: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 13),
+              style: TextStyle(color: AppTheme.muted, fontSize: 13),
             ),
           ],
           const SizedBox(height: 22),
@@ -1166,7 +1160,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                               _titleFromCaption(_descriptionController.text),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.dmSans(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 color: AppTheme.ink,
                               ),
@@ -1177,9 +1171,9 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                               key: const Key('youtube-upload-link'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.dmSans(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: AppTheme.accentCyan,
+                                color: AppTheme.ink,
                               ),
                             ),
                           ],
@@ -1199,17 +1193,14 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
           const SizedBox(height: 12),
           Text(
             l10n.uploadDoneProcessing,
-            style: GoogleFonts.dmSans(color: AppTheme.muted, fontSize: 12),
+            style: TextStyle(color: AppTheme.muted, fontSize: 12),
           ),
           if (partial != null) ...[
             const SizedBox(height: 12),
             DecoratedBox(
               decoration: BoxDecoration(
-                color: AppTheme.accentWarm.withValues(alpha: 0.12),
+                color: AppTheme.warning.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: AppTheme.accentWarm.withValues(alpha: 0.35),
-                ),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(12),
@@ -1219,16 +1210,13 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                     const Icon(
                       Icons.info_outline,
                       size: 18,
-                      color: AppTheme.accentWarm,
+                      color: AppTheme.warning,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         l10n.uploadPartialDone(partial),
-                        style: GoogleFonts.dmSans(
-                          fontSize: 13,
-                          color: AppTheme.ink,
-                        ),
+                        style: TextStyle(fontSize: 13, color: AppTheme.ink),
                       ),
                     ),
                   ],
@@ -1237,7 +1225,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
             ),
           ],
           const SizedBox(height: 28),
-          UploadGradientButton(
+          UploadPrimaryButton(
             label: l10n.uploadDoneOpen,
             onPressed: () => launchUrl(
               Uri.parse(link),
@@ -1257,7 +1245,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
               ),
               child: Text(
                 l10n.tiktokOpen,
-                style: GoogleFonts.spaceGrotesk(fontWeight: FontWeight.w700),
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -1324,7 +1312,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
               children: [
                 Text(
                   l10n.uploadAccountTitle,
-                  style: GoogleFonts.dmSans(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.muted,
@@ -1335,14 +1323,14 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                 if (account == null)
                   Text(
                     _accountLoading ? '' : l10n.uploadAccountNone,
-                    style: GoogleFonts.dmSans(color: AppTheme.ink),
+                    style: TextStyle(color: AppTheme.ink),
                   )
                 else ...[
                   Text(
                     name == null || name.isEmpty ? account.email : name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.dmSans(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: AppTheme.ink,
                     ),
@@ -1352,10 +1340,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                       account.email,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 12,
-                        color: AppTheme.muted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: AppTheme.muted),
                     ),
                 ],
               ],
@@ -1378,8 +1363,8 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                 account == null
                     ? l10n.uploadAccountConnect
                     : l10n.uploadAccountSwitch,
-                style: GoogleFonts.dmSans(
-                  color: AppTheme.accentCyan,
+                style: TextStyle(
+                  color: AppTheme.ink,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1406,7 +1391,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
             minLines: 1,
             maxLines: 4,
             textInputAction: TextInputAction.newline,
-            style: GoogleFonts.spaceGrotesk(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w600,
               color: AppTheme.ink,
@@ -1414,7 +1399,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
             ),
             decoration: InputDecoration(
               hintText: l10n.uploadShortsCaption,
-              hintStyle: GoogleFonts.spaceGrotesk(
+              hintStyle: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w500,
                 color: AppTheme.muted.withValues(alpha: 0.7),
@@ -1437,7 +1422,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
   Widget _buildKeyboardDismissBar(AppLocalizations l10n) {
     return Material(
       color: AppTheme.surfaceElevated,
-      elevation: 6,
+      elevation: 0,
       child: SafeArea(
         top: false,
         child: SizedBox(
@@ -1449,8 +1434,8 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                 onPressed: _dismissKeyboard,
                 child: Text(
                   l10n.uploadDoneClose,
-                  style: GoogleFonts.dmSans(
-                    color: AppTheme.accentCyan,
+                  style: TextStyle(
+                    color: AppTheme.ink,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

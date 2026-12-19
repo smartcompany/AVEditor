@@ -1,6 +1,5 @@
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:in_app_review/in_app_review.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -51,21 +50,18 @@ class ReviewPromptService {
           backgroundColor: AppTheme.surfaceElevated,
           title: Text(
             title,
-            style: GoogleFonts.spaceGrotesk(
-              fontWeight: FontWeight.w700,
-              color: AppTheme.ink,
-            ),
+            style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.ink),
           ),
           content: Text(
             body,
-            style: GoogleFonts.dmSans(color: AppTheme.muted, height: 1.4),
+            style: TextStyle(color: AppTheme.muted, height: 1.4),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: Text(
                 negativeLabel,
-                style: GoogleFonts.dmSans(color: AppTheme.muted),
+                style: TextStyle(color: AppTheme.muted),
               ),
             ),
             FilledButton(
@@ -73,7 +69,7 @@ class ReviewPromptService {
               style: FilledButton.styleFrom(backgroundColor: AppTheme.accent),
               child: Text(
                 positiveLabel,
-                style: GoogleFonts.dmSans(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
                 ),

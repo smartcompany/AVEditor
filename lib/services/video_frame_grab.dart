@@ -43,22 +43,30 @@ class VideoFrameGrab {
       );
     }
 
-    try {
-      final generated = await VideoThumbnail.thumbnailFile(
-        video: video,
-        thumbnailPath: thumbnailPath,
-        imageFormat: ImageFormat.JPEG,
-        maxHeight: maxHeight,
-        maxWidth: maxWidth,
-        timeMs: timeMs,
-        quality: quality,
-      );
-      if (generated != null && await File(generated).exists()) return generated;
-    } catch (error) {
-      avEditorLog('thumbnail platform failed: $error');
+    // A time just past the last frame has no picture; one a little earlier
+    // costs nothing next to ffmpeg decoding the whole file.
+    for (final at in [timeMs, if (timeMs > 400) timeMs - 400]) {
+      try {
+        final generated = await VideoThumbnail.thumbnailFile(
+          video: video,
+          thumbnailPath: thumbnailPath,
+          imageFormat: ImageFormat.JPEG,
+          maxHeight: maxHeight,
+          maxWidth: maxWidth,
+          timeMs: at,
+          quality: quality,
+        );
+        if (generated != null && await File(generated).exists()) {
+          return generated;
+        }
+      } catch (error) {
+        avEditorLog('thumbnail platform failed: $error');
+      }
     }
 
-    _ffmpegByPath[video] = true;
+    // Only the codec decides who reads a file ([_usesFfmpeg]). One miss (e.g.
+    // a tile just past the last frame) must not send every later grab of the
+    // file down the much slower ffmpeg path.
     return _ffmpegJpeg(
       video: video,
       thumbnailPath: thumbnailPath,
@@ -79,6 +87,10 @@ class VideoFrameGrab {
 
     /// YouTube/export scrubber: force the hardened ffmpeg seek path.
     bool accurate = false,
+
+    /// ffmpeg jumps near [timeMs] instead of decoding from the start, so
+    /// late frames of a long file don't take seconds each.
+    bool fastSeek = false,
   }) async {
     // Still image on the timeline — no seek needed.
     final lower = video.toLowerCase();
@@ -123,6 +135,7 @@ class VideoFrameGrab {
       timeMs: timeMs,
       quality: quality,
       accurate: accurate,
+      fastSeek: fastSeek,
     );
     if (path == null) return null;
     final bytes = await File(path).readAsBytes();
@@ -189,6 +202,7 @@ class VideoFrameGrab {
     required int timeMs,
     required int quality,
     bool accurate = false,
+    bool fastSeek = false,
   }) async {
     final output =
         thumbnailPath ??
@@ -207,6 +221,7 @@ class VideoFrameGrab {
       maxHeight: maxHeight,
       quality: quality,
       accurate: accurate,
+      fastSeek: fastSeek,
     );
     if (written) return output;
     // A seek on the last millisecond lands past the final frame and ffmpeg
@@ -226,6 +241,7 @@ class VideoFrameGrab {
         maxHeight: maxHeight,
         quality: quality,
         accurate: accurate,
+        fastSeek: fastSeek,
       );
       if (retry) return output;
     }
@@ -240,6 +256,7 @@ class VideoFrameGrab {
     required int maxHeight,
     required int quality,
     bool accurate = false,
+    bool fastSeek = false,
   }) async {
     if (accurate) {
       return _encodeJpegHardened(
@@ -255,12 +272,13 @@ class VideoFrameGrab {
     // Timeline filmstrip path — keep the previous stable encode.
     // Seek after -i for frame-accurate grabs (input -ss is faster but can
     // land on the wrong keyframe, especially on concatenated sources).
+    final seek = ['-ss', (timeMs / 1000).toStringAsFixed(3)];
     final arguments = <String>[
       '-y',
+      if (fastSeek) ...seek,
       '-i',
       video,
-      '-ss',
-      (timeMs / 1000).toStringAsFixed(3),
+      if (!fastSeek) ...seek,
       '-frames:v',
       '1',
       '-update',

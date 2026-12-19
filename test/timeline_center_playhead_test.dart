@@ -1,3 +1,4 @@
+import 'package:aveditor/models/timeline_filmstrip.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/utils/clip_segment_ops.dart';
 import 'package:aveditor/utils/timeline_math.dart';
@@ -297,6 +298,7 @@ class _TimelineHarnessState extends State<_TimelineHarness> {
                 context,
               ).copyWith(textScaler: TextScaler.linear(widget.textScale)),
               child: TimelineWidget(
+                filmstrip: TimelineFilmstrip.empty,
                 duration: widget.total,
                 trimStart: _trimStart,
                 trimEnd: _trimEnd,

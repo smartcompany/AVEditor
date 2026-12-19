@@ -31,11 +31,7 @@ export 'overlay_geometry.dart' show OverlayGeometry, OverlayBox;
   double baseFontSize,
 ) {
   if (composition == null || composition.slots.isEmpty) {
-    return (
-      fontSize: baseFontSize,
-      lineHeight: null,
-      padV: 0,
-    );
+    return (fontSize: baseFontSize, lineHeight: null, padV: 0);
   }
   var maxFactor = 0.0;
   var padVSum = 0.0;
@@ -302,7 +298,8 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
       box: box,
       screenScale: scale,
     );
-    final localCenter = origin +
+    final localCenter =
+        origin +
         switch (kind) {
           OverlayChromeKnobKind.delete => corners.delete,
           OverlayChromeKnobKind.edit => corners.edit,
@@ -315,12 +312,13 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
       width: knob,
       height: knob,
     ).inflate(6);
-    final canvas =
-        _canvasKey.currentContext?.findRenderObject() as RenderBox?;
+    final canvas = _canvasKey.currentContext?.findRenderObject() as RenderBox?;
     if (canvas == null || !canvas.hasSize) return null;
     final topLeft = canvas.localToGlobal(local.topLeft, ancestor: ancestor);
-    final bottomRight =
-        canvas.localToGlobal(local.bottomRight, ancestor: ancestor);
+    final bottomRight = canvas.localToGlobal(
+      local.bottomRight,
+      ancestor: ancestor,
+    );
     return Rect.fromPoints(topLeft, bottomRight);
   }
 
@@ -1094,7 +1092,8 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
                     knobClampRect: _knobClampRect,
                     canvasScreenScale: _canvasScreenScale,
                     selected: overlay.id == widget.selectedOverlayId,
-                    editing: overlay.id == widget.editingOverlayId &&
+                    editing:
+                        overlay.id == widget.editingOverlayId &&
                         !overlay.isSticker,
                     selectAllOnEdit:
                         widget.selectAllOnEdit &&
@@ -1198,7 +1197,9 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
 
   FocusNode _lineFocusNode(int index) {
     while (_lineFocusNodes.length <= index) {
-      _lineFocusNodes.add(FocusNode(debugLabel: 'compLine${_lineFocusNodes.length}'));
+      _lineFocusNodes.add(
+        FocusNode(debugLabel: 'compLine${_lineFocusNodes.length}'),
+      );
     }
     return _lineFocusNodes[index];
   }
@@ -1508,9 +1509,8 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
       fit: BoxFit.fill,
       gaplessPlayback: true,
       filterQuality: FilterQuality.medium,
-      errorBuilder: (_, _, _) => const Center(
-        child: Icon(Icons.broken_image_outlined),
-      ),
+      errorBuilder: (_, _, _) =>
+          const Center(child: Icon(Icons.broken_image_outlined)),
     );
   }
 
@@ -1530,7 +1530,8 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
     // - scrubbing mid-entrance (0 < t < 1) → live sample
     // - paused at start/end → finished look so overlays stay readable
     // - text editing → finished look
-    final liveEntrance = !anim.isNone &&
+    final liveEntrance =
+        !anim.isNone &&
         !widget.editing &&
         (anim.isContinuous ||
             widget.isPlaying ||
@@ -1589,8 +1590,7 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
           maxWidth: maxOverlayBoxWidth,
           fallbackStyle: template,
           fontFamily: widget.overlay.fontFamily,
-        ).width
-            .clamp(1.0, maxOverlayBoxWidth);
+        ).width.clamp(1.0, maxOverlayBoxWidth);
       }
       // Shared with export ([overlayPaintMaxWidth]): long single lines overflow
       // and clip at the frame — they must not soft-wrap into the video.
@@ -1871,30 +1871,20 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
 
   double get _iconGlyphSize => _knobCanvasSize * _iconGlyphFactor;
 
-  double get _knobBorderWidth {
-    final s = widget.canvasScreenScale <= 0 ? 1.0 : widget.canvasScreenScale;
-    return (2.0 / s).clamp(1.0, 8.0);
-  }
-
-  Widget _buildIconKnob(
-    IconData icon, {
-    Color iconColor = AppTheme.accent,
-    Color background = Colors.white,
-  }) {
+  Widget _buildIconKnob(IconData icon) {
     final size = _knobCanvasSize;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: background,
+        color: Colors.white,
         shape: BoxShape.circle,
-        border: Border.all(color: iconColor, width: _knobBorderWidth),
         boxShadow: const [
           BoxShadow(blurRadius: 6, offset: Offset(0, 1), color: Colors.black54),
         ],
       ),
       child: Center(
-        child: Icon(icon, size: _iconGlyphSize, color: iconColor),
+        child: Icon(icon, size: _iconGlyphSize, color: AppTheme.background),
       ),
     );
   }
@@ -1960,13 +1950,7 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
               top: pad + boxH + OverlayGeometry.gripOutset - 3,
               child: IgnorePointer(child: _buildMoveGrip()),
             ),
-            _knobAt(
-              corners.delete,
-              _buildIconKnob(
-                Icons.close_rounded,
-                iconColor: const Color(0xFFE53935),
-              ),
-            ),
+            _knobAt(corners.delete, _buildIconKnob(Icons.close_rounded)),
             _knobAt(corners.edit, _buildIconKnob(Icons.edit_rounded)),
             _knobAt(corners.duplicate, _buildIconKnob(Icons.copy_all_rounded)),
             _knobAt(
@@ -2020,8 +2004,6 @@ class _VideoCanvasBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The picture sits in a black frame. The preview well behind it is a
-    // different gray, and the frame has a light edge, so the bars stay visible.
     Widget video = FittedBox(
       fit: BoxFit.contain,
       clipBehavior: Clip.hardEdge,
@@ -2036,17 +2018,9 @@ class _VideoCanvasBackground extends StatelessWidget {
       video = Transform.rotate(angle: rotation, child: video);
     }
 
-    return Container(
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.accentCyan.withValues(alpha: 0.45)),
-      ),
-      decoration: const BoxDecoration(
-        color: Colors.black,
-        borderRadius: BorderRadius.all(Radius.circular(12)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: video,
+    // Square and unframed: the preview shows exactly what gets exported.
+    return ClipRect(
+      child: ColoredBox(color: Colors.black, child: video),
     );
   }
 }
@@ -2183,8 +2157,9 @@ class _CompositionBubbleFieldState extends State<_CompositionBubbleField> {
           cursorColor: AppTheme.accent,
           cursorWidth: widget.cursorWidth,
           cursorHeight: widget.cursorHeight,
-          cursorRadius:
-              Radius.circular((1.5 / widget.screenScale).clamp(1.0, 8.0)),
+          cursorRadius: Radius.circular(
+            (1.5 / widget.screenScale).clamp(1.0, 8.0),
+          ),
           cursorOpacityAnimates: false,
           strutStyle: StrutStyle(
             fontSize: widget.fontSize,

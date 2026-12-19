@@ -1,49 +1,21 @@
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Shared look for docked editor studios (text, stickers, transitions).
-/// Matches [AppTheme] magenta / purple surfaces — not flat cool-gray chrome.
+/// One flat [AppTheme.surface] panel.
 abstract final class EditorDockChrome {
   static const headerHeight = 48.0;
 
-  static BoxDecoration panelDecoration() {
-    return BoxDecoration(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-      gradient: const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color(0xFF1A1224),
-          AppTheme.surface,
-          Color(0xFF120C18),
-        ],
-        stops: [0.0, 0.35, 1.0],
-      ),
-      border: Border(
-        top: BorderSide(color: AppTheme.muted.withValues(alpha: 0.22)),
-      ),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.45),
-          blurRadius: 18,
-          offset: const Offset(0, -4),
-        ),
-      ],
-    );
-  }
+  static const _corners = BorderRadius.vertical(
+    top: Radius.circular(AppRadius.l),
+  );
 
   static Widget shell({required Widget child}) {
     return Material(
-      color: Colors.transparent,
-      elevation: 0,
-      child: DecoratedBox(
-        decoration: panelDecoration(),
-        child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-          child: child,
-        ),
-      ),
+      color: AppTheme.surface,
+      borderRadius: _corners,
+      clipBehavior: Clip.antiAlias,
+      child: child,
     );
   }
 
@@ -54,17 +26,14 @@ abstract final class EditorDockChrome {
     return IconButton(
       onPressed: onPressed,
       tooltip: tooltip,
-      icon: Icon(
-        Icons.close_rounded,
-        color: AppTheme.ink.withValues(alpha: 0.72),
-      ),
+      icon: const Icon(Icons.close_rounded),
     );
   }
 
   static Widget progressBar() {
     return const LinearProgressIndicator(
       minHeight: 2,
-      backgroundColor: Color(0x22FFFFFF),
+      backgroundColor: AppTheme.hairline,
       color: AppTheme.accent,
     );
   }
@@ -109,24 +78,21 @@ class EditorDockTabLabel extends StatelessWidget {
           children: [
             Text(
               label,
-              style: GoogleFonts.dmSans(
-                fontSize: 13,
+              style: TextStyle(
+                fontSize: 15,
                 height: 1.2,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected
-                    ? AppTheme.ink
-                    : AppTheme.muted.withValues(alpha: 0.9),
+                fontWeight: FontWeight.w600,
+                color: selected ? AppTheme.ink : AppTheme.muted,
               ),
             ),
             const SizedBox(height: 4),
             AnimatedContainer(
               duration: const Duration(milliseconds: 160),
-              height: 2.5,
-              width: selected ? 22 : 10,
+              height: 2,
+              width: selected ? 20 : 8,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(2),
-                gradient: selected ? AppTheme.brandGradientHorizontal : null,
-                color: selected ? null : Colors.transparent,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                color: selected ? AppTheme.ink : Colors.transparent,
               ),
             ),
           ],
@@ -159,35 +125,26 @@ class EditorDockTile extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.m),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            color: AppTheme.surfaceElevated.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(AppRadius.m),
+            color: AppTheme.surfaceElevated,
             border: Border.all(
-              color: selected
-                  ? AppTheme.accent.withValues(alpha: 0.85)
-                  : AppTheme.muted.withValues(alpha: 0.22),
-              width: selected ? 1.6 : 1,
+              color: selected ? AppTheme.accent : Colors.transparent,
+              width: 2,
             ),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: AppTheme.accent.withValues(alpha: 0.22),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
           ),
           child: Stack(
             children: [
               Padding(
-                padding: EdgeInsets.fromLTRB(6, 8, 6, label == null ? 6 : 6),
+                padding: EdgeInsets.fromLTRB(5, 7, 5, 5),
                 child: Column(
                   children: [
-                    Expanded(child: Center(child: ClipRect(child: child))),
+                    Expanded(
+                      child: Center(child: ClipRect(child: child)),
+                    ),
                     if (label != null) ...[
                       const SizedBox(height: 4),
                       Text(
@@ -195,13 +152,12 @@ class EditorDockTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
-                        style: GoogleFonts.dmSans(
-                          color: selected
-                              ? AppTheme.ink
-                              : AppTheme.muted.withValues(alpha: 0.95),
-                          fontSize: 10,
-                          fontWeight:
-                              selected ? FontWeight.w600 : FontWeight.w500,
+                        style: TextStyle(
+                          color: selected ? AppTheme.ink : AppTheme.muted,
+                          fontSize: 11,
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
                         ),
                       ),
                     ],

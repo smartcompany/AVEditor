@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Circular convert progress: clockwise ring fill with percent in the center.
 ///
@@ -20,8 +19,8 @@ class ConvertProgressView extends StatelessWidget {
   /// `0..1` while converting, or `null` before progress is known.
   final double? progress;
 
-  static const _size = 148.0;
-  static const _stroke = 10.0;
+  static const _size = 112.0;
+  static const _stroke = 5.0;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +32,7 @@ class ConvertProgressView extends StatelessWidget {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: GoogleFonts.dmSans(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
               color: AppTheme.ink,
@@ -44,10 +43,7 @@ class ConvertProgressView extends StatelessWidget {
             width: _size,
             height: _size,
             child: progress == null
-                ? const _IndeterminateRing(
-                    size: _size,
-                    strokeWidth: _stroke,
-                  )
+                ? const _IndeterminateRing(size: _size, strokeWidth: _stroke)
                 : _DeterminateRing(
                     progress: progress!.clamp(0.0, 1.0),
                     strokeWidth: _stroke,
@@ -60,10 +56,7 @@ class ConvertProgressView extends StatelessWidget {
 }
 
 class _DeterminateRing extends StatelessWidget {
-  const _DeterminateRing({
-    required this.progress,
-    required this.strokeWidth,
-  });
+  const _DeterminateRing({required this.progress, required this.strokeWidth});
 
   final double progress;
   final double strokeWidth;
@@ -84,8 +77,8 @@ class _DeterminateRing extends StatelessWidget {
           child: Center(
             child: Text(
               '$percent%',
-              style: GoogleFonts.spaceGrotesk(
-                fontSize: 32,
+              style: TextStyle(
+                fontSize: 24,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -0.5,
                 color: AppTheme.ink,
@@ -99,10 +92,7 @@ class _DeterminateRing extends StatelessWidget {
 }
 
 class _IndeterminateRing extends StatefulWidget {
-  const _IndeterminateRing({
-    required this.size,
-    required this.strokeWidth,
-  });
+  const _IndeterminateRing({required this.size, required this.strokeWidth});
 
   final double size;
   final double strokeWidth;
@@ -138,7 +128,7 @@ class _IndeterminateRingState extends State<_IndeterminateRing>
           child: Center(
             child: Text(
               '…',
-              style: GoogleFonts.spaceGrotesk(
+              style: TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.muted,
@@ -174,31 +164,17 @@ class _ConvertRingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
-      ..color = const Color(0x33FFFFFF);
+      ..color = AppTheme.surfaceElevated;
     canvas.drawCircle(center, radius, track);
 
     if (progress <= 0) return;
 
     final sweep = 2 * math.pi * progress.clamp(0.0, 1.0);
-    final shader = SweepGradient(
-      startAngle: 0,
-      endAngle: 2 * math.pi,
-      colors: const [
-        AppTheme.gradientOrange,
-        AppTheme.gradientMagenta,
-        AppTheme.gradientPurple,
-        AppTheme.gradientCyan,
-        AppTheme.gradientOrange,
-      ],
-      stops: const [0.0, 0.28, 0.55, 0.82, 1.0],
-      transform: GradientRotation(startAngle),
-    ).createShader(rect);
-
     final arc = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
-      ..shader = shader;
+      ..color = AppTheme.accent;
 
     canvas.drawArc(rect, startAngle, sweep, false, arc);
   }

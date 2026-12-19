@@ -21,7 +21,7 @@ void main() {
       expect(metrics.entryFraction, EditorSheetMetrics.entryFractionValue);
       expect(metrics.maxFraction, EditorSheetMetrics.maxFractionValue);
       expect(metrics.compactHeight, closeTo(844 * 0.30, 0.001));
-      expect(metrics.entryHeight, closeTo(844 * 0.45, 0.001));
+      expect(metrics.entryHeight, closeTo(844 * 0.40, 0.001));
       expect(metrics.maxHeight, closeTo(844 * 2 / 3, 0.001));
       expect(metrics.compactHeight, lessThan(metrics.entryHeight));
       expect(metrics.entryHeight, lessThan(metrics.maxHeight));

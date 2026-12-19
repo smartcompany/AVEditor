@@ -6,7 +6,6 @@ import 'package:aveditor/services/video_filmstrip_cache.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:video_player/video_player.dart';
 
 /// Picks a cover frame for TikTok Direct Post (`video_cover_timestamp_ms`).
@@ -174,9 +173,9 @@ class _TikTokCoverPickerScreenState extends State<TikTokCoverPickerScreen>
             onPressed: ready ? _confirm : null,
             child: Text(
               l10n.exportDone,
-              style: GoogleFonts.dmSans(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: ready ? AppTheme.accentCyan : AppTheme.muted,
+                color: ready ? AppTheme.ink : AppTheme.muted,
               ),
             ),
           ),
@@ -229,7 +228,7 @@ class _TikTokCoverPickerScreenState extends State<TikTokCoverPickerScreen>
                     children: [
                       Text(
                         _format(_scrubMs),
-                        style: GoogleFonts.dmSans(
+                        style: TextStyle(
                           fontSize: 12,
                           color: _dragging ? AppTheme.ink : AppTheme.muted,
                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -238,7 +237,7 @@ class _TikTokCoverPickerScreenState extends State<TikTokCoverPickerScreen>
                       const Spacer(),
                       Text(
                         _format(_durationMs),
-                        style: GoogleFonts.dmSans(
+                        style: TextStyle(
                           fontSize: 12,
                           color: AppTheme.muted,
                           fontFeatures: const [FontFeature.tabularFigures()],

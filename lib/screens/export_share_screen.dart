@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/utils/error_props.dart';
+import 'package:aveditor/widgets/icloud_download_dialog.dart';
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/video_project.dart';
@@ -23,7 +25,6 @@ import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/widgets/video_thumbnail_scrubber.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:video_player/video_player.dart';
 
 /// Share destinations after encode.
@@ -189,6 +190,7 @@ class _ExportShareScreenState extends State<ExportShareScreen>
       await _openPrepared(picked.path);
     } catch (error, stack) {
       debugPrint('[ExportShare] album pick failed: $error\n$stack');
+      AnalyticsService.instance.log('album_pick_failed', errorProps(error));
       if (!mounted) return;
       setState(() {
         _pickingAlbum = false;
@@ -282,6 +284,7 @@ class _ExportShareScreenState extends State<ExportShareScreen>
       }
     } catch (error, stack) {
       debugPrint('[ExportShare] prepared open failed: $error\n$stack');
+      AnalyticsService.instance.log('share_open_failed', errorProps(error));
       if (!mounted) return;
       setState(() {
         _error = error.toString();
@@ -434,7 +437,7 @@ class _ExportShareScreenState extends State<ExportShareScreen>
       }
       debugPrint('[ExportShare] 실패: $error\n$stack');
       AnalyticsService.instance.log('export_failed', {
-        'error': error.runtimeType.toString(),
+        ...errorProps(error),
       });
       if (!mounted) return;
       setState(() => _error = error.toString());
@@ -693,10 +696,12 @@ class _ExportShareScreenState extends State<ExportShareScreen>
     final message = _error ?? '';
     final text = message.contains('photos_permission_denied')
         ? l10n.permissionPhotosDenied
+        : message == ICloudDownloadFailed.code
+        ? l10n.icloudDownloadFailed
         : message.contains('export_file_missing') ||
               message.contains('export_file_empty')
         ? l10n.exportFailed
-        : l10n.exportFailedWithMessage(message);
+        : l10n.exportFailedRetry;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -730,56 +735,50 @@ class _ExportShareScreenState extends State<ExportShareScreen>
     ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppTheme.surface,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-          child: Column(
-            children: [
-              // Preview + scrubber: in album mode, tap either to (re)pick.
-              Expanded(child: _buildPlayer(l10n)),
-              const SizedBox(height: 18),
-              _buildScrubberArea(l10n),
-              if (_savedToAlbum) ...[
-                const SizedBox(height: 12),
-                _SavedToDeviceLine(label: l10n.savedToDevice),
-              ],
-              if (_fromAlbumPick && _error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  l10n.exportFailedWithMessage(_error!),
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 13,
-                    color: AppTheme.accent,
-                  ),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.page,
+        AppSpace.xs,
+        AppSpace.page,
+        AppSpace.l,
+      ),
+      child: Column(
+        children: [
+          // Preview + scrubber: in album mode, tap either to (re)pick.
+          Expanded(child: _buildPlayer(l10n)),
+          const SizedBox(height: 18),
+          _buildScrubberArea(l10n),
+          if (_savedToAlbum) ...[
+            const SizedBox(height: 12),
+            _SavedToDeviceLine(label: l10n.savedToDevice),
+          ],
+          if (_fromAlbumPick && _error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _error == ICloudDownloadFailed.code
+                  ? l10n.icloudDownloadFailed
+                  : l10n.exportFailedRetry,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: AppTheme.danger),
+            ),
+          ],
+          const SizedBox(height: 16),
+          if (_targets.isEmpty && _catalogFailed) _buildCatalogOffline(l10n),
+          // Equal-weight 2×2 share grid (no YouTube-primary CTA).
+          for (var i = 0; i < buttons.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: buttons[i]),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: i + 1 < buttons.length
+                      ? buttons[i + 1]
+                      : const SizedBox.shrink(),
                 ),
               ],
-              const SizedBox(height: 16),
-              if (_targets.isEmpty && _catalogFailed)
-                _buildCatalogOffline(l10n),
-              // Equal-weight 2×2 share grid (no YouTube-primary CTA).
-              for (var i = 0; i < buttons.length; i += 2) ...[
-                if (i > 0) const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(child: buttons[i]),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: i + 1 < buttons.length
-                          ? buttons[i + 1]
-                          : const SizedBox.shrink(),
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -798,10 +797,10 @@ class _ExportShareScreenState extends State<ExportShareScreen>
         children: [
           Material(
             color: AppTheme.surfaceElevated,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppRadius.m),
             child: InkWell(
               onTap: _pickingAlbum ? null : _pickAlbumVideo,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.m),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -818,7 +817,7 @@ class _ExportShareScreenState extends State<ExportShareScreen>
                     Expanded(
                       child: Text(
                         l10n.pickFromGallery,
-                        style: GoogleFonts.dmSans(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: AppTheme.ink.withValues(alpha: 0.85),
@@ -843,17 +842,17 @@ class _ExportShareScreenState extends State<ExportShareScreen>
     if (!_fromAlbumPick) return const SizedBox.shrink();
     return Material(
       color: AppTheme.surfaceElevated,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.m),
       child: InkWell(
         onTap: _pickingAlbum ? null : _pickAlbumVideo,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.m),
         child: SizedBox(
           height: 56,
           child: Center(
             child: Text(
               l10n.sharePickFromAlbumHint,
               textAlign: TextAlign.center,
-              style: GoogleFonts.dmSans(
+              style: TextStyle(
                 fontSize: 13,
                 color: AppTheme.ink.withValues(alpha: 0.65),
               ),
@@ -875,7 +874,7 @@ class _ExportShareScreenState extends State<ExportShareScreen>
       child: AspectRatio(
         aspectRatio: aspect,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.m),
           child: ColoredBox(
             color: Colors.black,
             child: ready
@@ -897,10 +896,19 @@ class _ExportShareScreenState extends State<ExportShareScreen>
                                 child: GestureDetector(
                                   key: const ValueKey('share-play-button'),
                                   onTap: _togglePlay,
-                                  child: const Icon(
-                                    Icons.play_circle_fill,
-                                    size: 64,
-                                    color: Colors.white,
+                                  child: const DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Color(0x80000000),
+                                    ),
+                                    child: Padding(
+                                      padding: EdgeInsets.all(AppSpace.m),
+                                      child: Icon(
+                                        Icons.play_arrow_rounded,
+                                        size: 40,
+                                        color: Colors.white,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -938,7 +946,7 @@ class _ExportShareScreenState extends State<ExportShareScreen>
                                     Text(
                                       l10n.sharePickFromAlbumHint,
                                       textAlign: TextAlign.center,
-                                      style: GoogleFonts.dmSans(
+                                      style: TextStyle(
                                         fontSize: 14,
                                         height: 1.35,
                                         color: Colors.white.withValues(
@@ -967,8 +975,8 @@ class _ExportShareScreenState extends State<ExportShareScreen>
       key: const ValueKey('share-catalog-offline'),
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceElevated,
-        borderRadius: BorderRadius.circular(14),
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.m),
       ),
       child: Row(
         children: [
@@ -981,7 +989,7 @@ class _ExportShareScreenState extends State<ExportShareScreen>
           Expanded(
             child: Text(
               l10n.shareCatalogOffline,
-              style: GoogleFonts.dmSans(
+              style: TextStyle(
                 fontSize: 13,
                 height: 1.3,
                 color: AppTheme.ink.withValues(alpha: 0.85),
@@ -1016,11 +1024,11 @@ class _ExportShareScreenState extends State<ExportShareScreen>
     return Opacity(
       opacity: enabled ? 1 : 0.4,
       child: Material(
-        color: AppTheme.surfaceElevated,
-        borderRadius: BorderRadius.circular(14),
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.m),
         child: InkWell(
           onTap: enabled ? onTap : null,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.m),
           child: SizedBox(
             height: hasSubtitle ? 64 : 56,
             child: Padding(
@@ -1122,15 +1130,11 @@ class _SavedToDeviceLine extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(
-          Icons.check_circle_outline,
-          size: 16,
-          color: AppTheme.accentCyan.withValues(alpha: 0.9),
-        ),
+        Icon(Icons.check_circle_outline, size: 16, color: AppTheme.success),
         const SizedBox(width: 6),
         Text(
           label,
-          style: GoogleFonts.dmSans(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w500,
             color: AppTheme.muted,
@@ -1143,205 +1147,62 @@ class _SavedToDeviceLine extends StatelessWidget {
 }
 
 /// Portrait frame that fills with the source still as export progresses.
-class _ConversionStage extends StatefulWidget {
+class _ConversionStage extends StatelessWidget {
   const _ConversionStage({required this.thumbPath, required this.progress});
 
   final String? thumbPath;
   final double progress;
 
-  @override
-  State<_ConversionStage> createState() => _ConversionStageState();
-}
-
-class _ConversionStageState extends State<_ConversionStage>
-    with SingleTickerProviderStateMixin {
   static const _width = 196.0;
   static const _height = 348.0;
 
-  late final AnimationController _scan;
-
-  @override
-  void initState() {
-    super.initState();
-    _scan = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1600),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _scan.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final progress = widget.progress.clamp(0.0, 1.0);
-    final percent = (progress * 100).round();
-    final thumb = widget.thumbPath;
+    final done = progress.clamp(0.0, 1.0);
+    final path = thumbPath;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.accent.withValues(alpha: 0.28),
-                blurRadius: 28,
-                spreadRadius: 1,
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: SizedBox(
-              width: _width,
-              height: _height,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _still(thumb, dim: true),
-                  if (progress >= 1)
-                    _still(thumb, dim: false)
-                  else if (progress > 0)
-                    ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (rect) {
-                        final edge = progress.clamp(0.02, 0.98);
-                        return LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: const [
-                            Colors.white,
-                            Colors.white,
-                            Colors.transparent,
-                            Colors.transparent,
-                          ],
-                          stops: [0, edge - 0.01, edge, 1],
-                        ).createShader(rect);
-                      },
-                      child: _still(thumb, dim: false),
-                    ),
-                  AnimatedBuilder(
-                    animation: _scan,
-                    builder: (context, _) {
-                      final edge = progress * _height;
-                      final sweep = _scan.value * _height;
-                      return Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Positioned(
-                            top: sweep - 36,
-                            left: 0,
-                            right: 0,
-                            height: 72,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Colors.transparent,
-                                    Colors.white.withValues(alpha: 0.16),
-                                    Colors.transparent,
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (progress > 0 && progress < 1)
-                            Positioned(
-                              top: edge - 10,
-                              left: 0,
-                              right: 0,
-                              height: 20,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      Colors.transparent,
-                                      Colors.white.withValues(alpha: 0.95),
-                                      AppTheme.gradientMagenta.withValues(
-                                        alpha: 0.85,
-                                      ),
-                                      AppTheme.gradientCyan.withValues(
-                                        alpha: 0.55,
-                                      ),
-                                      Colors.transparent,
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.l),
+          child: SizedBox(
+            width: _width,
+            height: _height,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (path == null)
+                  const ColoredBox(color: AppTheme.surface)
+                else
+                  Image.file(File(path), fit: BoxFit.cover),
+                // The part still to convert stays dimmed.
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: FractionallySizedBox(
+                    heightFactor: 1 - done,
+                    widthFactor: 1,
+                    child: const ColoredBox(color: Color(0xB3000000)),
                   ),
-                  Positioned(
-                    left: 12,
-                    right: 12,
-                    bottom: 14,
-                    child: Text(
-                      '$percent%',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ink,
-                        shadows: [
-                          Shadow(color: Colors.black87, blurRadius: 12),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
+        const SizedBox(height: AppSpace.xl),
+        Text('${(done * 100).round()}%', style: AppType.title),
+        const SizedBox(height: AppSpace.m),
+        SizedBox(
+          width: _width,
+          child: LinearProgressIndicator(
+            value: done,
+            minHeight: 4,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            backgroundColor: AppTheme.surfaceElevated,
+            color: AppTheme.accent,
+          ),
+        ),
       ],
-    );
-  }
-
-  Widget _still(String? path, {required bool dim}) {
-    final image = path == null
-        ? const ColoredBox(color: AppTheme.surfaceElevated)
-        : Image.file(
-            File(path),
-            fit: BoxFit.cover,
-            width: _width,
-            height: _height,
-          );
-    if (!dim) return image;
-    return ColorFiltered(
-      colorFilter: const ColorFilter.matrix(<double>[
-        0.45,
-        0.15,
-        0.05,
-        0,
-        0,
-        0.05,
-        0.45,
-        0.05,
-        0,
-        0,
-        0.05,
-        0.10,
-        0.40,
-        0,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-      ]),
-      child: Opacity(opacity: 0.55, child: image),
     );
   }
 }

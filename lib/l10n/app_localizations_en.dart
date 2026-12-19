@@ -59,7 +59,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get galleryBackToGrid => 'Back';
 
   @override
-  String get galleryManageAccess => 'Manage';
+  String get galleryManageAccess => 'Add media';
 
   @override
   String get galleryRetry => 'Retry';
@@ -513,28 +513,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exportQualityRecommendedBody =>
-      '1080p cap, no upscale. Stream copy when only trimming — like CapCut\'s default.';
+      'Up to 1080p. Right for most videos.';
 
   @override
   String get exportQualityHighTitle => 'Higher quality';
 
   @override
   String get exportQualityHighBody =>
-      'Best detail (CRF 18). Always re-encodes; takes longer.';
+      'The sharpest result. Takes longer to export.';
 
   @override
   String get exportQualitySmallerTitle => 'Smaller file';
 
   @override
-  String get exportQualitySmallerBody =>
-      'Faster export and smaller files. Stream copy when only trimming.';
+  String get exportQualitySmallerBody => 'Exports faster and takes less space.';
 
   @override
   String get exportQualityOriginalTitle => 'Match original';
 
   @override
   String get exportQualityOriginalBody =>
-      'Keeps the source bitstream when possible. Light encode only when text or rotation is added.';
+      'Keeps the original quality as much as possible.';
 
   @override
   String get addMusic => 'Add music';
@@ -654,7 +653,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get musicCatalogUnavailable =>
-      'Could not load the music catalog. Import a file, or check the text template server URL.';
+      'Could not load the music list. Try again later, or import your own file.';
 
   @override
   String get musicLocalOnlyHint =>
@@ -1933,11 +1932,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sceneCaptionsPrivacy =>
-      'When you start, small pictures of your video (1 per second, no sound or location data) are sent through our server to Google Gemini AI. They are not stored.';
+      'When you start, small pictures of your video (1 every 2 seconds, no sound or location data) are sent through our server to Google Gemini AI. They are not stored.';
 
   @override
-  String sceneCaptionsFirstSeconds(int seconds) {
-    return 'Captions are made for the first $seconds seconds.';
+  String sceneCaptionsFirstMinutes(int minutes) {
+    return 'Captions are made for the first $minutes minutes.';
   }
 
   @override
@@ -1962,4 +1961,96 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sceneCaptionsTryInstead => 'Make AI scene captions';
+
+  @override
+  String get editorToolText => 'Text';
+
+  @override
+  String get editorToolSticker => 'Sticker';
+
+  @override
+  String get editorToolMusic => 'Music';
+
+  @override
+  String get editorToolVoice => 'Voice';
+
+  @override
+  String get editorToolSplit => 'Split';
+
+  @override
+  String get editorToolEdit => 'Edit';
+
+  @override
+  String get editorToolDelete => 'Delete';
+
+  @override
+  String get homeNewVideo => 'New video';
+
+  @override
+  String get homeNewVideoHint => 'Pick photos or videos to start';
+
+  @override
+  String get homeEmptyTitle => 'No videos yet';
+
+  @override
+  String get homeEmptyBody => 'Your projects are saved here automatically';
+
+  @override
+  String get homeToolFiles => 'Files';
+
+  @override
+  String get homeToolRecord => 'Record';
+
+  @override
+  String get homeToolShare => 'Share';
+
+  @override
+  String get cameraAccessDenied =>
+      'Camera access is off. Allow the camera in Settings to start recording.';
+
+  @override
+  String get videoPickFailed =>
+      'Couldn\'t open the video. Please try again, or pick another video if it keeps failing.';
+
+  @override
+  String get exportFailedRetry =>
+      'Export failed. Please try again in a moment. If it keeps failing, restart the app and try again.';
+
+  @override
+  String get icloudDownloadTitle => 'Downloading from iCloud';
+
+  @override
+  String get icloudDownloadBody =>
+      'This video is stored in iCloud, so it is being downloaded to your phone. Long videos can take a little while.';
+
+  @override
+  String icloudDownloadProgress(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String icloudDownloadProgressMany(int current, int total, int percent) {
+    return '$current of $total · $percent%';
+  }
+
+  @override
+  String get icloudDownloadFailed =>
+      'Couldn\'t download the video from iCloud. Check your internet connection and try again.';
+
+  @override
+  String get exportSourceMissingTitle => 'Can\'t find the original video';
+
+  @override
+  String exportSourceMissingBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos were deleted from Photos or can\'t be opened.',
+      one: '1 video was deleted from Photos or can\'t be opened.',
+    );
+    return '$_temp0 Delete the selected clip or swap in another video, then export again.';
+  }
+
+  @override
+  String get exportSourceMissingOk => 'OK';
 }

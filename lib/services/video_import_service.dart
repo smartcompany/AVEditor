@@ -6,8 +6,10 @@ import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/services/media_concat_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/utils/av_editor_log.dart';
+import 'package:aveditor/widgets/icloud_download_dialog.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -74,6 +76,10 @@ class VideoImportService {
     if (result == null || result.isEmpty) {
       return const MediaPickBatch(items: []);
     }
+    if (!context.mounted) return const MediaPickBatch(items: []);
+    if (!await _downloadFromICloud(context, result.assets, 'library')) {
+      return const MediaPickBatch(items: []);
+    }
     onPicked?.call();
     if (result.files.isNotEmpty) {
       return MediaPickBatch.paths(await _pickerFilePaths(result.files));
@@ -83,6 +89,28 @@ class VideoImportService {
       items.add(await _galleryReference(asset, trim: result.trims[asset.id]));
     }
     return MediaPickBatch(items: items);
+  }
+
+  /// False when the person cancels the download; throws
+  /// [ICloudDownloadFailed] when an item can't be fetched (e.g. offline).
+  Future<bool> _downloadFromICloud(
+    BuildContext context,
+    List<AssetEntity> assets,
+    String source,
+  ) async {
+    final result = await ICloudDownloadDialog.ensureLocal(
+      context,
+      assets,
+      source: source,
+    );
+    switch (result) {
+      case ICloudDownloadResult.ready:
+        return true;
+      case ICloudDownloadResult.cancelled:
+        return false;
+      case ICloudDownloadResult.failed:
+        throw const ICloudDownloadFailed();
+    }
   }
 
   /// Background stills only (timeline + → 배경).
@@ -242,7 +270,8 @@ class VideoImportService {
       mode: GalleryPickerMode.singleVideo,
     );
     final asset = result?.assets.firstOrNull;
-    if (asset == null) return null;
+    if (asset == null || !context.mounted) return null;
+    if (!await _downloadFromICloud(context, [asset], 'share')) return null;
     final resolved = await _resolveGalleryFile(asset);
     if (resolved == null) {
       avEditorLog('share pick unresolved id=${asset.id}');
@@ -366,11 +395,30 @@ class VideoImportService {
     return '.mp4';
   }
 
+  /// Throws [CameraAccessDenied] when the camera is refused, so the caller
+  /// can point to Settings instead of showing a raw plugin error.
   Future<void> _requestCameraPermission() async {
-    if (Platform.isIOS || Platform.isAndroid) {
-      await Permission.camera.request();
-    }
+    if (!Platform.isIOS && !Platform.isAndroid) return;
+    final status = await Permission.camera.request();
+    if (status.isGranted || status.isLimited) return;
+    throw const CameraAccessDenied();
   }
+}
+
+/// Camera use was refused (now or earlier); only Settings can turn it on.
+class CameraAccessDenied implements Exception {
+  const CameraAccessDenied();
+
+  /// image_picker reports a refusal it detected itself with this code.
+  static const pickerCode = 'camera_access_denied';
+
+  /// Whether [error] means the camera was refused.
+  static bool matches(Object error) =>
+      error is CameraAccessDenied ||
+      (error is PlatformException && error.code == pickerCode);
+
+  @override
+  String toString() => pickerCode;
 }
 
 /// Where the timeline + sheet sends the user.

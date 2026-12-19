@@ -1,6 +1,5 @@
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class EditorOnboardingStep {
   const EditorOnboardingStep({
@@ -139,10 +138,7 @@ class _EditorOnboardingOverlayState extends State<EditorOnboardingOverlay>
               builder: (context, _) {
                 final glow = 0.35 + _pulse.value * 0.25;
                 return CustomPaint(
-                  painter: _SpotlightPainter(
-                    hole: hole,
-                    glowAlpha: glow,
-                  ),
+                  painter: _SpotlightPainter(hole: hole, glowAlpha: glow),
                 );
               },
             ),
@@ -210,15 +206,7 @@ class _CoachCard extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppTheme.surfaceElevated,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.accent.withValues(alpha: 0.35)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.45),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(AppRadius.l),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
@@ -230,10 +218,10 @@ class _CoachCard extends StatelessWidget {
               children: [
                 Text(
                   '${stepIndex + 1}/$stepCount',
-                  style: GoogleFonts.dmSans(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.accentCyan,
+                    color: AppTheme.muted,
                   ),
                 ),
                 const Spacer(),
@@ -249,7 +237,7 @@ class _CoachCard extends StatelessWidget {
             ),
             Text(
               title,
-              style: GoogleFonts.spaceGrotesk(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.ink,
@@ -258,7 +246,7 @@ class _CoachCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               body,
-              style: GoogleFonts.dmSans(
+              style: TextStyle(
                 fontSize: 14,
                 height: 1.4,
                 color: AppTheme.muted,
@@ -270,14 +258,12 @@ class _CoachCard extends StatelessWidget {
               child: FilledButton(
                 onPressed: onPrimary,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.accent,
-                  foregroundColor: Colors.white,
                   minimumSize: const Size(0, 40),
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                 ),
                 child: Text(
                   primaryLabel,
-                  style: GoogleFonts.dmSans(fontWeight: FontWeight.w700),
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -313,7 +299,7 @@ class _SpotlightPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
-        ..color = AppTheme.accent.withValues(alpha: glowAlpha),
+        ..color = AppTheme.ink.withValues(alpha: glowAlpha),
     );
   }
 

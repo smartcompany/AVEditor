@@ -188,21 +188,31 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
-                                  Text(
-                                    _clock(o.start),
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
+                                  // One line always, also with large system text.
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      _clock(o.start),
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
                                     ),
                                   ),
-                                  Text(
-                                    _clock(o.end),
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: AppTheme.muted,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
+                                  // One line always, also with large system text.
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      _clock(o.end),
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: AppTheme.muted,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
                                     ),
                                   ),
                                 ],
@@ -262,7 +272,14 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
                                       keyboardType: TextInputType.multiline,
                                       decoration: InputDecoration(
                                         isDense: true,
-                                        border: const OutlineInputBorder(),
+                                        filled: true,
+                                        fillColor: AppTheme.surface,
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.m,
+                                          ),
+                                          borderSide: BorderSide.none,
+                                        ),
                                         hintText: o.text,
                                       ),
                                     ),

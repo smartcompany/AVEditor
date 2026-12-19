@@ -1,6 +1,6 @@
 {
-  "ko": "• AI 자동 자막: 말이 없는 영상도 AI가 장면을 보고 자막을 써 줘요\n• 텍스트 전체 편집에서 스타일도 한 번에 바꿀 수 있어요",
-  "en-US": "• AI auto captions: no talking in your video? AI looks at the scene and writes the captions\n• Edit all text: change the style of every text at once, too",
-  "ja": "• AI自動字幕：話し声のない動画も、AIが映像を見て字幕を書きます\n• テキスト一括編集で、スタイルもまとめて変更できます",
-  "zh-Hans": "• AI 自动字幕：没人说话的视频，AI 也会看画面写出字幕\n• 批量编辑文字时，样式也能一次全部更换"
+  "ko": "• AI 장면 자막: 이제 최대 3분 영상까지 자막을 써 줘요\n• AI 장면 자막이 '영상 화면 준비 중'에서 멈추던 문제를 고쳤어요\n• 타임라인 썸네일이 더 촘촘해져 긴 영상에서도 원하는 장면을 찾기 쉬워요\n• iCloud에 있는 영상을 불러올 때 진행률을 보여 줘요\n• 내보내기 전에 원본 영상을 확인하고, 찾을 수 없으면 어떤 클립인지 알려 줘요\n• 카메라 접근이 꺼져 있으면 설정으로 바로 갈 수 있게 안내해요\n• 갤러리의 '관리' 버튼을 알아보기 쉽게 '미디어 추가'로 바꿨어요\n• 배경음악이 있는 타임라인에서 앱이 종료되던 문제를 고쳤어요\n• 오류 안내를 더 쉬운 말로 바꿨어요",
+  "en-US": "• AI scene captions now work on videos up to 3 minutes\n• Fixed AI scene captions getting stuck on \"Preparing pictures\"\n• Denser timeline thumbnails make it easier to find a scene in long videos\n• Shows download progress when opening videos stored in iCloud\n• Checks your original videos before export and points out any clip that can't be found\n• If camera access is off, a shortcut takes you straight to Settings\n• The gallery's \"Manage\" button is now the clearer \"Add media\"\n• Fixed a crash on timelines with background music\n• Error messages are now easier to understand",
+  "ja": "• AIシーン字幕：最大3分の動画まで字幕を作成できるようになりました\n• AIシーン字幕が「映像を準備中」で止まる問題を修正しました\n• タイムラインのサムネイルが細かくなり、長い動画でも見たいシーンを探しやすくなりました\n• iCloudにある動画を読み込むとき、進行状況を表示するようになりました\n• 書き出し前に元の動画を確認し、見つからないクリップをお知らせします\n• カメラへのアクセスがオフのとき、設定へすぐ移動できるようにしました\n• ギャラリーの「管理」ボタンを、分かりやすい「メディアを追加」に変更しました\n• BGMのあるタイムラインでアプリが終了する問題を修正しました\n• エラーメッセージを分かりやすくしました",
+  "zh-Hans": "• AI 画面字幕：现在最长支持 3 分钟的视频\n• 修复了 AI 画面字幕停在“正在准备画面”的问题\n• 时间轴缩略图更密集，长视频也能轻松找到想要的画面\n• 打开存储在 iCloud 中的视频时会显示下载进度\n• 导出前检查原始视频，找不到时会指出是哪个片段\n• 相机权限关闭时，可直接前往设置开启\n• 图库中的“管理”按钮改为更易懂的“添加媒体”\n• 修复了带背景音乐的时间轴上应用退出的问题\n• 错误提示更加易懂"
 }

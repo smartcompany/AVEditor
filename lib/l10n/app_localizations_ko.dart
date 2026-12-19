@@ -58,7 +58,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get galleryBackToGrid => '뒤로';
 
   @override
-  String get galleryManageAccess => '관리';
+  String get galleryManageAccess => '미디어 추가';
 
   @override
   String get galleryRetry => '다시 시도';
@@ -499,27 +499,25 @@ class AppLocalizationsKo extends AppLocalizations {
   String get exportQualityRecommendedTitle => '권장';
 
   @override
-  String get exportQualityRecommendedBody =>
-      '1080p 상한, 업스케일 없음. 트림만 했을 때는 원본 스트림 복사 (CapCut 기본과 유사).';
+  String get exportQualityRecommendedBody => '최대 1080p. 대부분의 영상에 알맞아요.';
 
   @override
   String get exportQualityHighTitle => '고화질';
 
   @override
-  String get exportQualityHighBody => '최고 디테일 (CRF 18). 항상 재인코딩하며 시간이 더 걸립니다.';
+  String get exportQualityHighBody => '가장 선명해요. 내보내는 시간이 더 걸려요.';
 
   @override
   String get exportQualitySmallerTitle => '작은 파일';
 
   @override
-  String get exportQualitySmallerBody => '빠르고 용량이 작습니다. 트림만 했을 때는 원본 스트림 복사.';
+  String get exportQualitySmallerBody => '빨리 내보내고 용량도 작아요.';
 
   @override
   String get exportQualityOriginalTitle => '원본 유지';
 
   @override
-  String get exportQualityOriginalBody =>
-      '가능하면 원본 비트스트림을 그대로 사용합니다. 텍스트·회전이 있을 때만 가볍게 인코딩.';
+  String get exportQualityOriginalBody => '원본 화질을 최대한 그대로 유지해요.';
 
   @override
   String get addMusic => '음악 추가';
@@ -638,7 +636,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get musicCatalogUnavailable =>
-      '음악 카탈로그를 불러오지 못했습니다. 파일을 가져오거나 텍스트 템플릿 서버 주소를 확인하세요.';
+      '음악 목록을 불러오지 못했어요. 잠시 후 다시 시도하거나 내 파일을 가져오세요.';
 
   @override
   String get musicLocalOnlyHint => '기기에서 MP3, M4A, WAV 파일을 가져오세요.';
@@ -1866,11 +1864,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sceneCaptionsPrivacy =>
-      '시작하면 화면을 작게 줄인 사진(1초에 1장, 소리·위치 정보 제외)을 서버를 거쳐 Google Gemini AI로 보내요. 저장하지 않아요.';
+      '시작하면 화면을 작게 줄인 사진(2초에 1장, 소리·위치 정보 제외)을 서버를 거쳐 Google Gemini AI로 보내요. 저장하지 않아요.';
 
   @override
-  String sceneCaptionsFirstSeconds(int seconds) {
-    return '앞 $seconds초까지만 자막을 만들어요.';
+  String sceneCaptionsFirstMinutes(int minutes) {
+    return '앞 $minutes분까지만 자막을 만들어요.';
   }
 
   @override
@@ -1895,4 +1893,90 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sceneCaptionsTryInstead => 'AI 장면 자막 만들기';
+
+  @override
+  String get editorToolText => '텍스트';
+
+  @override
+  String get editorToolSticker => '스티커';
+
+  @override
+  String get editorToolMusic => '음악';
+
+  @override
+  String get editorToolVoice => '녹음';
+
+  @override
+  String get editorToolSplit => '분할';
+
+  @override
+  String get editorToolEdit => '편집';
+
+  @override
+  String get editorToolDelete => '삭제';
+
+  @override
+  String get homeNewVideo => '새 영상 만들기';
+
+  @override
+  String get homeNewVideoHint => '사진이나 영상을 고르면 바로 시작돼요';
+
+  @override
+  String get homeEmptyTitle => '아직 만든 영상이 없어요';
+
+  @override
+  String get homeEmptyBody => '만든 영상은 여기에 자동으로 저장돼요';
+
+  @override
+  String get homeToolFiles => '파일';
+
+  @override
+  String get homeToolRecord => '촬영';
+
+  @override
+  String get homeToolShare => '공유';
+
+  @override
+  String get cameraAccessDenied =>
+      '카메라 접근이 꺼져 있어요. 설정에서 카메라를 허용하면 바로 촬영할 수 있어요.';
+
+  @override
+  String get videoPickFailed =>
+      '영상을 불러오지 못했어요. 다시 시도해 주세요. 계속 안 되면 다른 영상을 골라 보세요.';
+
+  @override
+  String get exportFailedRetry =>
+      '내보내기에 실패했어요. 잠시 후 다시 시도해 주세요. 계속 실패하면 앱을 껐다 켠 뒤 다시 해 보세요.';
+
+  @override
+  String get icloudDownloadTitle => 'iCloud에서 받는 중';
+
+  @override
+  String get icloudDownloadBody =>
+      '이 영상은 iCloud에 있어서 휴대폰으로 받고 있어요. 영상이 길면 시간이 조금 걸려요.';
+
+  @override
+  String icloudDownloadProgress(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String icloudDownloadProgressMany(int current, int total, int percent) {
+    return '$current/$total개 · $percent%';
+  }
+
+  @override
+  String get icloudDownloadFailed =>
+      'iCloud에서 영상을 받지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get exportSourceMissingTitle => '원본 영상을 찾을 수 없어요';
+
+  @override
+  String exportSourceMissingBody(int count) {
+    return '사진 앱에서 지워졌거나 열 수 없는 영상이 $count개 있어요. 선택된 클립을 지우거나 다른 영상으로 바꾼 뒤 다시 내보내 주세요.';
+  }
+
+  @override
+  String get exportSourceMissingOk => '확인';
 }

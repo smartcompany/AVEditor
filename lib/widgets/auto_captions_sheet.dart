@@ -10,6 +10,7 @@ import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/caption_style_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -78,7 +79,7 @@ class SceneCaptionChoice {
   const SceneCaptionChoice({
     required this.canUseSpeech,
     required this.startWithScene,
-    required this.firstSecondsOnly,
+    required this.firstMinutesOnly,
   });
 
   /// False when the video has no sound: scene captions are then fixed.
@@ -88,7 +89,7 @@ class SceneCaptionChoice {
   final bool startWithScene;
 
   /// Set when the video is longer than scene captions cover.
-  final int? firstSecondsOnly;
+  final int? firstMinutesOnly;
 }
 
 /// Confirm sheet: spoken language (auto by default) and caption style.
@@ -156,16 +157,8 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.auto_awesome, size: 22),
-                      const SizedBox(width: 8),
-                      Text(
-                        l10n.autoCaptionsTitle,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
+                  Text(l10n.autoCaptionsTitle, style: AppType.title),
+                  const SizedBox(height: 4),
                   const SizedBox(height: 12),
                   if (scene != null) ...[
                     SizedBox(
@@ -204,33 +197,31 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                     Text(l10n.sceneCaptionsIntro),
                     const SizedBox(height: 8),
                     Text(l10n.sceneCaptionsPrivacy, style: muted),
-                    if (scene.firstSecondsOnly != null) ...[
+                    if (scene.firstMinutesOnly != null) ...[
                       const SizedBox(height: 4),
                       Text(
-                        l10n.sceneCaptionsFirstSeconds(scene.firstSecondsOnly!),
+                        l10n.sceneCaptionsFirstMinutes(scene.firstMinutesOnly!),
                         key: const Key('scene-captions-first-seconds'),
                         style: muted,
                       ),
                     ],
                     const SizedBox(height: 16),
-                    Text(
-                      l10n.sceneCaptionsTone,
-                      style: theme.textTheme.labelLarge,
-                    ),
+                    Text(l10n.sceneCaptionsTone, style: AppType.headline),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 8,
+                      runSpacing: 8,
                       children: [
                         for (final t in SceneTone.values)
-                          ChoiceChip(
+                          AppPill(
                             key: Key('scene-tone-${t.name}'),
-                            label: Text(switch (t) {
+                            label: switch (t) {
                               SceneTone.info => l10n.sceneCaptionsToneInfo,
                               SceneTone.mood => l10n.sceneCaptionsToneMood,
                               SceneTone.fun => l10n.sceneCaptionsToneFun,
-                            }),
+                            },
                             selected: tone == t,
-                            onSelected: (_) => setSheetState(() => tone = t),
+                            onTap: () => setSheetState(() => tone = t),
                           ),
                       ],
                     ),
@@ -239,18 +230,22 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                     const SizedBox(height: 8),
                     Text(l10n.autoCaptionsMaxNote(maxMinutes), style: muted),
                     const SizedBox(height: 20),
-                    Text(
-                      l10n.autoCaptionsLanguage,
-                      style: theme.textTheme.labelLarge,
-                    ),
+                    Text(l10n.autoCaptionsLanguage, style: AppType.headline),
                     const SizedBox(height: 6),
                     DropdownButtonFormField<String>(
                       key: const Key('auto-captions-language'),
                       initialValue: language,
                       isExpanded: true,
-                      decoration: const InputDecoration(
+                      dropdownColor: AppTheme.surfaceElevated,
+                      borderRadius: BorderRadius.circular(AppRadius.m),
+                      decoration: InputDecoration(
                         isDense: true,
-                        border: OutlineInputBorder(),
+                        filled: true,
+                        fillColor: AppTheme.surfaceElevated,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.m),
+                          borderSide: BorderSide.none,
+                        ),
                       ),
                       items: [
                         DropdownMenuItem(
@@ -267,10 +262,7 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                     Text(l10n.autoCaptionsLanguageHint, style: muted),
                   ],
                   const SizedBox(height: 16),
-                  Text(
-                    l10n.autoCaptionsStyle,
-                    style: theme.textTheme.labelLarge,
-                  ),
+                  Text(l10n.autoCaptionsStyle, style: AppType.headline),
                   const SizedBox(height: 6),
                   Row(
                     children: [
@@ -285,9 +277,16 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                             ),
                           ),
                           icon: const Icon(Icons.text_fields, size: 18),
-                          label: Text(
-                            pack?.title ?? l10n.autoCaptionsStyleDefault,
-                            overflow: TextOverflow.ellipsis,
+                          label: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  pack?.title ?? l10n.autoCaptionsStyleDefault,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              AppRow.chevron,
+                            ],
                           ),
                           onPressed: () async {
                             final picked = await showCaptionStylePicker(

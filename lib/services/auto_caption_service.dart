@@ -451,6 +451,7 @@ class AutoCaptionService {
           'Content-Type': 'video/mp4',
           'x-video-seconds': (clip.duration.inMilliseconds / 1000)
               .toStringAsFixed(2),
+          'x-frame-seconds': '${SceneClipService.frameSpacing.inSeconds}',
           'x-pay': paidWith,
         },
       );

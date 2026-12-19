@@ -58,7 +58,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get galleryBackToGrid => '返回';
 
   @override
-  String get galleryManageAccess => '管理';
+  String get galleryManageAccess => '添加媒体';
 
   @override
   String get galleryRetry => '重试';
@@ -493,26 +493,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportQualityRecommendedTitle => '推荐';
 
   @override
-  String get exportQualityRecommendedBody =>
-      '上限 1080p，不放大。仅修剪时使用流复制（接近 CapCut 默认）。';
+  String get exportQualityRecommendedBody => '最高 1080p，适合大多数视频。';
 
   @override
   String get exportQualityHighTitle => '更高画质';
 
   @override
-  String get exportQualityHighBody => '最佳细节（CRF 18）。始终重新编码，耗时更长。';
+  String get exportQualityHighBody => '画面最清晰，导出时间更长。';
 
   @override
   String get exportQualitySmallerTitle => '更小文件';
 
   @override
-  String get exportQualitySmallerBody => '导出更快、文件更小。仅修剪时使用流复制。';
+  String get exportQualitySmallerBody => '导出更快，文件更小。';
 
   @override
   String get exportQualityOriginalTitle => '匹配原片';
 
   @override
-  String get exportQualityOriginalBody => '尽可能保留原始码流。仅在有文字或旋转时轻量编码。';
+  String get exportQualityOriginalBody => '尽可能保留原片画质。';
 
   @override
   String get addMusic => '添加音乐';
@@ -629,7 +628,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get musicCatalogAttribution => '可商用，无需署名（Pixabay / Mixkit）。';
 
   @override
-  String get musicCatalogUnavailable => '无法加载曲库。请导入文件，或检查文字模板服务器地址。';
+  String get musicCatalogUnavailable => '无法加载音乐列表。请稍后重试，或导入自己的文件。';
 
   @override
   String get musicLocalOnlyHint => '从设备导入 MP3、M4A 或 WAV 文件。';
@@ -1837,11 +1836,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sceneCaptionsPrivacy =>
-      '开始制作时，会将缩小的画面（每秒 1 张，不含声音和位置信息）通过服务器发送给 Google Gemini AI，不会保存。';
+      '开始制作时，会将缩小的画面（每 2 秒 1 张，不含声音和位置信息）通过服务器发送给 Google Gemini AI，不会保存。';
 
   @override
-  String sceneCaptionsFirstSeconds(int seconds) {
-    return '仅为前 $seconds 秒制作字幕。';
+  String sceneCaptionsFirstMinutes(int minutes) {
+    return '仅为前 $minutes 分钟制作字幕。';
   }
 
   @override
@@ -1866,4 +1865,85 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sceneCaptionsTryInstead => '制作 AI 画面字幕';
+
+  @override
+  String get editorToolText => '文字';
+
+  @override
+  String get editorToolSticker => '贴纸';
+
+  @override
+  String get editorToolMusic => '音乐';
+
+  @override
+  String get editorToolVoice => '录音';
+
+  @override
+  String get editorToolSplit => '分割';
+
+  @override
+  String get editorToolEdit => '编辑';
+
+  @override
+  String get editorToolDelete => '删除';
+
+  @override
+  String get homeNewVideo => '新建视频';
+
+  @override
+  String get homeNewVideoHint => '选择照片或视频即可开始';
+
+  @override
+  String get homeEmptyTitle => '还没有视频';
+
+  @override
+  String get homeEmptyBody => '您的作品会自动保存在这里';
+
+  @override
+  String get homeToolFiles => '文件';
+
+  @override
+  String get homeToolRecord => '拍摄';
+
+  @override
+  String get homeToolShare => '分享';
+
+  @override
+  String get cameraAccessDenied => '相机权限已关闭。在设置中允许使用相机即可开始拍摄。';
+
+  @override
+  String get videoPickFailed => '无法打开视频。请重试，如果仍然失败，请选择其他视频。';
+
+  @override
+  String get exportFailedRetry => '导出失败。请稍后重试。如果一直失败，请重启应用后再试。';
+
+  @override
+  String get icloudDownloadTitle => '正在从 iCloud 下载';
+
+  @override
+  String get icloudDownloadBody => '此视频存储在 iCloud 中，正在下载到手机。较长的视频可能需要一点时间。';
+
+  @override
+  String icloudDownloadProgress(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String icloudDownloadProgressMany(int current, int total, int percent) {
+    return '第 $current/$total 个 · $percent%';
+  }
+
+  @override
+  String get icloudDownloadFailed => '无法从 iCloud 下载视频。请检查网络连接后重试。';
+
+  @override
+  String get exportSourceMissingTitle => '找不到原始视频';
+
+  @override
+  String exportSourceMissingBody(int count) {
+    return '有 $count 个视频已从照片中删除或无法打开。请删除所选片段或换成其他视频后再导出。';
+  }
+
+  @override
+  String get exportSourceMissingOk => '确定';
 }

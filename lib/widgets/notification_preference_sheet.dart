@@ -5,7 +5,6 @@ import 'package:aveditor/services/fcm_push_service.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Soft pre-permission: pick notification kinds, then (only if opted in)
 /// request the OS alert permission. Shown as a centered popup on Home.
@@ -92,7 +91,8 @@ class _NotificationPreferenceSheetState
         );
         await _settings.setSeenNotificationPrefPrompt(true);
         if (_master) {
-          await RetentionNotificationService.instance.requestPermissionIfNeeded();
+          await RetentionNotificationService.instance
+              .requestPermissionIfNeeded();
           await FcmPushService.instance.syncRegistration();
         } else {
           await RetentionNotificationService.instance.applyPreferenceChange();
@@ -120,8 +120,8 @@ class _NotificationPreferenceSheetState
     final l10n = context.l10n;
 
     return Material(
-      color: AppTheme.surfaceElevated,
-      borderRadius: BorderRadius.circular(20),
+      color: AppTheme.surface,
+      borderRadius: BorderRadius.circular(AppRadius.sheet),
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -141,7 +141,7 @@ class _NotificationPreferenceSheetState
                   children: [
                     Text(
                       l10n.notificationPrefSheetTitle,
-                      style: GoogleFonts.dmSans(
+                      style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.ink,
@@ -150,7 +150,7 @@ class _NotificationPreferenceSheetState
                     const SizedBox(height: 6),
                     Text(
                       l10n.notificationPrefSheetBody,
-                      style: GoogleFonts.dmSans(
+                      style: TextStyle(
                         fontSize: 14,
                         height: 1.35,
                         color: AppTheme.muted,
@@ -159,7 +159,6 @@ class _NotificationPreferenceSheetState
                     const SizedBox(height: 16),
                     _PrefTile(
                       icon: Icons.notifications_outlined,
-                      gradient: true,
                       title: l10n.settingsNotificationsMasterTitle,
                       body: l10n.settingsNotificationsMasterBody,
                       value: _master,
@@ -192,21 +191,7 @@ class _NotificationPreferenceSheetState
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: _busy ? null : () => _finish(allow: true),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.accent,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: Text(
-                        l10n.notificationPrefSheetAllow,
-                        style: GoogleFonts.dmSans(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
-                      ),
+                      child: Text(l10n.notificationPrefSheetAllow),
                     ),
                     const SizedBox(height: 4),
                     TextButton(
@@ -232,7 +217,6 @@ class _PrefTile extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.enabled = true,
-    this.gradient = false,
   });
 
   final IconData icon;
@@ -241,7 +225,6 @@ class _PrefTile extends StatelessWidget {
   final bool value;
   final ValueChanged<bool> onChanged;
   final bool enabled;
-  final bool gradient;
 
   @override
   Widget build(BuildContext context) {
@@ -252,28 +235,9 @@ class _PrefTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: DecoratedBox(
-                  decoration: gradient
-                      ? AppTheme.brandGradientDecoration(borderRadius: 12)
-                      : BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          color: Colors.white.withValues(alpha: 0.06),
-                          border: Border.all(
-                            color: AppTheme.muted.withValues(alpha: 0.2),
-                          ),
-                        ),
-                  child: Icon(
-                    icon,
-                    size: 20,
-                    color: Colors.white.withValues(alpha: 0.95),
-                  ),
-                ),
-              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(icon, size: 22, color: AppTheme.ink),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -282,17 +246,17 @@ class _PrefTile extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: GoogleFonts.dmSans(
+                    style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      fontSize: 14,
+                      fontSize: 15,
                       color: AppTheme.ink,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     body,
-                    style: GoogleFonts.dmSans(
-                      fontSize: 12,
+                    style: TextStyle(
+                      fontSize: 13,
                       height: 1.3,
                       color: AppTheme.muted,
                     ),
@@ -302,7 +266,7 @@ class _PrefTile extends StatelessWidget {
             ),
             Switch.adaptive(
               value: value,
-              activeThumbColor: AppTheme.accent,
+              activeTrackColor: AppTheme.accent,
               onChanged: enabled ? onChanged : null,
             ),
           ],

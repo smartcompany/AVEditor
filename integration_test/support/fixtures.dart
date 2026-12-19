@@ -277,6 +277,31 @@ class Fixtures {
     throw StateError('no video tkhd box in fixture');
   }
 
+  /// Long video that gets steadily brighter, so a frame's brightness tells
+  /// its time.
+  Future<String> brighteningVideo(String name, {required int seconds}) async {
+    final out = p.join(_dir.path, name);
+    if (File(out).existsSync()) return out;
+    await _run([
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=gray:s=720x1280:r=30:d=$seconds',
+      '-vf',
+      "eq=brightness='t/$seconds*0.8-0.4':eval=frame",
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-pix_fmt',
+      'yuv420p',
+      '-an',
+      out,
+    ]);
+    return out;
+  }
+
   /// Video with no audio track at all (screen recording style).
   Future<String> silentVideo() async {
     final out = p.join(_dir.path, 'silent_green.mp4');

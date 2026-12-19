@@ -56,8 +56,7 @@ class _PackLottieDecorationState extends State<PackLottieDecoration>
 
   Future<void> _resolve() async {
     setState(() => _loading = true);
-    final item =
-        TextTemplatePackService.instance.itemById(widget.packItemId);
+    final item = TextTemplatePackService.instance.itemById(widget.packItemId);
     if (item == null || !item.hasLottie) {
       if (!mounted) return;
       setState(() {
@@ -68,8 +67,9 @@ class _PackLottieDecorationState extends State<PackLottieDecoration>
       return;
     }
 
-    final source =
-        await TextTemplatePackService.instance.resolveLottieSource(item);
+    final source = await TextTemplatePackService.instance.resolveLottieSource(
+      item,
+    );
     if (!mounted) return;
     setState(() {
       _asset = source.asset;
@@ -122,7 +122,7 @@ Future<void> showTextTemplatePackBrowser({
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: const Color(0xFF12141A),
+    backgroundColor: AppTheme.surface,
     barrierColor: Colors.transparent,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -231,9 +231,9 @@ class _TextTemplatePackBrowserState extends State<_TextTemplatePackBrowser> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
                 'Remote catalog unavailable — showing bundled packs',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Colors.orangeAccent,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppTheme.warning),
               ),
             ),
           Expanded(
@@ -267,11 +267,11 @@ class _TextTemplatePackBrowserState extends State<_TextTemplatePackBrowser> {
                             itemCount: items.length,
                             gridDelegate:
                                 const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              mainAxisSpacing: 10,
-                              crossAxisSpacing: 10,
-                              childAspectRatio: 1.15,
-                            ),
+                                  crossAxisCount: 2,
+                                  mainAxisSpacing: 10,
+                                  crossAxisSpacing: 10,
+                                  childAspectRatio: 1.15,
+                                ),
                             itemBuilder: (context, i) {
                               final item = items[i];
                               return _PackTile(
@@ -309,7 +309,7 @@ class _PackTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFF1C1F28),
+      color: AppTheme.surfaceElevated,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: downloading ? null : onTap,
@@ -357,8 +357,10 @@ class _PackTile extends StatelessWidget {
                 left: 8,
                 top: 8,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
                   decoration: BoxDecoration(
                     color: item.accessTier == EffectAccessTier.pro
                         ? const Color(0xFF7C3AED)
@@ -387,7 +389,9 @@ class _PackTile extends StatelessWidget {
                   : Icon(
                       installed ? Icons.check_circle : Icons.download,
                       size: 16,
-                      color: installed ? Colors.lightGreenAccent : Colors.white54,
+                      color: installed
+                          ? Colors.lightGreenAccent
+                          : Colors.white54,
                     ),
             ),
           ],

@@ -1,75 +1,135 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/timeline_filmstrip_frame.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/services/media_concat_service.dart';
-import 'package:aveditor/services/video_frame_grab.dart';
+import 'package:aveditor/services/source_frame_store.dart';
 import 'package:aveditor/utils/av_editor_log.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/return_code.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// Builds and caches a filmstrip of frames for the timeline clip track.
+/// Source times (ms) of one video's filmstrip frames, each in time order.
+typedef FilmstripTimes = ({List<int> first, List<int> rest});
+
+typedef _VideoPart = ({String path, String? mediaId, FilmstripTimes times});
+
+/// Reads the filmstrip of the timeline clip track: an even spread of each
+/// video first, then the rest of its seconds in the background.
 class TimelineThumbnailService {
   const TimelineThumbnailService();
 
-  static const _maxFrames = 36;
+  /// Frames per video shown before the rest is filled in.
+  static const _maxFirstFrames = 36;
   static const _minFrames = 8;
   static const _thumbHeight = 96;
 
-  /// Loads frames for every media asset referenced by [segments].
-  Future<List<TimelineFilmstripFrame>> loadProjectFilmstrip(
+  /// How often a paused fill looks whether it may go on.
+  static const _busyPoll = Duration(milliseconds: 300);
+
+  /// Reads frames for every media asset the timeline uses.
+  ///
+  /// The first [onFrames] call has the whole sparse strip (maybe empty); later
+  /// ones add to it. The receiver owns the images. Filling waits while [busy]
+  /// and everything stops once [cancelled].
+  Future<void> loadProjectFilmstrip(
     VideoProject project, {
-    List<ClipSegment>? segments,
+    required void Function(List<TimelineFilmstripFrame> frames) onFrames,
+    required bool Function() cancelled,
+    required bool Function() busy,
   }) async {
-    final segs = segments ?? project.segments;
-    if (segs.isEmpty) return const [];
+    final stills = <TimelineFilmstripFrame>[];
+    final videos = <_VideoPart>[];
+    await _collect(project, stills, videos);
+
+    final first = stills;
+    for (final video in videos) {
+      await _read(
+        video,
+        video.times.first,
+        onFrame: first.add,
+        cancelled: cancelled,
+      );
+    }
+    // Always handed over, also when cancelled: the images need an owner.
+    onFrames(first);
+
+    Future<void> whileBusy() async {
+      while (busy() && !cancelled()) {
+        await Future<void>.delayed(_busyPoll);
+      }
+    }
+
+    for (final video in videos) {
+      if (cancelled()) return;
+      if (video.times.rest.isEmpty) continue;
+      var added = <TimelineFilmstripFrame>[];
+      final sinceShown = Stopwatch()..start();
+      void show() {
+        if (added.isEmpty) return;
+        onFrames(added);
+        added = [];
+        sinceShown.reset();
+      }
+
+      await _read(
+        video,
+        video.times.rest,
+        onFrame: (frame) {
+          added.add(frame);
+          // Every hand-over rebuilds the timeline.
+          if (sinceShown.elapsedMilliseconds >= 1000) show();
+        },
+        cancelled: cancelled,
+        beforeChunk: whileBusy,
+        // Files only ffmpeg can read keep the sparse strip.
+        oneByOne: false,
+      );
+      show();
+    }
+  }
+
+  Future<void> _collect(
+    VideoProject project,
+    List<TimelineFilmstripFrame> stills,
+    List<_VideoPart> videos,
+  ) async {
+    final segs = project.segments;
+    if (segs.isEmpty) return;
 
     if (project.mediaAssets.isEmpty) {
       // project.duration is packed timeline length — never use it as the
       // source-file sample window. Cover every segment's local in/out.
-      var minStart = segs.first.start;
-      var maxEnd = segs.first.end;
-      String? mediaId;
-      for (final segment in segs) {
-        if (segment.start < minStart) minStart = segment.start;
-        if (segment.end > maxEnd) maxEnd = segment.end;
-        mediaId ??= segment.mediaId;
-      }
-      if (maxEnd <= minStart) {
-        maxEnd = minStart + const Duration(seconds: 1);
-      }
-      return loadFilmstrip(
-        videoPath: project.sourcePath,
-        duration: maxEnd - minStart,
-        segments: segs,
-        mediaId: mediaId,
-        baseTime: minStart,
-      );
+      final (minStart, maxEnd) = _windowOf(segs);
+      if (!await File(project.sourcePath).exists()) return;
+      videos.add((
+        path: project.sourcePath,
+        mediaId: segs.map((s) => s.mediaId).nonNulls.firstOrNull,
+        times: filmstripTimes(
+          start: minStart,
+          end: maxEnd > minStart
+              ? maxEnd
+              : minStart + const Duration(seconds: 1),
+          segments: segs,
+        ),
+      ));
+      return;
     }
 
-    final frames = <TimelineFilmstripFrame>[];
     final byMedia = <String, List<ClipSegment>>{};
     final fallbackId = project.mediaAssets.first.id;
     for (final segment in segs) {
-      final id = segment.mediaId ?? fallbackId;
-      (byMedia[id] ??= <ClipSegment>[]).add(segment);
+      (byMedia[segment.mediaId ?? fallbackId] ??= []).add(segment);
     }
 
-    if (byMedia.isEmpty) {
-      for (final asset in project.mediaAssets) {
-        byMedia[asset.id] = List<ClipSegment>.from(segs);
-      }
-    }
-
-    for (final entry in byMedia.entries) {
-      final id = entry.key;
-      final mediaSegs = entry.value;
+    for (final MapEntry(key: id, value: mediaSegs) in byMedia.entries) {
       final asset = project.assetById(id);
       if (asset == null) {
         avEditorLog('filmstrip missing asset id=$id');
@@ -81,192 +141,143 @@ class TimelineThumbnailService {
         continue;
       }
       if (asset.isImage || MediaConcatService.isImagePath(path)) {
-        frames.addAll(await _loadImageStill(path, mediaId: id));
+        stills.addAll(await _loadImageStill(path, mediaId: id));
         continue;
       }
 
-      // Sample the union of kept windows (+ small pad), not the whole file —
-      // full-file accurate ffmpeg grabs were empty/slow and wiped the strip.
-      var minStart = mediaSegs.first.start;
-      var maxEnd = mediaSegs.first.end;
-      for (final segment in mediaSegs) {
-        if (segment.start < minStart) minStart = segment.start;
-        if (segment.end > maxEnd) maxEnd = segment.end;
-      }
+      // The union of kept windows (+ small pad), not the whole file.
+      final (minStart, maxEnd) = _windowOf(mediaSegs);
       const pad = Duration(milliseconds: 400);
-      var base = minStart > pad ? minStart - pad : Duration.zero;
+      final base = minStart > pad ? minStart - pad : Duration.zero;
       var end = maxEnd + pad;
       if (asset.duration > Duration.zero && end > asset.duration) {
         end = asset.duration;
       }
-      if (end <= base) {
-        end = base + const Duration(milliseconds: 1);
-      }
-
-      final loaded = await loadFilmstrip(
-        videoPath: path,
-        duration: end - base,
-        segments: mediaSegs,
+      videos.add((
+        path: path,
         mediaId: id,
-        baseTime: base,
-      );
-      avEditorLog(
-        'filmstrip media=$id frames=${loaded.length} '
-        'baseMs=${base.inMilliseconds} endMs=${end.inMilliseconds}',
-      );
-      frames.addAll(loaded);
+        times: filmstripTimes(
+          start: base,
+          end: end > base ? end : base + const Duration(milliseconds: 1),
+          segments: mediaSegs,
+        ),
+      ));
     }
-    frames.sort((a, b) {
-      final byMedia = (a.mediaId ?? '').compareTo(b.mediaId ?? '');
-      if (byMedia != 0) return byMedia;
-      return a.sourceTime.compareTo(b.sourceTime);
-    });
-    return frames;
   }
 
-  Future<List<TimelineFilmstripFrame>> loadFilmstrip({
-    required String videoPath,
-    required Duration duration,
-    List<ClipSegment> segments = const [],
-    String? mediaId,
-
-    /// Local media time of the first sample (clip in-point).
-    Duration baseTime = Duration.zero,
-  }) async {
-    if (duration <= Duration.zero || !await File(videoPath).exists()) {
-      return const [];
+  static (Duration, Duration) _windowOf(List<ClipSegment> segments) {
+    var start = segments.first.start;
+    var end = segments.first.end;
+    for (final segment in segments) {
+      if (segment.start < start) start = segment.start;
+      if (segment.end > end) end = segment.end;
     }
+    return (start, end);
+  }
 
-    final frameCount = _frameCountFor(duration);
-    final durationMs = duration.inMilliseconds;
-    final baseMs = baseTime.inMilliseconds;
+  /// Source times (ms) to read from one video: `first` is shown as soon as it
+  /// is there, `rest` completes one picture per second.
+  @visibleForTesting
+  static FilmstripTimes filmstripTimes({
+    required Duration start,
+    required Duration end,
+    required List<ClipSegment> segments,
+  }) {
+    final lo = start.inMilliseconds;
+    final length = end.inMilliseconds - lo;
     // Stay off the last millisecond — short/probe-rounded clips often have no
-    // frame there and ffmpeg exits 0 with an empty file.
-    final lastOffsetMs = durationMs <= 1
-        ? 0
-        : (durationMs > 500 ? durationMs - 250 : durationMs ~/ 2);
-    final stepMs = (durationMs / frameCount).ceil().clamp(1, 1 << 30);
-    final cacheDir = await _cacheDirectory(videoPath);
-    final frames = <TimelineFilmstripFrame>[];
-    final capturedMs = <int>{};
-
-    Future<void> addFrame(int mediaTimeMs) async {
-      final lo = baseMs;
-      final hi = baseMs + lastOffsetMs;
-      final clampedMs = mediaTimeMs.clamp(lo, hi);
-      if (!capturedMs.add(clampedMs)) return;
-
-      try {
-        final cacheFile = File(
-          p.join(cacheDir.path, 'thumb_${clampedMs}ms.jpg'),
-        );
-
-        // Empty / corrupt leftovers from failed grabs must be regenerated.
-        if (await cacheFile.exists() && await cacheFile.length() == 0) {
-          await cacheFile.delete();
-        }
-
-        if (!await cacheFile.exists()) {
-          // Prefer the platform thumbnailer; ffmpeg only as fallback.
-          final generated = await const VideoFrameGrab().jpegFile(
-            video: videoPath,
-            thumbnailPath: cacheFile.path,
-            timeMs: clampedMs,
-            maxHeight: _thumbHeight,
-            quality: 65,
-          );
-          if (generated != null &&
-              p.normalize(generated) != p.normalize(cacheFile.path)) {
-            await File(generated).copy(cacheFile.path);
-          }
-        }
-
-        if (!await cacheFile.exists() || await cacheFile.length() == 0) {
-          return;
-        }
-
-        final bytes = await cacheFile.readAsBytes();
-        if (bytes.isEmpty) return;
-
-        final codec = await ui.instantiateImageCodec(bytes);
-        final frame = await codec.getNextFrame();
-        frames.add(
-          TimelineFilmstripFrame(
-            sourceTime: Duration(milliseconds: clampedMs),
-            image: frame.image,
-            mediaId: mediaId,
-          ),
-        );
-      } catch (error) {
-        // One bad tile must not abort the whole strip.
-        avEditorLog('filmstrip frame failed ms=$clampedMs: $error');
+    // frame there.
+    final hi =
+        lo +
+        (length <= 1
+            ? 0
+            : length > 500
+            ? length - 250
+            : length ~/ 2);
+    final slots = SourceFrameStore.slots(lo, hi);
+    final first = <int>{lo, hi};
+    if (slots.length <= _maxFirstFrames) {
+      first.addAll(slots);
+    } else {
+      for (var i = 0; i < _maxFirstFrames; i++) {
+        first.add(slots[i * slots.length ~/ _maxFirstFrames]);
       }
     }
-
-    // Collect every sample first so the missing tiles can be decoded in ONE
-    // native session (exact frames: the timeline shows cut boundaries).
-    final wanted = <int>[];
-    void want(int mediaTimeMs) => wanted.add(mediaTimeMs);
-    for (var i = 0; i < frameCount; i++) {
-      want(baseMs + stepMs * i);
+    if (slots.length < _minFrames) {
+      for (var i = 0; i < _minFrames; i++) {
+        first.add((lo + length * i ~/ _minFrames).clamp(lo, hi));
+      }
     }
-    want(baseMs + lastOffsetMs);
+    // Cuts show their own first frame; one too short to hold a picture also
+    // gets its middle.
     for (final segment in segments) {
       if (segment.duration <= Duration.zero) continue;
-      want(segment.start.inMilliseconds);
-      if (segment.duration.inMilliseconds >= 500) {
-        want(
-          segment.start.inMilliseconds + segment.duration.inMilliseconds ~/ 2,
-        );
+      final from = segment.start.inMilliseconds;
+      final ms = segment.duration.inMilliseconds;
+      first.add(from.clamp(lo, hi));
+      final slot = SourceFrameStore.slotOf(from);
+      final nextSlot = slot >= from ? slot : slot + 1000;
+      if (ms >= 500 && nextSlot >= from + ms) {
+        first.add((from + ms ~/ 2).clamp(lo, hi));
       }
     }
-    await _prefillCache(
-      videoPath: videoPath,
-      cacheDir: cacheDir,
-      timesMs: {
-        for (final ms in wanted) ms.clamp(baseMs, baseMs + lastOffsetMs),
-      }.toList(),
+    return (
+      first: first.toList()..sort(),
+      rest: [
+        for (final slot in slots)
+          if (!first.contains(slot)) slot,
+      ],
     );
-    for (final ms in wanted) {
-      await addFrame(ms);
-    }
-
-    frames.sort((a, b) => a.sourceTime.compareTo(b.sourceTime));
-
-    return frames;
   }
 
-  /// Writes missing `thumb_<ms>ms.jpg` tiles from one native decoder session.
-  /// Anything it can't produce is left for the per-frame path in addFrame.
-  Future<void> _prefillCache({
-    required String videoPath,
-    required Directory cacheDir,
-    required List<int> timesMs,
+  Future<void> _read(
+    _VideoPart video,
+    List<int> timesMs, {
+    required void Function(TimelineFilmstripFrame frame) onFrame,
+    required bool Function() cancelled,
+    Future<void> Function()? beforeChunk,
+    bool oneByOne = true,
   }) async {
-    final missing = <int>[];
-    for (final ms in timesMs) {
-      final file = File(p.join(cacheDir.path, 'thumb_${ms}ms.jpg'));
-      if (!await file.exists() || await file.length() == 0) missing.add(ms);
+    try {
+      await SourceFrameStore.instance.load(
+        video: video.path,
+        timesMs: timesMs,
+        cancelled: cancelled,
+        beforeChunk: beforeChunk,
+        oneByOne: oneByOne,
+        onFrame: (timeMs, file) async {
+          final image = file == null ? null : await _decodeSmall(file);
+          if (image == null) return;
+          onFrame(
+            TimelineFilmstripFrame(
+              sourceTime: Duration(milliseconds: timeMs),
+              image: image,
+              mediaId: video.mediaId,
+            ),
+          );
+        },
+      );
+    } catch (error) {
+      // One bad video must not take the whole strip down.
+      avEditorLog('filmstrip read failed: $error');
     }
-    if (missing.isEmpty) return;
-    final batch = await const VideoFrameGrab().nativeBatch(
-      video: videoPath,
-      timesMs: missing,
-      maxHeight: _thumbHeight,
-      quality: 65,
-      exact: true,
-    );
-    if (batch == null) return;
-    for (var i = 0; i < missing.length; i++) {
-      final bytes = batch[i];
-      if (bytes == null) continue;
-      try {
-        await File(
-          p.join(cacheDir.path, 'thumb_${missing[i]}ms.jpg'),
-        ).writeAsBytes(bytes, flush: true);
-      } catch (error) {
-        avEditorLog('filmstrip prefill write failed: $error');
-      }
+  }
+
+  /// Decoded at track height, so hundreds of frames stay light in memory.
+  static Future<ui.Image?> _decodeSmall(File file) async {
+    try {
+      final buffer = await ui.ImmutableBuffer.fromFilePath(file.path);
+      final codec = await ui.instantiateImageCodecWithSize(
+        buffer,
+        getTargetSize: (width, height) =>
+            ui.TargetImageSize(height: math.min(height, _thumbHeight)),
+      );
+      final frame = await codec.getNextFrame();
+      codec.dispose();
+      return frame.image;
+    } catch (error) {
+      avEditorLog('filmstrip frame decode failed: $error');
+      return null;
     }
   }
 
@@ -407,11 +418,6 @@ class TimelineThumbnailService {
     }
   }
 
-  int _frameCountFor(Duration duration) {
-    final seconds = duration.inSeconds.clamp(1, 120);
-    return seconds.clamp(_minFrames, _maxFrames);
-  }
-
   Future<Directory> _cacheDirectory(String videoPath) async {
     final root = await getTemporaryDirectory();
     final stat = await File(videoPath).stat();
@@ -419,7 +425,7 @@ class TimelineThumbnailService {
     // cannot reuse stale wrong JPEGs.
     final key =
         '${videoPath.hashCode}_${stat.modified.millisecondsSinceEpoch}_${stat.size}';
-    final dir = Directory(p.join(root.path, 'aveditor_timeline_thumbs', key));
+    final dir = Directory(p.join(root.path, 'aveditor_timeline_stills', key));
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
