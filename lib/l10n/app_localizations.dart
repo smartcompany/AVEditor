@@ -129,7 +129,7 @@ abstract class AppLocalizations {
   /// No description provided for @galleryPickerHint.
   ///
   /// In en, this message translates to:
-  /// **'Tap media to preview. Use the circle to select.'**
+  /// **'Tap to select. Long-press to preview.'**
   String get galleryPickerHint;
 
   /// No description provided for @galleryPickerEmpty.
@@ -173,6 +173,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Toggle selection'**
   String get gallerySelectToggle;
+
+  /// No description provided for @galleryPreviewOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get galleryPreviewOpen;
 
   /// No description provided for @galleryPhotoPreview.
   ///

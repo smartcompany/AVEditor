@@ -21,7 +21,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get galleryPickerTitle => 'ギャラリー';
 
   @override
-  String get galleryPickerHint => 'メディアをタップしてプレビュー、丸印で選択します。';
+  String get galleryPickerHint => 'タップで選択、長押しでプレビュー。';
 
   @override
   String get galleryPickerEmpty => '写真や動画がありません。';
@@ -47,6 +47,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gallerySelectToggle => '選択を切り替え';
+
+  @override
+  String get galleryPreviewOpen => 'プレビュー';
 
   @override
   String get galleryPhotoPreview => '写真';

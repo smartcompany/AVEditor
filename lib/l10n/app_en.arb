@@ -4,7 +4,7 @@
   "pickFromGallery": "Choose from gallery",
   "addTimelineMedia": "Add video or photo",
   "galleryPickerTitle": "Gallery",
-  "galleryPickerHint": "Tap media to preview. Use the circle to select.",
+  "galleryPickerHint": "Tap to select. Long-press to preview.",
   "galleryPickerEmpty": "No photos or videos found.",
   "gallerySelectedCount": "{count} selected",
   "@gallerySelectedCount": {
@@ -26,6 +26,7 @@
   "gallerySelect": "Select",
   "galleryDeselect": "Deselect",
   "gallerySelectToggle": "Toggle selection",
+  "galleryPreviewOpen": "Preview",
   "galleryPhotoPreview": "Photo",
   "galleryVideoPreview": "Video",
   "galleryBackToGrid": "Back",

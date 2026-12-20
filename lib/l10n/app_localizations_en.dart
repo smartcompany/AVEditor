@@ -21,8 +21,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get galleryPickerTitle => 'Gallery';
 
   @override
-  String get galleryPickerHint =>
-      'Tap media to preview. Use the circle to select.';
+  String get galleryPickerHint => 'Tap to select. Long-press to preview.';
 
   @override
   String get galleryPickerEmpty => 'No photos or videos found.';
@@ -48,6 +47,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gallerySelectToggle => 'Toggle selection';
+
+  @override
+  String get galleryPreviewOpen => 'Preview';
 
   @override
   String get galleryPhotoPreview => 'Photo';

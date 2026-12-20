@@ -21,7 +21,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get galleryPickerTitle => '相册';
 
   @override
-  String get galleryPickerHint => '点按媒体可预览，用圆圈选择。';
+  String get galleryPickerHint => '点按选择，长按预览。';
 
   @override
   String get galleryPickerEmpty => '没有照片或视频。';
@@ -47,6 +47,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get gallerySelectToggle => '切换选择';
+
+  @override
+  String get galleryPreviewOpen => '预览';
 
   @override
   String get galleryPhotoPreview => '照片';

@@ -45,11 +45,9 @@ void main() {
     );
     await settle(tester, const Duration(seconds: 1));
 
-    // Newest first: the fixture video is the first tile.
-    final tile = find
-        .descendant(of: find.byType(GridView), matching: find.byType(InkWell))
-        .first;
-    await tester.tap(tile);
+    // Newest first: the fixture video is the first tile. Tapping a tile
+    // picks it; its corner button opens the preview.
+    await tester.tap(find.byKey(const ValueKey('gallery-preview-0')));
     await pumpUntil(
       tester,
       () => find.byType(VideoTrimBar).evaluate().isNotEmpty,

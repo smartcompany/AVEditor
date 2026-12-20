@@ -282,7 +282,17 @@ private func exportReencode(
   completion: @escaping (Result<String, Error>) -> Void
 ) throws {
   let source = AVURLAsset(url: URL(fileURLWithPath: request.sourcePath))
-  guard let sourceVideo = source.tracks(withMediaType: .video).first else {
+  // Photo-only timeline: Dart sends the first photo as sourcePath, which has
+  // no video track. Bake a still for the fallback track, like the preview
+  // builder does. The still's asset must stay alive until the export ends.
+  var stillAssets: [String: AVURLAsset] = [:]
+  let sourceVideo = source.tracks(withMediaType: .video).first
+    ?? stillFallbackTrack(
+      segments: request.segments,
+      fallbackPath: request.sourcePath,
+      assetCache: &stillAssets
+    )
+  guard let sourceVideo else {
     throw NSError(domain: "NativeVideoEngine", code: 23, userInfo: [
       NSLocalizedDescriptionKey: "No video track",
     ])
@@ -479,6 +489,7 @@ private func exportReencode(
   }
   session.exportAsynchronously {
     withExtendedLifetime(padAssets) {}
+    withExtendedLifetime(stillAssets) {}
     timer.invalidate()
     ExportOverlayStore.clear()
     if activeExportSession === session { activeExportSession = nil }
@@ -502,6 +513,26 @@ private func exportReencode(
       ])))
     }
   }
+}
+
+/// Still video baked from the first segment's photo; nil if it isn't one.
+private func stillFallbackTrack(
+  segments: [[String: Any]],
+  fallbackPath: String,
+  assetCache: inout [String: AVURLAsset]
+) -> AVAssetTrack? {
+  guard let first = segments.first,
+        (first["kind"] as? String)?.lowercased() == "image"
+  else { return nil }
+  let path = (first["sourcePath"] as? String)?
+    .trimmingCharacters(in: .whitespacesAndNewlines)
+  let imagePath = (path?.isEmpty == false) ? path! : fallbackPath
+  let holdMs = first["durationMs"] as? Int ?? 1000
+  return ensureStillVideoTrack(
+    imagePath: imagePath,
+    holdMs: max(holdMs, 1),
+    assetCache: &assetCache
+  )
 }
 
 private func describeExportError(_ error: Error) -> String {

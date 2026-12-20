@@ -81,8 +81,8 @@ enum GalleryPickerMode {
   singleVideo,
 }
 
-/// Custom multi-select gallery: tap media to preview/play; select via a
-/// separate control so preview is never confused with picking.
+/// Custom multi-select gallery: tap a tile to pick it; the corner button or a
+/// long press opens the preview (play, trim).
 /// [GalleryPickerMode.backgrounds] shows the server-driven background
 /// stills instead — the two are separate screens, never tabs of one.
 class GalleryPickerScreen extends StatefulWidget {
@@ -160,6 +160,12 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
   bool _picked = false;
   final DateTime _openedAt = DateTime.now();
 
+  /// Taps that picked / unpicked a tile and previews opened, so the logs
+  /// show whether people browse, look closer or choose before leaving.
+  int _selectTaps = 0;
+  int _unselectTaps = 0;
+  int _previews = 0;
+
   RequestType get _requestType =>
       _singleVideo ? RequestType.video : RequestType.common;
 
@@ -196,8 +202,15 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
       'count': _libraryCount ?? -1,
       'selected': _selected.length,
       'secs': DateTime.now().difference(_openedAt).inSeconds,
+      ..._interactionProps,
     });
   }
+
+  Map<String, Object> get _interactionProps => {
+    'select_taps': _selectTaps,
+    'unselect_taps': _unselectTaps,
+    'previews': _previews,
+  };
 
   void _onBgCatalog() {
     if (mounted) setState(() {});
@@ -366,9 +379,20 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
   }
 
   void _toggleSelect(AssetEntity asset) {
+    final index = _selected.indexWhere((e) => e.id == asset.id);
+    final selecting = index < 0;
+    if (selecting) {
+      _selectTaps++;
+    } else {
+      _unselectTaps++;
+    }
+    AnalyticsService.instance.log('gallery_select', {
+      'on': selecting,
+      'kind': asset.type == AssetType.video ? 'video' : 'image',
+      'count': _selected.length + (selecting ? 1 : -1),
+    });
     setState(() {
-      final index = _selected.indexWhere((e) => e.id == asset.id);
-      if (index >= 0) {
+      if (!selecting) {
         _selected.removeAt(index);
         return;
       }
@@ -378,7 +402,12 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
     });
   }
 
-  Future<void> _openPreview(AssetEntity asset) async {
+  Future<void> _openPreview(AssetEntity asset, {required String via}) async {
+    _previews++;
+    AnalyticsService.instance.log('gallery_preview', {
+      'via': via,
+      'kind': asset.type == AssetType.video ? 'video' : 'image',
+    });
     final result = await Navigator.of(context).push<_PreviewResult>(
       MaterialPageRoute(
         builder: (_) => _MediaPreviewScreen(
@@ -421,6 +450,12 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
   void _confirmGallery() {
     if (_selected.isEmpty) return;
     _picked = true;
+    AnalyticsService.instance.log('gallery_confirm', {
+      'mode': widget.mode.name,
+      'selected': _selected.length,
+      'secs': DateTime.now().difference(_openedAt).inSeconds,
+      ..._interactionProps,
+    });
     Navigator.of(context).pop(
       GalleryPickerResult(
         assets: List<AssetEntity>.from(_selected),
@@ -611,11 +646,19 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
                   : () => unawaited(_confirmBackgrounds()),
               busy: _confirmingBackgrounds,
             )
-          else if (!usesSystemPicker)
+          else if (!usesSystemPicker) ...[
+            if (_selected.isNotEmpty && !_singleVideo)
+              _SelectedTray(
+                assets: _selected,
+                thumbFor: _thumbFor,
+                onRemove: _toggleSelect,
+                removeLabel: l10n.gallerySelectToggle,
+              ),
             _SelectionBar(
               count: _selected.length,
               onConfirm: _selected.isEmpty ? null : _confirmGallery,
             ),
+          ],
         ],
       ),
     );
@@ -847,7 +890,10 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
             selectionIndex: _selectionIndex(asset),
             trim: _trims[asset.id],
             thumbFuture: _thumbFor(asset),
-            onPreview: () => unawaited(_openPreview(asset)),
+            previewKey: ValueKey('gallery-preview-$index'),
+            onPreview: () => unawaited(_openPreview(asset, via: 'button')),
+            onLongPressPreview: () =>
+                unawaited(_openPreview(asset, via: 'long_press')),
             onToggleSelect: () => _toggleSelect(asset),
           );
         },
@@ -862,7 +908,9 @@ class _GalleryTile extends StatelessWidget {
     required this.selectionIndex,
     required this.thumbFuture,
     required this.onPreview,
+    required this.onLongPressPreview,
     required this.onToggleSelect,
+    this.previewKey,
     this.trim,
   });
 
@@ -870,8 +918,11 @@ class _GalleryTile extends StatelessWidget {
   final int? selectionIndex;
   final GalleryTrim? trim;
   final Future<Uint8List?> thumbFuture;
+  /// Corner button.
   final VoidCallback onPreview;
+  final VoidCallback onLongPressPreview;
   final VoidCallback onToggleSelect;
+  final Key? previewKey;
 
   @override
   Widget build(BuildContext context) {
@@ -884,7 +935,10 @@ class _GalleryTile extends StatelessWidget {
         Material(
           color: AppTheme.surface,
           child: InkWell(
-            onTap: onPreview,
+            // Tap picks (people read a tap on a photo as "choose this");
+            // look closer with a long press or the corner button.
+            onTap: onToggleSelect,
+            onLongPress: onLongPressPreview,
             child: FutureBuilder<Uint8List?>(
               future: thumbFuture,
               builder: (context, snapshot) {
@@ -960,26 +1014,84 @@ class _GalleryTile extends StatelessWidget {
               ),
             ),
           ),
-        // Generous hit area (top-right ~half of the cell) so selecting
-        // doesn't keep opening the preview by a near miss.
-        Positioned.fill(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final hit = (box.maxWidth * 0.5).clamp(48.0, 72.0);
-              return Align(
-                alignment: Alignment.topRight,
-                child: _SelectBadge(
-                  index: selectionIndex,
-                  selected: selected,
-                  onTap: onToggleSelect,
-                  hitSize: hit,
-                  semanticLabel: context.l10n.gallerySelectToggle,
-                ),
-              );
-            },
+        // Whole cell shows it is picked, not just the small badge.
+        if (selected)
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.25),
+                border: Border.all(color: AppTheme.accent, width: 3),
+              ),
+            ),
+          ),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: _SelectBadge(
+            index: selectionIndex,
+            selected: selected,
+            onTap: onToggleSelect,
+            hitSize: 44,
+            semanticLabel: context.l10n.gallerySelectToggle,
+          ),
+        ),
+        Positioned(
+          right: 0,
+          bottom: 0,
+          child: _PreviewButton(
+            key: previewKey,
+            onTap: onPreview,
+            semanticLabel: context.l10n.galleryPreviewOpen,
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Corner button that opens the full-screen preview (and trim for videos).
+class _PreviewButton extends StatelessWidget {
+  const _PreviewButton({
+    super.key,
+    required this.onTap,
+    required this.semanticLabel,
+  });
+
+  final VoidCallback onTap;
+  final String semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Align(
+            alignment: Alignment.bottomRight,
+            child: Padding(
+              padding: const EdgeInsets.all(5),
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.black.withValues(alpha: 0.45),
+                ),
+                child: const Icon(
+                  Icons.open_in_full_rounded,
+                  size: 14,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1046,6 +1158,118 @@ class _SelectBadge extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Row of what is picked, in order, above the add button: shows the pick
+/// landed even after the tile scrolls away. Tap a thumbnail to drop it.
+class _SelectedTray extends StatelessWidget {
+  const _SelectedTray({
+    required this.assets,
+    required this.thumbFor,
+    required this.onRemove,
+    required this.removeLabel,
+  });
+
+  final List<AssetEntity> assets;
+  final Future<Uint8List?> Function(AssetEntity) thumbFor;
+  final void Function(AssetEntity) onRemove;
+  final String removeLabel;
+
+  static const _size = 52.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: AppTheme.background,
+      child: SizedBox(
+        height: _size + 16,
+        child: ListView.separated(
+          key: const Key('gallery-selected-tray'),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          itemCount: assets.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (context, index) {
+            final asset = assets[index];
+            return Semantics(
+              button: true,
+              label: removeLabel,
+              child: GestureDetector(
+                key: ValueKey('gallery-tray-${asset.id}'),
+                onTap: () => onRemove(asset),
+                child: SizedBox(
+                  width: _size,
+                  height: _size,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: FutureBuilder<Uint8List?>(
+                          future: thumbFor(asset),
+                          builder: (context, snapshot) {
+                            final bytes = snapshot.data;
+                            if (bytes == null) {
+                              return const ColoredBox(
+                                color: AppTheme.surfaceElevated,
+                              );
+                            }
+                            return Image.memory(
+                              bytes,
+                              fit: BoxFit.cover,
+                              gaplessPlayback: true,
+                            );
+                          },
+                        ),
+                      ),
+                      Positioned(
+                        left: 3,
+                        top: 3,
+                        child: Container(
+                          width: 18,
+                          height: 18,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            color: AppTheme.accent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '${index + 1}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        right: 2,
+                        top: 2,
+                        child: Container(
+                          width: 16,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.6),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.close_rounded,
+                            size: 12,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -1159,8 +1383,9 @@ class _PermissionOrError extends StatelessWidget {
 }
 
 /// Full-screen look at one library item. Videos play on open and loop over
-/// the kept range; the trim bar under them sets that range. Picking happens
-/// on the grid's badge only, so this screen has no select / back buttons.
+/// the kept range; the trim bar under them sets that range. Opened from a
+/// tile's corner button or a long press; picking happens on the grid (tap),
+/// so this screen has no select / back buttons.
 class _MediaPreviewScreen extends StatefulWidget {
   const _MediaPreviewScreen({
     required this.asset,

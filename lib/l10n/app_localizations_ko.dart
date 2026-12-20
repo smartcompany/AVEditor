@@ -21,7 +21,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get galleryPickerTitle => '갤러리';
 
   @override
-  String get galleryPickerHint => '미디어를 탭하면 미리보기, 동그라미로 선택하세요.';
+  String get galleryPickerHint => '탭하면 선택, 길게 누르면 미리보기예요.';
 
   @override
   String get galleryPickerEmpty => '사진이나 영상이 없습니다.';
@@ -47,6 +47,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get gallerySelectToggle => '선택 전환';
+
+  @override
+  String get galleryPreviewOpen => '미리보기';
 
   @override
   String get galleryPhotoPreview => '사진';

@@ -57,4 +57,26 @@ void main() {
       );
     }
   });
+
+  // A photo-only project failed with "No video track" (1.0.11 user log,
+  // 2026-12-20): the first photo was sent as the source video.
+  testWidgets('B7 photo-only project exports full length', (tester) async {
+    final id = await storage.createFromImports(
+      MediaPickBatch.paths([
+        await fixtures.landscapePhoto(),
+        await fixtures.portraitPhoto(),
+      ]),
+    );
+    final project = await loadSaved(id);
+    expect(project.mediaAssets.every((a) => !a.isVideo), isTrue);
+    final expectedMs = exportTimelineDuration(project.segments).inMilliseconds;
+
+    final out = await const ExportService().exportToFile(project);
+    const probe = VideoProbeService();
+    final size = await probe.readFrameSize(out);
+    expect(size.width > 0 && size.height > 0, isTrue);
+    final duration = await probe.readDuration(out);
+    expect(duration, isNotNull);
+    expect(duration!.inMilliseconds, closeTo(expectedMs, 70));
+  });
 }
