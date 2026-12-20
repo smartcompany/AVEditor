@@ -12,6 +12,7 @@ import 'package:aveditor/services/video_frame_grab.dart';
 import 'package:aveditor/services/video_probe_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
+import 'package:aveditor/utils/photo_filters.dart';
 import 'package:aveditor/widgets/basic_text_edit_toolbar.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/widgets/video_preview.dart';
@@ -28,104 +29,6 @@ class ThumbnailEditorScreen extends StatefulWidget {
   @override
   State<ThumbnailEditorScreen> createState() => _ThumbnailEditorScreenState();
 }
-
-class _ThumbFilter {
-  const _ThumbFilter(this.matrix);
-
-  final List<double>? matrix;
-}
-
-const _filters = <_ThumbFilter>[
-  _ThumbFilter(null),
-  _ThumbFilter(<double>[
-    1.2,
-    0,
-    0,
-    0,
-    12,
-    0,
-    1.05,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0.85,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
-  _ThumbFilter(<double>[
-    0.85,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1.2,
-    0,
-    12,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
-  _ThumbFilter(<double>[
-    1.35,
-    -0.15,
-    -0.15,
-    0,
-    0,
-    -0.15,
-    1.35,
-    -0.15,
-    0,
-    0,
-    -0.15,
-    -0.15,
-    1.35,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
-  _ThumbFilter(<double>[
-    0.33,
-    0.33,
-    0.33,
-    0,
-    0,
-    0.33,
-    0.33,
-    0.33,
-    0,
-    0,
-    0.33,
-    0.33,
-    0.33,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-  ]),
-];
 
 class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
     with AnalyticsScreen {
@@ -379,7 +282,7 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
       final frame = await codec.getNextFrame();
       final file = await _compose(
         frame.image,
-        _filters[_filterIndex].matrix,
+        kPhotoFilters[_filterIndex].matrix,
         _overlays,
       );
       frame.image.dispose();
@@ -666,7 +569,7 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
 
   Widget _filteredStill(Uint8List bytes) {
     final image = Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true);
-    final matrix = _filters[_filterIndex].matrix;
+    final matrix = kPhotoFilters[_filterIndex].matrix;
     if (matrix == null) return image;
     return ColorFiltered(colorFilter: ColorFilter.matrix(matrix), child: image);
   }
@@ -756,19 +659,12 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
   }
 
   Widget _filterRow() {
-    const swatches = <Color>[
-      Colors.white,
-      Color(0xFFE7B089),
-      Color(0xFF8FB4E8),
-      Color(0xFFE25B5B),
-      Color(0xFFBDBDBD),
-    ];
     return SizedBox(
       height: 44,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: _filters.length,
+        itemCount: kPhotoFilters.length,
         separatorBuilder: (_, _) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
           final selected = index == _filterIndex;
@@ -778,7 +674,7 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: swatches[index],
+                color: kPhotoFilters[index].swatch,
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: selected ? Colors.white : Colors.black26,

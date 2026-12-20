@@ -2001,4 +2001,141 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get showcaseCaption3 => '歴史を感じる場所です';
+
+  @override
+  String get homeToolPhoto => '写真編集';
+
+  @override
+  String get photoEditTitle => '写真編集';
+
+  @override
+  String get photoToolCollage => 'コラージュ';
+
+  @override
+  String get photoToolCollageDesc => '複数の写真を1枚にまとめます';
+
+  @override
+  String get photoToolCanvas => 'キャンバス';
+
+  @override
+  String get photoToolCanvasDesc => '写真を好きな比率に合わせます';
+
+  @override
+  String get photoToolBatch => '一括編集';
+
+  @override
+  String get photoToolBatchDesc => '複数の写真に同じ補正をまとめて';
+
+  @override
+  String get photoLayout => 'レイアウト';
+
+  @override
+  String get photoRatio => '比率';
+
+  @override
+  String get photoRatioOriginal => 'オリジナル';
+
+  @override
+  String get photoSpacing => '間隔';
+
+  @override
+  String get photoSpacingNone => 'なし';
+
+  @override
+  String get photoSpacingThin => '狭く';
+
+  @override
+  String get photoSpacingWide => '広く';
+
+  @override
+  String get photoBackground => '背景';
+
+  @override
+  String get photoBgBlur => 'ぼかし';
+
+  @override
+  String get photoBgWhite => '白';
+
+  @override
+  String get photoBgBlack => '黒';
+
+  @override
+  String get photoCorners => '角';
+
+  @override
+  String get photoCornersSquare => '四角';
+
+  @override
+  String get photoCornersRound => '丸く';
+
+  @override
+  String get photoSize => 'サイズ';
+
+  @override
+  String get photoFilter => 'フィルター';
+
+  @override
+  String get photoBrightness => '明るさ';
+
+  @override
+  String get photoContrast => 'コントラスト';
+
+  @override
+  String get photoSwapHint => '写真をタップしてから別の枠をタップすると入れ替わります';
+
+  @override
+  String get photoSaving => '保存中…';
+
+  @override
+  String get photoSaveFailed => '保存できませんでした。もう一度お試しください。';
+
+  @override
+  String get photoLoadFailed => '写真を読み込めませんでした。';
+
+  @override
+  String get photoSavedTitle => 'アルバムに保存しました';
+
+  @override
+  String get photoDone => '完了';
+
+  @override
+  String get photoMakeAnother => 'もう1枚作る';
+
+  @override
+  String photoSavingProgress(int done, int total) {
+    return '保存中 $done/$total';
+  }
+
+  @override
+  String photoSavedCount(int count) {
+    return '写真$count枚';
+  }
+
+  @override
+  String photoCollageNeedMore(int count) {
+    return 'コラージュには写真を$count枚以上選んでください';
+  }
+
+  @override
+  String galleryMaxReached(int count) {
+    return '最大$count枚まで選べます';
+  }
+
+  @override
+  String get photoSaveGateTitle => '写真を保存';
+
+  @override
+  String get photoSaveGateBody => '広告を見ると無料で保存できます。Plus以上に登録すると広告なしですぐ保存できます。';
+
+  @override
+  String get photoSaveWithAd => '広告を見て保存';
+
+  @override
+  String get photoSaveSubscribe => '登録して広告なしで保存';
+
+  @override
+  String get photoSaveAdNotFinished => '広告を最後まで見ると保存できます。';
+
+  @override
+  String get photoShareTitle => '写真を共有';
 }

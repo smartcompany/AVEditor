@@ -1976,4 +1976,141 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get showcaseCaption3 => '感受古代建筑的宏伟气势';
+
+  @override
+  String get homeToolPhoto => '照片编辑';
+
+  @override
+  String get photoEditTitle => '照片编辑';
+
+  @override
+  String get photoToolCollage => '拼图';
+
+  @override
+  String get photoToolCollageDesc => '把多张照片合成一张';
+
+  @override
+  String get photoToolCanvas => '画布';
+
+  @override
+  String get photoToolCanvasDesc => '把照片调整为任意比例';
+
+  @override
+  String get photoToolBatch => '批量编辑';
+
+  @override
+  String get photoToolBatchDesc => '一次给多张照片同样的调整';
+
+  @override
+  String get photoLayout => '布局';
+
+  @override
+  String get photoRatio => '比例';
+
+  @override
+  String get photoRatioOriginal => '原图';
+
+  @override
+  String get photoSpacing => '间距';
+
+  @override
+  String get photoSpacingNone => '无';
+
+  @override
+  String get photoSpacingThin => '窄';
+
+  @override
+  String get photoSpacingWide => '宽';
+
+  @override
+  String get photoBackground => '背景';
+
+  @override
+  String get photoBgBlur => '模糊';
+
+  @override
+  String get photoBgWhite => '白色';
+
+  @override
+  String get photoBgBlack => '黑色';
+
+  @override
+  String get photoCorners => '边角';
+
+  @override
+  String get photoCornersSquare => '直角';
+
+  @override
+  String get photoCornersRound => '圆角';
+
+  @override
+  String get photoSize => '大小';
+
+  @override
+  String get photoFilter => '滤镜';
+
+  @override
+  String get photoBrightness => '亮度';
+
+  @override
+  String get photoContrast => '对比度';
+
+  @override
+  String get photoSwapHint => '点一张照片，再点另一个格子即可交换';
+
+  @override
+  String get photoSaving => '正在保存…';
+
+  @override
+  String get photoSaveFailed => '保存失败，请重试。';
+
+  @override
+  String get photoLoadFailed => '无法加载照片。';
+
+  @override
+  String get photoSavedTitle => '已保存到相册';
+
+  @override
+  String get photoDone => '完成';
+
+  @override
+  String get photoMakeAnother => '再做一张';
+
+  @override
+  String photoSavingProgress(int done, int total) {
+    return '正在保存 $done/$total';
+  }
+
+  @override
+  String photoSavedCount(int count) {
+    return '$count 张照片';
+  }
+
+  @override
+  String photoCollageNeedMore(int count) {
+    return '拼图需要至少选择 $count 张照片';
+  }
+
+  @override
+  String galleryMaxReached(int count) {
+    return '最多可选 $count 张';
+  }
+
+  @override
+  String get photoSaveGateTitle => '保存照片';
+
+  @override
+  String get photoSaveGateBody => '观看广告即可免费保存。订阅 Plus 及以上即可无广告直接保存。';
+
+  @override
+  String get photoSaveWithAd => '看广告后保存';
+
+  @override
+  String get photoSaveSubscribe => '订阅后无广告保存';
+
+  @override
+  String get photoSaveAdNotFinished => '看完广告即可保存。';
+
+  @override
+  String get photoShareTitle => '分享照片';
 }

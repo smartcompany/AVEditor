@@ -157,6 +157,81 @@ class ExportShareService {
     return true;
   }
 
+  /// Photo-tool results into Instagram. Android sends the files; iOS opens
+  /// Instagram's library on the first saved photo ([assetIds] from the save).
+  /// False when Instagram is missing.
+  Future<bool> sharePhotosToInstagram(
+    List<String> paths, {
+    List<String> assetIds = const [],
+  }) async {
+    try {
+      if (Platform.isAndroid) {
+        if (await _sendPhotosToAndroidApp(paths, _instagramPackage)) {
+          return true;
+        }
+      } else if (Platform.isIOS && assetIds.isNotEmpty) {
+        final opened = await _channel.invokeMethod<bool>('openInstagram', {
+          'localIdentifier': assetIds.first,
+        });
+        if (opened == true) return true;
+      }
+    } catch (error, stack) {
+      debugPrint('[ExportShare] Instagram 사진 공유 실패: $error\n$stack');
+    }
+    final uri = appUri(ShareTargetKind.instagram);
+    return uri != null && await openApp(uri);
+  }
+
+  /// Photo-tool results into Facebook's composer. iOS uses the Facebook SDK
+  /// photo dialog when configured, else the share sheet; Android sends the
+  /// files to the Facebook app. False only when Facebook is missing
+  /// (Android).
+  Future<bool> sharePhotosToFacebook(List<String> paths) async {
+    if (Platform.isAndroid) {
+      try {
+        return await _sendPhotosToAndroidApp(paths, _facebookPackage);
+      } catch (error, stack) {
+        debugPrint('[ExportShare] Facebook 사진 공유 실패: $error\n$stack');
+        return false;
+      }
+    }
+    if (Platform.isIOS) {
+      try {
+        final raw = await _channel.invokeMethod<dynamic>(
+          'shareToFacebookPhotos',
+          {'paths': paths},
+        );
+        if (raw is Map) {
+          final status = raw['status']?.toString();
+          if (status != null && status != 'unavailable') {
+            onFacebookResult?.call(status, raw['message']?.toString());
+            return true;
+          }
+        }
+      } catch (error, stack) {
+        debugPrint('[ExportShare] Facebook 사진 공유 실패: $error\n$stack');
+      }
+    }
+    await sharePhotos(paths);
+    return true;
+  }
+
+  /// System share sheet with photo files (Instagram, KakaoTalk, Messages …).
+  Future<void> sharePhotos(List<String> paths, {Rect? origin}) async {
+    await Share.shareXFiles(
+      [for (final path in paths) XFile(path, mimeType: 'image/jpeg')],
+      sharePositionOrigin: origin,
+    );
+  }
+
+  Future<bool> _sendPhotosToAndroidApp(List<String> paths, String package) async {
+    final sent = await _channel.invokeMethod<bool>('sharePhotosToApp', {
+      'paths': paths,
+      'package': package,
+    });
+    return sent == true;
+  }
+
   /// Called with "posted" / "cancelled" / "failed" (+ message) after TikTok
   /// Share Kit returns to the app (iOS).
   void Function(String status, String? message)? onTikTokResult;

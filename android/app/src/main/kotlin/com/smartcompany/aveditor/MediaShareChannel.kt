@@ -39,6 +39,15 @@ object MediaShareChannel {
             result.success(shareToApp(activity, File(path), pkg))
           }
         }
+        "sharePhotosToApp" -> {
+          val paths = call.argument<List<String>>("paths")
+          val pkg = call.argument<String>("package")
+          if (paths.isNullOrEmpty() || pkg == null || pkg !in ALLOWED) {
+            result.error("bad_args", "paths/package", null)
+          } else {
+            result.success(sharePhotosToApp(activity, paths.map(::File), pkg))
+          }
+        }
         "shareToYouTube" -> {
           val path = call.argument<String>("path")
           if (path == null) {
@@ -94,6 +103,40 @@ object MediaShareChannel {
     } catch (_: ActivityNotFoundException) {
       false
     } catch (_: Exception) {
+      false
+    }
+  }
+
+  /** Photo-tool results into [pkg]: one image, or several at once. */
+  private fun sharePhotosToApp(activity: Activity, files: List<File>, pkg: String): Boolean {
+    val existing = files.filter { it.exists() }
+    if (existing.isEmpty()) return false
+    val uris = existing.map {
+      FileProvider.getUriForFile(activity, "${activity.packageName}.media_share", it)
+    }
+    uris.forEach {
+      activity.grantUriPermission(pkg, it, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    val intent = if (uris.size == 1) {
+      Intent(Intent.ACTION_SEND).apply {
+        putExtra(Intent.EXTRA_STREAM, uris.first())
+      }
+    } else {
+      Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+        putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+      }
+    }.apply {
+      type = "image/jpeg"
+      clipData = ClipData.newRawUri("", uris.first()).also { clip ->
+        uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+      }
+      setPackage(pkg)
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    return try {
+      activity.startActivity(intent)
+      true
+    } catch (_: ActivityNotFoundException) {
       false
     }
   }

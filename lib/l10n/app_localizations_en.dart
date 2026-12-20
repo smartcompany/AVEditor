@@ -2084,4 +2084,148 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get showcaseCaption3 => 'Admire the ancient basalt columns.';
+
+  @override
+  String get homeToolPhoto => 'Photo edit';
+
+  @override
+  String get photoEditTitle => 'Photo edit';
+
+  @override
+  String get photoToolCollage => 'Collage';
+
+  @override
+  String get photoToolCollageDesc => 'Put several photos into one';
+
+  @override
+  String get photoToolCanvas => 'Canvas';
+
+  @override
+  String get photoToolCanvasDesc => 'Fit a photo to any ratio';
+
+  @override
+  String get photoToolBatch => 'Batch edit';
+
+  @override
+  String get photoToolBatchDesc => 'Same look on many photos at once';
+
+  @override
+  String get photoLayout => 'Layout';
+
+  @override
+  String get photoRatio => 'Ratio';
+
+  @override
+  String get photoRatioOriginal => 'Original';
+
+  @override
+  String get photoSpacing => 'Spacing';
+
+  @override
+  String get photoSpacingNone => 'None';
+
+  @override
+  String get photoSpacingThin => 'Thin';
+
+  @override
+  String get photoSpacingWide => 'Wide';
+
+  @override
+  String get photoBackground => 'Background';
+
+  @override
+  String get photoBgBlur => 'Blur';
+
+  @override
+  String get photoBgWhite => 'White';
+
+  @override
+  String get photoBgBlack => 'Black';
+
+  @override
+  String get photoCorners => 'Corners';
+
+  @override
+  String get photoCornersSquare => 'Square';
+
+  @override
+  String get photoCornersRound => 'Round';
+
+  @override
+  String get photoSize => 'Size';
+
+  @override
+  String get photoFilter => 'Filter';
+
+  @override
+  String get photoBrightness => 'Brightness';
+
+  @override
+  String get photoContrast => 'Contrast';
+
+  @override
+  String get photoSwapHint => 'Tap a photo, then another cell to swap them';
+
+  @override
+  String get photoSaving => 'Saving…';
+
+  @override
+  String get photoSaveFailed => 'Couldn\'t save. Please try again.';
+
+  @override
+  String get photoLoadFailed => 'Couldn\'t load the photos.';
+
+  @override
+  String get photoSavedTitle => 'Saved to your album';
+
+  @override
+  String get photoDone => 'Done';
+
+  @override
+  String get photoMakeAnother => 'Make another';
+
+  @override
+  String photoSavingProgress(int done, int total) {
+    return 'Saving $done/$total';
+  }
+
+  @override
+  String photoSavedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String photoCollageNeedMore(int count) {
+    return 'Pick at least $count photos for a collage';
+  }
+
+  @override
+  String galleryMaxReached(int count) {
+    return 'You can pick up to $count';
+  }
+
+  @override
+  String get photoSaveGateTitle => 'Save photo';
+
+  @override
+  String get photoSaveGateBody =>
+      'Watch an ad to save for free. With Plus or higher, photos save right away with no ads.';
+
+  @override
+  String get photoSaveWithAd => 'Watch an ad and save';
+
+  @override
+  String get photoSaveSubscribe => 'Subscribe and save ad-free';
+
+  @override
+  String get photoSaveAdNotFinished => 'Watch the ad to the end to save.';
+
+  @override
+  String get photoShareTitle => 'Share photo';
 }

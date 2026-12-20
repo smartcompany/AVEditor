@@ -6,6 +6,8 @@ import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/navigation/editor_route.dart';
 import 'package:aveditor/screens/export_share_screen.dart';
+import 'package:aveditor/screens/photo/photo_hub_screen.dart';
+import 'package:aveditor/screens/photo/photo_share_screen.dart';
 import 'package:aveditor/screens/settings_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/utils/error_props.dart';
@@ -206,13 +208,50 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     );
   }
 
+  /// Home share: pick one photo or video first, then the matching share
+  /// page (photo page for a photo, the video share page for a video).
   Future<void> _openShareMyContent() async {
     if (!mounted || _loading) return;
+    final analytics = AnalyticsService.instance;
+    analytics.log('media_pick_open', {'source': 'share'});
+    final ({String path, String? libraryAssetId, bool isVideo})? picked;
+    try {
+      picked = await _import.pickOneForShare(context);
+    } catch (e, st) {
+      analytics.log('media_pick_failed', {'source': 'share', ...errorProps(e)});
+      if (mounted) _showPickError(e, st);
+      return;
+    }
+    if (!mounted) return;
+    if (picked == null) {
+      analytics.log('media_pick_cancel', {'source': 'share'});
+      return;
+    }
+    analytics.log('media_pick_done', {
+      'source': 'share',
+      'count': 1,
+      'kind': picked.isVideo ? 'video' : 'image',
+    });
+    final Widget screen = picked.isVideo
+        ? ExportShareScreen.albumVideo(
+            path: picked.path,
+            libraryAssetId: picked.libraryAssetId,
+          )
+        : PhotoShareScreen(
+            paths: [picked.path],
+            assetIds: [?picked.libraryAssetId],
+            tool: 'library',
+            fromLibrary: true,
+          );
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => const ExportShareScreen.pickFromAlbum(),
-      ),
+      MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => screen),
+    );
+  }
+
+  Future<void> _openPhotoTools() async {
+    if (!mounted || _loading) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PhotoHubScreen()),
     );
   }
 
@@ -531,6 +570,13 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           label: l10n.homeToolRecord,
           tooltip: l10n.recordVideo,
           onPressed: _pickCamera,
+        ),
+      if (PlatformHelper.supportsGallery)
+        _StartTool(
+          icon: Icons.photo_filter_outlined,
+          label: l10n.homeToolPhoto,
+          tooltip: l10n.photoEditTitle,
+          onPressed: _openPhotoTools,
         ),
       if (PlatformHelper.supportsGallery)
         _StartTool(

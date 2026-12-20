@@ -3719,6 +3719,264 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Admire the ancient basalt columns.'**
   String get showcaseCaption3;
+
+  /// No description provided for @homeToolPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo edit'**
+  String get homeToolPhoto;
+
+  /// No description provided for @photoEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo edit'**
+  String get photoEditTitle;
+
+  /// No description provided for @photoToolCollage.
+  ///
+  /// In en, this message translates to:
+  /// **'Collage'**
+  String get photoToolCollage;
+
+  /// No description provided for @photoToolCollageDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Put several photos into one'**
+  String get photoToolCollageDesc;
+
+  /// No description provided for @photoToolCanvas.
+  ///
+  /// In en, this message translates to:
+  /// **'Canvas'**
+  String get photoToolCanvas;
+
+  /// No description provided for @photoToolCanvasDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit a photo to any ratio'**
+  String get photoToolCanvasDesc;
+
+  /// No description provided for @photoToolBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch edit'**
+  String get photoToolBatch;
+
+  /// No description provided for @photoToolBatchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Same look on many photos at once'**
+  String get photoToolBatchDesc;
+
+  /// No description provided for @photoLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout'**
+  String get photoLayout;
+
+  /// No description provided for @photoRatio.
+  ///
+  /// In en, this message translates to:
+  /// **'Ratio'**
+  String get photoRatio;
+
+  /// No description provided for @photoRatioOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get photoRatioOriginal;
+
+  /// No description provided for @photoSpacing.
+  ///
+  /// In en, this message translates to:
+  /// **'Spacing'**
+  String get photoSpacing;
+
+  /// No description provided for @photoSpacingNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get photoSpacingNone;
+
+  /// No description provided for @photoSpacingThin.
+  ///
+  /// In en, this message translates to:
+  /// **'Thin'**
+  String get photoSpacingThin;
+
+  /// No description provided for @photoSpacingWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Wide'**
+  String get photoSpacingWide;
+
+  /// No description provided for @photoBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get photoBackground;
+
+  /// No description provided for @photoBgBlur.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur'**
+  String get photoBgBlur;
+
+  /// No description provided for @photoBgWhite.
+  ///
+  /// In en, this message translates to:
+  /// **'White'**
+  String get photoBgWhite;
+
+  /// No description provided for @photoBgBlack.
+  ///
+  /// In en, this message translates to:
+  /// **'Black'**
+  String get photoBgBlack;
+
+  /// No description provided for @photoCorners.
+  ///
+  /// In en, this message translates to:
+  /// **'Corners'**
+  String get photoCorners;
+
+  /// No description provided for @photoCornersSquare.
+  ///
+  /// In en, this message translates to:
+  /// **'Square'**
+  String get photoCornersSquare;
+
+  /// No description provided for @photoCornersRound.
+  ///
+  /// In en, this message translates to:
+  /// **'Round'**
+  String get photoCornersRound;
+
+  /// No description provided for @photoSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get photoSize;
+
+  /// No description provided for @photoFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get photoFilter;
+
+  /// No description provided for @photoBrightness.
+  ///
+  /// In en, this message translates to:
+  /// **'Brightness'**
+  String get photoBrightness;
+
+  /// No description provided for @photoContrast.
+  ///
+  /// In en, this message translates to:
+  /// **'Contrast'**
+  String get photoContrast;
+
+  /// No description provided for @photoSwapHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a photo, then another cell to swap them'**
+  String get photoSwapHint;
+
+  /// No description provided for @photoSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get photoSaving;
+
+  /// No description provided for @photoSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save. Please try again.'**
+  String get photoSaveFailed;
+
+  /// No description provided for @photoLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the photos.'**
+  String get photoLoadFailed;
+
+  /// No description provided for @photoSavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to your album'**
+  String get photoSavedTitle;
+
+  /// No description provided for @photoDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get photoDone;
+
+  /// No description provided for @photoMakeAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Make another'**
+  String get photoMakeAnother;
+
+  /// No description provided for @photoSavingProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving {done}/{total}'**
+  String photoSavingProgress(int done, int total);
+
+  /// No description provided for @photoSavedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo} other{{count} photos}}'**
+  String photoSavedCount(int count);
+
+  /// No description provided for @photoCollageNeedMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick at least {count} photos for a collage'**
+  String photoCollageNeedMore(int count);
+
+  /// No description provided for @galleryMaxReached.
+  ///
+  /// In en, this message translates to:
+  /// **'You can pick up to {count}'**
+  String galleryMaxReached(int count);
+
+  /// No description provided for @photoSaveGateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save photo'**
+  String get photoSaveGateTitle;
+
+  /// No description provided for @photoSaveGateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch an ad to save for free. With Plus or higher, photos save right away with no ads.'**
+  String get photoSaveGateBody;
+
+  /// No description provided for @photoSaveWithAd.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch an ad and save'**
+  String get photoSaveWithAd;
+
+  /// No description provided for @photoSaveSubscribe.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe and save ad-free'**
+  String get photoSaveSubscribe;
+
+  /// No description provided for @photoSaveAdNotFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch the ad to the end to save.'**
+  String get photoSaveAdNotFinished;
+
+  /// No description provided for @photoShareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share photo'**
+  String get photoShareTitle;
 }
 
 class _AppLocalizationsDelegate

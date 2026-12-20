@@ -79,6 +79,13 @@ enum GalleryPickerMode {
 
   /// Share flow: exactly one library video, so the Photos id travels with it.
   singleVideo,
+
+  /// Photo tools (collage, canvas, batch edit): photos only, up to
+  /// [GalleryPickerScreen.maxCount].
+  photos,
+
+  /// Home share: one photo or video, as it is (no trim).
+  shareOne,
 }
 
 /// Custom multi-select gallery: tap a tile to pick it; the corner button or a
@@ -86,9 +93,17 @@ enum GalleryPickerMode {
 /// [GalleryPickerMode.backgrounds] shows the server-driven background
 /// stills instead — the two are separate screens, never tabs of one.
 class GalleryPickerScreen extends StatefulWidget {
-  const GalleryPickerScreen({super.key, required this.mode, this.frameAspect});
+  const GalleryPickerScreen({
+    super.key,
+    required this.mode,
+    this.frameAspect,
+    this.maxCount,
+  });
 
   final GalleryPickerMode mode;
+
+  /// Most items that can be picked; null: no limit. 1 replaces the pick.
+  final int? maxCount;
 
   /// Project frame width / height: motion backgrounds download the variant
   /// that fills it. Null: the portrait default.
@@ -103,12 +118,16 @@ class GalleryPickerScreen extends StatefulWidget {
     BuildContext context, {
     required GalleryPickerMode mode,
     double? frameAspect,
+    int? maxCount,
   }) {
     return Navigator.of(context).push<GalleryPickerResult>(
       MaterialPageRoute<GalleryPickerResult>(
         fullscreenDialog: true,
-        builder: (_) =>
-            GalleryPickerScreen(mode: mode, frameAspect: frameAspect),
+        builder: (_) => GalleryPickerScreen(
+          mode: mode,
+          frameAspect: frameAspect,
+          maxCount: maxCount,
+        ),
       ),
     );
   }
@@ -145,6 +164,13 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
 
   bool get _singleVideo => widget.mode == GalleryPickerMode.singleVideo;
 
+  bool get _photosOnly => widget.mode == GalleryPickerMode.photos;
+
+  /// One pick at a time: a new pick replaces the previous one.
+  bool get _shareOne => widget.mode == GalleryPickerMode.shareOne;
+
+  bool get _singlePick => _singleVideo || _shareOne || widget.maxCount == 1;
+
   bool get _backgroundsOnly => widget.mode == GalleryPickerMode.backgrounds;
 
   bool get usesSystemPicker => GalleryPickerScreen.usesSystemPicker;
@@ -166,8 +192,11 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
   int _unselectTaps = 0;
   int _previews = 0;
 
-  RequestType get _requestType =>
-      _singleVideo ? RequestType.video : RequestType.common;
+  RequestType get _requestType => _singleVideo
+      ? RequestType.video
+      : _photosOnly
+      ? RequestType.image
+      : RequestType.common;
 
   @override
   void initState() {
@@ -381,6 +410,15 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
   void _toggleSelect(AssetEntity asset) {
     final index = _selected.indexWhere((e) => e.id == asset.id);
     final selecting = index < 0;
+    final max = widget.maxCount;
+    if (selecting && !_singlePick && max != null && _selected.length >= max) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(context.l10n.galleryMaxReached(max))),
+        );
+      return;
+    }
     if (selecting) {
       _selectTaps++;
     } else {
@@ -396,8 +434,8 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
         _selected.removeAt(index);
         return;
       }
-      // Single-video mode: a new pick replaces the previous one.
-      if (_singleVideo) _selected.clear();
+      // Single pick: a new pick replaces the previous one.
+      if (_singlePick) _selected.clear();
       _selected.add(asset);
     });
   }
@@ -413,7 +451,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
         builder: (_) => _MediaPreviewScreen(
           asset: asset,
           initialTrim: _trims[asset.id],
-          canTrim: !_singleVideo,
+          canTrim: !_singleVideo && !_photosOnly && !_shareOne,
         ),
       ),
     );
@@ -438,7 +476,20 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
     if (_openingSystemPicker) return;
     setState(() => _openingSystemPicker = true);
     try {
-      final files = await ImagePicker().pickMultipleMedia();
+      final picker = ImagePicker();
+      final max = widget.maxCount;
+      final List<XFile> files;
+      if (_shareOne) {
+        final one = await picker.pickMedia();
+        files = one == null ? const [] : [one];
+      } else if (!_photosOnly) {
+        files = await picker.pickMultipleMedia();
+      } else if (max == 1) {
+        final one = await picker.pickImage(source: ImageSource.gallery);
+        files = one == null ? const [] : [one];
+      } else {
+        files = await picker.pickMultiImage(limit: max);
+      }
       if (!mounted || files.isEmpty) return;
       _picked = true;
       Navigator.of(context).pop(GalleryPickerResult(files: files));
@@ -647,7 +698,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
               busy: _confirmingBackgrounds,
             )
           else if (!usesSystemPicker) ...[
-            if (_selected.isNotEmpty && !_singleVideo)
+            if (_selected.isNotEmpty && !_singlePick)
               _SelectedTray(
                 assets: _selected,
                 thumbFor: _thumbFor,

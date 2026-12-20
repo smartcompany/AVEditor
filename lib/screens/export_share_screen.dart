@@ -22,6 +22,7 @@ import 'package:aveditor/services/video_frame_grab.dart';
 import 'package:aveditor/services/video_import_service.dart';
 import 'package:aveditor/services/video_probe_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/widgets/share_target_tile.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/widgets/video_thumbnail_scrubber.dart';
 import 'package:flutter/material.dart';
@@ -39,13 +40,35 @@ class ExportShareScreen extends StatefulWidget {
     super.key,
     required this.project,
     this.preparedExportPath,
-  }) : pickFromAlbum = false;
+  }) : pickFromAlbum = false,
+       albumVideoPath = null,
+       albumAssetId = null;
 
   /// Same destinations as post-export share; user picks the video from album.
   const ExportShareScreen.pickFromAlbum({super.key})
     : project = null,
       preparedExportPath = null,
-      pickFromAlbum = true;
+      pickFromAlbum = true,
+      albumVideoPath = null,
+      albumAssetId = null;
+
+  /// Album share with the video already chosen (home share picks first).
+  /// Tapping the preview still picks another video.
+  const ExportShareScreen.albumVideo({
+    super.key,
+    required String path,
+    String? libraryAssetId,
+  }) : project = null,
+       preparedExportPath = null,
+       pickFromAlbum = true,
+       albumVideoPath = path,
+       albumAssetId = libraryAssetId;
+
+  /// Video picked before this screen opened ([ExportShareScreen.albumVideo]).
+  final String? albumVideoPath;
+
+  /// Its Photos id (iOS), for the SNS hand-offs.
+  final String? albumAssetId;
 
   final VideoProject? project;
 
@@ -130,6 +153,13 @@ class _ExportShareScreenState extends State<ExportShareScreen>
       if (!mounted) return;
       if (_fromPrepared) {
         unawaited(_openPrepared(prepared!));
+      } else if (_fromAlbumPick && widget.albumVideoPath != null) {
+        unawaited(
+          _openAlbumVideo((
+            path: widget.albumVideoPath!,
+            libraryAssetId: widget.albumAssetId,
+          )),
+        );
       } else if (_fromAlbumPick) {
         unawaited(_warmCatalog());
       } else {
@@ -176,6 +206,24 @@ class _ExportShareScreenState extends State<ExportShareScreen>
         setState(() => _pickingAlbum = false);
         return;
       }
+      await _openAlbumVideo(picked);
+    } catch (error, stack) {
+      debugPrint('[ExportShare] album pick failed: $error\n$stack');
+      AnalyticsService.instance.log('album_pick_failed', errorProps(error));
+      if (!mounted) return;
+      setState(() {
+        _pickingAlbum = false;
+        _preparingShareUi = false;
+        _error = error.toString();
+      });
+    }
+  }
+
+  /// Shows [picked] (a library video) in the share UI.
+  Future<void> _openAlbumVideo(
+    ({String path, String? libraryAssetId}) picked,
+  ) async {
+    try {
       final project = await _projectForOriginalVideo(picked.path);
       if (!mounted) return;
       setState(() {
@@ -436,9 +484,7 @@ class _ExportShareScreenState extends State<ExportShareScreen>
         return;
       }
       debugPrint('[ExportShare] 실패: $error\n$stack');
-      AnalyticsService.instance.log('export_failed', {
-        ...errorProps(error),
-      });
+      AnalyticsService.instance.log('export_failed', {...errorProps(error)});
       if (!mounted) return;
       setState(() => _error = error.toString());
     }
@@ -725,10 +771,13 @@ class _ExportShareScreenState extends State<ExportShareScreen>
     final ready = _exportedPath != null && _error == null;
     final buttons = [
       for (final target in _targets)
-        _shareTile(
-          label: target.labelFor(language, _fallbackLabel(l10n, target.kind)),
+        ShareTargetTile(
+          label: target.labelFor(
+            language,
+            shareTargetFallbackLabel(target.kind),
+          ),
           subtitle: _shareSubtitle(l10n, target.kind),
-          glyph: _glyph(target.kind, size: 28),
+          glyph: shareTargetGlyph(target.kind, size: 28),
           onTap: ready ? () => _onTarget(target) : () {},
           enabled: ready,
         ),
@@ -1013,108 +1062,11 @@ class _ExportShareScreenState extends State<ExportShareScreen>
     );
   }
 
-  Widget _shareTile({
-    required String label,
-    required Widget glyph,
-    required VoidCallback onTap,
-    String? subtitle,
-    bool enabled = true,
-  }) {
-    final hasSubtitle = subtitle != null && subtitle.isNotEmpty;
-    return Opacity(
-      opacity: enabled ? 1 : 0.4,
-      child: Material(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.m),
-        child: InkWell(
-          onTap: enabled ? onTap : null,
-          borderRadius: BorderRadius.circular(AppRadius.m),
-          child: SizedBox(
-            height: hasSubtitle ? 64 : 56,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                children: [
-                  glyph,
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (hasSubtitle) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: AppTheme.ink.withValues(alpha: 0.55),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   String? _shareSubtitle(AppLocalizations l10n, ShareTargetKind kind) {
     return switch (kind) {
       ShareTargetKind.youtube => l10n.shareTileWithTikTok,
       ShareTargetKind.tiktok => l10n.shareTileWithYouTube,
       _ => null,
-    };
-  }
-
-  String _fallbackLabel(AppLocalizations l10n, ShareTargetKind kind) {
-    return switch (kind) {
-      ShareTargetKind.youtube => 'YouTube',
-      ShareTargetKind.instagram => 'Instagram',
-      ShareTargetKind.facebook => 'Facebook',
-      ShareTargetKind.tiktok => 'TikTok',
-    };
-  }
-
-  Widget _glyph(ShareTargetKind kind, {required double size}) {
-    return switch (kind) {
-      ShareTargetKind.youtube => Icon(
-        Icons.smart_display,
-        size: size,
-        color: const Color(0xFFFF0033),
-      ),
-      ShareTargetKind.instagram => Icon(
-        Icons.photo_camera,
-        size: size,
-        color: const Color(0xFFE1306C),
-      ),
-      ShareTargetKind.facebook => Icon(
-        Icons.facebook,
-        size: size,
-        color: const Color(0xFF1877F2),
-      ),
-      ShareTargetKind.tiktok => Icon(
-        Icons.music_note,
-        size: size,
-        color: const Color(0xFFF5F5F5),
-      ),
     };
   }
 }

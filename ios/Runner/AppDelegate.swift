@@ -166,6 +166,18 @@ enum MediaShareChannel {
           localIdentifier: args?["localIdentifier"] as? String,
           result: result
         )
+      case "savePhotos":
+        guard let paths = args?["paths"] as? [String], !paths.isEmpty else {
+          result(FlutterError(code: "bad_args", message: "paths", details: nil))
+          return
+        }
+        savePhotos(paths: paths, result: result)
+      case "shareToFacebookPhotos":
+        guard let paths = args?["paths"] as? [String], !paths.isEmpty else {
+          result(FlutterError(code: "bad_args", message: "paths", details: nil))
+          return
+        }
+        shareToFacebookPhotos(paths: paths, result: result)
       case "shareToTikTok":
         guard let path = args?["path"] as? String else {
           result(FlutterError(code: "bad_args", message: "path", details: nil))
@@ -223,6 +235,85 @@ enum MediaShareChannel {
           }
         }
       }
+    }
+  }
+
+  /// Photo-tool results: saves each image and returns their Photos ids (in
+  /// order) so Instagram can open them.
+  private static func savePhotos(paths: [String], result: @escaping FlutterResult) {
+    PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+      guard status == .authorized || status == .limited else {
+        DispatchQueue.main.async {
+          result(FlutterError(code: "photos_permission_denied", message: nil, details: nil))
+        }
+        return
+      }
+      var ids: [String] = []
+      PHPhotoLibrary.shared().performChanges({
+        for path in paths {
+          let request = PHAssetChangeRequest.creationRequestForAssetFromImage(
+            atFileURL: URL(fileURLWithPath: path)
+          )
+          if let id = request?.placeholderForCreatedAsset?.localIdentifier {
+            ids.append(id)
+          }
+        }
+      }) { success, error in
+        DispatchQueue.main.async {
+          if success {
+            result(ids)
+          } else {
+            result(FlutterError(
+              code: "gallery_save_failed",
+              message: error?.localizedDescription,
+              details: nil
+            ))
+          }
+        }
+      }
+    }
+  }
+
+  /// Facebook's native composer with photos attached (photo tools). Replies
+  /// like [shareToFacebook]: {status: posted|cancelled|failed|unavailable}.
+  private static func shareToFacebookPhotos(paths: [String], result: @escaping FlutterResult) {
+    guard facebookConfigured, let top = topViewController() else {
+      result(["status": "unavailable"])
+      return
+    }
+    let photos = paths.compactMap { path -> SharePhoto? in
+      guard let image = UIImage(contentsOfFile: path) else { return nil }
+      return SharePhoto(image: image, isUserGenerated: true)
+    }
+    guard !photos.isEmpty else {
+      result(["status": "unavailable"])
+      return
+    }
+    let content = SharePhotoContent()
+    content.photos = photos
+    let delegate = FacebookShareDelegate(source: "photos") { reply in
+      facebookDialog = nil
+      facebookDelegate = nil
+      result(reply)
+    }
+    let dialog = ShareDialog(viewController: top, content: content, delegate: delegate)
+    dialog.mode = .native
+    do {
+      try dialog.validate()
+    } catch {
+      result(["status": "unavailable", "message": error.localizedDescription, "source": "photos"])
+      return
+    }
+    guard dialog.canShow else {
+      result(["status": "unavailable", "source": "photos"])
+      return
+    }
+    facebookDialog = dialog
+    facebookDelegate = delegate
+    if !dialog.show() {
+      facebookDialog = nil
+      facebookDelegate = nil
+      result(["status": "unavailable", "source": "photos"])
     }
   }
 

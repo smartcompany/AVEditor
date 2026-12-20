@@ -2009,4 +2009,142 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get showcaseCaption3 => '꼭 한번 와보세요';
+
+  @override
+  String get homeToolPhoto => '사진 편집';
+
+  @override
+  String get photoEditTitle => '사진 편집';
+
+  @override
+  String get photoToolCollage => '콜라주';
+
+  @override
+  String get photoToolCollageDesc => '여러 장을 한 장으로 모아요';
+
+  @override
+  String get photoToolCanvas => '캔버스';
+
+  @override
+  String get photoToolCanvasDesc => '사진을 원하는 비율에 맞춰요';
+
+  @override
+  String get photoToolBatch => '일괄 편집';
+
+  @override
+  String get photoToolBatchDesc => '여러 장에 같은 보정을 한 번에';
+
+  @override
+  String get photoLayout => '배치';
+
+  @override
+  String get photoRatio => '비율';
+
+  @override
+  String get photoRatioOriginal => '원본';
+
+  @override
+  String get photoSpacing => '간격';
+
+  @override
+  String get photoSpacingNone => '없음';
+
+  @override
+  String get photoSpacingThin => '좁게';
+
+  @override
+  String get photoSpacingWide => '넓게';
+
+  @override
+  String get photoBackground => '배경';
+
+  @override
+  String get photoBgBlur => '흐림';
+
+  @override
+  String get photoBgWhite => '흰색';
+
+  @override
+  String get photoBgBlack => '검정';
+
+  @override
+  String get photoCorners => '모서리';
+
+  @override
+  String get photoCornersSquare => '각지게';
+
+  @override
+  String get photoCornersRound => '둥글게';
+
+  @override
+  String get photoSize => '크기';
+
+  @override
+  String get photoFilter => '필터';
+
+  @override
+  String get photoBrightness => '밝기';
+
+  @override
+  String get photoContrast => '대비';
+
+  @override
+  String get photoSwapHint => '사진을 누르고 다른 칸을 누르면 자리가 바뀌어요';
+
+  @override
+  String get photoSaving => '저장 중…';
+
+  @override
+  String get photoSaveFailed => '저장하지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String get photoLoadFailed => '사진을 불러오지 못했어요.';
+
+  @override
+  String get photoSavedTitle => '앨범에 저장했어요';
+
+  @override
+  String get photoDone => '완료';
+
+  @override
+  String get photoMakeAnother => '하나 더 만들기';
+
+  @override
+  String photoSavingProgress(int done, int total) {
+    return '저장 중 $done/$total';
+  }
+
+  @override
+  String photoSavedCount(int count) {
+    return '사진 $count장';
+  }
+
+  @override
+  String photoCollageNeedMore(int count) {
+    return '콜라주는 사진을 $count장 이상 골라 주세요';
+  }
+
+  @override
+  String galleryMaxReached(int count) {
+    return '최대 $count장까지 고를 수 있어요';
+  }
+
+  @override
+  String get photoSaveGateTitle => '사진 저장';
+
+  @override
+  String get photoSaveGateBody =>
+      '광고를 보면 무료로 저장할 수 있어요. Plus 이상 구독하면 광고 없이 바로 저장돼요.';
+
+  @override
+  String get photoSaveWithAd => '광고 보고 저장';
+
+  @override
+  String get photoSaveSubscribe => '구독하고 광고 없이 저장';
+
+  @override
+  String get photoSaveAdNotFinished => '광고를 끝까지 보면 저장할 수 있어요.';
+
+  @override
+  String get photoShareTitle => '사진 공유';
 }

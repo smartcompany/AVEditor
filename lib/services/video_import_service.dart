@@ -280,6 +280,58 @@ class VideoImportService {
     return (path: resolved.file.path, libraryAssetId: asset.id);
   }
 
+  /// Home share: one photo or video from the library. Photos come back as
+  /// an upright JPEG copy; videos as the original file. [libraryAssetId] is
+  /// the Photos id (iOS) so Instagram / Facebook can open that exact item.
+  /// Null when the picker is closed.
+  Future<({String path, String? libraryAssetId, bool isVideo})?>
+  pickOneForShare(BuildContext context) async {
+    if (Platform.isMacOS) return null;
+    final result = await GalleryPickerScreen.open(
+      context,
+      mode: GalleryPickerMode.shareOne,
+    );
+    if (result == null || result.isEmpty || !context.mounted) return null;
+    if (result.files.isNotEmpty) {
+      // Android system picker: no library id.
+      final path = (await _pickerFilePaths(result.files)).single;
+      return (
+        path: path,
+        libraryAssetId: null,
+        isVideo: !MediaConcatService.isImagePath(path),
+      );
+    }
+    final asset = result.assets.first;
+    if (!await _downloadFromICloud(context, [asset], 'share')) return null;
+    if (asset.type == AssetType.image) {
+      final bytes = await asset.thumbnailDataWithSize(
+        const ThumbnailSize(4096, 4096),
+        format: ThumbnailFormat.jpeg,
+        quality: 95,
+      );
+      if (bytes == null) throw StateError('photo_read_failed');
+      final dir = await getTemporaryDirectory();
+      final file = File(
+        p.join(
+          dir.path,
+          'easyclip_share_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        ),
+      );
+      await file.writeAsBytes(bytes, flush: true);
+      return (path: file.path, libraryAssetId: asset.id, isVideo: false);
+    }
+    final resolved = await _resolveGalleryFile(asset);
+    if (resolved == null) {
+      avEditorLog('share pick unresolved id=${asset.id}');
+      throw StateError('empty_video');
+    }
+    return (
+      path: resolved.file.path,
+      libraryAssetId: asset.id,
+      isVideo: true,
+    );
+  }
+
   /// Camera still returns a single video path list.
   Future<List<String>> pickFromCamera() async {
     if (Platform.isMacOS) {
