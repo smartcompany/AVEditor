@@ -3665,6 +3665,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'OK'**
   String get exportSourceMissingOk;
+
+  /// No description provided for @homeShowcaseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI writes the captions for you'**
+  String get homeShowcaseTitle;
+
+  /// No description provided for @homeShowcaseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a travel clip and AI watches the scenes and writes captions that fit.'**
+  String get homeShowcaseBody;
+
+  /// No description provided for @homeShowcaseTry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try the sample'**
+  String get homeShowcaseTry;
+
+  /// No description provided for @homeShowcaseBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'AI captions'**
+  String get homeShowcaseBadge;
+
+  /// No description provided for @showcaseSampleName.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample · Garni Temple'**
+  String get showcaseSampleName;
+
+  /// No description provided for @showcaseOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the sample. Please try again.'**
+  String get showcaseOpenFailed;
+
+  /// No description provided for @showcaseCaption1.
+  ///
+  /// In en, this message translates to:
+  /// **'Stand before the Temple of Garni.'**
+  String get showcaseCaption1;
+
+  /// No description provided for @showcaseCaption2.
+  ///
+  /// In en, this message translates to:
+  /// **'It is the last standing pagan temple.'**
+  String get showcaseCaption2;
+
+  /// No description provided for @showcaseCaption3.
+  ///
+  /// In en, this message translates to:
+  /// **'Admire the ancient basalt columns.'**
+  String get showcaseCaption3;
 }
 
 class _AppLocalizationsDelegate

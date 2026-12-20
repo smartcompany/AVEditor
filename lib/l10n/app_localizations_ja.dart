@@ -1974,4 +1974,31 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exportSourceMissingOk => 'OK';
+
+  @override
+  String get homeShowcaseTitle => 'AIが字幕までつけてくれます';
+
+  @override
+  String get homeShowcaseBody => '旅行の動画を入れると、AIがシーンを見てぴったりの字幕を作ります。';
+
+  @override
+  String get homeShowcaseTry => 'サンプルで試す';
+
+  @override
+  String get homeShowcaseBadge => 'AI字幕';
+
+  @override
+  String get showcaseSampleName => 'サンプル · ガルニ神殿';
+
+  @override
+  String get showcaseOpenFailed => 'サンプルを開けませんでした。もう一度お試しください。';
+
+  @override
+  String get showcaseCaption1 => '古代ローマの神殿跡です';
+
+  @override
+  String get showcaseCaption2 => '円柱が美しく並びます';
+
+  @override
+  String get showcaseCaption3 => '歴史を感じる場所です';
 }

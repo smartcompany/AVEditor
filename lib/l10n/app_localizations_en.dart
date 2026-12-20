@@ -2055,4 +2055,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exportSourceMissingOk => 'OK';
+
+  @override
+  String get homeShowcaseTitle => 'AI writes the captions for you';
+
+  @override
+  String get homeShowcaseBody =>
+      'Add a travel clip and AI watches the scenes and writes captions that fit.';
+
+  @override
+  String get homeShowcaseTry => 'Try the sample';
+
+  @override
+  String get homeShowcaseBadge => 'AI captions';
+
+  @override
+  String get showcaseSampleName => 'Sample · Garni Temple';
+
+  @override
+  String get showcaseOpenFailed =>
+      'Couldn\'t open the sample. Please try again.';
+
+  @override
+  String get showcaseCaption1 => 'Stand before the Temple of Garni.';
+
+  @override
+  String get showcaseCaption2 => 'It is the last standing pagan temple.';
+
+  @override
+  String get showcaseCaption3 => 'Admire the ancient basalt columns.';
 }

@@ -8,6 +8,10 @@ class AppNavigator {
 
   static final key = GlobalKey<NavigatorState>();
 
+  /// Lets a screen know when another route covers it (e.g. home's looping
+  /// sample clip pauses under the editor).
+  static final routeObserver = RouteObserver<ModalRoute<void>>();
+
   static NavigatorState? get state => key.currentState;
 
   /// Opens editor for a draft/share payload, or stays on home for catalog.

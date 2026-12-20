@@ -1982,4 +1982,31 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get exportSourceMissingOk => '확인';
+
+  @override
+  String get homeShowcaseTitle => 'AI가 자막까지 달아줘요';
+
+  @override
+  String get homeShowcaseBody => '여행 영상을 넣으면 AI가 장면을 보고 어울리는 자막을 만들어요.';
+
+  @override
+  String get homeShowcaseTry => '샘플로 체험하기';
+
+  @override
+  String get homeShowcaseBadge => 'AI 자막';
+
+  @override
+  String get showcaseSampleName => '샘플 · 가르니 신전';
+
+  @override
+  String get showcaseOpenFailed => '샘플을 열지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String get showcaseCaption1 => '웅장한 기둥이 멋져요';
+
+  @override
+  String get showcaseCaption2 => '주변 풍경이 탁 트였죠';
+
+  @override
+  String get showcaseCaption3 => '꼭 한번 와보세요';
 }

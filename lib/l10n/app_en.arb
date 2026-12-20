@@ -1199,5 +1199,14 @@
       }
     }
   },
-  "exportSourceMissingOk": "OK"
+  "exportSourceMissingOk": "OK",
+  "homeShowcaseTitle": "AI writes the captions for you",
+  "homeShowcaseBody": "Add a travel clip and AI watches the scenes and writes captions that fit.",
+  "homeShowcaseTry": "Try the sample",
+  "homeShowcaseBadge": "AI captions",
+  "showcaseSampleName": "Sample · Garni Temple",
+  "showcaseOpenFailed": "Couldn't open the sample. Please try again.",
+  "showcaseCaption1": "Stand before the Temple of Garni.",
+  "showcaseCaption2": "It is the last standing pagan temple.",
+  "showcaseCaption3": "Admire the ancient basalt columns."
 }

@@ -800,5 +800,14 @@
   "icloudDownloadFailed": "iCloud에서 영상을 받지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.",
   "exportSourceMissingTitle": "원본 영상을 찾을 수 없어요",
   "exportSourceMissingBody": "사진 앱에서 지워졌거나 열 수 없는 영상이 {count}개 있어요. 선택된 클립을 지우거나 다른 영상으로 바꾼 뒤 다시 내보내 주세요.",
-  "exportSourceMissingOk": "확인"
+  "exportSourceMissingOk": "확인",
+  "homeShowcaseTitle": "AI가 자막까지 달아줘요",
+  "homeShowcaseBody": "여행 영상을 넣으면 AI가 장면을 보고 어울리는 자막을 만들어요.",
+  "homeShowcaseTry": "샘플로 체험하기",
+  "homeShowcaseBadge": "AI 자막",
+  "showcaseSampleName": "샘플 · 가르니 신전",
+  "showcaseOpenFailed": "샘플을 열지 못했어요. 다시 시도해 주세요.",
+  "showcaseCaption1": "웅장한 기둥이 멋져요",
+  "showcaseCaption2": "주변 풍경이 탁 트였죠",
+  "showcaseCaption3": "꼭 한번 와보세요"
 }

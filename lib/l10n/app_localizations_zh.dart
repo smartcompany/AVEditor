@@ -1949,4 +1949,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get exportSourceMissingOk => '确定';
+
+  @override
+  String get homeShowcaseTitle => 'AI 帮你配好字幕';
+
+  @override
+  String get homeShowcaseBody => '放入旅行视频，AI 会看画面写出合适的字幕。';
+
+  @override
+  String get homeShowcaseTry => '用示例体验';
+
+  @override
+  String get homeShowcaseBadge => 'AI 字幕';
+
+  @override
+  String get showcaseSampleName => '示例 · 加尔尼神庙';
+
+  @override
+  String get showcaseOpenFailed => '无法打开示例，请重试。';
+
+  @override
+  String get showcaseCaption1 => '亚美尼亚唯一的希腊罗马式神庙';
+
+  @override
+  String get showcaseCaption2 => '周围环绕着青翠的山谷';
+
+  @override
+  String get showcaseCaption3 => '感受古代建筑的宏伟气势';
 }

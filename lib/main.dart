@@ -40,6 +40,7 @@ class AveditorApp extends StatelessWidget {
       value: AppAuthProvider.shared,
       child: MaterialApp(
         navigatorKey: AppNavigator.key,
+        navigatorObservers: [AppNavigator.routeObserver],
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.dark(),

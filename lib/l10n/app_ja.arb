@@ -800,5 +800,14 @@
   "icloudDownloadFailed": "iCloudから動画をダウンロードできませんでした。インターネット接続を確認して、もう一度お試しください。",
   "exportSourceMissingTitle": "元の動画が見つかりません",
   "exportSourceMissingBody": "写真アプリから削除されたか、開けない動画が{count}件あります。選択中のクリップを削除するか別の動画に替えてから、もう一度書き出してください。",
-  "exportSourceMissingOk": "OK"
+  "exportSourceMissingOk": "OK",
+  "homeShowcaseTitle": "AIが字幕までつけてくれます",
+  "homeShowcaseBody": "旅行の動画を入れると、AIがシーンを見てぴったりの字幕を作ります。",
+  "homeShowcaseTry": "サンプルで試す",
+  "homeShowcaseBadge": "AI字幕",
+  "showcaseSampleName": "サンプル · ガルニ神殿",
+  "showcaseOpenFailed": "サンプルを開けませんでした。もう一度お試しください。",
+  "showcaseCaption1": "古代ローマの神殿跡です",
+  "showcaseCaption2": "円柱が美しく並びます",
+  "showcaseCaption3": "歴史を感じる場所です"
 }

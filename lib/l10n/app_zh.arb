@@ -800,5 +800,14 @@
   "icloudDownloadFailed": "无法从 iCloud 下载视频。请检查网络连接后重试。",
   "exportSourceMissingTitle": "找不到原始视频",
   "exportSourceMissingBody": "有 {count} 个视频已从照片中删除或无法打开。请删除所选片段或换成其他视频后再导出。",
-  "exportSourceMissingOk": "确定"
+  "exportSourceMissingOk": "确定",
+  "homeShowcaseTitle": "AI 帮你配好字幕",
+  "homeShowcaseBody": "放入旅行视频，AI 会看画面写出合适的字幕。",
+  "homeShowcaseTry": "用示例体验",
+  "homeShowcaseBadge": "AI 字幕",
+  "showcaseSampleName": "示例 · 加尔尼神庙",
+  "showcaseOpenFailed": "无法打开示例，请重试。",
+  "showcaseCaption1": "亚美尼亚唯一的希腊罗马式神庙",
+  "showcaseCaption2": "周围环绕着青翠的山谷",
+  "showcaseCaption3": "感受古代建筑的宏伟气势"
 }

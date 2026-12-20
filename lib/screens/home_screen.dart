@@ -14,12 +14,14 @@ import 'package:aveditor/services/export_share_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/services/project_storage_service.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
+import 'package:aveditor/services/showcase_sample_service.dart';
 import 'package:aveditor/services/video_import_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/convert_progress_view.dart';
+import 'package:aveditor/widgets/home_showcase.dart';
 import 'package:aveditor/widgets/notification_preference_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
@@ -140,6 +142,50 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       body24: l10n.pushDraftBody24,
       body72: l10n.pushDraftBody72,
     );
+  }
+
+  bool _showcaseLogged = false;
+  bool _openingSample = false;
+
+  List<ShowcaseCue> _showcaseCues(AppLocalizations l10n) => ShowcaseSample.cues([
+    l10n.showcaseCaption1,
+    l10n.showcaseCaption2,
+    l10n.showcaseCaption3,
+  ]);
+
+  void _logShowcaseOnce() {
+    if (_showcaseLogged) return;
+    _showcaseLogged = true;
+    AnalyticsService.instance.log('showcase_view');
+  }
+
+  /// "Try with the sample": the bundled clip as a project, captions placed.
+  Future<void> _openSample() async {
+    if (_openingSample || _loading) return;
+    final l10n = context.l10n;
+    final analytics = AnalyticsService.instance;
+    analytics.log('showcase_sample_tap');
+    setState(() => _openingSample = true);
+    try {
+      final id = await const ShowcaseSampleService().createProject(
+        cues: _showcaseCues(l10n),
+        name: l10n.showcaseSampleName,
+      );
+      analytics.log('project_created', {'count': 1, 'sample': true});
+      if (!mounted) return;
+      setState(() => _openingSample = false);
+      await _openEditor(id);
+    } catch (e, st) {
+      analytics.log('showcase_sample_failed', errorProps(e));
+      if (!mounted) return;
+      setState(() => _openingSample = false);
+      showLoggedSnackBar(
+        context,
+        l10n.showcaseOpenFailed,
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   Future<void> _pickGallery() async {
@@ -545,6 +591,29 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     }
     if (_projects.isEmpty) {
       if (_loading) return const SliverToBoxAdapter(child: SizedBox.shrink());
+      // First run: show what the app makes instead of an empty list.
+      if (PlatformHelper.supportsGallery) {
+        _logShowcaseOnce();
+        return SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.page,
+            AppSpace.xxl,
+            AppSpace.page,
+            AppSpace.xl,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: HomeShowcase(
+              title: l10n.homeShowcaseTitle,
+              body: l10n.homeShowcaseBody,
+              sampleLabel: l10n.homeShowcaseTry,
+              badge: l10n.homeShowcaseBadge,
+              cues: _showcaseCues(l10n),
+              busy: _openingSample,
+              onTrySample: () => unawaited(_openSample()),
+            ),
+          ),
+        );
+      }
       return SliverFillRemaining(
         hasScrollBody: false,
         child: _EmptyProjects(
