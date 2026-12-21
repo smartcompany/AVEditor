@@ -14,25 +14,30 @@ enum PremiumExportChoice { subscribe, strip, continueWithUnlocks }
 
 /// Bottom sheet when export uses effects above the user's plan.
 ///
-/// Per-effect: watch an ad to unlock. Or subscribe for the whole tier.
+/// Per-effect: watch an ad to unlock, for at most [kMaxAdsPerExport] effects;
+/// the others show as ready from the start. Or subscribe for the whole tier.
 /// Effects never cost credits.
 Future<PremiumExportChoice?> showPremiumExportSheet(
   BuildContext context, {
   required List<PremiumUse> uses,
+  @visibleForTesting
+  Future<AdUnlockResult> Function() watchAd = watchAdToUnlockEffect,
 }) {
   return showModalBottomSheet<PremiumExportChoice>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     backgroundColor: AppTheme.surface,
-    builder: (sheetContext) => _PremiumExportSheet(uses: uses),
+    builder: (sheetContext) =>
+        _PremiumExportSheet(uses: uses, watchAd: watchAd),
   );
 }
 
 class _PremiumExportSheet extends StatefulWidget {
-  const _PremiumExportSheet({required this.uses});
+  const _PremiumExportSheet({required this.uses, required this.watchAd});
 
   final List<PremiumUse> uses;
+  final Future<AdUnlockResult> Function() watchAd;
 
   @override
   State<_PremiumExportSheet> createState() => _PremiumExportSheetState();
@@ -40,6 +45,7 @@ class _PremiumExportSheet extends StatefulWidget {
 
 class _PremiumExportSheetState extends State<_PremiumExportSheet> {
   final _unlocks = EffectAdUnlockService.instance;
+  late final _adRequired = adRequiredUses(widget.uses);
   String? _busyKey;
 
   @override
@@ -59,6 +65,11 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
   }
 
   bool _isUnlocked(PremiumUse use) => _unlocks.isUnlocked(use);
+
+  /// Shown as ready: watched, or past the ad limit. The latter are only
+  /// really unlocked with the last ad, so "save without" still drops them.
+  bool _showsReady(PremiumUse use) =>
+      !_adRequired.contains(use) || _isUnlocked(use);
 
   Future<bool> _askRetryOffline() async {
     final l10n = context.l10n;
@@ -88,7 +99,7 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
     if (_busyKey != null) return;
     final key = EffectAdUnlockService.keyFor(use);
     setState(() => _busyKey = key);
-    final result = await watchAdToUnlockEffect();
+    final result = await widget.watchAd();
     if (!mounted) return;
     if (result == AdUnlockResult.offline) {
       setState(() => _busyKey = null);
@@ -104,7 +115,11 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
     await _unlocks.unlock(use);
     if (!mounted) return;
     // Last required ad → continue export without a separate confirm button.
-    if (widget.uses.every(_isUnlocked)) {
+    if (_adRequired.every(_isUnlocked)) {
+      for (final free in widget.uses) {
+        await _unlocks.unlock(free);
+      }
+      if (!mounted) return;
       Navigator.of(context).pop(PremiumExportChoice.continueWithUnlocks);
       return;
     }
@@ -126,31 +141,37 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
           children: [
             Text(l10n.premiumExportTitle, style: AppType.title),
             const SizedBox(height: AppSpace.s),
-            Text(l10n.premiumExportBody, style: AppType.caption),
+            Text(
+              l10n.premiumExportBody(kMaxAdsPerExport),
+              style: AppType.caption,
+            ),
             const SizedBox(height: 14),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.38,
-              ),
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: widget.uses.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final use = widget.uses[index];
-                  final unlocked = _isUnlocked(use);
-                  final key = EffectAdUnlockService.keyFor(use);
-                  final busy = _busyKey == key;
-                  return _EffectUnlockRow(
-                    use: use,
-                    unlocked: unlocked,
-                    busy: busy,
-                    enabled: _busyKey == null && !unlocked,
-                    watchLabel: l10n.premiumExportWatchAd,
-                    unlockedLabel: l10n.premiumExportEffectUnlocked,
-                    onWatch: () => _watchAdFor(use),
-                  );
-                },
+            // Gives way first when long labels fill a small phone.
+            Flexible(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.38,
+                ),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: widget.uses.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final use = widget.uses[index];
+                    final unlocked = _showsReady(use);
+                    final key = EffectAdUnlockService.keyFor(use);
+                    final busy = _busyKey == key;
+                    return _EffectUnlockRow(
+                      use: use,
+                      unlocked: unlocked,
+                      busy: busy,
+                      enabled: _busyKey == null && !unlocked,
+                      watchLabel: l10n.premiumExportWatchAd,
+                      unlockedLabel: l10n.premiumExportEffectUnlocked,
+                      onWatch: () => _watchAdFor(use),
+                    );
+                  },
+                ),
               ),
             ),
             const SizedBox(height: 16),

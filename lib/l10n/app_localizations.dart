@@ -2235,13 +2235,13 @@ abstract class AppLocalizations {
   /// No description provided for @premiumExportBody.
   ///
   /// In en, this message translates to:
-  /// **'Watch an ad for each effect, or subscribe to unlock them all.'**
-  String get premiumExportBody;
+  /// **'Watch an ad for each effect to save. You\'ll never need more than {max} ads.'**
+  String premiumExportBody(int max);
 
   /// No description provided for @premiumExportWithPro.
   ///
   /// In en, this message translates to:
-  /// **'Subscribe to unlock all'**
+  /// **'Subscribe and save without ads'**
   String get premiumExportWithPro;
 
   /// No description provided for @premiumExportWatchAd.
@@ -2271,7 +2271,7 @@ abstract class AppLocalizations {
   /// No description provided for @premiumExportStrip.
   ///
   /// In en, this message translates to:
-  /// **'Save without locked effects'**
+  /// **'Save without effects you haven\'t unlocked with an ad'**
   String get premiumExportStrip;
 
   /// No description provided for @premiumExportEffectUnlocked.

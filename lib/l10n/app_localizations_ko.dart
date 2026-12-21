@@ -1156,10 +1156,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get premiumExportTitle => '유료 효과가 들어 있어요';
 
   @override
-  String get premiumExportBody => '효과마다 광고를 보거나, 구독으로 한 번에 잠금 해제하세요.';
+  String premiumExportBody(int max) {
+    return '효과마다 광고를 보면 저장할 수 있어요. 광고는 최대 $max개만 보면 돼요.';
+  }
 
   @override
-  String get premiumExportWithPro => '구독하고 전부 잠금 해제';
+  String get premiumExportWithPro => '구독하고 광고 없이 저장';
 
   @override
   String get premiumExportWatchAd => '광고 보고 사용';
@@ -1180,7 +1182,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get premiumExportStrip => '잠긴 효과 빼고 저장';
+  String get premiumExportStrip => '광고 안 본 유료 효과 빼고 저장';
 
   @override
   String get premiumExportEffectUnlocked => '사용 가능';

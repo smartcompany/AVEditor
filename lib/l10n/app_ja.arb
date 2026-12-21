@@ -448,8 +448,15 @@
   "proRestoreNone": "復元できる購入はありません。",
   "proSection": "サブスクリプション",
   "premiumExportTitle": "有料エフェクトが含まれています",
-  "premiumExportBody": "エフェクトごとに広告を見るか、登録ですべて解除できます。",
-  "premiumExportWithPro": "登録ですべて解除",
+  "premiumExportBody": "エフェクトごとに広告を見ると保存できます。広告は最大{max}本までです。",
+  "@premiumExportBody": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "premiumExportWithPro": "登録して広告なしで保存",
   "premiumExportWatchAd": "広告を見て使う",
   "premiumExportWatchAdsCount": "広告を{count}回見る（{credits}クレジット）",
   "@premiumExportWatchAdsCount": {
@@ -484,7 +491,7 @@
       }
     }
   },
-  "premiumExportStrip": "ロック中のエフェクトを外して保存",
+  "premiumExportStrip": "広告を見ていない有料エフェクトを外して保存",
   "premiumExportEffectUnlocked": "利用可",
   "premiumExportContinue": "続行して保存",
   "premiumAdNotFinished": "広告を最後まで見ると、このエフェクトを使えます。",

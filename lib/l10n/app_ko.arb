@@ -448,8 +448,15 @@
   "proRestoreNone": "복원할 구매 내역이 없어요.",
   "proSection": "구독",
   "premiumExportTitle": "유료 효과가 들어 있어요",
-  "premiumExportBody": "효과마다 광고를 보거나, 구독으로 한 번에 잠금 해제하세요.",
-  "premiumExportWithPro": "구독하고 전부 잠금 해제",
+  "premiumExportBody": "효과마다 광고를 보면 저장할 수 있어요. 광고는 최대 {max}개만 보면 돼요.",
+  "@premiumExportBody": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "premiumExportWithPro": "구독하고 광고 없이 저장",
   "premiumExportWatchAd": "광고 보고 사용",
   "premiumExportWatchAdsCount": "광고 {count}회 보기 (크레딧 {credits})",
   "@premiumExportWatchAdsCount": {
@@ -484,7 +491,7 @@
       }
     }
   },
-  "premiumExportStrip": "잠긴 효과 빼고 저장",
+  "premiumExportStrip": "광고 안 본 유료 효과 빼고 저장",
   "premiumExportEffectUnlocked": "사용 가능",
   "premiumExportContinue": "이어서 저장",
   "premiumAdNotFinished": "광고를 끝까지 봐야 이 효과를 쓸 수 있어요.",

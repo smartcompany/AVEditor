@@ -1154,10 +1154,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get premiumExportTitle => '有料エフェクトが含まれています';
 
   @override
-  String get premiumExportBody => 'エフェクトごとに広告を見るか、登録ですべて解除できます。';
+  String premiumExportBody(int max) {
+    return 'エフェクトごとに広告を見ると保存できます。広告は最大$max本までです。';
+  }
 
   @override
-  String get premiumExportWithPro => '登録ですべて解除';
+  String get premiumExportWithPro => '登録して広告なしで保存';
 
   @override
   String get premiumExportWatchAd => '広告を見て使う';
@@ -1178,7 +1180,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get premiumExportStrip => 'ロック中のエフェクトを外して保存';
+  String get premiumExportStrip => '広告を見ていない有料エフェクトを外して保存';
 
   @override
   String get premiumExportEffectUnlocked => '利用可';

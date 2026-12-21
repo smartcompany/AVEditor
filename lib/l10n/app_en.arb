@@ -545,8 +545,15 @@
   "proRestoreNone": "No purchases to restore.",
   "proSection": "Subscription",
   "premiumExportTitle": "Paid effects are in this video",
-  "premiumExportBody": "Watch an ad for each effect, or subscribe to unlock them all.",
-  "premiumExportWithPro": "Subscribe to unlock all",
+  "premiumExportBody": "Watch an ad for each effect to save. You'll never need more than {max} ads.",
+  "@premiumExportBody": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "premiumExportWithPro": "Subscribe and save without ads",
   "premiumExportWatchAd": "Watch ad to use",
   "premiumExportWatchAdsCount": "Watch {count} ads ({credits} credits)",
   "@premiumExportWatchAdsCount": {
@@ -581,7 +588,7 @@
       }
     }
   },
-  "premiumExportStrip": "Save without locked effects",
+  "premiumExportStrip": "Save without effects you haven't unlocked with an ad",
   "premiumExportEffectUnlocked": "Ready",
   "premiumExportContinue": "Continue",
   "premiumAdNotFinished": "Watch the whole ad to unlock this effect.",

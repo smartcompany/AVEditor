@@ -105,6 +105,14 @@ List<PremiumUse> lockedUsesIn(
   ];
 }
 
+/// Most ads one save ever asks for, however many paid effects it uses.
+const kMaxAdsPerExport = 3;
+
+/// The uses that need an ad each; the rest of [locked] come along for free
+/// once these are watched.
+List<PremiumUse> adRequiredUses(List<PremiumUse> locked) =>
+    locked.take(kMaxAdsPerExport).toList();
+
 /// Removes items above [userTier] that are not ad-unlocked: Plus/Pro
 /// transitions become cuts; paid text looks fall back to the basic style.
 /// Content and timing stay.

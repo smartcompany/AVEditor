@@ -1139,10 +1139,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get premiumExportTitle => '此视频包含付费特效';
 
   @override
-  String get premiumExportBody => '可为每个特效观看广告解锁，或订阅一次性解锁全部。';
+  String premiumExportBody(int max) {
+    return '为每个特效观看广告即可保存，最多只需看 $max 个广告。';
+  }
 
   @override
-  String get premiumExportWithPro => '订阅解锁全部';
+  String get premiumExportWithPro => '订阅后无广告保存';
 
   @override
   String get premiumExportWatchAd => '看广告后使用';
@@ -1163,7 +1165,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get premiumExportStrip => '去除锁定特效后保存';
+  String get premiumExportStrip => '去除未看广告的付费特效后保存';
 
   @override
   String get premiumExportEffectUnlocked => '已解锁';

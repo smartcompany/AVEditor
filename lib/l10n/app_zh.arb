@@ -448,8 +448,15 @@
   "proRestoreNone": "没有可恢复的购买。",
   "proSection": "订阅",
   "premiumExportTitle": "此视频包含付费特效",
-  "premiumExportBody": "可为每个特效观看广告解锁，或订阅一次性解锁全部。",
-  "premiumExportWithPro": "订阅解锁全部",
+  "premiumExportBody": "为每个特效观看广告即可保存，最多只需看 {max} 个广告。",
+  "@premiumExportBody": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "premiumExportWithPro": "订阅后无广告保存",
   "premiumExportWatchAd": "看广告后使用",
   "premiumExportWatchAdsCount": "观看 {count} 次广告（{credits} 积分）",
   "@premiumExportWatchAdsCount": {
@@ -484,7 +491,7 @@
       }
     }
   },
-  "premiumExportStrip": "去除锁定特效后保存",
+  "premiumExportStrip": "去除未看广告的付费特效后保存",
   "premiumExportEffectUnlocked": "已解锁",
   "premiumExportContinue": "继续保存",
   "premiumAdNotFinished": "完整观看广告后即可解锁此特效。",

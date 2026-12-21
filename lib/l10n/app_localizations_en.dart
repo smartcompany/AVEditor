@@ -1190,11 +1190,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get premiumExportTitle => 'Paid effects are in this video';
 
   @override
-  String get premiumExportBody =>
-      'Watch an ad for each effect, or subscribe to unlock them all.';
+  String premiumExportBody(int max) {
+    return 'Watch an ad for each effect to save. You\'ll never need more than $max ads.';
+  }
 
   @override
-  String get premiumExportWithPro => 'Subscribe to unlock all';
+  String get premiumExportWithPro => 'Subscribe and save without ads';
 
   @override
   String get premiumExportWatchAd => 'Watch ad to use';
@@ -1215,7 +1216,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get premiumExportStrip => 'Save without locked effects';
+  String get premiumExportStrip =>
+      'Save without effects you haven\'t unlocked with an ad';
 
   @override
   String get premiumExportEffectUnlocked => 'Ready';

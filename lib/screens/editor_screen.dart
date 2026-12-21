@@ -5911,6 +5911,8 @@ class _EditorScreenState extends State<EditorScreen>
       'items': locked.map((u) => u.itemId).take(10).toList(),
       'tiers': locked.map((u) => u.accessTier.name).take(10).toList(),
       'plan': pro.tier.name,
+      'count': locked.length,
+      'ads_needed': adRequiredUses(locked).length,
     });
     final choice = await showPremiumExportSheet(context, uses: locked);
     if (!mounted || choice == null) return null;
