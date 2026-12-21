@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renders the "Made with EasyClip" ending clips bundled with the app.
+"""Renders the "Made with EasyCut" ending clips bundled with the app.
 
 The timeline's "+ 엔딩" chip appends one of these as a normal video clip
 (the user can trim or delete it). One file per frame shape so the ending
@@ -79,10 +79,10 @@ def gradient_text(text: str, font: ImageFont.FreeTypeFont) -> Image.Image:
 
 
 def caption(width: int, scale: float, path: str) -> int:
-    """'Made with' over a gradient 'EasyClip'; returns the image height."""
+    """'Made with' over a gradient 'EasyCut'; returns the image height."""
     small = ImageFont.truetype(FONT_REG, int(46 * scale))
     big = ImageFont.truetype(FONT_BOLD, int(120 * scale))
-    word = gradient_text("EasyClip", big)
+    word = gradient_text("EasyCut", big)
     l, t, r, b = small.getbbox("Made with")
     sw, sh = r - l, b - t
     gap = int(18 * scale)

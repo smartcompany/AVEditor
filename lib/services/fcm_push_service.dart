@@ -218,7 +218,7 @@ class FcmPushService {
       notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           'easyclip_retention',
-          'EasyClip reminders',
+          'EasyCut reminders',
           channelDescription: 'Reminders to finish and share clips',
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,

@@ -142,7 +142,7 @@ class VideoProject {
     return null;
   }
 
-  /// The last clip is the bundled EasyClip ending.
+  /// The last clip is the bundled EasyCut ending.
   bool get endsWithEnding =>
       segments.isNotEmpty &&
       (assetById(segments.last.mediaId)?.isEnding ?? false);
@@ -229,7 +229,7 @@ class VideoProject {
     if (asset != null && asset.isImage) return;
     var clamped = start;
     if (clamped < Duration.zero) clamped = Duration.zero;
-    final maxStart = first.end - minTrimDuration;
+    final maxStart = first.end - sourceSpan(first, minTrimDuration);
     if (clamped > maxStart) clamped = maxStart;
     if (clamped >= first.end) return;
     segments[0] = first.copyWith(start: clamped);
@@ -242,7 +242,7 @@ class VideoProject {
     final maxEnd = asset?.maxClipEnd ?? duration;
     var clamped = end;
     if (clamped > maxEnd) clamped = maxEnd;
-    final minEnd = last.start + minTrimDuration;
+    final minEnd = last.start + sourceSpan(last, minTrimDuration);
     if (clamped < minEnd) clamped = minEnd;
     if (clamped <= last.start) return;
     segments[segments.length - 1] = last.copyWith(end: clamped);

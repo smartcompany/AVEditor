@@ -443,11 +443,13 @@ class Fixtures {
   }
 
   /// Mean audio level (dB) of [video] over [start]..[start]+[length].
-  /// Digital silence reports about -91 dB.
+  /// Digital silence reports about -91 dB. [aroundHz] listens only near that
+  /// pitch.
   Future<double> meanVolume(
     String video, {
     required Duration start,
     required Duration length,
+    int? aroundHz,
   }) async {
     final session = await FFmpegKit.executeWithArguments([
       '-ss',
@@ -457,7 +459,10 @@ class Fixtures {
       '-i',
       video,
       '-af',
-      'volumedetect',
+      aroundHz == null
+          ? 'volumedetect'
+          : 'bandpass=f=$aroundHz:width_type=h:w=60,'
+                'bandpass=f=$aroundHz:width_type=h:w=60,volumedetect',
       '-f',
       'null',
       '-',

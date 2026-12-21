@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:aveditor/l10n/l10n_extensions.dart';
@@ -88,6 +89,55 @@ class PhotoToolScaffold extends StatelessWidget {
   }
 }
 
+/// Name in front of a control row. Every row gets the width of the longest
+/// name in the current language, so names stay on one line and the controls
+/// line up.
+class PhotoRowLabel extends StatelessWidget {
+  const PhotoRowLabel(this.label, {super.key});
+
+  final String label;
+
+  static double _widest(BuildContext context) {
+    final l10n = context.l10n;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    final style = DefaultTextStyle.of(context).style.merge(AppType.caption);
+    var widest = 0.0;
+    for (final name in [
+      l10n.photoLayout,
+      l10n.photoRatio,
+      l10n.photoSpacing,
+      l10n.photoBackground,
+      l10n.photoCorners,
+      l10n.photoSize,
+      l10n.photoFilter,
+      l10n.photoBrightness,
+      l10n.photoContrast,
+    ]) {
+      painter
+        ..text = TextSpan(text: name, style: style)
+        ..layout();
+      widest = math.max(widest, painter.width);
+    }
+    painter.dispose();
+    return widest.ceilToDouble();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: AppSpace.l, right: AppSpace.xs),
+      child: SizedBox(
+        width: _widest(context),
+        child: Text(label, style: AppType.caption, maxLines: 1),
+      ),
+    );
+  }
+}
+
 /// Labelled row of choice chips.
 class PhotoOptionRow<T> extends StatelessWidget {
   const PhotoOptionRow({
@@ -111,13 +161,7 @@ class PhotoOptionRow<T> extends StatelessWidget {
       height: 48,
       child: Row(
         children: [
-          SizedBox(
-            width: 64,
-            child: Padding(
-              padding: const EdgeInsets.only(left: AppSpace.l),
-              child: Text(label, style: AppType.caption),
-            ),
-          ),
+          PhotoRowLabel(label),
           Expanded(
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
@@ -166,13 +210,7 @@ class PhotoSliderRow extends StatelessWidget {
       height: 44,
       child: Row(
         children: [
-          SizedBox(
-            width: 64,
-            child: Padding(
-              padding: const EdgeInsets.only(left: AppSpace.l),
-              child: Text(label, style: AppType.caption),
-            ),
-          ),
+          PhotoRowLabel(label),
           Expanded(
             child: Slider(
               value: value.clamp(min, max),

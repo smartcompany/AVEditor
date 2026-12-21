@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// The bundled "Made with EasyClip" ending (timeline "+ 엔딩" chip).
+/// The bundled "Made with EasyCut" ending (timeline "+ 엔딩" chip).
 ///
 /// Rendered by `tool/make_ending_clips.py` in three frame shapes; the one
 /// closest to the project frame is appended as a normal, deletable clip.

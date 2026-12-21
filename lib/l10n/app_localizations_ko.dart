@@ -9,7 +9,7 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
-  String get appTitle => 'EasyClip';
+  String get appTitle => 'EasyCut';
 
   @override
   String get pickFromGallery => '갤러리에서 선택';
@@ -338,7 +338,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get exportSuccess => '갤러리에 저장했습니다.';
 
   @override
-  String get reviewPromptTitle => 'EasyClip, 잘 쓰고 계신가요?';
+  String get reviewPromptTitle => 'EasyCut, 잘 쓰고 계신가요?';
 
   @override
   String get reviewPromptBody => '짧은 평가 한마디가 더 많은 크리에이터에게 앱을 알리는 데 도움이 돼요.';
@@ -393,7 +393,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pushDraftTitle => '클립을 이어서 완성하세요';
 
   @override
-  String get pushDraftBody24 => '편집하던 프로젝트가 남아 있어요. EasyClip에서 이어서 작업해 보세요.';
+  String get pushDraftBody24 => '편집하던 프로젝트가 남아 있어요. EasyCut에서 이어서 작업해 보세요.';
 
   @override
   String get pushDraftBody72 => '아직 미완성이에요. 열고 내보내기만 하면 끝나요.';
@@ -462,7 +462,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsNotificationsMasterBody =>
-      'EasyClip 리마인더입니다. 끄면 모든 알림이 중지됩니다.';
+      'EasyCut 리마인더입니다. 끄면 모든 알림이 중지됩니다.';
 
   @override
   String get settingsNotificationsDraftTitle => '미완성 초안';
@@ -928,7 +928,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String shareAppMessage(String url) {
-    return 'EasyClip으로 짧은 영상을 빠르게 편집해 보세요.\n$url';
+    return 'EasyCut으로 짧은 영상을 빠르게 편집해 보세요.\n$url';
   }
 
   @override
@@ -1221,7 +1221,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get accountDeleteBody =>
-      '서버에 저장된 EasyClip 계정 데이터(프로필, 크레딧 연결, 푸시 등록)가 영구 삭제됩니다. App Store/Google Play 구독은 자동 해지되지 않으니 스토어에서 관리하세요. 이 작업은 되돌릴 수 없습니다.';
+      '서버에 저장된 EasyCut 계정 데이터(프로필, 크레딧 연결, 푸시 등록)가 영구 삭제됩니다. App Store/Google Play 구독은 자동 해지되지 않으니 스토어에서 관리하세요. 이 작업은 되돌릴 수 없습니다.';
 
   @override
   String get accountDeleteConfirm => '계정 삭제';
@@ -1618,7 +1618,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tiktokErrPrivateOnly =>
-      'EasyClip이 TikTok 심사를 통과하기 전에는 비공개 계정에서만 올릴 수 있어요. TikTok 앱 → 설정 및 개인정보 → 개인정보에서 \'비공개 계정\'을 켠 뒤 다시 시도해 주세요.';
+      'EasyCut이 TikTok 심사를 통과하기 전에는 비공개 계정에서만 올릴 수 있어요. TikTok 앱 → 설정 및 개인정보 → 개인정보에서 \'비공개 계정\'을 켠 뒤 다시 시도해 주세요.';
 
   @override
   String get tiktokErrSpam => 'TikTok이 지금은 게시를 제한했어요. 나중에 다시 시도해 주세요.';
@@ -1916,6 +1916,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get editorToolEdit => '편집';
+
+  @override
+  String get editorToolSpeed => '속도';
 
   @override
   String get editorToolDelete => '삭제';

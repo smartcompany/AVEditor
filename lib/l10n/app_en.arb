@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "EasyClip",
+  "appTitle": "EasyCut",
   "pickFromGallery": "Choose from gallery",
   "addTimelineMedia": "Add video or photo",
   "galleryPickerTitle": "Gallery",
@@ -159,9 +159,9 @@
   "convertingVideo": "Converting video…",
   "openingVideo": "Opening video…",
   "exportSuccess": "Saved to your library.",
-  "reviewPromptTitle": "Enjoying EasyClip?",
+  "reviewPromptTitle": "Enjoying EasyCut?",
   "reviewPromptBody": "A quick rating helps more creators find the app. It only takes a moment.",
-  "reviewPromptYes": "Rate EasyClip",
+  "reviewPromptYes": "Rate EasyCut",
   "reviewPromptNo": "Not now",
   "exportFailed": "Export failed.",
   "exportFailedWithMessage": "Export failed: {message}",
@@ -181,7 +181,7 @@
   "startNewClip": "Make another",
   "exportShareHint": "Share it, then come back to make the next one.",
   "pushDraftTitle": "Finish your clip",
-  "pushDraftBody24": "Your edit is still waiting. Open EasyClip to pick up where you left off.",
+  "pushDraftBody24": "Your edit is still waiting. Open EasyCut to pick up where you left off.",
   "pushDraftBody72": "Still unfinished — open it and export in a few taps.",
   "pushShareTitle": "Ready to post?",
   "pushShareBody": "Your export is saved. Share it to YouTube, Instagram, or TikTok.",
@@ -224,7 +224,7 @@
   "settingsTitle": "Settings",
   "settingsNotificationsSection": "Notifications",
   "settingsNotificationsMasterTitle": "Allow notifications",
-  "settingsNotificationsMasterBody": "Reminders from EasyClip. Turn off to stop all of them.",
+  "settingsNotificationsMasterBody": "Reminders from EasyCut. Turn off to stop all of them.",
   "settingsNotificationsDraftTitle": "Unfinished drafts",
   "settingsNotificationsDraftBody": "Remind you to finish a clip you left mid-edit.",
   "settingsNotificationsShareTitle": "Share reminders",
@@ -388,7 +388,7 @@
   "shareMyContent": "Share my content",
   "sharePickFromAlbumHint": "Choose a video from your album to share.",
   "share": "Share",
-  "shareAppMessage": "Edit short videos fast with EasyClip.\n{url}",
+  "shareAppMessage": "Edit short videos fast with EasyCut.\n{url}",
   "@shareAppMessage": {
     "placeholders": {
       "url": {
@@ -607,7 +607,7 @@
   },
   "accountDelete": "Delete account",
   "accountDeleteTitle": "Delete your account?",
-  "accountDeleteBody": "This permanently deletes your EasyClip account data on our servers (profile, credits link, and push registration). Subscriptions are managed in your App Store or Google Play account and are not canceled automatically. This cannot be undone.",
+  "accountDeleteBody": "This permanently deletes your EasyCut account data on our servers (profile, credits link, and push registration). Subscriptions are managed in your App Store or Google Play account and are not canceled automatically. This cannot be undone.",
   "accountDeleteConfirm": "Delete account",
   "accountDeleteFailed": "Couldn’t delete the account. Sign in again and retry.",
   "accountDeleteNeedsRelogin": "For security, sign in again to delete your account.",
@@ -878,7 +878,7 @@
   "tiktokErrServer": "TikTok isn't set up on our server yet. Please try again later.",
   "tiktokErrDenied": "Allow posting to TikTok to continue.",
   "tiktokErrAuth": "Your TikTok sign-in has expired. Please connect again.",
-  "tiktokErrPrivateOnly": "Until EasyClip passes TikTok's review, TikTok only allows posting from a private account. In the TikTok app, go to Settings and privacy → Privacy and turn on Private account, then try again.",
+  "tiktokErrPrivateOnly": "Until EasyCut passes TikTok's review, TikTok only allows posting from a private account. In the TikTok app, go to Settings and privacy → Privacy and turn on Private account, then try again.",
   "tiktokErrSpam": "TikTok has limited posting for now. Please try again later.",
   "tiktokErrBanned": "This TikTok account can't post right now. Try another account.",
   "tiktokErrPrivacyMismatch": "That visibility isn't available for this account. Choose another.",
@@ -930,7 +930,7 @@
   },
   "timelineAddEnding": "Ending",
   "@timelineAddEnding": {
-    "description": "Timeline chip after the last clip that appends the EasyClip ending"
+    "description": "Timeline chip after the last clip that appends the EasyCut ending"
   },
   "timelineAutoCaptions": "AI auto captions",
   "@timelineAutoCaptions": {
@@ -1161,6 +1161,7 @@
   "editorToolVoice": "Voice",
   "editorToolSplit": "Split",
   "editorToolEdit": "Edit",
+  "editorToolSpeed": "Speed",
   "editorToolDelete": "Delete",
   "homeNewVideo": "New video",
   "homeNewVideoHint": "Pick photos or videos to start",

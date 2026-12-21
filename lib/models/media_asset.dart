@@ -39,7 +39,7 @@ class MediaAsset {
   /// a fresh playable path from the system library.
   final String? libraryAssetId;
 
-  /// The bundled "Made with EasyClip" ending (timeline "+ 엔딩" chip).
+  /// The bundled "Made with EasyCut" ending (timeline "+ 엔딩" chip).
   /// Otherwise a normal clip; only used to hide the chip once it is added.
   final bool isEnding;
 

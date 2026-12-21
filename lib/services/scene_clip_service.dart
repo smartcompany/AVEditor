@@ -86,7 +86,7 @@ class SceneClipService {
         final isImage =
             (project.assetById(seg.mediaId)?.isImage ?? false) ||
             MediaConcatService.isImagePath(path);
-        var time = seg.start + (at - offset);
+        var time = seg.sourceAt(at - offset);
         if (!isImage) {
           final stored = Duration(
             milliseconds: SourceFrameStore.slotOf(time.inMilliseconds),

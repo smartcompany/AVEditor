@@ -81,4 +81,61 @@ class EnginePlanBuilderTest {
     assertEquals(2000L, b.srcStartMs)
     assertEquals(b.compDurMs, b.srcDurMs)
   }
+
+  /** 6 s of file shown in 3 s: picture and sound both advance at 2x. */
+  @Test
+  fun packSegmentsForEngine_fastClip_mediaAdvancesAtClipSpeed() {
+    val plan = NativeVideoEngineMedia.packSegmentsForEngine(
+      listOf(
+        mapOf("startMs" to 0, "endMs" to 4000, "durationMs" to 4000, "sourcePath" to "/a.mp4"),
+        mapOf("startMs" to 1000, "endMs" to 7000, "durationMs" to 3000, "sourcePath" to "/b.mp4"),
+      ),
+    )
+    assertEquals(7000L, plan.totalMs)
+    val fast = plan.tracks.flatMap { it }.single { it.sourcePath == "/b.mp4" }
+    assertEquals(4000L, fast.compStartMs)
+    assertEquals(3000L, fast.compDurMs)
+    assertEquals(1000L, fast.srcStartMs)
+    assertEquals(6000L, fast.srcDurMs)
+    val sound = plan.audioSpans.single { it.sourcePath == "/b.mp4" }
+    assertEquals(3000L, sound.compDurMs)
+    assertEquals(6000L, sound.srcDurMs)
+  }
+
+  /** The transition halves take the fast clip's own share of its file. */
+  @Test
+  fun packSegmentsForEngine_fastClipIntoTransition_usesWholeSource() {
+    val plan = NativeVideoEngineMedia.packSegmentsForEngine(
+      listOf(
+        mapOf(
+          "startMs" to 0,
+          "endMs" to 8000,
+          "durationMs" to 4000,
+          "sourcePath" to "/a.mp4",
+          "transitionDurationMs" to 1000,
+          "transitionEffect" to "fade",
+        ),
+        mapOf("startMs" to 0, "endMs" to 5000, "durationMs" to 5000, "sourcePath" to "/b.mp4"),
+      ),
+    )
+    assertEquals(9000L, plan.totalMs)
+    val a = plan.tracks.flatMap { it }.filter { it.sourcePath == "/a.mp4" }.sortedBy { it.compStartMs }
+    assertEquals(listOf(0L to 7000L, 7000L to 1000L), a.map { it.srcStartMs to it.srcDurMs })
+  }
+
+  /** Same file cut in two, only the first part fast: each keeps its speed. */
+  @Test
+  fun packSegmentsForEngine_sameFileDifferentSpeeds_keepTheirOwn() {
+    val plan = NativeVideoEngineMedia.packSegmentsForEngine(
+      listOf(
+        mapOf("startMs" to 0, "endMs" to 4000, "durationMs" to 2000, "sourcePath" to "/a.mp4"),
+        mapOf("startMs" to 4000, "endMs" to 8000, "durationMs" to 4000, "sourcePath" to "/a.mp4"),
+      ),
+    )
+    assertEquals(6000L, plan.totalMs)
+    assertEquals(
+      listOf(2000L to 4000L, 4000L to 4000L),
+      plan.audioSpans.map { it.compDurMs to it.srcDurMs },
+    )
+  }
 }

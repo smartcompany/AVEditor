@@ -82,6 +82,7 @@ List<ClipSegment> _splitSegmentAtLocal(
     volume: segment.volume,
     fadeIn: Duration.zero,
     fadeOut: segment.fadeOut,
+    speed: segment.speed,
     transitionId: segment.transitionId,
     transitionDuration: segment.transitionDuration,
   );
@@ -92,6 +93,60 @@ List<ClipSegment> _splitSegmentAtLocal(
     ...segments.sublist(index + 1),
   ];
 }
+
+/// Media length that plays for [timeline] on [segment], never short of it.
+Duration sourceSpan(ClipSegment segment, Duration timeline) {
+  if (segment.speed == 1) return timeline;
+  return Duration(
+    milliseconds: (timeline.inMilliseconds * segment.speed).ceil(),
+  );
+}
+
+/// True when [segment] stays long enough to edit at [speed].
+bool canPlayAtSpeed(ClipSegment segment, double speed) =>
+    segment.copyWith(speed: speed).duration >= minSplitPartDuration;
+
+/// Sets the speed of the clip [segmentId]. Overlays keep to the picture they
+/// were placed on: those over the clip stretch with it, later ones move with
+/// the clips behind it. Music and recordings stay where they are, as on trim.
+({List<ClipSegment> segments, List<TextOverlay> overlays}) changeClipSpeed(
+  List<ClipSegment> segments,
+  List<TextOverlay> overlays, {
+  required String segmentId,
+  required double speed,
+}) {
+  final index = segments.indexWhere((s) => s.id == segmentId);
+  if (index < 0) return (segments: segments, overlays: overlays);
+  final before = segments[index];
+  final after = before.copyWith(speed: speed);
+  final next = [...segments]..[index] = after;
+  final clipStart = clipStartOnTimeline(segments, index);
+  Duration moved(Duration at) =>
+      retimedForSpeed(at, clipStart, before.duration, after.duration);
+  return (
+    segments: next,
+    overlays: [
+      for (final o in overlays) o.copyWith(start: moved(o.start), end: moved(o.end)),
+    ],
+  );
+}
+
+/// Timeline time [at] once the clip at [clipStart] went from [from] to [to].
+Duration retimedForSpeed(Duration at, Duration clipStart, Duration from, Duration to) {
+  if (at <= clipStart) return at;
+  if (at >= clipStart + from) return at + (to - from);
+  final into = (at - clipStart).inMicroseconds;
+  return clipStart +
+      Duration(
+        milliseconds:
+            (into * to.inMicroseconds / from.inMicroseconds / 1000).round(),
+      );
+}
+
+/// Timeline time at which the clip at [index] begins.
+Duration clipStartOnTimeline(List<ClipSegment> segments, int index) => segments
+    .take(index)
+    .fold(Duration.zero, (sum, segment) => sum + segment.duration);
 
 /// Picks a legal split time near [at], nudging off segment edges when needed.
 Duration resolveSplitPoint(List<ClipSegment> segments, Duration at) {
@@ -119,8 +174,9 @@ Duration resolveSplitPoint(List<ClipSegment> segments, Duration at) {
     throw StateError('split_out_of_range');
   }
 
-  final minPoint = segment.start + minSplitPartDuration;
-  final maxPoint = segment.end - minSplitPartDuration;
+  final minPart = sourceSpan(segment, minSplitPartDuration);
+  final minPoint = segment.start + minPart;
+  final maxPoint = segment.end - minPart;
   if (minPoint > maxPoint) {
     throw StateError('split_too_short');
   }
@@ -340,7 +396,7 @@ ClipSegment? trimSegmentStart(
 }) {
   if (asset != null && asset.isImage) return segment;
   final minStart = segmentTrimMinStart(segments, segment);
-  final maxStart = segment.end - minTrimDuration;
+  final maxStart = segment.end - sourceSpan(segment, minTrimDuration);
   if (maxStart < minStart) return null;
   final clamped = clampDuration(nextStart, minStart, maxStart);
   if (clamped == segment.start) return segment;
@@ -355,7 +411,7 @@ ClipSegment? trimSegmentEnd(
   MediaAsset? asset,
   Duration? sourceDuration,
 }) {
-  final minEnd = segment.start + minTrimDuration;
+  final minEnd = segment.start + sourceSpan(segment, minTrimDuration);
   final maxEnd = segmentTrimMaxEnd(
     segments,
     segment,
@@ -507,13 +563,13 @@ class PreviewFadeWindow {
     return outgoing.end + Duration(milliseconds: half.after);
   }
 
-  /// Source time the aux player should show for this [t].
+  /// Media time the aux player should show for this [t].
   ///
   /// B's first ⌈td/2⌉ only, mapped across the full window (matches solo B at t=1).
   Duration get auxSourceTime {
     final half = transitionHalfMs(td);
     final ms = incoming.start.inMilliseconds +
-        (t * half.after).round();
+        (t * half.after * incoming.speed).round();
     final hi = incoming.end.inMilliseconds;
     return Duration(
       milliseconds: ms.clamp(incoming.start.inMilliseconds, hi),
@@ -525,8 +581,8 @@ class PreviewFadeWindow {
   /// A's last ⌊td/2⌋ only, mapped across the full window (no post-cut handles).
   Duration get outgoingSourceTime {
     final half = transitionHalfMs(td);
-    final startMs = outgoing.end.inMilliseconds - half.before;
-    final ms = startMs + (t * half.before).round();
+    final before = half.before * outgoing.speed;
+    final ms = (outgoing.end.inMilliseconds - before + t * before).round();
     final lo = outgoing.start.inMilliseconds;
     final hi = outgoing.end.inMilliseconds;
     return Duration(milliseconds: ms.clamp(lo, hi));
@@ -737,7 +793,7 @@ Duration? sourceTimeToExportTime(
   for (var i = 0; i < segments.length; i++) {
     final segment = segments[i];
     if (sourceTime >= segment.start && sourceTime < segment.end) {
-      return offset + (sourceTime - segment.start);
+      return offset + segment.localAt(sourceTime);
     }
     if (sourceTime == segment.end) {
       return offset + segment.duration;
@@ -771,7 +827,7 @@ Duration exportTimeToSourceTime(
     final segment = segments[i];
     final nextOffset = offset + segment.duration;
     if (exportTime < nextOffset) {
-      return segment.start + (exportTime - offset);
+      return segment.sourceAt(exportTime - offset);
     }
     offset = nextOffset;
     if (applyTransitions) {}
@@ -809,8 +865,8 @@ double sourceVolumeAtPlayhead(
 
   final fade = previewFadeAt(segments, playhead);
   if (fade != null) {
-    final outLocal = fade.outgoingSourceTime - fade.outgoing.start;
-    final inLocal = fade.auxSourceTime - fade.incoming.start;
+    final outLocal = fade.outgoing.localAt(fade.outgoingSourceTime);
+    final inLocal = fade.incoming.localAt(fade.auxSourceTime);
     final outVol = fade.outgoing.volumeAt(
       outLocal < Duration.zero ? Duration.zero : outLocal,
     );
@@ -825,13 +881,13 @@ double sourceVolumeAtPlayhead(
     final segment = segmentAtExportTime(segments, playhead);
     if (segment == null) return 0;
     final source = exportTimeToSourceTime(segments, playhead);
-    final local = source - segment.start;
+    final local = segment.localAt(source);
     return segment.volumeAt(local < Duration.zero ? Duration.zero : local);
   }
 
   for (final candidate in segments) {
     if (playhead >= candidate.start && playhead < candidate.end) {
-      return candidate.volumeAt(playhead - candidate.start);
+      return candidate.volumeAt(candidate.localAt(playhead));
     }
   }
   return 0;

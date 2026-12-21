@@ -64,6 +64,7 @@ String timelineCompositionSignature(List<ClipSegment> segments) {
     final sameMedia =
         next != null &&
         segment.mediaId == next.mediaId &&
+        segment.speed == next.speed &&
         segment.end == next.start &&
         !segment.hasTransition;
     if (sameMedia) {
@@ -77,6 +78,7 @@ String timelineCompositionSignature(List<ClipSegment> segments) {
       final prev = segments[j - 1];
       final cur = segments[j];
       if (prev.mediaId != cur.mediaId ||
+          prev.speed != cur.speed ||
           prev.end != cur.start ||
           prev.hasTransition) {
         break;
@@ -87,8 +89,9 @@ String timelineCompositionSignature(List<ClipSegment> segments) {
     final transition = segment.hasTransition
         ? '${segment.transitionId}-${segment.transitionDuration.inMilliseconds}'
         : 'cut';
+    final speed = segment.speed == 1 ? '' : 'x${segment.speed}';
     parts.add(
-      '${segment.mediaId ?? '_'}:$rangeStart-${segment.end.inMilliseconds}-$transition',
+      '${segment.mediaId ?? '_'}:$rangeStart-${segment.end.inMilliseconds}$speed-$transition',
     );
   }
   return parts.join('|');

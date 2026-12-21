@@ -61,6 +61,7 @@ import 'package:aveditor/utils/editor_sheet_metrics.dart';
 import 'package:aveditor/utils/overlay_event_log.dart';
 import 'package:aveditor/utils/timeline_math.dart';
 import 'package:aveditor/widgets/canvas_ratio_sheet.dart';
+import 'package:aveditor/widgets/clip_speed_bar.dart';
 import 'package:aveditor/widgets/full_view_controls.dart';
 import 'package:aveditor/widgets/convert_progress_view.dart';
 import 'package:aveditor/widgets/basic_text_edit_toolbar.dart';
@@ -273,6 +274,9 @@ class _EditorScreenState extends State<EditorScreen>
   DateTime? _voiceStartedAt;
   var _voiceBusy = false;
   var _canvasRatioOpen = false;
+
+  /// Clip whose speed bar is open; it shows only while that clip is selected.
+  String? _speedBarSegmentId;
   bool _applyingHistory = false;
   String? _errorMessage;
 
@@ -629,7 +633,7 @@ class _EditorScreenState extends State<EditorScreen>
       frames.add(
         FullViewFrame(
           path: path,
-          timeMs: (seg.start + local).inMilliseconds,
+          timeMs: seg.sourceAt(local).inMilliseconds,
           isImage: asset?.isImage ?? false,
         ),
       );
@@ -1297,7 +1301,7 @@ class _EditorScreenState extends State<EditorScreen>
     await _appendBatch(project, batch);
   }
 
-  /// Timeline "+ 엔딩" chip: appends the bundled EasyClip ending as a normal
+  /// Timeline "+ 엔딩" chip: appends the bundled EasyCut ending as a normal
   /// clip (trim / delete like any other).
   /// Auto captions (timeline chip): confirm → clips' audio, or small frames
   /// for AI scene captions, to our server (Gemini) while a rewarded ad plays
@@ -2027,6 +2031,7 @@ class _EditorScreenState extends State<EditorScreen>
     for (var i = 0; i < a.length; i++) {
       if (a[i].start != b[i].start ||
           a[i].end != b[i].end ||
+          a[i].speed != b[i].speed ||
           a[i].mediaId != b[i].mediaId) {
         return false;
       }
@@ -5424,7 +5429,10 @@ class _EditorScreenState extends State<EditorScreen>
 
   void _openCanvasRatioMenu() {
     if (_exporting) return;
-    setState(() => _canvasRatioOpen = true);
+    setState(() {
+      _canvasRatioOpen = true;
+      _speedBarSegmentId = null;
+    });
   }
 
   void _closeCanvasRatioMenu() {
@@ -5436,6 +5444,64 @@ class _EditorScreenState extends State<EditorScreen>
     if (project == null || ratio == project.canvas) return;
     _track('canvas_ratio_changed', {'ratio': ratio.name});
     _mutate((p) => p.canvas = ratio);
+  }
+
+  /// The selected clip when its speed can change (videos, not photos).
+  ClipSegment? get _selectedVideoSegment {
+    final project = _project;
+    final id = _selectedSegmentId;
+    if (project == null || id == null) return null;
+    final segment = project.segments.where((s) => s.id == id).firstOrNull;
+    if (segment == null) return null;
+    final isImage = project.assetById(segment.mediaId)?.isImage ?? false;
+    return isImage ? null : segment;
+  }
+
+  bool get _speedBarOpen =>
+      _speedBarSegmentId != null &&
+      _speedBarSegmentId == _selectedVideoSegment?.id;
+
+  void _toggleSpeedBar() {
+    final segment = _selectedVideoSegment;
+    if (segment == null || _exporting) return;
+    setState(() {
+      _speedBarSegmentId = _speedBarOpen ? null : segment.id;
+      _canvasRatioOpen = false;
+    });
+  }
+
+  void _selectClipSpeed(double speed) {
+    final project = _project;
+    final segment = _selectedVideoSegment;
+    if (project == null || segment == null || _exporting) return;
+    if (speed == segment.speed || !canPlayAtSpeed(segment, speed)) return;
+    if (_transportPlaying) _togglePlay();
+
+    final index = project.segments.indexWhere((s) => s.id == segment.id);
+    // Keep the same picture under the playhead.
+    final land = retimedForSpeed(
+      _playhead,
+      clipStartOnTimeline(project.segments, index),
+      segment.duration,
+      segment.copyWith(speed: speed).duration,
+    );
+    final changed = changeClipSpeed(
+      project.segments,
+      project.overlays,
+      segmentId: segment.id,
+      speed: speed,
+    );
+    _track('clip_speed_changed', {'speed': speed});
+    _mutate((p) {
+      p.segments
+        ..clear()
+        ..addAll(changed.segments);
+      p.overlays
+        ..clear()
+        ..addAll(changed.overlays);
+      _syncPackedDuration(p);
+    });
+    unawaited(_attachTimelineCompositor(resume: false, seekTo: land));
   }
 
   /// Copy of [overlay], nudged clear of the original so both stay grabbable.
@@ -6472,7 +6538,9 @@ class _EditorScreenState extends State<EditorScreen>
                                   ),
                                   // Sit on the preview slot (not the video frame) so
                                   // letterboxing never covers the control.
-                                  if (!_canvasRatioOpen && !_exporting)
+                                  if (!_canvasRatioOpen &&
+                                      !_speedBarOpen &&
+                                      !_exporting)
                                     Positioned(
                                       top: 8,
                                       right: 8,
@@ -6557,6 +6625,21 @@ class _EditorScreenState extends State<EditorScreen>
                                           onSelected: _selectCanvasRatio,
                                           onClose: _closeCanvasRatioMenu,
                                         ),
+                                      ),
+                                    ),
+                                  if (_speedBarOpen && !_exporting)
+                                    Positioned(
+                                      top: 0,
+                                      left: 0,
+                                      right: 0,
+                                      child: ClipSpeedBar(
+                                        selected: _selectedVideoSegment!.speed,
+                                        isAvailable: (speed) => canPlayAtSpeed(
+                                          _selectedVideoSegment!,
+                                          speed,
+                                        ),
+                                        onSelected: _selectClipSpeed,
+                                        onClose: _toggleSpeedBar,
                                       ),
                                     ),
                                   ?_buildVoiceRecordOverlay(l10n),
@@ -7284,14 +7367,23 @@ class _EditorScreenState extends State<EditorScreen>
           onPressed: _exporting ? null : _splitAtPlayhead,
         ),
       ),
-      AppToolButton(
-        icon: const Icon(Icons.edit_outlined),
-        label: l10n.editorToolEdit,
-        tooltip: l10n.editText,
-        onPressed: _exporting || _selectedOverlay == null
-            ? null
-            : _editSelectedOverlay,
-      ),
+      if (_selectedVideoSegment != null)
+        AppToolButton(
+          key: const ValueKey('editor-tool-speed'),
+          icon: const Icon(Icons.speed_rounded),
+          label: l10n.editorToolSpeed,
+          active: _speedBarOpen,
+          onPressed: _exporting ? null : _toggleSpeedBar,
+        )
+      else
+        AppToolButton(
+          icon: const Icon(Icons.edit_outlined),
+          label: l10n.editorToolEdit,
+          tooltip: l10n.editText,
+          onPressed: _exporting || _selectedOverlay == null
+              ? null
+              : _editSelectedOverlay,
+        ),
       AppToolButton(
         icon: const Icon(Icons.delete_outline_rounded),
         label: l10n.editorToolDelete,

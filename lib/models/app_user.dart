@@ -1,4 +1,4 @@
-/// Lightweight Firebase-backed user for EasyClip auth.
+/// Lightweight Firebase-backed user for EasyCut auth.
 class AppUser {
   const AppUser({
     required this.id,

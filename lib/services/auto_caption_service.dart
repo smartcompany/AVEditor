@@ -48,6 +48,7 @@ typedef _AudioPiece = ({
   Duration start,
   Duration duration,
   Duration seqStart,
+  double speed,
 });
 
 class AutoCaptionCancelled implements Exception {
@@ -123,8 +124,11 @@ class AutoCaptionService {
               id: seg.id,
               path: project.pathForSegment(seg)!,
               start: seg.start,
-              duration: seg.duration,
+              // Sent at its own speed (fast speech is hard to recognise);
+              // the cues are mapped back to the clip's speed.
+              duration: seg.sourceDuration,
               seqStart: offset,
+              speed: seg.speed,
             ));
           }
           offset += seg.duration;
@@ -141,6 +145,7 @@ class AutoCaptionService {
             start: m.sourceOffset,
             duration: m.clipDuration,
             seqStart: m.timelineStart,
+            speed: 1,
           ));
         }
     }
@@ -159,14 +164,16 @@ class AutoCaptionService {
       if (out.isNotEmpty) {
         final last = out.last;
         if (last.path == piece.path &&
+            last.speed == piece.speed &&
             near(last.start + last.duration, piece.start) &&
-            near(last.seqStart + last.duration, piece.seqStart)) {
+            near(last.seqStart + last.duration * (1 / last.speed), piece.seqStart)) {
           out[out.length - 1] = (
             id: last.id,
             path: last.path,
             start: last.start,
             duration: piece.start + piece.duration - last.start,
             seqStart: last.seqStart,
+            speed: last.speed,
           );
           continue;
         }
@@ -273,7 +280,12 @@ class AutoCaptionService {
     final tmp = await getTemporaryDirectory();
     final joined = BytesBuilder(copy: false);
     final pieces =
-        <({Duration audioStart, Duration length, Duration seqStart})>[];
+        <({
+          Duration audioStart,
+          Duration length,
+          Duration seqStart,
+          double speed,
+        })>[];
     for (var w = 0; w < work.length; w++) {
       _checkCancel();
       final item = work[w];
@@ -305,6 +317,7 @@ class AutoCaptionService {
         audioStart: audioStart,
         length: Duration(microseconds: take * 1000000 ~/ _bytesPerSecond),
         seqStart: item.seqStart,
+        speed: item.speed,
       ));
     }
     if (pieces.isEmpty) throw const AutoCaptionException('no_speech');
@@ -366,8 +379,8 @@ class AutoCaptionService {
         cues.addAll(
           splitCue(
             CaptionCue(
-              start: piece.seqStart + start,
-              end: piece.seqStart + end,
+              start: piece.seqStart + start * (1 / piece.speed),
+              end: piece.seqStart + end * (1 / piece.speed),
               text: text,
             ),
           ),

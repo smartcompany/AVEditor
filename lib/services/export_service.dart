@@ -300,6 +300,7 @@ class ExportService {
     if (musicPath != null) return false;
     if (project.segments.length != 1) return false;
     if (!project.segments.first.audioEnvelope.isDefault) return false;
+    if (project.segments.first.speed != 1) return false;
     return true;
   }
 

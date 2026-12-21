@@ -16,6 +16,7 @@ import 'package:aveditor/widgets/timeline_ruler_painter.dart';
 import 'package:aveditor/widgets/transition_cut_icon.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:aveditor/widgets/clip_speed_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
@@ -396,7 +397,7 @@ class TimelineWidget extends StatefulWidget {
   final String? addMediaTooltip;
 
   /// "+ 엔딩" chip just after the last clip; null hides it (e.g. the
-  /// timeline already ends with the EasyClip ending).
+  /// timeline already ends with the EasyCut ending).
   final VoidCallback? onAddEnding;
   final String? addEndingLabel;
 
@@ -2275,14 +2276,14 @@ class TimelineWidgetState extends State<TimelineWidget>
         }
         final asset = _assetForSegment(segment);
         if (asset != null && asset.isImage) return;
-        final msPerPx = _msPerPx;
         // Drag right → later source start (trim head); followers ripple via pack.
-        final deltaMs = ((x - downLocal.dx) * msPerPx).round();
+        final sourceMsPerPx = _msPerPx * segment.speed;
+        final deltaMs = ((x - downLocal.dx) * sourceMsPerPx).round();
         final desired = Duration(
           milliseconds: anchorStart.inMilliseconds + deltaMs,
         );
         final minStart = segmentTrimMinStart(widget.segments, segment);
-        final maxStart = segment.end - minTrimDuration;
+        final maxStart = segment.end - sourceSpan(segment, minTrimDuration);
         final clamped = maxStart < minStart
             ? segment.start
             : clampDuration(desired, minStart, maxStart);
@@ -2290,7 +2291,7 @@ class TimelineWidgetState extends State<TimelineWidget>
           atStart: true,
           desiredMs: desired.inMilliseconds,
           clampedMs: clamped.inMilliseconds,
-          msPerPx: msPerPx,
+          msPerPx: sourceMsPerPx,
         );
         final next = trimSegmentStart(
           widget.segments,
@@ -2313,12 +2314,12 @@ class TimelineWidgetState extends State<TimelineWidget>
           return;
         }
         final asset = _assetForSegment(segment);
-        final msPerPx = _msPerPx;
-        final deltaMs = ((x - downLocal.dx) * msPerPx).round();
+        final sourceMsPerPx = _msPerPx * segment.speed;
+        final deltaMs = ((x - downLocal.dx) * sourceMsPerPx).round();
         final desired = Duration(
           milliseconds: anchorEnd.inMilliseconds + deltaMs,
         );
-        final minEnd = segment.start + minTrimDuration;
+        final minEnd = segment.start + sourceSpan(segment, minTrimDuration);
         final maxEnd = segmentTrimMaxEnd(
           widget.segments,
           segment,
@@ -2332,7 +2333,7 @@ class TimelineWidgetState extends State<TimelineWidget>
           atStart: false,
           desiredMs: desired.inMilliseconds,
           clampedMs: clamped.inMilliseconds,
-          msPerPx: msPerPx,
+          msPerPx: sourceMsPerPx,
         );
         final next = trimSegmentEnd(
           widget.segments,
@@ -2879,7 +2880,7 @@ class TimelineWidgetState extends State<TimelineWidget>
         final clamped = local < segment.start
             ? segment.start
             : (local > segment.end ? segment.end : local);
-        return offset + (clamped - segment.start);
+        return offset + segment.localAt(clamped);
       }
       offset += s.duration;
     }
@@ -4493,6 +4494,7 @@ class _TimelinePainter extends CustomPainter {
         );
         _paintSourceAudioBand(canvas, audioRect, segment, selected: selected);
       }
+      if (segment.speed != 1) _paintSpeedBadge(canvas, filmRect, segment.speed);
 
       sequenceOffset += segment.duration;
     }
@@ -5231,7 +5233,7 @@ class _TimelinePainter extends CustomPainter {
       final centerFraction = ((left - rect.left) + width / 2) / rect.width;
       final sourceMs =
           segment.start.inMilliseconds +
-          (segment.duration.inMilliseconds * centerFraction.clamp(0.0, 1.0))
+          (segment.sourceDuration.inMilliseconds * centerFraction.clamp(0.0, 1.0))
               .round();
       final endMs = segment.end.inMilliseconds - 1;
       final upperMs = endMs >= segment.start.inMilliseconds
@@ -5256,6 +5258,34 @@ class _TimelinePainter extends CustomPainter {
       );
     }
     canvas.restore();
+  }
+
+  /// `2x` in the clip's lower left; left out when the clip is too narrow.
+  void _paintSpeedBadge(Canvas canvas, Rect rect, double speed) {
+    final text = TextPainter(
+      text: TextSpan(
+        text: clipSpeedLabel(speed),
+        style: AppType.micro.copyWith(color: AppTheme.ink),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    const pad = 4.0;
+    // Clear of the trim handle, and in view while the clip is scrolled.
+    final left = math.max(rect.left + 14, 4.0);
+    final box = Rect.fromLTWH(
+      left,
+      rect.bottom - text.height - 4,
+      text.width + pad * 2,
+      text.height + 2,
+    );
+    if (box.right <= rect.right - 14) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(box, const Radius.circular(4)),
+        Paint()..color = AppTheme.background.withValues(alpha: 0.72),
+      );
+      text.paint(canvas, box.topLeft + const Offset(pad, 1));
+    }
+    text.dispose();
   }
 
   bool _segmentIsImage(ClipSegment segment) {

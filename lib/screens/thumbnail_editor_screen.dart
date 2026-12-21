@@ -763,7 +763,9 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
     if (length <= 0) continue;
     if (timelineMs < cursor + length) {
       final path = project.pathForSegment(segment) ?? project.primaryVideoPath;
-      final local = segment.start.inMilliseconds + (timelineMs - cursor);
+      final local = segment
+          .sourceAt(Duration(milliseconds: timelineMs - cursor))
+          .inMilliseconds;
       final asset = project.assetById(segment.mediaId);
       final maxLocal = _maxSeekMs(segment, asset);
       return (path: path, timeMs: local.clamp(0, maxLocal));

@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>EasyClip</string>
+	<string>EasyCut</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -86,7 +86,7 @@
 	<key>TikTokRedirectURI</key>
 	<string>$(TIKTOK_REDIRECT_URI)</string>
 	<key>FacebookDisplayName</key>
-	<string>EasyClip</string>
+	<string>EasyCut</string>
 	<key>FacebookAutoLogAppEventsEnabled</key>
 	<false/>
 	<key>FacebookAdvertiserIDCollectionEnabled</key>

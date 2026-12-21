@@ -54,7 +54,7 @@ enum PlanChangeKind {
   periodDowngradeBlocked,
 }
 
-/// EasyClip subscription state (Plus / Pro / Studio) via native IAP.
+/// EasyCut subscription state (Plus / Pro / Studio) via native IAP.
 ///
 /// Store Product IDs come from the dashboard plan config
 /// (`storeProductIdMonthly` / `storeProductIdAnnual`).

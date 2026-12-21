@@ -213,7 +213,7 @@ class TimelineThumbnailService {
     for (final segment in segments) {
       if (segment.duration <= Duration.zero) continue;
       final from = segment.start.inMilliseconds;
-      final ms = segment.duration.inMilliseconds;
+      final ms = segment.sourceDuration.inMilliseconds;
       first.add(from.clamp(lo, hi));
       final slot = SourceFrameStore.slotOf(from);
       final nextSlot = slot >= from ? slot : slot + 1000;

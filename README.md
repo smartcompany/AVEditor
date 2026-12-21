@@ -1,4 +1,4 @@
-# AVEditor (EasyClip client)
+# AVEditor (EasyCut client)
 
 ## Firebase setup (required once)
 

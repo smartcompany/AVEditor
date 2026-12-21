@@ -79,7 +79,7 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {{
   static FirebaseOptions get currentPlatform {{
     if (kIsWeb) {{
-      throw UnsupportedError('Firebase web is not configured for EasyClip.');
+      throw UnsupportedError('Firebase web is not configured for EasyCut.');
     }}
     switch (defaultTargetPlatform) {{
       case TargetPlatform.iOS:

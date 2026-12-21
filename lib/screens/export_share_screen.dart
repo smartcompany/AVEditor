@@ -405,7 +405,7 @@ class _ExportShareScreenState extends State<ExportShareScreen>
     final timeMs = segments.isEmpty
         ? 0
         : segments.first.start.inMilliseconds +
-              segments.first.duration.inMilliseconds ~/ 2;
+              segments.first.sourceDuration.inMilliseconds ~/ 2;
     try {
       final path = await const VideoFrameGrab().jpegFile(
         video: source,

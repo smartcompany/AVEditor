@@ -291,7 +291,7 @@ class _PaywallScreenState extends State<PaywallScreen> with AnalyticsScreen {
     debugPrint('[Paywall] $message');
   }
 
-  /// Subscriptions are tied to the EasyClip account (Firebase uid).
+  /// Subscriptions are tied to the EasyCut account (Firebase uid).
   Future<bool> _ensureLoggedIn() async {
     _paywallLog('auth gate → requireAuth');
     final ok = await AuthHelper.requireAuth(context);

@@ -9,7 +9,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'EasyClip';
+  String get appTitle => 'EasyCut';
 
   @override
   String get pickFromGallery => 'Choose from gallery';
@@ -341,14 +341,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportSuccess => 'Saved to your library.';
 
   @override
-  String get reviewPromptTitle => 'Enjoying EasyClip?';
+  String get reviewPromptTitle => 'Enjoying EasyCut?';
 
   @override
   String get reviewPromptBody =>
       'A quick rating helps more creators find the app. It only takes a moment.';
 
   @override
-  String get reviewPromptYes => 'Rate EasyClip';
+  String get reviewPromptYes => 'Rate EasyCut';
 
   @override
   String get reviewPromptNo => 'Not now';
@@ -399,7 +399,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pushDraftBody24 =>
-      'Your edit is still waiting. Open EasyClip to pick up where you left off.';
+      'Your edit is still waiting. Open EasyCut to pick up where you left off.';
 
   @override
   String get pushDraftBody72 =>
@@ -471,7 +471,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsNotificationsMasterBody =>
-      'Reminders from EasyClip. Turn off to stop all of them.';
+      'Reminders from EasyCut. Turn off to stop all of them.';
 
   @override
   String get settingsNotificationsDraftTitle => 'Unfinished drafts';
@@ -957,7 +957,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String shareAppMessage(String url) {
-    return 'Edit short videos fast with EasyClip.\n$url';
+    return 'Edit short videos fast with EasyCut.\n$url';
   }
 
   @override
@@ -1258,7 +1258,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountDeleteBody =>
-      'This permanently deletes your EasyClip account data on our servers (profile, credits link, and push registration). Subscriptions are managed in your App Store or Google Play account and are not canceled automatically. This cannot be undone.';
+      'This permanently deletes your EasyCut account data on our servers (profile, credits link, and push registration). Subscriptions are managed in your App Store or Google Play account and are not canceled automatically. This cannot be undone.';
 
   @override
   String get accountDeleteConfirm => 'Delete account';
@@ -1671,7 +1671,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tiktokErrPrivateOnly =>
-      'Until EasyClip passes TikTok\'s review, TikTok only allows posting from a private account. In the TikTok app, go to Settings and privacy → Privacy and turn on Private account, then try again.';
+      'Until EasyCut passes TikTok\'s review, TikTok only allows posting from a private account. In the TikTok app, go to Settings and privacy → Privacy and turn on Private account, then try again.';
 
   @override
   String get tiktokErrSpam =>
@@ -1983,6 +1983,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorToolEdit => 'Edit';
+
+  @override
+  String get editorToolSpeed => 'Speed';
 
   @override
   String get editorToolDelete => 'Delete';

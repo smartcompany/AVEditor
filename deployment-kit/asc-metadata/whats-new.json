@@ -1,6 +1,6 @@
 {
-  "ko": "• 사진 편집이 생겼어요: 콜라주, 캔버스(원하는 비율로 맞추기), 일괄 편집(여러 장에 같은 보정)\n• 홈의 공유에서 사진도 골라 페이스북·인스타그램 등으로 바로 공유할 수 있어요\n• 처음 시작할 때 샘플 영상으로 AI 자막을 바로 체험해 볼 수 있어요\n• 갤러리에서 누르면 바로 선택돼요 (길게 누르면 미리보기), 고른 항목은 아래에 모아 보여 줘요\n• 사진만으로 만든 영상이 저장되지 않던 문제를 고쳤어요",
-  "en-US": "• New photo editing: Collage, Canvas (fit to any ratio) and Batch edit (same look on many photos)\n• Share photos too: pick one from Home's Share and send it to Facebook, Instagram and more\n• Try AI captions right away with a sample video when you first open the app\n• In the gallery, a tap now selects (long-press to preview), and your picks show at the bottom\n• Fixed videos made only from photos failing to save",
-  "ja": "• 写真編集を追加：コラージュ、キャンバス（好きな比率に合わせる）、一括編集（複数の写真に同じ補正）\n• ホームの共有から写真も選んで、Facebook・Instagramなどにすぐ共有できます\n• 初めて開いたとき、サンプル動画でAI字幕をすぐ試せます\n• ギャラリーはタップですぐ選択（長押しでプレビュー）、選んだ項目は下にまとめて表示します\n• 写真だけで作った動画が保存できない問題を修正しました",
-  "zh-Hans": "• 新增照片编辑：拼图、画布（调整为任意比例）、批量编辑（多张照片同样调整）\n• 主页的分享也能选择照片，直接分享到 Facebook、Instagram 等\n• 首次打开时可用示例视频立即体验 AI 字幕\n• 图库中点按即可选择（长按预览），已选项目显示在底部\n• 修复了仅用照片制作的视频无法保存的问题"
+  "ko": "• 앱 이름이 EasyClip에서 EasyCut으로 바뀌었어요. 만들던 프로젝트는 그대로 있어요\n• 영상 속도를 바꿀 수 있어요: 클립을 누르고 '속도'에서 0.5배~3배 선택\n• 속도를 바꿔도 목소리 높이는 그대로이고, 자막과 스티커도 장면에 맞춰 따라가요\n• 클립마다 다른 속도로 섞어 쓸 수 있어요\n• 사진 편집 화면의 글자 표시를 다듬었어요",
+  "en-US": "• EasyClip is now called EasyCut. Your projects are right where you left them\n• Change video speed: tap a clip, then Speed, and pick 0.5x to 3x\n• Voices keep their pitch, and captions and stickers stay with their scene\n• Mix different speeds, clip by clip\n• Tidied up the labels in photo editing",
+  "ja": "• アプリ名がEasyClipからEasyCutに変わりました。作成中のプロジェクトはそのまま残っています\n• 動画の速度を変更できます：クリップをタップし、「速度」で0.5倍〜3倍を選択\n• 速度を変えても声の高さはそのまま。字幕とステッカーも場面に合わせて動きます\n• クリップごとに違う速度を組み合わせられます\n• 写真編集画面の文字表示を整えました",
+  "zh-Hans": "• 应用名称由 EasyClip 改为 EasyCut，您的项目都会保留\n• 可以调整视频速度：点按片段，在“速度”中选择 0.5 至 3 倍\n• 变速后人声音调不变，字幕和贴纸也会跟随画面\n• 每个片段都可以设置不同的速度\n• 优化了照片编辑页面的文字显示"
 }

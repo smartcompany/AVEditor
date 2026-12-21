@@ -17,7 +17,7 @@ internal object EnginePlanBuilder {
     val hasAudio: Boolean,
     val blends: List<BlendWindow> = emptyList(),
     val layers: List<EngineLayer> = emptyList(),
-    /** Clip sound spans (back to back at 1x); falls back to [layers]. */
+    /** Clip sound spans (back to back, at clip speed); falls back to [layers]. */
     val audioLayers: List<EngineLayer> = emptyList(),
   ) {
     /** Clip track [track] shows at [positionMs], or null between pieces. */
@@ -25,7 +25,7 @@ internal object EnginePlanBuilder {
       it.track == track && positionMs >= it.compStartMs && positionMs < it.compEndMs
     }
 
-    /** Spans the clip sound follows: one per clip, cut to cut, at 1x. */
+    /** Spans the clip sound follows: one per clip, cut to cut. */
     val soundLayers: List<EngineLayer> get() = audioLayers.ifEmpty { layers }
 
     /**
@@ -177,6 +177,10 @@ internal data class EngineLayer(
   val width: Int,
   val height: Int,
 )
+
+/** How fast the clip plays: 2 = twice as fast. */
+internal val EngineLayer.speed: Float
+  get() = srcDurMs.toFloat() / (compEndMs - compStartMs).coerceAtLeast(1L).toFloat()
 
 /** Source time of [layer] at composition time [positionMs] (speed-aware). */
 internal fun EngineLayer.sourceMsAt(positionMs: Long): Long {

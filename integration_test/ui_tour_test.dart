@@ -198,7 +198,7 @@ void main() {
       await settle(tester, const Duration(seconds: 3));
       await tester.tap(find.byType(VideoPreviewWithOverlays));
       await settle(tester, const Duration(seconds: 1));
-      await tester.enterText(find.byType(EditableText).first, 'EasyClip');
+      await tester.enterText(find.byType(EditableText).first, 'EasyCut');
       await settle(tester, const Duration(seconds: 1));
       await shot(tester, 'text_keyboard');
       final hide = find.byIcon(Icons.keyboard_hide_rounded).hitTestable();

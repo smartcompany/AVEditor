@@ -9,7 +9,7 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get appTitle => 'EasyClip';
+  String get appTitle => 'EasyCut';
 
   @override
   String get pickFromGallery => '从相册选择';
@@ -335,7 +335,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportSuccess => '已保存到相册。';
 
   @override
-  String get reviewPromptTitle => '喜欢 EasyClip 吗？';
+  String get reviewPromptTitle => '喜欢 EasyCut 吗？';
 
   @override
   String get reviewPromptBody => '简短评价能帮助更多创作者发现这款应用。';
@@ -390,7 +390,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pushDraftTitle => '继续完成你的片段';
 
   @override
-  String get pushDraftBody24 => '你有未完成的编辑项目。打开 EasyClip 接着做吧。';
+  String get pushDraftBody24 => '你有未完成的编辑项目。打开 EasyCut 接着做吧。';
 
   @override
   String get pushDraftBody72 => '还没完成——打开后导出即可。';
@@ -457,7 +457,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsNotificationsMasterTitle => '接收通知';
 
   @override
-  String get settingsNotificationsMasterBody => '来自 EasyClip 的提醒。关闭后将停止全部通知。';
+  String get settingsNotificationsMasterBody => '来自 EasyCut 的提醒。关闭后将停止全部通知。';
 
   @override
   String get settingsNotificationsDraftTitle => '未完成草稿';
@@ -912,7 +912,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String shareAppMessage(String url) {
-    return '用 EasyClip 快速剪辑短视频。\n$url';
+    return '用 EasyCut 快速剪辑短视频。\n$url';
   }
 
   @override
@@ -1204,7 +1204,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountDeleteBody =>
-      '这将永久删除我们服务器上的 EasyClip 账户数据（个人资料、积分关联与推送注册）。App Store / Google Play 订阅不会自动取消，请在商店中管理。此操作无法撤销。';
+      '这将永久删除我们服务器上的 EasyCut 账户数据（个人资料、积分关联与推送注册）。App Store / Google Play 订阅不会自动取消，请在商店中管理。此操作无法撤销。';
 
   @override
   String get accountDeleteConfirm => '删除账户';
@@ -1597,7 +1597,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tiktokErrPrivateOnly =>
-      '在 EasyClip 通过 TikTok 审核之前，只能从私密账号发布。请在 TikTok 应用的“设置和隐私”→“隐私”中开启“私密账号”，然后重试。';
+      '在 EasyCut 通过 TikTok 审核之前，只能从私密账号发布。请在 TikTok 应用的“设置和隐私”→“隐私”中开启“私密账号”，然后重试。';
 
   @override
   String get tiktokErrSpam => 'TikTok 暂时限制了发布，请稍后重试。';
@@ -1888,6 +1888,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get editorToolEdit => '编辑';
+
+  @override
+  String get editorToolSpeed => '速度';
 
   @override
   String get editorToolDelete => '删除';

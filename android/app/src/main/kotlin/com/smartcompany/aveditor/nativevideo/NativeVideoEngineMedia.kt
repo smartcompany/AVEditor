@@ -836,7 +836,8 @@ object NativeVideoEngineMedia {
         current.sourcePath.isNotEmpty() &&
         current.sourcePath == next.sourcePath &&
         current.transitionMs <= 0L &&
-        current.endMs == next.startMs
+        current.endMs == next.startMs &&
+        current.sameSpeedAs(next)
       ) {
         current = current.copy(
           endMs = next.endMs,
@@ -898,6 +899,10 @@ object NativeVideoEngineMedia {
       val seg = segments[index]
       val mediaDur = (seg.endMs - seg.startMs).coerceAtLeast(0L)
       val segDur = if (seg.durationMs > 0L) seg.durationMs else mediaDur
+      // Clip speed: media ms played in [timelineMs]. Photos hold one frame.
+      val changesSpeed = !seg.isImage && seg.changesSpeed
+      fun mediaMs(timelineMs: Long): Long =
+        if (changesSpeed) (timelineMs * mediaDur + segDur / 2) / segDur else timelineMs
       if (segDur > 0L) {
         audioSpans.add(
           pieceOf(
@@ -921,7 +926,7 @@ object NativeVideoEngineMedia {
             compStartMs = cursor - inHalf.first,
             compDurMs = prevTd,
             srcStartMs = seg.startMs,
-            srcDurMs = inHalf.second,
+            srcDurMs = mediaMs(inHalf.second),
           ),
         )
       }
@@ -932,8 +937,8 @@ object NativeVideoEngineMedia {
             seg,
             compStartMs = cursor + inHalf.second,
             compDurMs = soloDur,
-            srcStartMs = seg.startMs + inHalf.second,
-            srcDurMs = soloDur,
+            srcStartMs = seg.startMs + mediaMs(inHalf.second),
+            srcDurMs = mediaMs(soloDur),
           ),
         )
       }
@@ -944,8 +949,8 @@ object NativeVideoEngineMedia {
             seg,
             compStartMs = blendStart,
             compDurMs = td,
-            srcStartMs = seg.endMs - outHalf.first,
-            srcDurMs = outHalf.first,
+            srcStartMs = seg.endMs - mediaMs(outHalf.first),
+            srcDurMs = mediaMs(outHalf.first),
           ),
         )
         // Last segment outro → black pad: no next clip on the other track.
@@ -1117,6 +1122,19 @@ private data class ExportSegment(
   val scaleTo: Float = 1f,
 ) {
   val isImage: Boolean get() = mediaKind == "image"
+  val mediaMs: Long get() = (endMs - startMs).coerceAtLeast(0L)
+
+  /** Plays faster or slower than recorded; 1 ms apart is only rounding. */
+  val changesSpeed: Boolean
+    get() = mediaMs > 0L && durationMs > 0L && kotlin.math.abs(mediaMs - durationMs) > 1L
+
+  fun sameSpeedAs(other: ExportSegment): Boolean {
+    if (!changesSpeed && !other.changesSpeed) return true
+    if (changesSpeed != other.changesSpeed) return false
+    val mine = mediaMs.toDouble() / durationMs
+    val theirs = other.mediaMs.toDouble() / other.durationMs
+    return kotlin.math.abs(mine - theirs) < 0.05
+  }
 }
 
 internal data class VideoPiece(

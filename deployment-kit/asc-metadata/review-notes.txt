@@ -1,4 +1,4 @@
-App Review Notes — EasyClip
+App Review Notes — EasyCut
 Bundle ID: com.smartcompany.aveditor
 
 1) CORE FLOW
@@ -36,4 +36,4 @@ Privacy: https://easyclip.coinpang.org/privacy
 Data deletion: https://easyclip.coinpang.org/data-deletion
 Support: https://smartcompany.github.io
 
-Thank you for reviewing EasyClip.
+Thank you for reviewing EasyCut.

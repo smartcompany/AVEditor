@@ -6,7 +6,7 @@ import 'support/fixtures.dart';
 import 'support/harness.dart';
 
 /// TEST_CASES.md N1: the "+ 엔딩" chip after the last clip appends the
-/// bundled EasyClip ending as a normal clip, hides itself while the timeline
+/// bundled EasyCut ending as a normal clip, hides itself while the timeline
 /// ends with it, and comes back when the ending is deleted.
 void main() {
   initBinding();

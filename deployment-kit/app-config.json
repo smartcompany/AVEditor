@@ -1,5 +1,5 @@
 {
-  "appName": "EasyClip",
+  "appName": "EasyCut",
   "bundleId": "com.smartcompany.aveditor",
   "sku": "clipgo",
   "packageName": "com.smartcompany.aveditor",
@@ -21,7 +21,7 @@
   "androidKeystorePath": "/Users/smart/Projects/auth/androidKey/my-release-key.jks",
   "androidKeyAlias": "my-key-alias",
   "notes": [
-    "Display name: EasyClip",
+    "Display name: EasyCut",
     "Bundle / package: com.smartcompany.aveditor",
     "Public site / OAuth / TikTok: https://easyclip.coinpang.org"
   ]

@@ -1,5 +1,5 @@
 /**
- * App Store listing copy — EasyClip. Edit and run ./update-metadata.sh
+ * App Store listing copy — EasyCut. Edit and run ./update-metadata.sh
  * Google Play reuses it (../play-metadata/listings.mjs); `playShort` is the
  * Play short description (≤ 80 chars).
  *
@@ -8,14 +8,14 @@
  */
 export default {
   ko: {
-    name: 'EasyClip - 쉬운 영상 편집·숏폼·쇼츠',
+    name: 'EasyCut - 쉬운 영상 편집·숏폼·쇼츠',
     subtitle: 'AI 자동 자막·여행 브이로그·동영상 만들기',
     promotionalText:
       '여행 영상 자막, 하나씩 넣지 마세요. AI 자동 자막이 한 번에 만들고, 이름이 기억나지 않는 여행지도 영상만 보고 알아봐요. 마음에 안 드는 곳만 고쳐서 바로 올리면 끝! 처음이어도 쉬운 영상 편집 앱입니다.',
     playShort: 'AI 자동 자막으로 여행 영상·쇼츠·릴스를 한 번에. 누구나 쉬운 영상 편집 앱',
     description: `
 여행하며 찍은 짧은 영상, 자막 넣기가 귀찮아서 못 올리고 있나요?
-타임라인을 일일이 찾아가며 자막을 넣지 마세요. EasyClip의 AI 자동 자막이 자막을 한 번에 만들어 줍니다. 마음에 안 드는 곳만 고쳐서 바로 올리세요.
+타임라인을 일일이 찾아가며 자막을 넣지 마세요. EasyCut의 AI 자동 자막이 자막을 한 번에 만들어 줍니다. 마음에 안 드는 곳만 고쳐서 바로 올리세요.
 
 ■ AI 자동 자막, 두 가지 방법
 • 음성 자막: 영상 속 말소리나 녹음한 목소리를 듣고 타이밍에 맞춰 자막을 만들어요 (16개 언어, 자동 감지)
@@ -67,14 +67,14 @@ export default {
       '숏츠,편집기,에디터,비디오,영상편집,동영상편집,컷편집,자르기,합치기,자막넣기,배경음악,음악넣기,텍스트,글자,전환,효과,템플릿,스티커,사진,녹음,릴스,자막생성,어플,세로영상,인트로',
   },
   'en-US': {
-    name: 'EasyClip - Easy Shorts Editor',
+    name: 'EasyCut - Easy Shorts Editor',
     subtitle: 'AI Auto Captions, Reels & Vlog',
     promotionalText:
       'Stop adding captions one by one. AI captions your travel clip in one go and can even name places you forgot. Fix what you like, then post. Easy from day one.',
     playShort: 'AI auto captions for travel clips, Shorts & Reels. Video editing made easy.',
     description: `
 Still not posting your travel clips because captions are a chore?
-Stop hunting through the timeline to add them one by one. EasyClip's AI auto captions write captions for your clip in one go. Fix only the parts you want to change, then post.
+Stop hunting through the timeline to add them one by one. EasyCut's AI auto captions write captions for your clip in one go. Fix only the parts you want to change, then post.
 
 ■ AI AUTO CAPTIONS, TWO WAYS
 • Speech captions: AI listens to your clips or voice recordings and adds timed captions (16 languages, or auto-detect)
@@ -126,14 +126,14 @@ Terms of Use: https://easyclip.coinpang.org/terms
       'video,subtitles,travel,maker,transition,effects,text,template,cut,trim,clip,music,voiceover,montage',
   },
   ja: {
-    name: 'EasyClip - かんたんショート編集',
+    name: 'EasyCut - かんたんショート編集',
     subtitle: 'AI自動字幕・旅行Vlog・動画作成アプリ',
     promotionalText:
       '旅行動画の字幕、一つずつ入れていませんか？AI自動字幕がまとめて作成し、名前を忘れた場所も映像から見つけます。直したい所だけ直して、すぐ投稿。はじめてでもかんたんな動画編集アプリです。',
     playShort: 'AI自動字幕で旅行動画・ショート・リールをまとめて仕上げ。だれでも簡単な動画編集',
     description: `
 旅先で撮った短い動画、字幕を入れるのが面倒で投稿できていませんか？
-タイムラインを探しながら一つずつ入れる必要はありません。EasyClipのAI自動字幕が、動画の字幕をまとめて作ります。気になる所だけ直して、すぐに投稿できます。
+タイムラインを探しながら一つずつ入れる必要はありません。EasyCutのAI自動字幕が、動画の字幕をまとめて作ります。気になる所だけ直して、すぐに投稿できます。
 
 ■ AI自動字幕、2つの方法
 • 音声字幕：動画の話し声や録音した声を聞き取り、タイミングの合った字幕を作成（16言語、自動検出）
@@ -178,14 +178,14 @@ Terms of Use: https://easyclip.coinpang.org/terms
       'ショーツ,リール,テロップ,動画編集,ビデオ,エディター,トランジション,カット,トリミング,分割,結合,エフェクト,文字入れ,テンプレート,写真,スライドショー,BGM,音楽,録音,縦動画',
   },
   'zh-Hans': {
-    name: 'EasyClip - 轻松短视频剪辑',
+    name: 'EasyCut - 轻松短视频剪辑',
     subtitle: 'AI自动字幕·旅行Vlog·视频制作',
     promotionalText:
       '旅行视频的字幕，别再一条条添加了。AI自动字幕一次生成，忘了名字的景点也能看视频认出来。只改你想改的地方，马上发布。第一次用也很简单的视频剪辑应用。',
     playShort: 'AI自动字幕，一次搞定旅行视频和短视频字幕。人人都会的视频剪辑应用',
     description: `
 旅行中拍的短视频，是不是因为加字幕太麻烦而一直没发？
-不用再在时间轴上一条条添加了。EasyClip 的 AI 自动字幕会一次生成视频字幕，只改你想改的地方，马上就能发布。
+不用再在时间轴上一条条添加了。EasyCut 的 AI 自动字幕会一次生成视频字幕，只改你想改的地方，马上就能发布。
 
 ■ AI 自动字幕，两种方式
 • 语音字幕：识别视频中的说话声或录音，生成时间对齐的字幕（16 种语言，自动检测）

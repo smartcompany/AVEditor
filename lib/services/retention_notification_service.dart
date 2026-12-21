@@ -21,7 +21,7 @@ class RetentionNotificationService {
       RetentionNotificationService._();
 
   static const _channelId = 'easyclip_retention';
-  static const _channelName = 'EasyClip reminders';
+  static const _channelName = 'EasyCut reminders';
 
   static const idDraft24 = 1001;
   static const idDraft72 = 1002;

@@ -5,10 +5,17 @@ import 'package:uuid/uuid.dart';
 /// Default crossfade length when a transition is applied at a cut.
 const defaultTransitionDuration = Duration(milliseconds: 500);
 
+/// Playback speeds offered for a video clip.
+const kClipSpeeds = [0.5, 1.0, 1.5, 2.0, 3.0];
+
 /// One timeline clip backed by a [mediaId] asset.
 ///
 /// [start]/[end] are in/out times on that asset (hold length for images).
 /// Playback / export / packing follow **list order**.
+///
+/// Two clocks: [start]/[end]/[sourceDuration] are the media file's own time;
+/// [duration], fades and the transition are timeline time. They differ only
+/// when [speed] is not 1 — convert with [sourceAt] and [localAt].
 class ClipSegment {
   ClipSegment({
     String? id,
@@ -18,16 +25,18 @@ class ClipSegment {
     this.volume = 1.0,
     this.fadeIn = Duration.zero,
     this.fadeOut = Duration.zero,
+    this.speed = 1.0,
     AppliedTransition? transition,
     // Legacy constructors / call sites.
     String? transitionId,
     Duration? transitionDuration,
-  })  : id = id ?? const Uuid().v4(),
-        transition = _resolveTransition(
-          transition: transition,
-          transitionId: transitionId,
-          transitionDuration: transitionDuration,
-        );
+  }) : assert(speed > 0),
+       id = id ?? const Uuid().v4(),
+       transition = _resolveTransition(
+         transition: transition,
+         transitionId: transitionId,
+         transitionDuration: transitionDuration,
+       );
 
   final String id;
 
@@ -42,6 +51,9 @@ class ClipSegment {
   final double volume;
   final Duration fadeIn;
   final Duration fadeOut;
+
+  /// Playback speed: 2 plays the source twice as fast (half as long).
+  final double speed;
 
   /// Transition applied **after** this segment into the next one (or black pad
   /// when this is the last segment and the project has a picture/black seam).
@@ -59,18 +71,36 @@ class ClipSegment {
   Duration get transitionDuration =>
       transition?.duration ?? defaultTransitionDuration;
 
-  Duration get duration => end - start;
+  /// Length of media used, on the file's own clock.
+  Duration get sourceDuration => end - start;
+
+  /// Length on the timeline (whole milliseconds when [speed] is not 1).
+  Duration get duration => _toTimeline(sourceDuration);
+
+  /// Media time shown [local] into the clip on the timeline.
+  Duration sourceAt(Duration local) {
+    if (speed == 1) return start + local;
+    return start +
+        Duration(milliseconds: (local.inMicroseconds * speed / 1000).round());
+  }
+
+  /// Timeline offset into the clip at which [source] is shown.
+  Duration localAt(Duration source) => _toTimeline(source - start);
+
+  Duration _toTimeline(Duration media) {
+    if (speed == 1) return media;
+    return Duration(
+      milliseconds: (media.inMicroseconds / speed / 1000).round(),
+    );
+  }
 
   bool get hasTransition {
     final value = transition;
     return value != null && !value.isNone;
   }
 
-  AudioEnvelope get audioEnvelope => AudioEnvelope(
-        volume: volume,
-        fadeIn: fadeIn,
-        fadeOut: fadeOut,
-      );
+  AudioEnvelope get audioEnvelope =>
+      AudioEnvelope(volume: volume, fadeIn: fadeIn, fadeOut: fadeOut);
 
   Duration get effectiveFadeIn => audioEnvelope.resolvedFades(duration).$1;
   Duration get effectiveFadeOut => audioEnvelope.resolvedFades(duration).$2;
@@ -90,6 +120,7 @@ class ClipSegment {
       'volume': volume,
       'fadeInMs': fadeIn.inMilliseconds,
       'fadeOutMs': fadeOut.inMilliseconds,
+      if (speed != 1) 'speed': speed,
       if (applied != null && !applied.isNone) 'transition': applied.toJson(),
       // Dual-write for older builds / tools still reading flat fields.
       if (applied != null && !applied.isNone) 'transitionId': applied.id,
@@ -119,8 +150,15 @@ class ClipSegment {
       volume: (json['volume'] as num?)?.toDouble() ?? 1.0,
       fadeIn: Duration(milliseconds: json['fadeInMs'] as int? ?? 0),
       fadeOut: Duration(milliseconds: json['fadeOutMs'] as int? ?? 0),
+      speed: _speedFromJson(json['speed']),
       transition: applied,
     );
+  }
+
+  /// Absent in projects saved before speed existed: normal speed.
+  static double _speedFromJson(Object? raw) {
+    if (raw is! num || raw <= 0) return 1;
+    return raw.toDouble();
   }
 
   ClipSegment copyWith({
@@ -132,6 +170,7 @@ class ClipSegment {
     double? volume,
     Duration? fadeIn,
     Duration? fadeOut,
+    double? speed,
     AppliedTransition? transition,
     String? transitionId,
     Duration? transitionDuration,
@@ -161,6 +200,7 @@ class ClipSegment {
       volume: volume ?? this.volume,
       fadeIn: fadeIn ?? this.fadeIn,
       fadeOut: fadeOut ?? this.fadeOut,
+      speed: speed ?? this.speed,
       transition: next,
     );
   }

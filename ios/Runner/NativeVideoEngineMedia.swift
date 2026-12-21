@@ -452,6 +452,8 @@ private func exportReencode(
   session.outputURL = URL(fileURLWithPath: request.outputPath)
   session.outputFileType = .mp4
   session.videoComposition = videoComp
+  // Sped-up clips keep their pitch, in the export as in the preview.
+  session.audioTimePitchAlgorithm = .spectral
   session.audioMix = buildExportAudioMix(
     segments: request.segments,
     clipAudio: compAudio,
@@ -662,6 +664,14 @@ private func packTransitionPlacements(
     let isImage = mediaKind == "image"
     let declaredDur = segment["durationMs"] as? Int ?? mediaDurMs
     let segDurMs = max(0, declaredDur)
+    // Clip speed: media ms per timeline ms (2 = twice as fast). Photos hold;
+    // 1 ms apart is rounding, not a speed.
+    let rate = isImage || segDurMs == 0 || mediaDurMs == 0 || abs(mediaDurMs - segDurMs) <= 1
+      ? 1.0
+      : Double(mediaDurMs) / Double(segDurMs)
+    func mediaMs(_ timelineMs: Int) -> Int {
+      rate == 1 ? timelineMs : Int((Double(timelineMs) * rate).rounded())
+    }
     let path = (segment["sourcePath"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
     let resolvedPath = (path?.isEmpty == false ? path! : fallbackSourcePath)
     // Never reuse a track across different source files (format mismatch).
@@ -712,7 +722,7 @@ private func packTransitionPlacements(
     if prevOutTdMs > 0, inHalf.after > 0 {
       let blendStartMs = cursorMs - inHalf.before
       let srcStart = isImage ? 0 : safeStartMs
-      let wantSrc = isImage ? min(availableMs, max(1, inHalf.after)) : inHalf.after
+      let wantSrc = isImage ? min(availableMs, max(1, inHalf.after)) : mediaMs(inHalf.after)
       try insertScaledClip(
         into: videoTracks[trackIndex],
         from: videoTrack,
@@ -728,10 +738,10 @@ private func packTransitionPlacements(
     let soloCompDurMs = max(0, segDurMs - inHalf.after - outHalf.before)
     let soloAtMs = cursorMs + inHalf.after
     if soloCompDurMs > 0 {
-      let soloSrcStart = isImage ? 0 : (safeStartMs + inHalf.after)
+      let soloSrcStart = isImage ? 0 : (safeStartMs + mediaMs(inHalf.after))
       let soloSrcDur = isImage
         ? min(availableMs, max(1, soloCompDurMs))
-        : min(soloCompDurMs, max(1, safeEndMs - soloSrcStart))
+        : min(mediaMs(soloCompDurMs), max(1, safeEndMs - soloSrcStart))
       try insertScaledClip(
         into: videoTracks[trackIndex],
         from: videoTrack,
@@ -748,8 +758,8 @@ private func packTransitionPlacements(
       let blendStartMs = cursorMs + segDurMs - outHalf.before
       let srcStart = isImage
         ? 0
-        : max(safeStartMs, safeEndMs - outHalf.before)
-      let wantSrc = isImage ? min(availableMs, max(1, outHalf.before)) : outHalf.before
+        : max(safeStartMs, safeEndMs - mediaMs(outHalf.before))
+      let wantSrc = isImage ? min(availableMs, max(1, outHalf.before)) : mediaMs(outHalf.before)
       try insertScaledClip(
         into: videoTracks[trackIndex],
         from: videoTrack,
@@ -768,11 +778,21 @@ private func packTransitionPlacements(
         let audioAvail = trackDurationMs(audio)
         let aStart = min(safeStartMs, max(0, audioAvail - 1))
         let aDur = min(audioDur, max(1, audioAvail - aStart))
-        try? compAudio.insertTimeRange(
-          CMTimeRange(start: cmTimeMs(aStart), duration: cmTimeMs(aDur)),
-          of: audio,
-          at: cmTimeMs(cursorMs)
-        )
+        do {
+          try compAudio.insertTimeRange(
+            CMTimeRange(start: cmTimeMs(aStart), duration: cmTimeMs(aDur)),
+            of: audio,
+            at: cmTimeMs(cursorMs)
+          )
+          if rate != 1 {
+            compAudio.scaleTimeRange(
+              CMTimeRange(start: cmTimeMs(cursorMs), duration: cmTimeMs(aDur)),
+              toDuration: cmTimeMs(max(1, Int((Double(aDur) / rate).rounded())))
+            )
+          }
+        } catch {
+          NSLog("NativeVideoEngine clip audio insert failed: %@", error.localizedDescription)
+        }
       }
     }
 
@@ -1707,6 +1727,7 @@ func makeTimelinePreviewItem(args: [String: Any]) throws -> (item: AVPlayerItem,
   videoComp.instructions = instructions
   let item = AVPlayerItem(asset: composition)
   item.videoComposition = videoComp
+  item.audioTimePitchAlgorithm = .spectral
   item.seekingWaitsForVideoCompositionRendering = true
   // Touch retainedAssets so still/probe AVURLAssets stay alive through build.
   _ = retainedAssets.count

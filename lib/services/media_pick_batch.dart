@@ -33,7 +33,7 @@ class MediaPickItem {
   final Duration? trimStart;
   final Duration? trimEnd;
 
-  /// The bundled EasyClip ending clip (see [MediaAsset.isEnding]).
+  /// The bundled EasyCut ending clip (see [MediaAsset.isEnding]).
   final bool isEnding;
 }
 

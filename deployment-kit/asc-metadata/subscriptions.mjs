@@ -1,5 +1,5 @@
 /**
- * EasyClip auto-renewable subscription detail config for ASC.
+ * EasyCut auto-renewable subscription detail config for ASC.
  *
  * Prices: monthly USA customer price; annual = 10× (≈ 2 months free).
  * Locales match the existing Plus copy style.
@@ -23,19 +23,19 @@ function locs(tier, period) {
   if (annual) {
     return {
       'en-US': {
-        name: `EasyClip ${label} Yearly`,
+        name: `EasyCut ${label} Yearly`,
         description: `Unlock ${label} effects · 2 months free`,
       },
       ko: {
-        name: `EasyClip ${label} 연간`,
+        name: `EasyCut ${label} 연간`,
         description: `${label} 효과 잠금 해제 · 2개월분 할인`,
       },
       ja: {
-        name: `EasyClip ${label} 年額`,
+        name: `EasyCut ${label} 年額`,
         description: `${label}効果解除・2ヶ月分お得`,
       },
       'zh-Hans': {
-        name: `EasyClip ${label} 年度`,
+        name: `EasyCut ${label} 年度`,
         description: `解锁 ${label} 效果 · 相当于送2个月`,
       },
     };
@@ -43,19 +43,19 @@ function locs(tier, period) {
 
   return {
     'en-US': {
-      name: `EasyClip ${label} Monthly`,
+      name: `EasyCut ${label} Monthly`,
       description: `Unlock ${label} effects · Auto-renews monthly`,
     },
     ko: {
-      name: `EasyClip ${label} 월간`,
+      name: `EasyCut ${label} 월간`,
       description: `${label} 효과 잠금 해제 · 매월 자동 갱신`,
     },
     ja: {
-      name: `EasyClip ${label} 月額`,
+      name: `EasyCut ${label} 月額`,
       description: `${label}効果解除・毎月自動更新`,
     },
     'zh-Hans': {
-      name: `EasyClip ${label} 月度`,
+      name: `EasyCut ${label} 月度`,
       description: `解锁 ${label} 效果 · 每月自动续订`,
     },
   };
@@ -92,20 +92,20 @@ export const PLAN_TYPE = 'UPFRONT';
  */
 export const SUBSCRIPTION_GROUP_LOCALIZATIONS = {
   'en-US': {
-    name: 'EasyClip Subscription',
-    customAppName: 'EasyClip - Easy Shorts Editor',
+    name: 'EasyCut Subscription',
+    customAppName: 'EasyCut - Easy Shorts Editor',
   },
   ko: {
-    name: 'EasyClip 구독',
-    customAppName: 'EasyClip - 쉬운 숏폼 편집',
+    name: 'EasyCut 구독',
+    customAppName: 'EasyCut - 쉬운 숏폼 편집',
   },
   ja: {
-    name: 'EasyClip サブスクリプション',
-    customAppName: 'EasyClip - かんたんショート編集',
+    name: 'EasyCut サブスクリプション',
+    customAppName: 'EasyCut - かんたんショート編集',
   },
   'zh-Hans': {
-    name: 'EasyClip 订阅',
-    customAppName: 'EasyClip - 轻松短视频剪辑',
+    name: 'EasyCut 订阅',
+    customAppName: 'EasyCut - 轻松短视频剪辑',
   },
 };
 

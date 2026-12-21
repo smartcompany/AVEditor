@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:aveditor/models/media_asset.dart';
 import 'package:aveditor/models/video_project.dart';
@@ -10,8 +11,8 @@ import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_session.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/return_code.dart';
 
-/// One audible stretch of the export: [durationMs] of [path] from
-/// [sourceStartMs], placed at [timelineStartMs]. Fades are already resolved
+/// One audible stretch of the export: [path] from [sourceStartMs], played at
+/// [speed] for [durationMs], placed at [timelineStartMs]. Fades are already resolved
 /// (AudioEnvelope / ProjectMusic rules), so the curve matches the preview.
 class AudioMixInput {
   const AudioMixInput({
@@ -22,6 +23,7 @@ class AudioMixInput {
     required this.volume,
     required this.fadeInMs,
     required this.fadeOutMs,
+    this.speed = 1,
   });
 
   final String path;
@@ -31,6 +33,10 @@ class AudioMixInput {
   final double volume;
   final int fadeInMs;
   final int fadeOutMs;
+  final double speed;
+
+  /// Length read from the file.
+  int get sourceDurationMs => (durationMs * speed).round();
 }
 
 /// Adds the audio track to a picture-only export (the Android engine encodes
@@ -76,6 +82,7 @@ class ExportAudioMixdown {
           volume: segment.volume,
           fadeInMs: segment.effectiveFadeIn.inMilliseconds,
           fadeOutMs: segment.effectiveFadeOut.inMilliseconds,
+          speed: segment.speed,
         ),
       );
     }
@@ -152,8 +159,9 @@ class ExportAudioMixdown {
       graph.add(
         '[${i + 1}:a]'
         'atrim=start=${_seconds(input.sourceStartMs)}'
-        ':duration=${_seconds(input.durationMs)},'
+        ':duration=${_seconds(input.sourceDurationMs)},'
         'asetpts=PTS-STARTPTS,'
+        '${tempoFilters(input)}'
         'aresample=$sampleRate,'
         'aformat=sample_fmts=fltp:channel_layouts=stereo,'
         "volume='${gainExpression(input)}':eval=frame,"
@@ -190,6 +198,16 @@ class ExportAudioMixdown {
       total,
       outputPath,
     ];
+  }
+
+  /// Speed change that keeps the pitch. atempo sounds clean only up to 2x, so
+  /// faster clips go through it in equal steps. Empty at normal speed.
+  static String tempoFilters(AudioMixInput input) {
+    if (input.speed == 1) return '';
+    final steps = input.speed <= 2 ? 1 : (log(input.speed) / ln2).ceil();
+    final step = pow(input.speed, 1 / steps).toStringAsFixed(6);
+    return '${List.filled(steps, 'atempo=$step').join(',')},'
+        'atrim=end=${_seconds(input.durationMs)},';
   }
 
   /// level × min(fade-in, fade-out), each `1 - (1 - x)^3` (AudioEnvelope).

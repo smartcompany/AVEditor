@@ -242,13 +242,7 @@ class _BatchEditScreenState extends State<BatchEditScreen>
       height: 52,
       child: Row(
         children: [
-          SizedBox(
-            width: 64,
-            child: Padding(
-              padding: const EdgeInsets.only(left: AppSpace.l),
-              child: Text(label, style: AppType.caption),
-            ),
-          ),
+          PhotoRowLabel(label),
           Expanded(
             child: ListView.separated(
               scrollDirection: Axis.horizontal,

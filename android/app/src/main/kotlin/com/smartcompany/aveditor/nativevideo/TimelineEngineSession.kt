@@ -191,7 +191,25 @@ internal class TimelineEngineSession(
     }
   }
 
+  /** Speed each player was last set to; absent means 1x. */
+  private val audioSpeeds = HashMap<String, Float>()
+
+  /** Matches the sound to the clip's speed (pitch kept). Call while playing. */
+  private fun applySpeed(player: MediaPlayer, layer: EngineLayer) {
+    // Whole-ms rounding of the plan is not a speed change.
+    val speed = if (kotlin.math.abs(layer.speed - 1f) < 0.01f) 1f else layer.speed
+    if (kotlin.math.abs((audioSpeeds[layer.path] ?: 1f) - speed) < 0.01f) return
+    // Remembered first: a phone that refuses the speed is not asked every frame.
+    audioSpeeds[layer.path] = speed
+    try {
+      player.playbackParams = player.playbackParams.setSpeed(speed).setPitch(1f)
+    } catch (e: Exception) {
+      Log.e("NativeVideoEngine", "audio speed $speed failed", e)
+    }
+  }
+
   private fun releasePlayer(path: String) {
+    audioSpeeds.remove(path)
     try {
       audioPlayers.remove(path)?.release()
     } catch (_: Exception) {
@@ -308,6 +326,7 @@ internal class TimelineEngineSession(
             player.start()
             audioSettleUntil = now + AUDIO_SETTLE_MS
           }
+          applySpeed(player, layer)
         } catch (_: Exception) {
           audioSeeking = false
         }

@@ -9,7 +9,7 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
-  String get appTitle => 'EasyClip';
+  String get appTitle => 'EasyCut';
 
   @override
   String get pickFromGallery => 'ギャラリーから選択';
@@ -338,7 +338,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exportSuccess => 'ライブラリに保存しました。';
 
   @override
-  String get reviewPromptTitle => 'EasyClipは気に入っていますか？';
+  String get reviewPromptTitle => 'EasyCutは気に入っていますか？';
 
   @override
   String get reviewPromptBody => '短い評価が、もっと多くのクリエイターにアプリを届ける助けになります。';
@@ -393,7 +393,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get pushDraftTitle => 'クリップを仕上げよう';
 
   @override
-  String get pushDraftBody24 => '編集中のプロジェクトが残っています。EasyClipで続きからどうぞ。';
+  String get pushDraftBody24 => '編集中のプロジェクトが残っています。EasyCutで続きからどうぞ。';
 
   @override
   String get pushDraftBody72 => 'まだ未完成です。開いて書き出せば完了です。';
@@ -462,7 +462,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsNotificationsMasterBody =>
-      'EasyClipからのリマインダーです。オフにするとすべて止まります。';
+      'EasyCutからのリマインダーです。オフにするとすべて止まります。';
 
   @override
   String get settingsNotificationsDraftTitle => '未完成の下書き';
@@ -925,7 +925,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String shareAppMessage(String url) {
-    return 'EasyClipでショート動画をすばやく編集しよう。\n$url';
+    return 'EasyCutでショート動画をすばやく編集しよう。\n$url';
   }
 
   @override
@@ -1219,7 +1219,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get accountDeleteBody =>
-      'サーバー上の EasyClip アカウントデータ（プロフィール、クレジット連携、プッシュ登録）が完全に削除されます。App Store / Google Play のサブスクリプションは自動解約されません。ストア側で管理してください。この操作は元に戻せません。';
+      'サーバー上の EasyCut アカウントデータ（プロフィール、クレジット連携、プッシュ登録）が完全に削除されます。App Store / Google Play のサブスクリプションは自動解約されません。ストア側で管理してください。この操作は元に戻せません。';
 
   @override
   String get accountDeleteConfirm => 'アカウントを削除';
@@ -1613,7 +1613,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tiktokErrPrivateOnly =>
-      'EasyClipがTikTokの審査を通過するまでは、非公開アカウントからのみ投稿できます。TikTokアプリの「設定とプライバシー」→「プライバシー」で「非公開アカウント」をオンにしてから再試行してください。';
+      'EasyCutがTikTokの審査を通過するまでは、非公開アカウントからのみ投稿できます。TikTokアプリの「設定とプライバシー」→「プライバシー」で「非公開アカウント」をオンにしてから再試行してください。';
 
   @override
   String get tiktokErrSpam => 'TikTokにより現在投稿が制限されています。後でもう一度お試しください。';
@@ -1909,6 +1909,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get editorToolEdit => '編集';
+
+  @override
+  String get editorToolSpeed => '速度';
 
   @override
   String get editorToolDelete => '削除';

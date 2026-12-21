@@ -105,7 +105,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
-  /// **'EasyClip'**
+  /// **'EasyCut'**
   String get appTitle;
 
   /// No description provided for @pickFromGallery.
@@ -723,7 +723,7 @@ abstract class AppLocalizations {
   /// No description provided for @reviewPromptTitle.
   ///
   /// In en, this message translates to:
-  /// **'Enjoying EasyClip?'**
+  /// **'Enjoying EasyCut?'**
   String get reviewPromptTitle;
 
   /// No description provided for @reviewPromptBody.
@@ -735,7 +735,7 @@ abstract class AppLocalizations {
   /// No description provided for @reviewPromptYes.
   ///
   /// In en, this message translates to:
-  /// **'Rate EasyClip'**
+  /// **'Rate EasyCut'**
   String get reviewPromptYes;
 
   /// No description provided for @reviewPromptNo.
@@ -813,7 +813,7 @@ abstract class AppLocalizations {
   /// No description provided for @pushDraftBody24.
   ///
   /// In en, this message translates to:
-  /// **'Your edit is still waiting. Open EasyClip to pick up where you left off.'**
+  /// **'Your edit is still waiting. Open EasyCut to pick up where you left off.'**
   String get pushDraftBody24;
 
   /// No description provided for @pushDraftBody72.
@@ -927,7 +927,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsNotificationsMasterBody.
   ///
   /// In en, this message translates to:
-  /// **'Reminders from EasyClip. Turn off to stop all of them.'**
+  /// **'Reminders from EasyCut. Turn off to stop all of them.'**
   String get settingsNotificationsMasterBody;
 
   /// No description provided for @settingsNotificationsDraftTitle.
@@ -1827,7 +1827,7 @@ abstract class AppLocalizations {
   /// No description provided for @shareAppMessage.
   ///
   /// In en, this message translates to:
-  /// **'Edit short videos fast with EasyClip.\n{url}'**
+  /// **'Edit short videos fast with EasyCut.\n{url}'**
   String shareAppMessage(String url);
 
   /// No description provided for @exportDone.
@@ -2343,7 +2343,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountDeleteBody.
   ///
   /// In en, this message translates to:
-  /// **'This permanently deletes your EasyClip account data on our servers (profile, credits link, and push registration). Subscriptions are managed in your App Store or Google Play account and are not canceled automatically. This cannot be undone.'**
+  /// **'This permanently deletes your EasyCut account data on our servers (profile, credits link, and push registration). Subscriptions are managed in your App Store or Google Play account and are not canceled automatically. This cannot be undone.'**
   String get accountDeleteBody;
 
   /// No description provided for @accountDeleteConfirm.
@@ -3027,7 +3027,7 @@ abstract class AppLocalizations {
   /// No description provided for @tiktokErrPrivateOnly.
   ///
   /// In en, this message translates to:
-  /// **'Until EasyClip passes TikTok\'s review, TikTok only allows posting from a private account. In the TikTok app, go to Settings and privacy → Privacy and turn on Private account, then try again.'**
+  /// **'Until EasyCut passes TikTok\'s review, TikTok only allows posting from a private account. In the TikTok app, go to Settings and privacy → Privacy and turn on Private account, then try again.'**
   String get tiktokErrPrivateOnly;
 
   /// No description provided for @tiktokErrSpam.
@@ -3144,7 +3144,7 @@ abstract class AppLocalizations {
   /// **'No network connection — couldn\'t load backgrounds.'**
   String get backgroundsOffline;
 
-  /// Timeline chip after the last clip that appends the EasyClip ending
+  /// Timeline chip after the last clip that appends the EasyCut ending
   ///
   /// In en, this message translates to:
   /// **'Ending'**
@@ -3551,6 +3551,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit'**
   String get editorToolEdit;
+
+  /// No description provided for @editorToolSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get editorToolSpeed;
 
   /// No description provided for @editorToolDelete.
   ///
