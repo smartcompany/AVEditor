@@ -29,7 +29,7 @@ void main() {
 
   Future<void> tapAdd(WidgetTester tester) async {
     await settle(tester, const Duration(milliseconds: 300));
-    await tester.tap(find.textContaining('추가'));
+    await tester.tap(find.textContaining('추가').last);
   }
 
   testWidgets('H1 home share routes a photo and a video', (tester) async {
@@ -38,31 +38,18 @@ void main() {
     await tester.pumpWidget(const AveditorApp());
     await settle(tester, const Duration(seconds: 2));
 
-    // Photo: the first still in the grid.
+    // Photo: the first one under the photos tab.
     await openPicker(tester);
-    final grid = tester.getRect(find.byType(GridView));
-    final side = grid.width / 3;
-    Offset? photoAt;
-    for (var i = 0; i < 12 && photoAt == null; i++) {
-      final key = find.byKey(ValueKey('gallery-preview-$i'));
-      if (key.evaluate().isEmpty) break;
-      final r = tester.getRect(key);
-      final centre = Offset(r.right - side / 2, r.bottom - side / 2);
-      final isVideo = find
-          .byIcon(Icons.play_arrow_rounded)
-          .evaluate()
-          .any((e) {
-            final box = e.renderObject! as RenderBox;
-            final at = box.localToGlobal(Offset.zero);
-            return at.dx >= r.right - side &&
-                at.dx <= r.right &&
-                at.dy >= r.bottom - side &&
-                at.dy <= r.bottom;
-          });
-      if (!isVideo) photoAt = centre;
-    }
-    expect(photoAt, isNotNull, reason: 'a photo in the first rows');
-    await tester.tapAt(photoAt!);
+    await tester.tap(find.byKey(const ValueKey('gallery-kind-photo')));
+    await settle(tester, const Duration(seconds: 2));
+    expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+    final side = tester.getSize(find.byType(GridView)).width / 3;
+    final corner = tester.getRect(
+      find.byKey(const ValueKey('gallery-preview-0')),
+    );
+    await tester.tapAt(
+      Offset(corner.right - side / 2, corner.top + side / 2),
+    );
     await tapAdd(tester);
     await pumpUntil(
       tester,
@@ -76,12 +63,6 @@ void main() {
 
     // Video: a tile with a length badge (tap above the badge).
     await openPicker(tester);
-    // Test saves fill the newest rows with photos: scroll to a video.
-    for (var i = 0; i < 15; i++) {
-      if (find.byIcon(Icons.play_arrow_rounded).evaluate().isNotEmpty) break;
-      await tester.drag(find.byType(GridView), const Offset(0, -400));
-      await settle(tester, const Duration(milliseconds: 500));
-    }
     final badge = find.byIcon(Icons.play_arrow_rounded).first;
     await tester.tapAt(tester.getCenter(badge) + const Offset(30, -50));
     await tapAdd(tester);

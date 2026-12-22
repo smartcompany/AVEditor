@@ -220,7 +220,7 @@ void main() {
     expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
     final r = tester.getRect(first);
     final side = tester.getSize(find.byType(GridView)).width / 3;
-    await tester.tapAt(Offset(r.right - side / 2, r.bottom - side / 2));
+    await tester.tapAt(Offset(r.right - side / 2, r.top + side / 2));
     await settle(tester, const Duration(milliseconds: 300));
     await tester.tap(find.textContaining('추가'));
     await pumpUntil(

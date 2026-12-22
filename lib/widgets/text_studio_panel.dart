@@ -15,6 +15,7 @@ import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/widgets/text_entrance.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
+import 'package:aveditor/utils/pack_text_seed.dart';
 import 'package:aveditor/widgets/text_template_pack_browser.dart';
 import 'package:flutter/material.dart';
 
@@ -27,6 +28,7 @@ class TextStudioPanel extends StatefulWidget {
     super.key,
     required this.overlay,
     required this.onChanged,
+    this.onPackPicked,
     this.onConfirm,
     this.textTabKey,
     this.textTemplatesTabKey,
@@ -39,6 +41,10 @@ class TextStudioPanel extends StatefulWidget {
 
   final TextOverlay overlay;
   final ValueChanged<TextOverlay> onChanged;
+
+  /// A pack tile was tapped and applied — also when it was already the look,
+  /// so the host can replay its motion. Gets the overlay id.
+  final ValueChanged<String>? onPackPicked;
 
   /// Header X. Null hides it (the host sheet has its own).
   final VoidCallback? onConfirm;
@@ -225,33 +231,18 @@ class TextStudioPanelState extends State<TextStudioPanel> {
         nextEnd = current.start + const Duration(seconds: 18);
       }
     }
-    // Text templates: seed sampleText when body is unset, or still equals the
-    // previous pack's sample (user hasn't edited). Keep real user edits.
-    // Effects stay as-typed. Multi-slot compositions also reseed single-line.
-    final seededText = () {
-      if (item.kind != 'template') return null;
-      final seed = _packSampleBody(item);
-      final t = current.text.trim();
-      final hint = context.l10n.textOverlayHint.trim();
-      final unset =
-          t.isEmpty ||
-          t == kEmptyOverlayLayoutSample ||
-          t == hint ||
-          t == context.l10n.addText.trim();
-      if (unset) return seed;
-      final prevPack = _packService.itemById(current.packItemId);
-      if (prevPack != null &&
-          prevPack.kind == 'template' &&
-          prevPack.id != item.id &&
-          t == _packSampleBody(prevPack).trim()) {
-        return seed;
-      }
-      if (item.hasComposition) {
-        final slotCount = item.composition!.slots.length;
-        if (slotCount > 1 && !t.contains('\n')) return seed;
-      }
-      return null;
-    }();
+    // Templates seed their sample words only where the user wrote nothing;
+    // effects keep the text as typed. Rules: seededPackText.
+    final seededText = seededPackText(
+      item: item,
+      current: current.text,
+      previous: _packService.itemById(current.packItemId),
+      placeholders: [
+        kEmptyOverlayLayoutSample,
+        context.l10n.textOverlayHint,
+        context.l10n.addText,
+      ],
+    );
     _emitOverlay(
       current.copyWith(
         packItemId: item.id,
@@ -267,14 +258,7 @@ class TextStudioPanelState extends State<TextStudioPanel> {
         animationDurationMs: null,
       ),
     );
-  }
-
-  /// Server [sampleText], else composition defaults, else template fallback.
-  static String _packSampleBody(TextTemplatePackItem item) {
-    final sample = item.sampleText?.trim();
-    if (sample != null && sample.isNotEmpty) return item.sampleText!;
-    if (item.hasComposition) return item.composition!.sampleText;
-    return TextTemplatePackItem.defaultTemplateSampleText;
+    widget.onPackPicked?.call(widget.overlay.id);
   }
 
   @override

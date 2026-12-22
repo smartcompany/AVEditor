@@ -1,6 +1,6 @@
 {
-  "ko": "• 앱 이름이 EasyClip에서 EasyCut으로 바뀌었어요. 만들던 프로젝트는 그대로 있어요\n• 영상 속도를 바꿀 수 있어요: 클립을 누르고 '속도'에서 0.5배~3배 선택\n• 속도를 바꿔도 목소리 높이는 그대로이고, 자막과 스티커도 장면에 맞춰 따라가요\n• 클립마다 다른 속도로 섞어 쓸 수 있어요\n• 사진 편집 화면의 글자 표시를 다듬었어요",
-  "en-US": "• EasyClip is now called EasyCut. Your projects are right where you left them\n• Change video speed: tap a clip, then Speed, and pick 0.5x to 3x\n• Voices keep their pitch, and captions and stickers stay with their scene\n• Mix different speeds, clip by clip\n• Tidied up the labels in photo editing",
-  "ja": "• アプリ名がEasyClipからEasyCutに変わりました。作成中のプロジェクトはそのまま残っています\n• 動画の速度を変更できます：クリップをタップし、「速度」で0.5倍〜3倍を選択\n• 速度を変えても声の高さはそのまま。字幕とステッカーも場面に合わせて動きます\n• クリップごとに違う速度を組み合わせられます\n• 写真編集画面の文字表示を整えました",
-  "zh-Hans": "• 应用名称由 EasyClip 改为 EasyCut，您的项目都会保留\n• 可以调整视频速度：点按片段，在“速度”中选择 0.5 至 3 倍\n• 变速后人声音调不变，字幕和贴纸也会跟随画面\n• 每个片段都可以设置不同的速度\n• 优化了照片编辑页面的文字显示"
+  "ko": "• 텍스트 템플릿을 고르면 글자 애니메이션이 바로 재생돼서 어떻게 움직이는지 미리 볼 수 있어요. 같은 템플릿을 한 번 더 누르면 다시 보여 줘요\n• 템플릿을 바꿔도 직접 쓴 글자가 그대로 남아요. 여러 줄 템플릿에서는 첫 줄에 내 글자가 들어가요\n• 움직이는 배경처럼 소리 없는 클립에 첫 영상의 소리가 섞이거나, 다른 클립의 소리가 사라지던 문제를 고쳤어요",
+  "en-US": "• Pick a text template and its animation plays right away, so you can see how it moves. Tap it again to watch once more\n• Your own words now stay when you switch templates. On templates with several lines, they go in the first line\n• Fixed silent clips such as moving backgrounds playing the first video's sound, or muting other clips",
+  "ja": "• テキストテンプレートを選ぶと文字のアニメーションがすぐ再生され、動きを確認できます。同じテンプレートをもう一度タップすると再生し直します\n• テンプレートを変えても、入力した文字はそのまま残ります。複数行のテンプレートでは1行目に入ります\n• 動く背景など音のないクリップで最初の動画の音が流れたり、ほかのクリップの音が消えたりする問題を修正しました",
+  "zh-Hans": "• 选择文字模板后会立即播放文字动画，方便预览效果。再次点按同一模板即可重新播放\n• 更换模板时，您输入的文字会保留。多行模板会把文字放在第一行\n• 修复了动态背景等无声片段会播放第一个视频的声音，或导致其他片段没有声音的问题"
 }

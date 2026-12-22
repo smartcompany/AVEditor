@@ -105,7 +105,7 @@ class NativeVideoEngine {
   Stream<bool> get playingStream => _playingController.stream;
 
   bool get isPlatformSupported =>
-      !kIsWeb && (Platform.isIOS || Platform.isAndroid);
+      !kIsWeb && (Platform.isIOS || Platform.isMacOS || Platform.isAndroid);
 
   /// Non-opacity transition (candidate for native engine).
   static bool isSpatialPreview(AppliedTransition? applied) {

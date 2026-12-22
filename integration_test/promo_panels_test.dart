@@ -14,13 +14,18 @@ import 'support/harness.dart';
 /// (docs/store-promo/promo_video.py) that store_panels_test.dart lacks —
 /// the speed bar and the collage. Run like store_panels_test.dart with
 ///   --dart-define=PANEL_CLIPS=/abs/folder  # hat.mp4, laugh.jpg, pink.jpg, …
-///   --dart-define=PANEL_OUT=/abs/out       # writes ko/ and en-US/ in it
+///   --dart-define=PANEL_OUT=/abs/out       # writes ko/ en-US/ ja/ zh-Hans/
 void main() {
   initBinding();
   const clips = String.fromEnvironment('PANEL_CLIPS');
   const out = String.fromEnvironment('PANEL_OUT');
 
-  for (final (code, folder) in [('ko', 'ko'), ('en', 'en-US')]) {
+  for (final (code, folder) in [
+    ('ko', 'ko'),
+    ('en', 'en-US'),
+    ('ja', 'ja'),
+    ('zh', 'zh-Hans'),
+  ]) {
     testWidgets('promo panels $code', (tester) async {
       if (clips.isEmpty || out.isEmpty) {
         markTestSkipped('PANEL_CLIPS / PANEL_OUT not set');

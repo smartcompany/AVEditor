@@ -1,7 +1,12 @@
 import AVFoundation
 import Accelerate
+#if os(iOS)
 import Flutter
 import UIKit
+#else
+import AppKit
+import FlutterMacOS
+#endif
 
 // MARK: - Probe / waveform / export (AVFoundation + VideoToolbox)
 
@@ -23,11 +28,11 @@ enum NativeVideoEngineMedia {
       let size = video.naturalSize.applying(video.preferredTransform)
       width = Int(abs(size.width).rounded())
       height = Int(abs(size.height).rounded())
-    } else if let image = UIImage(contentsOfFile: path) {
-      // Stills: UIImage.size already applies EXIF orientation, so a portrait
+    } else if let size = engineImagePixelSize(path: path) {
+      // Stills: the size with EXIF orientation applied, so a portrait
       // photo reports portrait (the canvas may follow a first-clip photo).
-      width = Int((image.size.width * image.scale).rounded())
-      height = Int((image.size.height * image.scale).rounded())
+      width = Int(size.width.rounded())
+      height = Int(size.height.rounded())
     }
     let durationMs = Int((CMTimeGetSeconds(asset.duration) * 1000).rounded())
     return [
@@ -204,7 +209,6 @@ private struct ExportRequest {
   let rotationDegrees: Double
   let durationMs: Int
   let streamCopy: Bool
-  let hasVideoAudio: Bool
   let segments: [[String: Any]]
   let overlays: [[String: Any]]
   let music: [[String: Any]]
@@ -224,7 +228,6 @@ private struct ExportRequest {
     rotationDegrees = args["rotationDegrees"] as? Double ?? 0
     durationMs = args["durationMs"] as? Int ?? 0
     streamCopy = args["streamCopy"] as? Bool ?? false
-    hasVideoAudio = args["hasVideoAudio"] as? Bool ?? true
     segments = args["segments"] as? [[String: Any]] ?? []
     overlays = args["overlays"] as? [[String: Any]] ?? []
     music = args["music"] as? [[String: Any]] ?? []
@@ -308,21 +311,19 @@ private func exportReencode(
     count: request.segments.count
   )
   // Keep audio on one track without overlap so transitions don't double volume.
-  // A track with no samples makes AVAssetExportSession fail at once
-  // (AVErrorOperationNotSupportedForAsset -11838, underlying -16976).
-  let sourceAudio = source.tracks(withMediaType: .audio).first
-  let compAudio = request.hasVideoAudio && sourceAudio != nil
-    ? composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
-    : nil
+  let clipAudio = composition.addMutableTrack(
+    withMediaType: .audio,
+    preferredTrackID: kCMPersistentTrackID_Invalid
+  )
 
   let placements = try packTransitionPlacements(
     segments: request.segments,
     sourceVideo: sourceVideo,
     videoTracks: videoTracks,
-    sourceAudio: sourceAudio,
-    compAudio: compAudio,
+    compAudio: clipAudio,
     fallbackSourcePath: request.sourcePath
   )
+  let compAudio = dropIfSilent(clipAudio, from: composition)
 
   var musicTracks: [(track: AVMutableCompositionTrack, clip: [String: Any])] = []
   for clip in request.music {
@@ -636,11 +637,23 @@ private func loadLocalAsset(path: String) -> AVURLAsset {
   return asset
 }
 
+/// Removes the clip sound track when no clip put sound on it, and returns nil.
+/// A track with no samples makes AVAssetExportSession fail at once
+/// (AVErrorOperationNotSupportedForAsset -11838, underlying -16976).
+private func dropIfSilent(
+  _ track: AVMutableCompositionTrack?,
+  from composition: AVMutableComposition
+) -> AVMutableCompositionTrack? {
+  guard let track else { return nil }
+  if track.segments.contains(where: { !$0.isEmpty }) { return track }
+  composition.removeTrack(track)
+  return nil
+}
+
 private func packTransitionPlacements(
   segments: [[String: Any]],
   sourceVideo: AVAssetTrack,
   videoTracks: [AVMutableCompositionTrack],
-  sourceAudio: AVAssetTrack?,
   compAudio: AVMutableCompositionTrack?,
   fallbackSourcePath: String = ""
 ) throws -> [ExportPlacement] {
@@ -772,7 +785,9 @@ private func packTransitionPlacements(
       )
     }
 
-    if let compAudio, let audio = segAudio ?? sourceAudio, !isImage {
+    // Only the clip's own sound: a clip without any (moving background) is
+    // silent, never the first video's sound again.
+    if let compAudio, let audio = segAudio {
       let audioDur = max(0, safeEndMs - safeStartMs)
       if audioDur > 0 {
         let audioAvail = trackDurationMs(audio)
@@ -973,15 +988,7 @@ private func blackStillImagePath() -> String? {
   let path = (NSTemporaryDirectory() as NSString)
     .appendingPathComponent("aveditor_black_pad.png")
   if FileManager.default.fileExists(atPath: path) { return path }
-  let format = UIGraphicsImageRendererFormat.default()
-  format.scale = 1
-  format.opaque = true
-  let size = CGSize(width: 64, height: 64)
-  let image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
-    UIColor.black.setFill()
-    ctx.fill(CGRect(origin: .zero, size: size))
-  }
-  guard let data = image.pngData() else { return nil }
+  guard let data = engineBlackPNG(side: 64) else { return nil }
   return FileManager.default.createFile(atPath: path, contents: data) ? path : nil
 }
 
@@ -1105,22 +1112,9 @@ private func ensureStillVideoTrack(
 }
 
 private func writeStillVideo(imagePath: String, outputPath: String, durationMs: Int) -> Bool {
-  guard let raw = UIImage(contentsOfFile: imagePath) else { return false }
-  // UIImage.cgImage ignores EXIF orientation — redraw so portrait photos
-  // bake upright instead of sideways / upside-down.
-  let normalized: UIImage
-  if raw.imageOrientation == .up {
-    normalized = raw
-  } else {
-    let format = UIGraphicsImageRendererFormat.default()
-    format.scale = 1
-    format.opaque = true
-    let renderer = UIGraphicsImageRenderer(size: raw.size, format: format)
-    normalized = renderer.image { _ in
-      raw.draw(in: CGRect(origin: .zero, size: raw.size))
-    }
-  }
-  guard let cgImage = normalized.cgImage else { return false }
+  // Upright pixels: EXIF orientation applied, so portrait photos bake
+  // upright instead of sideways / upside-down.
+  guard let cgImage = engineOrientedImage(path: imagePath) else { return false }
   // Cap still bake size — full camera photos are huge and slow to encode,
   // and odd sizes break H.264. Preview/export scale to canvas anyway.
   let maxEdge = 1280
@@ -1633,10 +1627,10 @@ func makeTimelinePreviewItem(args: [String: Any]) throws -> (item: AVPlayerItem,
     composition: composition,
     count: segments.count
   )
-  let sourceAudio = source.tracks(withMediaType: .audio).first
-  let compAudio = sourceAudio == nil
-    ? nil
-    : composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+  let clipAudio = composition.addMutableTrack(
+    withMediaType: .audio,
+    preferredTrackID: kCMPersistentTrackID_Invalid
+  )
 
   // Duration-preserving composition: total = A+B (hard-cut length).
   // Centered blend uses ±td/2 handles so solo→blend→solo never rewinds.
@@ -1644,10 +1638,10 @@ func makeTimelinePreviewItem(args: [String: Any]) throws -> (item: AVPlayerItem,
     segments: segments,
     sourceVideo: sourceVideo,
     videoTracks: videoTracks,
-    sourceAudio: sourceAudio,
-    compAudio: compAudio,
+    compAudio: clipAudio,
     fallbackSourcePath: sourcePath
   )
+  _ = dropIfSilent(clipAudio, from: composition)
 
   // Canvas follows the clip Dart pinned at load (`canvasSource`), else the
   // first clip — never list position after a reorder. Other clips are fitted
@@ -2663,7 +2657,7 @@ private final class ExportFrameRenderer {
     guard let path else { return nil }
     let key = "\(path)|\(Int(canvas.width))x\(Int(canvas.height))"
     if let cached = overlayCache[key] ?? sequenceFrameCache[key] { return cached }
-    guard let ui = UIImage(contentsOfFile: path), let cg = ui.cgImage else { return nil }
+    guard let cg = engineCGImage(path: path) else { return nil }
     // Flutter's PNG is already top-row-first. CIImage(cgImage:) keeps that row
     // at the top of the pixel buffer. An extra Y flip turns the glyphs over.
     let ci = CIImage(cgImage: cg)

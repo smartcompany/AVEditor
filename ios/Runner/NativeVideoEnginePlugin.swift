@@ -1,9 +1,14 @@
 import AVFoundation
 import CoreImage
 import CoreMedia
-import Flutter
 import Metal
+#if os(iOS)
+import Flutter
 import UIKit
+#else
+import AppKit
+import FlutterMacOS
+#endif
 
 /// Native Bridge entry — iOS Native Video Engine (AVFoundation + Metal).
 final class NativeVideoEnginePlugin: NSObject, FlutterPlugin {
@@ -23,12 +28,12 @@ final class NativeVideoEnginePlugin: NSObject, FlutterPlugin {
     let instance = NativeVideoEnginePlugin(registrar: registrar)
     let method = FlutterMethodChannel(
       name: channelName,
-      binaryMessenger: registrar.messenger()
+      binaryMessenger: registrar.engineMessenger
     )
     method.setMethodCallHandler(instance.handle)
     let events = FlutterEventChannel(
       name: eventName,
-      binaryMessenger: registrar.messenger()
+      binaryMessenger: registrar.engineMessenger
     )
     events.setStreamHandler(instance)
   }
@@ -199,7 +204,7 @@ final class NativeVideoEnginePlugin: NSObject, FlutterPlugin {
       generator.generateCGImagesAsynchronously(forTimes: requested) { requestedTime, image, _, status, _ in
         var data: Data?
         if status == .succeeded, let image = image {
-          data = UIImage(cgImage: image).jpegData(compressionQuality: quality)
+          data = engineJPEGData(image, quality: quality)
         }
         lock.lock()
         // Identical requested times map to the same callback value.
@@ -293,7 +298,7 @@ final class NativeVideoEngineSession: NSObject {
   private let registrar: FlutterPluginRegistrar
   private let player: AVPlayer
   private let videoOutput: AVPlayerItemVideoOutput
-  private var displayLink: CADisplayLink?
+  private var displayLink: EngineDisplayLink?
   private var duration: CMTime
   private let preferredTransform: CGAffineTransform
   private let onEvent: ([String: Any]) -> Void
@@ -417,7 +422,7 @@ final class NativeVideoEngineSession: NSObject {
     player.actionAtItemEnd = .pause
 
     texture = EngineFrameTexture()
-    textureId = registrar.textures().register(texture)
+    textureId = registrar.engineTextures.register(texture)
     super.init()
 
     NotificationCenter.default.addObserver(
@@ -426,14 +431,7 @@ final class NativeVideoEngineSession: NSObject {
       name: .AVPlayerItemDidPlayToEndTime,
       object: item
     )
-    let link = CADisplayLink(target: self, selector: #selector(onDisplayLink))
-    if #available(iOS 15.0, *) {
-      link.preferredFrameRateRange = CAFrameRateRange(minimum: 24, maximum: 30, preferred: 30)
-    } else {
-      link.preferredFramesPerSecond = 30
-    }
-    link.add(to: .main, forMode: .common)
-    displayLink = link
+    displayLink = EngineDisplayLink { [weak self] in self?.onDisplayLink() }
   }
 
   convenience init(
@@ -451,7 +449,7 @@ final class NativeVideoEngineSession: NSObject {
     let player = AVPlayer(playerItem: item)
     player.actionAtItemEnd = .pause
     let texture = EngineFrameTexture()
-    let textureId = registrar.textures().register(texture)
+    let textureId = registrar.engineTextures.register(texture)
     self.init(
       textureId: textureId,
       renderWidth: Int(renderSize.width),
@@ -493,14 +491,7 @@ final class NativeVideoEngineSession: NSObject {
       name: .AVPlayerItemDidPlayToEndTime,
       object: player.currentItem
     )
-    let link = CADisplayLink(target: self, selector: #selector(onDisplayLink))
-    if #available(iOS 15.0, *) {
-      link.preferredFrameRateRange = CAFrameRateRange(minimum: 24, maximum: 30, preferred: 30)
-    } else {
-      link.preferredFramesPerSecond = 30
-    }
-    link.add(to: .main, forMode: .common)
-    displayLink = link
+    displayLink = EngineDisplayLink { [weak self] in self?.onDisplayLink() }
   }
 
   func replaceItem(_ item: AVPlayerItem) {
@@ -590,7 +581,7 @@ final class NativeVideoEngineSession: NSObject {
     displayLink = nil
     player.pause()
     player.replaceCurrentItem(with: nil)
-    registrar.textures().unregisterTexture(textureId)
+    registrar.engineTextures.unregisterTexture(textureId)
     NotificationCenter.default.removeObserver(self)
   }
 
@@ -644,7 +635,7 @@ final class NativeVideoEngineSession: NSObject {
       if videoOutput.hasNewPixelBuffer(forItemTime: t),
          let buffer = videoOutput.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil) {
         texture.pixelBuffer = buffer
-        registrar.textures().textureFrameAvailable(textureId)
+        registrar.engineTextures.textureFrameAvailable(textureId)
         return true
       }
     }
@@ -652,7 +643,7 @@ final class NativeVideoEngineSession: NSObject {
     if beforeEnd(itemTime),
        let buffer = videoOutput.copyPixelBuffer(forItemTime: itemTime, itemTimeForDisplay: nil) {
       texture.pixelBuffer = buffer
-      registrar.textures().textureFrameAvailable(textureId)
+      registrar.engineTextures.textureFrameAvailable(textureId)
       return true
     }
     return false

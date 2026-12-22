@@ -86,6 +86,9 @@ class DefaultFirebaseOptions {{
         return ios;
       case TargetPlatform.android:
         return android;
+      // Same bundle id as iOS (one App Store record), so the iOS app config.
+      case TargetPlatform.macOS:
+        return ios;
       default:
         throw UnsupportedError(
           'DefaultFirebaseOptions are not supported for this platform.',

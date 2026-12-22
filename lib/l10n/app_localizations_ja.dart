@@ -24,7 +24,67 @@ class AppLocalizationsJa extends AppLocalizations {
   String get galleryPickerHint => 'タップで選択、長押しでプレビュー。';
 
   @override
-  String get galleryPickerEmpty => '写真や動画がありません。';
+  String get galleryKindVideos => 'ビデオ';
+
+  @override
+  String get galleryKindPhotos => '写真';
+
+  @override
+  String get galleryKindLivePhotos => 'Live Photos';
+
+  @override
+  String get galleryEmptyVideos => 'ここにはビデオがありません。';
+
+  @override
+  String get galleryEmptyPhotos => 'ここには写真がありません。';
+
+  @override
+  String get galleryEmptyLivePhotos => 'ここにはLive Photosがありません。';
+
+  @override
+  String get galleryAlbumRecents => '最近の項目';
+
+  @override
+  String get galleryAlbumRecentlySaved => '最近保存した項目';
+
+  @override
+  String get galleryAlbumFavorites => 'お気に入り';
+
+  @override
+  String get galleryAlbumSelfies => 'セルフィー';
+
+  @override
+  String get galleryAlbumPortrait => 'ポートレート';
+
+  @override
+  String get galleryAlbumScreenshots => 'スクリーンショット';
+
+  @override
+  String get galleryAlbumScreenRecordings => '画面収録';
+
+  @override
+  String get galleryAlbumPanoramas => 'パノラマ';
+
+  @override
+  String get galleryAlbumTimelapse => 'タイムラプス';
+
+  @override
+  String get galleryAlbumSlomo => 'スローモーション';
+
+  @override
+  String get galleryAlbumCinematic => 'シネマティック';
+
+  @override
+  String get galleryAlbumBursts => 'バースト';
+
+  @override
+  String get galleryAlbumLongExposure => '長時間露光';
+
+  @override
+  String get galleryAlbumAnimated => 'アニメーション';
+
+  @override
+  String get galleryAlbumSpatial => '空間';
 
   @override
   String gallerySelectedCount(int count) {
@@ -1987,16 +2047,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeShowcaseBody => '旅行の動画を入れると、AIがシーンを見てぴったりの字幕を作ります。';
 
   @override
-  String get homeShowcaseTry => 'サンプルで試す';
+  String get homeShowcaseCaptionMine => '動画に字幕をつける';
 
   @override
   String get homeShowcaseBadge => 'AI字幕';
-
-  @override
-  String get showcaseSampleName => 'サンプル · ガルニ神殿';
-
-  @override
-  String get showcaseOpenFailed => 'サンプルを開けませんでした。もう一度お試しください。';
 
   @override
   String get showcaseCaption1 => '古代ローマの神殿跡です';

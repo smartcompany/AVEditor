@@ -132,11 +132,131 @@ abstract class AppLocalizations {
   /// **'Tap to select. Long-press to preview.'**
   String get galleryPickerHint;
 
-  /// No description provided for @galleryPickerEmpty.
+  /// No description provided for @galleryKindVideos.
   ///
   /// In en, this message translates to:
-  /// **'No photos or videos found.'**
-  String get galleryPickerEmpty;
+  /// **'Videos'**
+  String get galleryKindVideos;
+
+  /// No description provided for @galleryKindPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get galleryKindPhotos;
+
+  /// No description provided for @galleryKindLivePhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Photos'**
+  String get galleryKindLivePhotos;
+
+  /// No description provided for @galleryEmptyVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'No videos here.'**
+  String get galleryEmptyVideos;
+
+  /// No description provided for @galleryEmptyPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'No photos here.'**
+  String get galleryEmptyPhotos;
+
+  /// No description provided for @galleryEmptyLivePhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'No Live Photos here.'**
+  String get galleryEmptyLivePhotos;
+
+  /// No description provided for @galleryAlbumRecents.
+  ///
+  /// In en, this message translates to:
+  /// **'Recents'**
+  String get galleryAlbumRecents;
+
+  /// No description provided for @galleryAlbumRecentlySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently Saved'**
+  String get galleryAlbumRecentlySaved;
+
+  /// No description provided for @galleryAlbumFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get galleryAlbumFavorites;
+
+  /// No description provided for @galleryAlbumSelfies.
+  ///
+  /// In en, this message translates to:
+  /// **'Selfies'**
+  String get galleryAlbumSelfies;
+
+  /// No description provided for @galleryAlbumPortrait.
+  ///
+  /// In en, this message translates to:
+  /// **'Portrait'**
+  String get galleryAlbumPortrait;
+
+  /// No description provided for @galleryAlbumScreenshots.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshots'**
+  String get galleryAlbumScreenshots;
+
+  /// No description provided for @galleryAlbumScreenRecordings.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen Recordings'**
+  String get galleryAlbumScreenRecordings;
+
+  /// No description provided for @galleryAlbumPanoramas.
+  ///
+  /// In en, this message translates to:
+  /// **'Panoramas'**
+  String get galleryAlbumPanoramas;
+
+  /// No description provided for @galleryAlbumTimelapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Time-lapse'**
+  String get galleryAlbumTimelapse;
+
+  /// No description provided for @galleryAlbumSlomo.
+  ///
+  /// In en, this message translates to:
+  /// **'Slo-mo'**
+  String get galleryAlbumSlomo;
+
+  /// No description provided for @galleryAlbumCinematic.
+  ///
+  /// In en, this message translates to:
+  /// **'Cinematic'**
+  String get galleryAlbumCinematic;
+
+  /// No description provided for @galleryAlbumBursts.
+  ///
+  /// In en, this message translates to:
+  /// **'Bursts'**
+  String get galleryAlbumBursts;
+
+  /// No description provided for @galleryAlbumLongExposure.
+  ///
+  /// In en, this message translates to:
+  /// **'Long Exposure'**
+  String get galleryAlbumLongExposure;
+
+  /// No description provided for @galleryAlbumAnimated.
+  ///
+  /// In en, this message translates to:
+  /// **'Animated'**
+  String get galleryAlbumAnimated;
+
+  /// No description provided for @galleryAlbumSpatial.
+  ///
+  /// In en, this message translates to:
+  /// **'Spatial'**
+  String get galleryAlbumSpatial;
 
   /// No description provided for @gallerySelectedCount.
   ///
@@ -3684,29 +3804,17 @@ abstract class AppLocalizations {
   /// **'Add a travel clip and AI watches the scenes and writes captions that fit.'**
   String get homeShowcaseBody;
 
-  /// No description provided for @homeShowcaseTry.
+  /// No description provided for @homeShowcaseCaptionMine.
   ///
   /// In en, this message translates to:
-  /// **'Try the sample'**
-  String get homeShowcaseTry;
+  /// **'Caption my video'**
+  String get homeShowcaseCaptionMine;
 
   /// No description provided for @homeShowcaseBadge.
   ///
   /// In en, this message translates to:
   /// **'AI captions'**
   String get homeShowcaseBadge;
-
-  /// No description provided for @showcaseSampleName.
-  ///
-  /// In en, this message translates to:
-  /// **'Sample · Garni Temple'**
-  String get showcaseSampleName;
-
-  /// No description provided for @showcaseOpenFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t open the sample. Please try again.'**
-  String get showcaseOpenFailed;
 
   /// No description provided for @showcaseCaption1.
   ///

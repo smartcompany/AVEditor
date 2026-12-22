@@ -7,12 +7,17 @@ import 'package:flutter/material.dart';
 Route<void> editorRoute(
   String projectId, {
   VoidCallback? onReady,
+  bool startWithCaptions = false,
 }) {
   return PageRouteBuilder<void>(
     opaque: false,
     barrierDismissible: false,
     pageBuilder: (context, animation, secondaryAnimation) {
-      return EditorScreen(projectId: projectId, onReady: onReady);
+      return EditorScreen(
+        projectId: projectId,
+        onReady: onReady,
+        startWithCaptions: startWithCaptions,
+      );
     },
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       // Instant once ready — no blank interstitial page.

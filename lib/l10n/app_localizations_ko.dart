@@ -24,7 +24,67 @@ class AppLocalizationsKo extends AppLocalizations {
   String get galleryPickerHint => '탭하면 선택, 길게 누르면 미리보기예요.';
 
   @override
-  String get galleryPickerEmpty => '사진이나 영상이 없습니다.';
+  String get galleryKindVideos => '동영상';
+
+  @override
+  String get galleryKindPhotos => '사진';
+
+  @override
+  String get galleryKindLivePhotos => '라이브 사진';
+
+  @override
+  String get galleryEmptyVideos => '여기에는 동영상이 없어요.';
+
+  @override
+  String get galleryEmptyPhotos => '여기에는 사진이 없어요.';
+
+  @override
+  String get galleryEmptyLivePhotos => '여기에는 라이브 사진이 없어요.';
+
+  @override
+  String get galleryAlbumRecents => '최근 항목';
+
+  @override
+  String get galleryAlbumRecentlySaved => '최근 저장된 항목';
+
+  @override
+  String get galleryAlbumFavorites => '즐겨찾는 항목';
+
+  @override
+  String get galleryAlbumSelfies => '셀피';
+
+  @override
+  String get galleryAlbumPortrait => '인물 사진';
+
+  @override
+  String get galleryAlbumScreenshots => '스크린샷';
+
+  @override
+  String get galleryAlbumScreenRecordings => '화면 기록';
+
+  @override
+  String get galleryAlbumPanoramas => '파노라마';
+
+  @override
+  String get galleryAlbumTimelapse => '타임랩스';
+
+  @override
+  String get galleryAlbumSlomo => '슬로 모션';
+
+  @override
+  String get galleryAlbumCinematic => '시네마틱';
+
+  @override
+  String get galleryAlbumBursts => '고속 연사 촬영';
+
+  @override
+  String get galleryAlbumLongExposure => '장노출';
+
+  @override
+  String get galleryAlbumAnimated => '움직이는 항목';
+
+  @override
+  String get galleryAlbumSpatial => '공간';
 
   @override
   String gallerySelectedCount(int count) {
@@ -1995,16 +2055,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get homeShowcaseBody => '여행 영상을 넣으면 AI가 장면을 보고 어울리는 자막을 만들어요.';
 
   @override
-  String get homeShowcaseTry => '샘플로 체험하기';
+  String get homeShowcaseCaptionMine => '내 영상에 자막 달기';
 
   @override
   String get homeShowcaseBadge => 'AI 자막';
-
-  @override
-  String get showcaseSampleName => '샘플 · 가르니 신전';
-
-  @override
-  String get showcaseOpenFailed => '샘플을 열지 못했어요. 다시 시도해 주세요.';
 
   @override
   String get showcaseCaption1 => '웅장한 기둥이 멋져요';

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:aveditor/services/native_video_engine.dart';
+import 'package:aveditor/services/video_probe_service.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/return_code.dart';
@@ -472,6 +473,24 @@ class Fixtures {
     if (match == null) throw StateError('no volumedetect output:\n$logs');
     final value = match.group(1)!;
     return value == '-inf' ? -91 : double.parse(value);
+  }
+
+  /// Copy of [video]'s sound with silence up to the end of its picture.
+  Future<String> padSound(String video) async {
+    final out = p.join(_dir.path, '${p.basenameWithoutExtension(video)}.wav');
+    final length = await const VideoProbeService().readDuration(video);
+    await _run([
+      '-y',
+      '-i',
+      video,
+      '-vn',
+      '-af',
+      'apad',
+      '-t',
+      (length!.inMilliseconds / 1000).toStringAsFixed(3),
+      out,
+    ]);
+    return out;
   }
 
   Future<String> _image(

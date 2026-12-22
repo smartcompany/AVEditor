@@ -19,9 +19,11 @@ import 'package:aveditor/models/canvas_ratio.dart';
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/clip_trim.dart';
 import 'package:aveditor/models/project_music.dart';
+import 'package:aveditor/models/text_entrance_animation.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/timeline_filmstrip.dart';
 import 'package:aveditor/models/video_project.dart';
+import 'package:aveditor/utils/export_usage.dart';
 import 'package:aveditor/screens/text_batch_edit_screen.dart';
 import 'package:aveditor/screens/paywall_screen.dart';
 import 'package:aveditor/services/effect_ad_unlock_service.dart';
@@ -88,6 +90,11 @@ import 'package:video_player/video_player.dart';
 /// One frame at 30 fps; the end-of-picture tolerance.
 const _pastPictureTolerance = Duration(milliseconds: 34);
 
+/// Template preview: how long the finished look stays on after the motion,
+/// and the seek → first frame delay the wall-clock stop allows for.
+const _textPreviewHold = Duration(milliseconds: 700);
+const _textPreviewStartLag = Duration(milliseconds: 250);
+
 /// Whether [playhead] is beyond the picture (black cover), not merely on its
 /// last frame at [videoEnd].
 @visibleForTesting
@@ -99,6 +106,7 @@ class EditorScreen extends StatefulWidget {
     super.key,
     required this.projectId,
     this.onReady,
+    this.startWithCaptions = false,
     this.importService,
   });
 
@@ -111,6 +119,10 @@ class EditorScreen extends StatefulWidget {
 
   /// Fired once when the editor UI is ready to show (home can clear open progress).
   final VoidCallback? onReady;
+
+  /// Opens the AI captions sheet once the editor is ready (the user came from
+  /// the home card's "caption my video").
+  final bool startWithCaptions;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -198,6 +210,10 @@ class _EditorScreenState extends State<EditorScreen>
   int? _spatialTextureId;
   StreamSubscription<Duration>? _spatialPositionSub;
   StreamSubscription<bool>? _spatialPlayingSub;
+
+  /// Bumped to cancel a running [_previewTextAnimation] (play, scrub, close).
+  int _textPreviewGen = 0;
+  Timer? _textPreviewTimer;
 
   /// Pause once the main playhead reaches this time (transition-length preview).
   Duration? _transitionPreviewUntil;
@@ -1170,7 +1186,7 @@ class _EditorScreenState extends State<EditorScreen>
         'fresh': stored.duration == Duration.zero,
       });
       unawaited(_loadFilmstrip(project));
-      unawaited(_maybeStartOnboarding());
+      unawaited(_startGuides());
       unawaited(_loadMusicWaveforms(project));
       unawaited(_loadSourceAudioWaveforms(project));
 
@@ -3555,6 +3571,7 @@ class _EditorScreenState extends State<EditorScreen>
 
   @override
   void dispose() {
+    _textPreviewTimer?.cancel();
     AnalyticsService.instance.log('editor_exit', {
       'dur_s': DateTime.now().difference(_visitStartedAt).inSeconds,
       'actions': _visitActions,
@@ -3900,8 +3917,12 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
-  void _togglePlay() {
-    if (!_transportPlaying) _visitPlays++;
+  /// [byUser] false: a preview started by the app (not counted as a play).
+  void _togglePlay({bool byUser = true}) {
+    if (byUser) {
+      if (!_transportPlaying) _visitPlays++;
+      _cancelTextPreview();
+    }
     final controller = _controller;
     final project = _project;
     if (project == null || (controller == null && !_hasControllerlessTransport))
@@ -4071,7 +4092,11 @@ class _EditorScreenState extends State<EditorScreen>
       timelineStart: _playhead,
       clipDuration: clipDuration,
     );
-    _track('music_added');
+    _track('music_added', {
+      'source': clip.source.name,
+      // Catalog tracks only: a local file's name is the user's own.
+      if (clip.source != MusicSource.local) 'id': ?clip.externalId,
+    });
     _mutate((p) {
       final placed = assignMusicLane(p.musicTracks, clip);
       p.musicTracks.add(placed);
@@ -5575,6 +5600,43 @@ class _EditorScreenState extends State<EditorScreen>
     _scheduleSave();
   }
 
+  void _cancelTextPreview() {
+    _textPreviewGen++;
+    _textPreviewTimer?.cancel();
+    _textPreviewTimer = null;
+  }
+
+  /// Like CapCut: tapping an animated template (again, too) plays the text's
+  /// entrance once from its start, then pauses. Static looks don't move.
+  void _previewTextAnimation(String overlayId) {
+    final overlay = _project?.overlays
+        .where((o) => o.id == overlayId)
+        .firstOrNull;
+    if (overlay == null || _exporting) return;
+    final animation = resolveOverlayAnimation(overlay);
+    final span = overlay.end - overlay.start;
+    if (animation.isNone || span <= Duration.zero) return;
+
+    final motion = resolvedEntranceDuration(
+      overlay: overlay,
+      animation: animation,
+    );
+    // Hold the finished look a moment; never run past the text itself.
+    final hold = motion + _textPreviewHold;
+    final length = hold < span ? hold : span;
+
+    _cancelTextPreview();
+    if (_transportPlaying) _togglePlay(byUser: false);
+    _seek(overlay.start);
+    _togglePlay(byUser: false);
+    final gen = _textPreviewGen;
+    _textPreviewTimer = Timer(length + _textPreviewStartLag, () {
+      if (!mounted || gen != _textPreviewGen) return;
+      _textPreviewTimer = null;
+      if (_transportPlaying) _togglePlay(byUser: false);
+    });
+  }
+
   void _patchOverlay(
     String id,
     TextOverlay Function(TextOverlay current) patch,
@@ -5829,6 +5891,7 @@ class _EditorScreenState extends State<EditorScreen>
         'seconds': DateTime.now().difference(started).inSeconds,
         'video_s': exportProject.duration.inSeconds,
         'segments': exportProject.segments.length,
+        ...exportUsageProps(exportProject),
       });
       setState(() => _exportProgress = 1);
       await Navigator.of(context).push(
@@ -6803,6 +6866,7 @@ class _EditorScreenState extends State<EditorScreen>
                   key: _textStudioPanelKey,
                   overlay: studioOverlay,
                   onChanged: _updateOverlay,
+                  onPackPicked: _previewTextAnimation,
                   onConfirm: () => _closeTextStudio('studio_confirm'),
                   textTabKey: _onboardTextTabKey,
                   textTemplatesTabKey: _onboardTextTemplatesTabKey,
@@ -7188,6 +7252,16 @@ class _EditorScreenState extends State<EditorScreen>
 
   Rect? _chromeKnobHole(RenderBox overlayBox, OverlayChromeKnobKind kind) {
     return _previewKey.currentState?.chromeKnobRectIn(overlayBox, kind: kind);
+  }
+
+  /// The captions sheet the user asked for goes first; the first-run tour
+  /// waits until that is done, so the two never cover each other.
+  Future<void> _startGuides() async {
+    if (widget.startWithCaptions) {
+      await _openAutoCaptions(AutoCaptionSource.video, preferScene: true);
+      if (!mounted) return;
+    }
+    await _maybeStartOnboarding();
   }
 
   Future<void> _maybeStartOnboarding() async {

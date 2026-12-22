@@ -78,6 +78,8 @@ class EditorDockTabLabel extends StatelessWidget {
           children: [
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 15,
                 height: 1.2,

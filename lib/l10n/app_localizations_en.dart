@@ -24,7 +24,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String get galleryPickerHint => 'Tap to select. Long-press to preview.';
 
   @override
-  String get galleryPickerEmpty => 'No photos or videos found.';
+  String get galleryKindVideos => 'Videos';
+
+  @override
+  String get galleryKindPhotos => 'Photos';
+
+  @override
+  String get galleryKindLivePhotos => 'Live Photos';
+
+  @override
+  String get galleryEmptyVideos => 'No videos here.';
+
+  @override
+  String get galleryEmptyPhotos => 'No photos here.';
+
+  @override
+  String get galleryEmptyLivePhotos => 'No Live Photos here.';
+
+  @override
+  String get galleryAlbumRecents => 'Recents';
+
+  @override
+  String get galleryAlbumRecentlySaved => 'Recently Saved';
+
+  @override
+  String get galleryAlbumFavorites => 'Favorites';
+
+  @override
+  String get galleryAlbumSelfies => 'Selfies';
+
+  @override
+  String get galleryAlbumPortrait => 'Portrait';
+
+  @override
+  String get galleryAlbumScreenshots => 'Screenshots';
+
+  @override
+  String get galleryAlbumScreenRecordings => 'Screen Recordings';
+
+  @override
+  String get galleryAlbumPanoramas => 'Panoramas';
+
+  @override
+  String get galleryAlbumTimelapse => 'Time-lapse';
+
+  @override
+  String get galleryAlbumSlomo => 'Slo-mo';
+
+  @override
+  String get galleryAlbumCinematic => 'Cinematic';
+
+  @override
+  String get galleryAlbumBursts => 'Bursts';
+
+  @override
+  String get galleryAlbumLongExposure => 'Long Exposure';
+
+  @override
+  String get galleryAlbumAnimated => 'Animated';
+
+  @override
+  String get galleryAlbumSpatial => 'Spatial';
 
   @override
   String gallerySelectedCount(int count) {
@@ -2069,17 +2129,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Add a travel clip and AI watches the scenes and writes captions that fit.';
 
   @override
-  String get homeShowcaseTry => 'Try the sample';
+  String get homeShowcaseCaptionMine => 'Caption my video';
 
   @override
   String get homeShowcaseBadge => 'AI captions';
-
-  @override
-  String get showcaseSampleName => 'Sample · Garni Temple';
-
-  @override
-  String get showcaseOpenFailed =>
-      'Couldn\'t open the sample. Please try again.';
 
   @override
   String get showcaseCaption1 => 'Stand before the Temple of Garni.';

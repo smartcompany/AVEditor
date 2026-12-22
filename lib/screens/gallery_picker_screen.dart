@@ -6,13 +6,17 @@ import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/background_template.dart';
 import 'package:aveditor/models/media_asset.dart';
 import 'package:aveditor/services/background_catalog_service.dart';
+import 'package:aveditor/services/media_concat_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/duration_format.dart';
+import 'package:aveditor/utils/gallery_albums.dart';
+import 'package:aveditor/widgets/gallery_filter_tabs.dart';
 import 'package:aveditor/widgets/video_trim_bar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:flutter/material.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -89,7 +93,8 @@ enum GalleryPickerMode {
 }
 
 /// Custom multi-select gallery: tap a tile to pick it; the corner button or a
-/// long press opens the preview (play, trim).
+/// long press opens the preview (play, trim). Albums and media kinds are tabs
+/// on top.
 /// [GalleryPickerMode.backgrounds] shows the server-driven background
 /// stills instead — the two are separate screens, never tabs of one.
 class GalleryPickerScreen extends StatefulWidget {
@@ -113,6 +118,10 @@ class GalleryPickerScreen extends StatefulWidget {
   /// policy): the gallery tab hands off to the system photo picker.
   static bool get usesSystemPicker => Platform.isAndroid;
 
+  /// Mac: media lives in Finder folders more than in Photos, so the library
+  /// modes open the system file panel. Backgrounds keep the in-app grid.
+  static bool get usesFilePanel => Platform.isMacOS;
+
   /// Opens the picker and returns a [GalleryPickerResult], or null if cancelled.
   static Future<GalleryPickerResult?> open(
     BuildContext context, {
@@ -120,6 +129,9 @@ class GalleryPickerScreen extends StatefulWidget {
     double? frameAspect,
     int? maxCount,
   }) {
+    if (usesFilePanel && mode != GalleryPickerMode.backgrounds) {
+      return _openFilePanel(mode, maxCount);
+    }
     return Navigator.of(context).push<GalleryPickerResult>(
       MaterialPageRoute<GalleryPickerResult>(
         fullscreenDialog: true,
@@ -129,6 +141,42 @@ class GalleryPickerScreen extends StatefulWidget {
           maxCount: maxCount,
         ),
       ),
+    );
+  }
+
+  static Future<GalleryPickerResult?> _openFilePanel(
+    GalleryPickerMode mode,
+    int? maxCount,
+  ) async {
+    final videos = [
+      for (final e in MediaConcatService.videoExtensions) e.replaceFirst('.', ''),
+    ];
+    final images = [
+      for (final e in MediaConcatService.imageExtensions) e.replaceFirst('.', ''),
+    ];
+    final extensions = switch (mode) {
+      GalleryPickerMode.singleVideo => videos,
+      GalleryPickerMode.photos => images,
+      _ => [...videos, ...images],
+    };
+    final group = XTypeGroup(label: 'media', extensions: extensions);
+    final single =
+        maxCount == 1 ||
+        mode == GalleryPickerMode.singleVideo ||
+        mode == GalleryPickerMode.shareOne;
+    final List<XFile> files;
+    if (single) {
+      final file = await openFile(acceptedTypeGroups: [group]);
+      files = file == null ? const [] : [file];
+    } else {
+      files = await openFiles(acceptedTypeGroups: [group]);
+    }
+    if (files.isEmpty) return null;
+    final limit = maxCount;
+    return GalleryPickerResult(
+      files: limit != null && files.length > limit
+          ? files.sublist(0, limit)
+          : files,
     );
   }
 
@@ -152,6 +200,19 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
 
   AssetPathEntity? _album;
   List<AssetPathEntity> _albums = const [];
+
+  /// Media kinds this screen can pick, in tab order. The first one is open at
+  /// the start: with videos allowed, people see their latest videos first.
+  late final List<GalleryKind> _kinds = _singleVideo
+      ? const [GalleryKind.video]
+      : _photosOnly
+      ? const [GalleryKind.photo, GalleryKind.live]
+      : GalleryKind.values;
+  late GalleryKind _kind = _kinds.first;
+
+  /// Grows with every album / kind change, so a slower earlier load cannot
+  /// put its items into the new tab.
+  int _loadId = 0;
   PermissionState _permission = PermissionState.notDetermined;
   bool _loading = true;
   bool _loadingMore = false;
@@ -229,6 +290,8 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
       'mode': widget.mode.name,
       'access': _permission.name,
       'count': _libraryCount ?? -1,
+      'kind': _kind.name,
+      'shown': _assets.length,
       'selected': _selected.length,
       'secs': DateTime.now().difference(_openedAt).inSeconds,
       ..._interactionProps,
@@ -291,10 +354,52 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
 
     setState(() {
       _permission = permission;
-      _albums = albums;
+      _albums = [?album];
       _album = album;
     });
+    unawaited(_loadAlbumTabs(albums));
     await _reloadAssets();
+  }
+
+  /// The other albums join the tabs once it is known they hold something; the
+  /// first grid does not wait for that.
+  Future<void> _loadAlbumTabs(List<AssetPathEntity> albums) async {
+    final others = [
+      for (final album in albums)
+        if (album.id != _album?.id && !album.repeatsKindTab) album,
+    ];
+    final counts = await Future.wait([
+      for (final album in others)
+        album.assetCountAsync.catchError((Object _) => 0),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _albums = [
+        ..._albums.take(1),
+        for (final (i, album) in others.indexed)
+          if (counts[i] > 0) album,
+      ];
+    });
+  }
+
+  void _selectAlbum(AssetPathEntity album) {
+    if (album.id == _album?.id) return;
+    setState(() => _album = album);
+    _onFilterChanged();
+  }
+
+  void _selectKind(GalleryKind kind) {
+    if (kind == _kind) return;
+    setState(() => _kind = kind);
+    _onFilterChanged();
+  }
+
+  void _onFilterChanged() {
+    AnalyticsService.instance.log('gallery_filter', {
+      'kind': _kind.name,
+      'album': _album?.logName ?? 'none',
+    });
+    unawaited(_reloadAssets());
   }
 
   void _logAccess(
@@ -309,7 +414,8 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
   }
 
   Future<void> _reloadAssets() async {
-    final album = _album;
+    final loadId = ++_loadId;
+    final album = _album?.ofKind(_kind);
     if (album == null) {
       setState(() {
         _assets.clear();
@@ -324,12 +430,13 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
       _error = null;
       _page = 0;
       _hasMore = true;
+      _loadingMore = false;
       _assets.clear();
     });
 
     try {
       final page = await album.getAssetListPaged(page: 0, size: _pageSize);
-      if (!mounted) return;
+      if (!mounted || loadId != _loadId) return;
       setState(() {
         _assets.addAll(page);
         _page = 1;
@@ -338,7 +445,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
       });
       unawaited(_prefetchThumbs(page));
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || loadId != _loadId) return;
       setState(() {
         _loading = false;
         _error = e.toString();
@@ -347,12 +454,13 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
   }
 
   Future<void> _loadMore() async {
-    final album = _album;
-    if (album == null || _loadingMore || !_hasMore) return;
+    final loadId = _loadId;
+    final album = _album?.ofKind(_kind);
+    if (album == null || _loading || _loadingMore || !_hasMore) return;
     setState(() => _loadingMore = true);
     try {
       final page = await album.getAssetListPaged(page: _page, size: _pageSize);
-      if (!mounted) return;
+      if (!mounted || loadId != _loadId) return;
       setState(() {
         _assets.addAll(page);
         _page += 1;
@@ -361,7 +469,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
       });
       unawaited(_prefetchThumbs(page));
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || loadId != _loadId) return;
       setState(() => _loadingMore = false);
     }
   }
@@ -571,45 +679,6 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
     });
   }
 
-  Future<void> _pickAlbum() async {
-    if (_albums.length <= 1) return;
-    final chosen = await showModalBottomSheet<AssetPathEntity>(
-      context: context,
-      backgroundColor: AppTheme.surfaceElevated,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: _albums.length,
-            itemBuilder: (_, index) {
-              final album = _albums[index];
-              final selected = album.id == _album?.id;
-              return ListTile(
-                title: Text(
-                  album.name,
-                  style: TextStyle(
-                    color: AppTheme.ink,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-                trailing: selected
-                    ? const Icon(Icons.check, color: AppTheme.accent)
-                    : null,
-                onTap: () => Navigator.pop(sheetContext, album),
-              );
-            },
-          ),
-        );
-      },
-    );
-    if (chosen == null || chosen.id == _album?.id) return;
-    setState(() => _album = chosen);
-    await _reloadAssets();
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -621,10 +690,19 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
         automaticallyImplyLeading: false,
         leading: const SizedBox.shrink(),
         leadingWidth: 0,
-        titleSpacing: 12,
-        title: _screenTitle(
-          onBackgrounds ? l10n.galleryTabBackgrounds : l10n.galleryPickerTitle,
-        ),
+        titleSpacing: onBackgrounds || usesSystemPicker ? 12 : 0,
+        centerTitle: onBackgrounds || usesSystemPicker,
+        title: onBackgrounds || usesSystemPicker
+            ? _screenTitle(
+                onBackgrounds
+                    ? l10n.galleryTabBackgrounds
+                    : l10n.galleryPickerTitle,
+              )
+            : GalleryAlbumTabs(
+                albums: _albums,
+                selectedId: _album?.id,
+                onSelect: _selectAlbum,
+              ),
         actions: [
           if (!onBackgrounds && !usesSystemPicker && _permission.isLimited)
             // Limited access: adds items the app may see ("Manage" read as
@@ -642,46 +720,12 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
             child: Text(l10n.cancel),
           ),
         ],
-        bottom: onBackgrounds || usesSystemPicker
+        bottom: onBackgrounds || _album == null || _kinds.length < 2
             ? null
-            : PreferredSize(
-                preferredSize: const Size.fromHeight(40),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                    child: InkWell(
-                      onTap: _albums.length > 1 ? _pickAlbum : null,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 4,
-                          horizontal: 4,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                _album?.name ?? l10n.galleryPickerTitle,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: AppTheme.ink,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 15,
-                                ),
-                              ),
-                            ),
-                            if (_albums.length > 1) ...[
-                              const SizedBox(width: 4),
-                              const Icon(Icons.expand_more, size: 20),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+            : GalleryKindTabs(
+                kinds: _kinds,
+                selected: _kind,
+                onSelect: _selectKind,
               ),
       ),
       body: Column(
@@ -904,7 +948,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
     if (_assets.isEmpty) {
       return Center(
         child: Text(
-          l10n.galleryPickerEmpty,
+          _kind.emptyText(l10n),
           style: TextStyle(color: AppTheme.muted, fontSize: 15),
         ),
       );
@@ -919,6 +963,8 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
         return false;
       },
       child: GridView.builder(
+        // Each tab starts at the top.
+        key: ValueKey((_album?.id, _kind)),
         padding: const EdgeInsets.fromLTRB(2, 2, 2, 8),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 3,
@@ -938,7 +984,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
           final asset = _assets[index];
           return _GalleryTile(
             asset: asset,
-            selectionIndex: _selectionIndex(asset),
+            selected: _selectionIndex(asset) != null,
             trim: _trims[asset.id],
             thumbFuture: _thumbFor(asset),
             previewKey: ValueKey('gallery-preview-$index'),
@@ -956,7 +1002,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
 class _GalleryTile extends StatelessWidget {
   const _GalleryTile({
     required this.asset,
-    required this.selectionIndex,
+    required this.selected,
     required this.thumbFuture,
     required this.onPreview,
     required this.onLongPressPreview,
@@ -966,7 +1012,7 @@ class _GalleryTile extends StatelessWidget {
   });
 
   final AssetEntity asset;
-  final int? selectionIndex;
+  final bool selected;
   final GalleryTrim? trim;
   final Future<Uint8List?> thumbFuture;
   /// Corner button.
@@ -978,7 +1024,6 @@ class _GalleryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isVideo = asset.type == AssetType.video;
-    final selected = selectionIndex != null;
 
     return Stack(
       fit: StackFit.expand,
@@ -1076,10 +1121,9 @@ class _GalleryTile extends StatelessWidget {
             ),
           ),
         Positioned(
-          top: 0,
           right: 0,
+          bottom: 0,
           child: _SelectBadge(
-            index: selectionIndex,
             selected: selected,
             onTap: onToggleSelect,
             hitSize: 44,
@@ -1087,8 +1131,8 @@ class _GalleryTile extends StatelessWidget {
           ),
         ),
         Positioned(
+          top: 0,
           right: 0,
-          bottom: 0,
           child: _PreviewButton(
             key: previewKey,
             onTap: onPreview,
@@ -1123,7 +1167,7 @@ class _PreviewButton extends StatelessWidget {
           width: 44,
           height: 44,
           child: Align(
-            alignment: Alignment.bottomRight,
+            alignment: Alignment.topRight,
             child: Padding(
               padding: const EdgeInsets.all(5),
               child: Container(
@@ -1147,22 +1191,22 @@ class _PreviewButton extends StatelessWidget {
   }
 }
 
+/// Check in the bottom-right corner of a picked tile, as in the iOS Photos
+/// app. The pick order shows in the tray below the grid.
 class _SelectBadge extends StatelessWidget {
   const _SelectBadge({
-    required this.index,
     required this.selected,
     required this.onTap,
     required this.semanticLabel,
     this.hitSize = 48,
   });
 
-  final int? index;
   final bool selected;
   final VoidCallback onTap;
   final String semanticLabel;
 
-  /// Square tap target anchored at the cell's top-right corner; the visible
-  /// circle sits in its corner.
+  /// Square tap target anchored at the cell's bottom-right corner; the
+  /// check sits in its corner once picked.
   final double hitSize;
 
   @override
@@ -1176,39 +1220,26 @@ class _SelectBadge extends StatelessWidget {
         child: SizedBox(
           width: hitSize,
           height: hitSize,
-          child: Align(
-            alignment: Alignment.topRight,
-            child: Padding(
-              padding: const EdgeInsets.all(5),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: selected
-                      ? AppTheme.accent
-                      : Colors.black.withValues(alpha: 0.35),
-                  border: Border.all(
-                    color: selected ? AppTheme.accent : Colors.white,
-                    width: 1.5,
+          // Nothing drawn until picked: empty circles only covered the pictures.
+          child: selected
+              ? Align(
+                  alignment: Alignment.bottomRight,
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    margin: const EdgeInsets.all(6),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppTheme.accent,
+                    ),
+                    child: const Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: Colors.white,
+                    ),
                   ),
-                ),
-                child: Center(
-                  child: selected
-                      ? Text(
-                          '${index ?? ''}',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ),
-            ),
-          ),
+                )
+              : null,
         ),
       ),
     );

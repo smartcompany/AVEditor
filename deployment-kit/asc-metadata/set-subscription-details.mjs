@@ -274,14 +274,30 @@ async function ensurePrices(token, sub, usaPrice, dryRun) {
   return `bulk-set ${targets.length} territories USA=$${usaPrice}`;
 }
 
+/**
+ * Localization to edit per locale. Approved ones are live and locked: while
+ * there is no draft, `approved` holds them. Creating one localization makes
+ * App Store Connect copy every approved locale into a draft.
+ */
+function splitLocalizations(rows) {
+  const drafts = new Map();
+  const approved = new Map();
+  for (const row of rows) {
+    const { locale, state } = row.attributes ?? {};
+    (state === 'APPROVED' ? approved : drafts).set(locale, row);
+  }
+  return { drafts, approved };
+}
+
 async function ensureLocalizations(token, sub, localizations, dryRun) {
-  const existing = await ascListAll(
-    token,
-    `/subscriptions/${sub.id}/subscriptionLocalizations?limit=50`,
-  );
-  const byLocale = new Map(
-    existing.map((l) => [l.attributes?.locale, l]),
-  );
+  const load = async () =>
+    splitLocalizations(
+      await ascListAll(
+        token,
+        `/subscriptions/${sub.id}/subscriptionLocalizations?limit=50`,
+      ),
+    );
+  let { drafts, approved } = await load();
 
   let created = 0;
   let updated = 0;
@@ -290,11 +306,12 @@ async function ensureLocalizations(token, sub, localizations, dryRun) {
   for (const [locale, fields] of Object.entries(localizations)) {
     const name = fields.name;
     const description = fields.description;
-    const cur = byLocale.get(locale);
+    const cur = drafts.get(locale);
+    const shown = cur ?? approved.get(locale);
     if (
-      cur &&
-      cur.attributes?.name === name &&
-      cur.attributes?.description === description
+      shown &&
+      shown.attributes?.name === name &&
+      shown.attributes?.description === description
     ) {
       skipped += 1;
       continue;
@@ -316,6 +333,7 @@ async function ensureLocalizations(token, sub, localizations, dryRun) {
           },
         },
       });
+      if (shown) ({ drafts, approved } = await load());
       continue;
     }
     updated += 1;
@@ -366,23 +384,29 @@ async function ensurePromoImage(token, sub, imagePath, dryRun) {
     token,
     `/subscriptions/${sub.id}/images`,
   ).catch(() => ({ data: [] }));
-  const current = (existing.data ?? [])[0];
-  if (current?.attributes?.imageAsset?.width === 1024) {
-    return `ok ${current.id}`;
-  }
+  const buf = fs.readFileSync(imagePath);
+  const images = existing.data ?? [];
+  const current = images.find(
+    (img) => img.attributes?.sourceFileChecksum === md5File(buf),
+  );
+  if (current) return `ok ${current.id}`;
 
   if (dryRun) {
     return `would upload ${path.basename(imagePath)}`;
   }
 
-  for (const img of existing.data ?? []) {
-    await ascFetch(token, `/subscriptionImages/${img.id}`, {
-      method: 'DELETE',
-    }).catch(() => {});
-  }
+  const remove = (list) =>
+    Promise.all(
+      list.map((img) =>
+        ascFetch(token, `/subscriptionImages/${img.id}`, { method: 'DELETE' }),
+      ),
+    );
+  // An approved image is live, so it is never deleted here: the new one is
+  // added next to it, or skipped when App Store Connect refuses that.
+  const approved = images.filter((img) => img.attributes?.state === 'APPROVED');
+  await remove(images.filter((img) => !approved.includes(img)));
 
-  const buf = fs.readFileSync(imagePath);
-  const reserved = await ascFetch(token, `/subscriptionImages`, {
+  const reserve = () => ascFetch(token, `/subscriptionImages`, {
     method: 'POST',
     body: {
       data: {
@@ -399,6 +423,13 @@ async function ensurePromoImage(token, sub, imagePath, dryRun) {
       },
     },
   });
+  let reserved;
+  try {
+    reserved = await reserve();
+  } catch (e) {
+    if (approved.length === 0) throw e;
+    return `skip — approved image is live; replace it in App Store Connect (${e.message.split('\n')[0]})`;
+  }
   await uploadAscAsset(buf, reserved.data.attributes.uploadOperations);
   await ascFetch(token, `/subscriptionImages/${reserved.data.id}`, {
     method: 'PATCH',
@@ -427,8 +458,12 @@ async function ensureReviewScreenshot(token, sub, imagePath, dryRun) {
     `/subscriptions/${sub.id}/appStoreReviewScreenshot`,
   ).catch(() => ({ data: null }));
 
-  const state = existing.data?.attributes?.assetDeliveryState?.state;
-  if (existing.data?.id && state === 'COMPLETE') {
+  const buf = fs.readFileSync(imagePath);
+  const shot = existing.data?.attributes;
+  if (
+    shot?.assetDeliveryState?.state === 'COMPLETE' &&
+    shot.sourceFileChecksum === md5File(buf)
+  ) {
     return `ok ${existing.data.id}`;
   }
 
@@ -444,7 +479,6 @@ async function ensureReviewScreenshot(token, sub, imagePath, dryRun) {
     ).catch(() => {});
   }
 
-  const buf = fs.readFileSync(imagePath);
   const reserved = await ascFetch(
     token,
     `/subscriptionAppStoreReviewScreenshots`,
@@ -699,13 +733,14 @@ async function ensureSubscriptionGroupLocalizations(token, appId, dryRun) {
   const summaries = [];
   for (const group of groups) {
     const groupName = group.attributes?.referenceName ?? group.id;
-    const existing = await ascListAll(
-      token,
-      `/subscriptionGroups/${group.id}/subscriptionGroupLocalizations?limit=50`,
-    );
-    const byLocale = new Map(
-      existing.map((l) => [l.attributes?.locale, l]),
-    );
+    const load = async () =>
+      splitLocalizations(
+        await ascListAll(
+          token,
+          `/subscriptionGroups/${group.id}/subscriptionGroupLocalizations?limit=50`,
+        ),
+      );
+    let { drafts, approved } = await load();
     let created = 0;
     let updated = 0;
     let skipped = 0;
@@ -713,11 +748,12 @@ async function ensureSubscriptionGroupLocalizations(token, appId, dryRun) {
     for (const [locale, fields] of Object.entries(
       SUBSCRIPTION_GROUP_LOCALIZATIONS,
     )) {
-      const cur = byLocale.get(locale);
+      const cur = drafts.get(locale);
+      const shown = cur ?? approved.get(locale);
       if (
-        cur &&
-        cur.attributes?.name === fields.name &&
-        (cur.attributes?.customAppName ?? null) ===
+        shown &&
+        shown.attributes?.name === fields.name &&
+        (shown.attributes?.customAppName ?? null) ===
           (fields.customAppName ?? null)
       ) {
         skipped += 1;
@@ -744,6 +780,7 @@ async function ensureSubscriptionGroupLocalizations(token, appId, dryRun) {
             },
           },
         });
+        if (shown) ({ drafts, approved } = await load());
         continue;
       }
       updated += 1;

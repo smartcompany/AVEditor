@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/app_auth_provider.dart';
 import 'package:aveditor/config/auth_config.dart';
 import 'package:aveditor/firebase_options.dart';
@@ -165,6 +166,8 @@ Future<void> _watchCatalogDrops() async {
 Future<void> _initMonetization() async {
   await ProService.instance.ensureInitialized();
   await CreditService.instance.ensureInitialized();
+  // No AdMob on Mac: subscription / credits only.
+  if (!PlatformHelper.supportsAds) return;
   try {
     await MobileAds.instance.initialize();
     AdService.shared.setBaseUrl(_settingsBaseUrl);

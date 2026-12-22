@@ -24,7 +24,67 @@ class AppLocalizationsZh extends AppLocalizations {
   String get galleryPickerHint => '点按选择，长按预览。';
 
   @override
-  String get galleryPickerEmpty => '没有照片或视频。';
+  String get galleryKindVideos => '视频';
+
+  @override
+  String get galleryKindPhotos => '照片';
+
+  @override
+  String get galleryKindLivePhotos => '实况照片';
+
+  @override
+  String get galleryEmptyVideos => '这里没有视频。';
+
+  @override
+  String get galleryEmptyPhotos => '这里没有照片。';
+
+  @override
+  String get galleryEmptyLivePhotos => '这里没有实况照片。';
+
+  @override
+  String get galleryAlbumRecents => '最近项目';
+
+  @override
+  String get galleryAlbumRecentlySaved => '最近存储';
+
+  @override
+  String get galleryAlbumFavorites => '个人收藏';
+
+  @override
+  String get galleryAlbumSelfies => '自拍';
+
+  @override
+  String get galleryAlbumPortrait => '人像';
+
+  @override
+  String get galleryAlbumScreenshots => '截屏';
+
+  @override
+  String get galleryAlbumScreenRecordings => '屏幕录制';
+
+  @override
+  String get galleryAlbumPanoramas => '全景照片';
+
+  @override
+  String get galleryAlbumTimelapse => '延时摄影';
+
+  @override
+  String get galleryAlbumSlomo => '慢动作';
+
+  @override
+  String get galleryAlbumCinematic => '电影效果';
+
+  @override
+  String get galleryAlbumBursts => '连拍快照';
+
+  @override
+  String get galleryAlbumLongExposure => '长曝光';
+
+  @override
+  String get galleryAlbumAnimated => '动图';
+
+  @override
+  String get galleryAlbumSpatial => '空间';
 
   @override
   String gallerySelectedCount(int count) {
@@ -1962,16 +2022,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeShowcaseBody => '放入旅行视频，AI 会看画面写出合适的字幕。';
 
   @override
-  String get homeShowcaseTry => '用示例体验';
+  String get homeShowcaseCaptionMine => '给我的视频加字幕';
 
   @override
   String get homeShowcaseBadge => 'AI 字幕';
-
-  @override
-  String get showcaseSampleName => '示例 · 加尔尼神庙';
-
-  @override
-  String get showcaseOpenFailed => '无法打开示例，请重试。';
 
   @override
   String get showcaseCaption1 => '亚美尼亚唯一的希腊罗马式神庙';

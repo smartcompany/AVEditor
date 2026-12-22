@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
+import 'package:aveditor/models/showcase_clip.dart';
 import 'package:aveditor/navigation/editor_route.dart';
 import 'package:aveditor/screens/export_share_screen.dart';
 import 'package:aveditor/screens/photo/photo_hub_screen.dart';
@@ -16,7 +17,6 @@ import 'package:aveditor/services/export_share_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/services/project_storage_service.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
-import 'package:aveditor/services/showcase_sample_service.dart';
 import 'package:aveditor/services/video_import_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
@@ -112,13 +112,17 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     });
   }
 
-  Future<void> _openEditor(String projectId) async {
+  Future<void> _openEditor(
+    String projectId, {
+    bool startWithCaptions = false,
+  }) async {
     if (!mounted || _openingProjectId != null) return;
     setState(() => _openingProjectId = projectId);
     try {
       await Navigator.of(context).push(
         editorRoute(
           projectId,
+          startWithCaptions: startWithCaptions,
           onReady: () {
             if (!mounted) return;
             if (_openingProjectId == projectId) {
@@ -147,9 +151,8 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   }
 
   bool _showcaseLogged = false;
-  bool _openingSample = false;
 
-  List<ShowcaseCue> _showcaseCues(AppLocalizations l10n) => ShowcaseSample.cues([
+  List<ShowcaseCue> _showcaseCues(AppLocalizations l10n) => ShowcaseClip.cues([
     l10n.showcaseCaption1,
     l10n.showcaseCaption2,
     l10n.showcaseCaption3,
@@ -161,36 +164,15 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     AnalyticsService.instance.log('showcase_view');
   }
 
-  /// "Try with the sample": the bundled clip as a project, captions placed.
-  Future<void> _openSample() async {
-    if (_openingSample || _loading) return;
-    final l10n = context.l10n;
-    final analytics = AnalyticsService.instance;
-    analytics.log('showcase_sample_tap');
-    setState(() => _openingSample = true);
-    try {
-      final id = await const ShowcaseSampleService().createProject(
-        cues: _showcaseCues(l10n),
-        name: l10n.showcaseSampleName,
-      );
-      analytics.log('project_created', {'count': 1, 'sample': true});
-      if (!mounted) return;
-      setState(() => _openingSample = false);
-      await _openEditor(id);
-    } catch (e, st) {
-      analytics.log('showcase_sample_failed', errorProps(e));
-      if (!mounted) return;
-      setState(() => _openingSample = false);
-      showLoggedSnackBar(
-        context,
-        l10n.showcaseOpenFailed,
-        error: e,
-        stackTrace: st,
-      );
-    }
+  /// "Caption my video": the user's own gallery, then the editor with the AI
+  /// captions sheet already open (nothing runs until they start it there).
+  Future<void> _captionMyVideo() async {
+    if (_loading) return;
+    AnalyticsService.instance.log('showcase_caption_tap');
+    await _pickGallery(startWithCaptions: true);
   }
 
-  Future<void> _pickGallery() async {
+  Future<void> _pickGallery({bool startWithCaptions = false}) async {
     await _runPickBatch(
       'gallery',
       () => _import.pickFromGallery(
@@ -205,6 +187,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           });
         },
       ),
+      startWithCaptions: startWithCaptions,
     );
   }
 
@@ -273,10 +256,14 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
 
   Future<void> _runPickBatch(
     String source,
-    Future<MediaPickBatch> Function() pick,
-  ) async {
+    Future<MediaPickBatch> Function() pick, {
+    bool startWithCaptions = false,
+  }) async {
     final analytics = AnalyticsService.instance;
-    analytics.log('media_pick_open', {'source': source});
+    analytics.log('media_pick_open', {
+      'source': source,
+      if (startWithCaptions) 'from': 'showcase',
+    });
     try {
       final batch = await pick();
       if (batch.isEmpty) {
@@ -287,7 +274,10 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         'source': source,
         'count': batch.items.length,
       });
-      await _createProjectFromBatch(batch);
+      await _createProjectFromBatch(
+        batch,
+        startWithCaptions: startWithCaptions,
+      );
     } catch (e, st) {
       analytics.log('media_pick_failed', {
         'source': source,
@@ -359,7 +349,10 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     );
   }
 
-  Future<void> _createProjectFromBatch(MediaPickBatch batch) async {
+  Future<void> _createProjectFromBatch(
+    MediaPickBatch batch, {
+    bool startWithCaptions = false,
+  }) async {
     try {
       for (final item in batch.items) {
         if (!File(item.path).existsSync()) {
@@ -380,8 +373,9 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       AnalyticsService.instance.log('project_created', {
         'count': batch.items.length,
         'import_ms': DateTime.now().difference(importStarted).inMilliseconds,
+        if (startWithCaptions) 'from': 'showcase',
       });
-      await _openEditor(projectId);
+      await _openEditor(projectId, startWithCaptions: startWithCaptions);
     } catch (e, st) {
       AnalyticsService.instance.log('project_create_failed', {
         ...errorProps(e),
@@ -578,7 +572,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           tooltip: l10n.photoEditTitle,
           onPressed: _openPhotoTools,
         ),
-      if (PlatformHelper.supportsGallery)
+      if (PlatformHelper.supportsShareApps)
         _StartTool(
           icon: Icons.send_rounded,
           label: l10n.homeToolShare,
@@ -651,11 +645,10 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
             child: HomeShowcase(
               title: l10n.homeShowcaseTitle,
               body: l10n.homeShowcaseBody,
-              sampleLabel: l10n.homeShowcaseTry,
+              buttonLabel: l10n.homeShowcaseCaptionMine,
               badge: l10n.homeShowcaseBadge,
               cues: _showcaseCues(l10n),
-              busy: _openingSample,
-              onTrySample: () => unawaited(_openSample()),
+              onCaptionMine: () => unawaited(_captionMyVideo()),
             ),
           ),
         );

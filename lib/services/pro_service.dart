@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 
+import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/services/api_service.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:flutter/foundation.dart';
@@ -195,9 +196,9 @@ class ProService extends ChangeNotifier {
     return PlanChangeKind.current;
   }
 
-  /// `ios` / `android` for this device.
+  /// `ios` (App Store, also on Mac) / `android` for this device.
   static String get devicePlatform =>
-      !kIsWeb && Platform.isIOS ? 'ios' : 'android';
+      kIsWeb ? 'android' : PlatformHelper.storePlatform;
 
   /// Store of the active subscription, when the server told us.
   String? get activePlatform =>
@@ -306,6 +307,8 @@ class ProService extends ChangeNotifier {
         ? 'web'
         : Platform.isIOS
         ? 'ios'
+        : Platform.isMacOS
+        ? 'macos'
         : Platform.isAndroid
         ? 'android'
         : 'other';
@@ -318,7 +321,7 @@ class ProService extends ChangeNotifier {
       'on enabled paid plans',
     );
 
-    if (!kIsWeb && (Platform.isIOS || Platform.isAndroid)) {
+    if (!kIsWeb && (PlatformHelper.isApple || Platform.isAndroid)) {
       try {
         final available = await _iap.isAvailable();
         _iapLog('InAppPurchase.isAvailable=$available');
@@ -941,7 +944,7 @@ class ProService extends ChangeNotifier {
       return false;
     }
 
-    final platform = Platform.isIOS ? 'ios' : 'android';
+    final platform = PlatformHelper.storePlatform;
     final body = <String, dynamic>{
       'deviceKey': deviceKey,
       'platform': platform,

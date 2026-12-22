@@ -1,35 +1,33 @@
 import 'dart:async';
 
+import 'package:aveditor/models/showcase_clip.dart';
 import 'package:aveditor/navigation/app_navigator.dart';
-import 'package:aveditor/services/showcase_sample_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 /// First-run home (no projects yet): the bundled travel clip plays muted on
 /// a loop with its captions, so people see what the app makes before they
-/// pick anything. One button opens the same clip as an editable project.
+/// pick anything. The button goes to their own videos.
 class HomeShowcase extends StatefulWidget {
   const HomeShowcase({
     super.key,
     required this.title,
     required this.body,
-    required this.sampleLabel,
+    required this.buttonLabel,
     required this.badge,
     required this.cues,
-    required this.onTrySample,
-    this.busy = false,
+    required this.onCaptionMine,
   });
 
   final String title;
   final String body;
-  final String sampleLabel;
+  final String buttonLabel;
 
   /// Small tag over the clip ("AI 자막").
   final String badge;
   final List<ShowcaseCue> cues;
-  final VoidCallback? onTrySample;
-  final bool busy;
+  final VoidCallback onCaptionMine;
 
   @override
   State<HomeShowcase> createState() => _HomeShowcaseState();
@@ -43,7 +41,7 @@ class _HomeShowcaseState extends State<HomeShowcase> with RouteAware {
   void initState() {
     super.initState();
     final controller = VideoPlayerController.asset(
-      ShowcaseSample.assetPath,
+      ShowcaseClip.assetPath,
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
     );
     _controller = controller;
@@ -62,7 +60,7 @@ class _HomeShowcaseState extends State<HomeShowcase> with RouteAware {
   void _onTick() {
     final controller = _controller;
     if (controller == null) return;
-    final next = ShowcaseSample.textAt(
+    final next = ShowcaseClip.textAt(
       widget.cues,
       controller.value.position,
     );
@@ -126,17 +124,19 @@ class _HomeShowcaseState extends State<HomeShowcase> with RouteAware {
                 const SizedBox(height: AppSpace.l),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton.tonalIcon(
-                    key: const Key('home-showcase-try'),
-                    onPressed: widget.busy ? null : widget.onTrySample,
-                    icon: widget.busy
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.auto_awesome_rounded, size: 18),
-                    label: Text(widget.sampleLabel),
+                  child: FilledButton.tonal(
+                    key: const Key('home-showcase-caption-mine'),
+                    onPressed: widget.onCaptionMine,
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.m,
+                      ),
+                    ),
+                    // Always one line: the column beside the clip is narrow.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(widget.buttonLabel, maxLines: 1),
+                    ),
                   ),
                 ),
               ],
@@ -153,7 +153,7 @@ class _HomeShowcaseState extends State<HomeShowcase> with RouteAware {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.m),
       child: AspectRatio(
-        aspectRatio: ShowcaseSample.frameAspect,
+        aspectRatio: ShowcaseClip.frameAspect,
         child: Stack(
           fit: StackFit.expand,
           children: [

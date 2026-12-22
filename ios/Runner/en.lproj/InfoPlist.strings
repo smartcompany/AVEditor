@@ -2,5 +2,5 @@
 "CFBundleDisplayName" = "EasyCut";
 "NSCameraUsageDescription" = "Camera access is needed to record videos for Shorts editing.";
 "NSMicrophoneUsageDescription" = "Microphone access is needed to record voice-overs on the timeline and when capturing video.";
-"NSPhotoLibraryUsageDescription" = "Photo library access is needed to choose videos for editing.";
+"NSPhotoLibraryUsageDescription" = "Photo library access is needed to browse and choose videos and photos for editing.";
 "NSPhotoLibraryAddUsageDescription" = "Photo library access is needed to save exported Shorts to your device.";
