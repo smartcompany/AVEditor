@@ -4,6 +4,7 @@
  *   ./submit-mac-review.sh --dry-run   # show the version and its build
  *   ./submit-mac-review.sh             # create a review submission and submit
  *   ./submit-ios-review.sh             # same for iOS (--platform IOS)
+ *   ./submit-ios-review.sh --latest-build  # attach the newest VALID build first
  *
  * With no build on the version, the newest VALID build uploaded for that
  * version string is attached first.
@@ -27,8 +28,14 @@ async function main() {
   const version = versions.find((v) => EDITABLE_STATES.has(v.attributes?.appStoreState));
   if (!version) throw new Error(`No editable ${PLATFORM} version.`);
   let build = (await ascFetch(token, `/appStoreVersions/${version.id}/build`)).data;
-  if (!build) {
-    build = await latestValidBuild(token, appId, PLATFORM, version.attributes.versionString);
+  // --latest-build: swap in the newest VALID build (a rebuild of the same version).
+  const latest = process.argv.includes('--latest-build')
+    ? await latestValidBuild(token, appId, PLATFORM, version.attributes.versionString)
+    : null;
+  const swap = latest && build && latest.id !== build.id;
+  if (swap) console.log(`replacing build ${build.attributes.version} with ${latest.attributes.version}`);
+  if (!build || swap) {
+    build = latest ?? (await latestValidBuild(token, appId, PLATFORM, version.attributes.versionString));
     if (build && !dryRun) {
       await ascFetch(token, `/appStoreVersions/${version.id}/relationships/build`, {
         method: 'PATCH',
