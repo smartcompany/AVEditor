@@ -9,12 +9,14 @@ import 'package:aveditor/models/text_overlay_style.dart';
 import 'package:aveditor/models/text_style_template.dart';
 import 'package:aveditor/services/text_pack_image_cache.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
+import 'package:aveditor/utils/text_fx_eval.dart';
 import 'package:aveditor/widgets/nine_slice_image.dart';
 import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:aveditor/widgets/overlay_geometry.dart';
 import 'package:aveditor/widgets/overlay_ink_metrics.dart';
 import 'package:aveditor/widgets/text_composition_paint.dart';
 import 'package:aveditor/widgets/text_entrance.dart';
+import 'package:aveditor/widgets/text_fx_paint.dart';
 import 'package:flutter/material.dart';
 
 /// Soft floor so a single glyph still has a grab target; chrome hugs text.
@@ -1078,7 +1080,11 @@ void paintTextStyleTemplate({
     final pivotX = origin.dx + maxWidth / 2;
     final pivotY = origin.dy + fontSize * 0.5;
     canvas.translate(pivotX + state.layerDx, pivotY + state.layerDy);
-    canvas.scale(state.layerScale);
+    if (state.layerRotation != 0) canvas.rotate(state.layerRotation);
+    canvas.scale(
+      state.layerScale * state.layerScaleX,
+      state.layerScale * state.layerScaleY,
+    );
     canvas.translate(-pivotX, -pivotY);
   }
 
@@ -1442,17 +1448,39 @@ void paintTextStyleTemplate({
         TextPosition(offset: utf16),
         Rect.zero,
       );
-      final charOrigin = origin +
+      var charOrigin = origin +
           caret +
           Offset(glyph.dx, glyph.dy - glyphNudgeY);
-      final needsGlyphXform =
-          (glyph.scale - 1).abs() > 0.01 || glyph.rotation.abs() > 0.01;
+      // Text FX: pivot at the glyph centre and push bursts outward.
+      var pivotX = charOrigin.dx;
+      if (state.glyphPivotCenter || glyph.radial != 0) {
+        final boxes = metricsPainter.getBoxesForSelection(
+          TextSelection(baseOffset: utf16, extentOffset: nextUtf),
+        );
+        final glyphW = boxes.isEmpty
+            ? fontSize * 0.55
+            : boxes.map((b) => b.right).reduce(math.max) -
+                boxes.map((b) => b.left).reduce(math.min);
+        if (glyph.radial != 0) {
+          final cx = caret.dx + glyphW / 2 - metricsPainter.width / 2;
+          final cy = caret.dy + fontSize * 0.5 - metricsPainter.height / 2;
+          final len = math.sqrt(cx * cx + cy * cy);
+          final dir = len < 0.5 ? const Offset(0, -1) : Offset(cx / len, cy / len);
+          charOrigin += dir * glyph.radial;
+        }
+        if (state.glyphPivotCenter) pivotX = charOrigin.dx + glyphW / 2;
+      }
+      final sx = glyph.scale * glyph.scaleX;
+      final sy = glyph.scale * glyph.scaleY;
+      final needsGlyphXform = (sx - 1).abs() > 0.01 ||
+          (sy - 1).abs() > 0.01 ||
+          glyph.rotation.abs() > 0.01;
       if (needsGlyphXform) {
         canvas.save();
-        canvas.translate(charOrigin.dx, charOrigin.dy + fontSize * 0.5);
+        canvas.translate(pivotX, charOrigin.dy + fontSize * 0.5);
         canvas.rotate(glyph.rotation);
-        canvas.scale(glyph.scale);
-        canvas.translate(-charOrigin.dx, -(charOrigin.dy + fontSize * 0.5));
+        canvas.scale(sx, sy);
+        canvas.translate(-pivotX, -(charOrigin.dy + fontSize * 0.5));
       }
       _paintStyledGrapheme(
         canvas: canvas,
@@ -1768,6 +1796,7 @@ void paintOverlayTextLayer({
   required double frameWidth,
   required double frameHeight,
   TextEntranceState? entrance,
+  TextFxFrame? fx,
 }) {
   final template = resolveOverlayTemplate(overlay);
   final fillColor = template.resolveFill(overlay.color);
@@ -1800,7 +1829,46 @@ void paintOverlayTextLayer({
     frameWidth: frameWidth,
     frameHeight: frameHeight,
   );
+  final fxBlock = fx == null || !fx.hasExtras
+      ? null
+      : TextFxBlock(
+          rect: origin & Size(metricsPainter.width, metricsPainter.height),
+          fontSize: box.fontSize,
+          accent: overlay.color,
+          glyphCentersOf: () {
+            final painter = createOverlayTextPainter(
+              text: overlay.text,
+              style: metricsStyle,
+              maxWidth: paintMaxWidth,
+              textAlign: overlay.textAlign,
+            );
+            final centers = textFxGlyphCenters(
+              painter: painter,
+              text: overlay.text,
+              origin: origin,
+            );
+            painter.dispose();
+            return centers;
+          },
+        );
   metricsPainter.dispose();
+  if (fx != null) {
+    if (fxBlock != null) paintTextFxBack(canvas, fx, fxBlock);
+    paintTextStyleTemplate(
+      canvas: canvas,
+      text: overlay.text,
+      accent: overlay.color,
+      fontSize: box.fontSize,
+      maxWidth: paintMaxWidth,
+      origin: origin,
+      template: template,
+      fontFamily: overlay.fontFamily,
+      textAlign: overlay.textAlign,
+      entrance: fx.entrance,
+    );
+    if (fxBlock != null) paintTextFxFront(canvas, fx, fxBlock);
+    return;
+  }
 
   final anim = resolveOverlayAnimation(overlay);
   final TextEntranceState resolvedEntrance;
@@ -1864,6 +1932,7 @@ class OverlayTextDisplay extends StatelessWidget {
     this.hintColor,
     this.entrance,
     this.composition,
+    this.fx,
   });
 
   final String text;
@@ -1876,6 +1945,10 @@ class OverlayTextDisplay extends StatelessWidget {
   final Color? hintColor;
   final TextEntranceState? entrance;
   final TextComposition? composition;
+
+  /// Text FX frame; wins over [entrance] and paints particles / pictures
+  /// around the text (outside the widget's own size).
+  final TextFxFrame? fx;
 
   @override
   Widget build(BuildContext context) {
@@ -1940,6 +2013,7 @@ class OverlayTextDisplay extends StatelessWidget {
         hintColor: hintColor,
         entrance: entrance,
         composition: composition,
+        fx: fx,
       ),
     );
   }
@@ -1957,6 +2031,7 @@ class _OverlayTextDisplayPainter extends CustomPainter {
     this.hintColor,
     this.entrance,
     this.composition,
+    this.fx,
   }) : super(
          repaint: Listenable.merge([
            TextPackImageCache.instance,
@@ -1974,6 +2049,7 @@ class _OverlayTextDisplayPainter extends CustomPainter {
   final Color? hintColor;
   final TextEntranceState? entrance;
   final TextComposition? composition;
+  final TextFxFrame? fx;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2007,6 +2083,36 @@ class _OverlayTextDisplayPainter extends CustomPainter {
       return;
     }
 
+    final fxFrame = fx;
+    final fxBlock = fxFrame == null || !fxFrame.hasExtras
+        ? null
+        : TextFxBlock(
+            rect: Offset.zero & size,
+            fontSize: fontSize,
+            accent: color,
+            glyphCentersOf: () {
+              final painter = createOverlayTextPainter(
+                text: text,
+                style: _baseTextStyle(
+                  fontSize: fontSize,
+                  fontFamily: fontFamily,
+                  color: color,
+                ),
+                maxWidth: maxWidth,
+                textAlign: textAlign,
+              );
+              final centers = textFxGlyphCenters(
+                painter: painter,
+                text: text,
+                origin: Offset.zero,
+              );
+              painter.dispose();
+              return centers;
+            },
+          );
+    if (fxFrame != null && fxBlock != null) {
+      paintTextFxBack(canvas, fxFrame, fxBlock);
+    }
     paintTextStyleTemplate(
       canvas: canvas,
       text: text,
@@ -2017,8 +2123,11 @@ class _OverlayTextDisplayPainter extends CustomPainter {
       template: template,
       fontFamily: fontFamily,
       textAlign: textAlign,
-      entrance: entrance,
+      entrance: fxFrame?.entrance ?? entrance,
     );
+    if (fxFrame != null && fxBlock != null) {
+      paintTextFxFront(canvas, fxFrame, fxBlock);
+    }
   }
 
   @override
@@ -2048,6 +2157,10 @@ class _OverlayTextDisplayPainter extends CustomPainter {
         a?.glowPulse != b?.glowPulse ||
         a?.cursorVisible != b?.cursorVisible ||
         a?.perGlyph != b?.perGlyph ||
+        a?.layerRotation != b?.layerRotation ||
+        a?.layerScaleX != b?.layerScaleX ||
+        a?.layerScaleY != b?.layerScaleY ||
+        !identical(oldDelegate.fx, fx) ||
         !_listEquals(a?.slotOpacity, b?.slotOpacity) ||
         !_listEquals(a?.slotDy, b?.slotDy) ||
         !_glyphsEqual(a?.glyphs, b?.glyphs);
@@ -2073,7 +2186,10 @@ bool _glyphsEqual(List<TextEntranceGlyph>? a, List<TextEntranceGlyph>? b) {
         x.dx != y.dx ||
         x.dy != y.dy ||
         x.scale != y.scale ||
-        x.rotation != y.rotation) {
+        x.rotation != y.rotation ||
+        x.scaleX != y.scaleX ||
+        x.scaleY != y.scaleY ||
+        x.radial != y.radial) {
       return false;
     }
   }

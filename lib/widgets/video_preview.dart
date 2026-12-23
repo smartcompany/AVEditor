@@ -12,6 +12,7 @@ import 'package:aveditor/utils/overlay_event_log.dart';
 import 'package:aveditor/utils/overlay_guides.dart';
 import 'package:aveditor/widgets/basic_text_edit_toolbar.dart';
 import 'package:aveditor/widgets/overlay_geometry.dart';
+import 'package:aveditor/utils/text_fx_eval.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/widgets/overflow_hit_stack.dart';
 import 'package:aveditor/widgets/text_composition_paint.dart';
@@ -1558,6 +1559,31 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
           )
         : TextEntranceState.fullyVisible;
 
+    // Text FX templates: same frame as export. Paused on the title's first
+    // or last frame (or editing) shows the settled look so it stays readable.
+    final fx = resolveOverlayFx(widget.overlay);
+    final fxFrame = fx == null
+        ? null
+        : () {
+            final spanMs =
+                (widget.overlay.end - widget.overlay.start).inMilliseconds;
+            final elapsedMs =
+                (widget.playhead - widget.overlay.start).inMilliseconds;
+            final rest = widget.editing ||
+                (!widget.isPlaying &&
+                    (elapsedMs <= 0 || elapsedMs >= spanMs));
+            return evaluateTextFx(
+              fx: fx,
+              text: widget.overlay.text.isEmpty
+                  ? (widget.textHint ?? '')
+                  : widget.overlay.text,
+              elapsedMs: elapsedMs,
+              spanMs: spanMs,
+              fontSize: widget.box.fontSize,
+              rest: rest,
+            );
+          }();
+
     // Layout width = box minus pads so wrap matches fitOverlayBoxToText.
     final padH = overlayTextPadH(
       fontSize: widget.box.fontSize,
@@ -1832,6 +1858,7 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
       entrance: entrance,
       // CapCut multi-slot packs (Chat Message, etc.) — same path as export.
       composition: packComposition,
+      fx: fxFrame,
     );
 
     final packId = widget.overlay.packItemId;

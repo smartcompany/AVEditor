@@ -1,6 +1,7 @@
 import 'package:aveditor/models/effect_access_tier.dart';
 import 'package:aveditor/models/text_composition.dart';
 import 'package:aveditor/models/text_entrance_animation.dart';
+import 'package:aveditor/models/text_fx.dart';
 import 'package:aveditor/models/text_style_template.dart';
 import 'package:flutter/foundation.dart';
 
@@ -60,6 +61,8 @@ class TextTemplatePackItem {
     this.layout = const TextPackLayout(),
     this.sampleText,
     this.composition,
+    this.fx,
+    this.fxJson,
   });
 
   static const defaultEffectSampleText = 'Aa';
@@ -95,6 +98,13 @@ class TextTemplatePackItem {
 
   /// CapCut-like multi-slot layout. When set, paint uses composition.
   final TextComposition? composition;
+
+  /// Text FX motion / particles / pictures (engine v2). Null when absent or
+  /// too new for this app.
+  final TextFx? fx;
+
+  /// Raw `fx` map, kept for [toJson].
+  final Map<String, dynamic>? fxJson;
 
   bool get hasLottie =>
       (lottieAsset != null && lottieAsset!.isNotEmpty) ||
@@ -140,6 +150,7 @@ class TextTemplatePackItem {
       'layout': layout.toJson(),
     if (sampleText != null && sampleText!.isNotEmpty) 'sampleText': sampleText,
     if (composition != null) 'composition': composition!.toJson(),
+    if (fxJson != null) 'fx': fxJson,
   };
 
   factory TextTemplatePackItem.fromJson(Map<String, dynamic> json) {
@@ -154,6 +165,9 @@ class TextTemplatePackItem {
     final composition = compositionJson == null
         ? null
         : TextComposition.fromJson(compositionJson);
+    final fxJson = json['fx'] is Map
+        ? Map<String, dynamic>.from(json['fx'] as Map)
+        : null;
 
     return TextTemplatePackItem(
       id: json['id'] as String,
@@ -175,6 +189,8 @@ class TextTemplatePackItem {
         json['layout'] as Map<String, dynamic>?,
       ),
       composition: composition,
+      fx: TextFx.fromJson(fxJson),
+      fxJson: fxJson,
       sampleText: (sample != null && sample.isNotEmpty)
           ? sample
           : (composition != null
@@ -220,10 +236,14 @@ class TextTemplatePackCatalog {
     required this.version,
     required this.categories,
     this.baseUrl = '',
+    this.fxEngine = 0,
   });
 
   final int version;
   final String baseUrl;
+
+  /// Text FX engine the server filtered for (0: no FX templates included).
+  final int fxEngine;
   final List<TextTemplatePackCategory> categories;
 
   List<TextTemplatePackItem> get allItems => [
@@ -242,6 +262,7 @@ class TextTemplatePackCatalog {
     return TextTemplatePackCatalog(
       version: (json['version'] as num?)?.toInt() ?? 1,
       baseUrl: json['baseUrl'] as String? ?? '',
+      fxEngine: (json['fxEngine'] as num?)?.toInt() ?? 0,
       categories: (json['categories'] as List<dynamic>? ?? const [])
           .map(
             (e) => TextTemplatePackCategory.fromJson(e as Map<String, dynamic>),

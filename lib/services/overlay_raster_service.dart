@@ -3,9 +3,12 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:aveditor/models/text_entrance_animation.dart';
+import 'package:aveditor/models/text_fx.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/services/sticker_storage_service.dart';
+import 'package:aveditor/services/text_pack_image_cache.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
+import 'package:aveditor/utils/text_fx_eval.dart';
 import 'package:aveditor/widgets/overlay_ink_metrics.dart';
 import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:aveditor/widgets/overlay_geometry.dart';
@@ -91,6 +94,21 @@ class OverlayRasterService {
 
       if (overlay.text.trim().isEmpty) continue;
 
+      final fx = resolveOverlayFx(overlay);
+      if (fx != null) {
+        rendered.addAll(
+          await renderFxRasters(
+            overlay,
+            fx: fx,
+            width: width,
+            height: height,
+            outputDir: outputDir,
+            index: i,
+          ),
+        );
+        continue;
+      }
+
       final anim = resolveOverlayAnimation(overlay);
       if (!anim.isNone) {
         final seqDir = Directory(p.join(outputDir.path, 'overlay_${i}_seq'));
@@ -123,6 +141,98 @@ class OverlayRasterService {
       rendered.add(OverlayRaster(overlay: overlay, file: file));
     }
     return rendered;
+  }
+
+  /// Text FX title as timed pieces: intro frames, one still while resting,
+  /// outro frames. When something moves while resting, one sequence covers
+  /// the whole span instead. Each piece's overlay carries its own start/end.
+  @visibleForTesting
+  Future<List<OverlayRaster>> renderFxRasters(
+    TextOverlay overlay, {
+    required TextFx fx,
+    required int width,
+    required int height,
+    required Directory outputDir,
+    required int index,
+    double fps = exportEntranceFps,
+  }) async {
+    final images = TextPackImageCache.instance;
+    await Future.wait(fx.imageUrls.map((u) => images.ensure(images.fxKey(u))));
+
+    final spanMs = (overlay.end - overlay.start).inMilliseconds;
+    final timing = TextFxTiming.of(fx, spanMs);
+    final fontSize = overlayBoxForFrame(
+      overlay,
+      frameWidth: width.toDouble(),
+    ).fontSize;
+    TextFxFrame frameAt(int elapsedMs) => evaluateTextFx(
+          fx: fx,
+          text: overlay.text,
+          elapsedMs: elapsedMs,
+          spanMs: spanMs,
+          fontSize: fontSize,
+        );
+
+    Future<OverlayRaster> sequence(String name, int fromMs, int toMs) async {
+      final dir = Directory(p.join(outputDir.path, 'overlay_${index}_$name'));
+      await dir.create(recursive: true);
+      final lengthMs = math.min(
+        toMs - fromMs,
+        TextEntranceAnimation.maxContinuousMs,
+      );
+      final count = math.max(2, (lengthMs / 1000 * fps).ceil() + 1);
+      for (var f = 0; f < count; f++) {
+        final elapsed = fromMs + (lengthMs * f / (count - 1)).round();
+        final bytes = await renderToPng(
+          overlay,
+          width: width,
+          height: height,
+          fx: frameAt(elapsed),
+        );
+        final file = 'frame_${(f + 1).toString().padLeft(4, '0')}.png';
+        await File(p.join(dir.path, file)).writeAsBytes(bytes, flush: true);
+      }
+      return OverlayRaster(
+        overlay: overlay.copyWith(
+          start: overlay.start + Duration(milliseconds: fromMs),
+          end: overlay.start + Duration(milliseconds: toMs),
+        ),
+        sequenceDir: dir,
+        frameCount: count,
+        frameRate: fps,
+        sequenceDurationMs: lengthMs,
+      );
+    }
+
+    final introMs = textFxIntroSpanMs(fx, timing);
+    final outroMs = textFxOutroSpanMs(fx, timing);
+    final restFrom = introMs;
+    final restTo = spanMs - outroMs;
+    if (fx.animatesWhileHolding || restTo - restFrom < 1000 / fps) {
+      return [await sequence('fx', 0, spanMs)];
+    }
+
+    final pieces = <OverlayRaster>[];
+    if (introMs > 0) pieces.add(await sequence('intro', 0, introMs));
+    final still = await renderToPng(
+      overlay,
+      width: width,
+      height: height,
+      fx: frameAt(restFrom),
+    );
+    final stillFile = File(p.join(outputDir.path, 'overlay_${index}_rest.png'));
+    await stillFile.writeAsBytes(still, flush: true);
+    pieces.add(
+      OverlayRaster(
+        overlay: overlay.copyWith(
+          start: overlay.start + Duration(milliseconds: restFrom),
+          end: overlay.start + Duration(milliseconds: restTo),
+        ),
+        file: stillFile,
+      ),
+    );
+    if (outroMs > 0) pieces.add(await sequence('outro', restTo, spanMs));
+    return pieces;
   }
 
   /// Decodes a sticker GIF into a full-frame transparent PNG sequence that
@@ -346,6 +456,7 @@ class OverlayRasterService {
     required int width,
     required int height,
     TextEntranceState? entrance,
+    TextFxFrame? fx,
   }) async {
     // Same nudge on every frame: the face's ink must be measured first.
     await OverlayInkMetrics.ensure(
@@ -380,6 +491,7 @@ class OverlayRasterService {
       frameWidth: width.toDouble(),
       frameHeight: height.toDouble(),
       entrance: entrance,
+      fx: fx,
     );
     if (box.rotation != 0) canvas.restore();
 

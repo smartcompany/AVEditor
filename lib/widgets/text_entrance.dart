@@ -12,6 +12,9 @@ class TextEntranceGlyph {
     this.dx = 0,
     this.scale = 1,
     this.rotation = 0,
+    this.scaleX = 1,
+    this.scaleY = 1,
+    this.radial = 0,
   });
 
   final double opacity;
@@ -19,6 +22,13 @@ class TextEntranceGlyph {
   final double dx;
   final double scale;
   final double rotation;
+
+  /// Extra horizontal / vertical stretch on top of [scale] (text FX).
+  final double scaleX;
+  final double scaleY;
+
+  /// Push away from the text block centre in px (text FX bursts).
+  final double radial;
 
   bool get isVisible => opacity > 0.01;
 }
@@ -44,6 +54,10 @@ class TextEntranceState {
     this.slotDy = const [],
     this.highlightProgress = 1,
     this.perGlyph = true,
+    this.layerRotation = 0,
+    this.layerScaleX = 1,
+    this.layerScaleY = 1,
+    this.glyphPivotCenter = false,
   });
 
   final String animationId;
@@ -79,11 +93,23 @@ class TextEntranceState {
 
   final bool perGlyph;
 
+  /// Whole-block rotation in radians and stretch (text FX unit `all`).
+  final double layerRotation;
+  final double layerScaleX;
+  final double layerScaleY;
+
+  /// Text FX: glyph scale / rotation pivot at the glyph centre (legacy
+  /// entrances pivot at the glyph's leading edge).
+  final bool glyphPivotCenter;
+
   bool get hasCrawlTransform =>
       layerTilt.abs() > 0.001 || layerScroll.abs() > 0.5;
 
   bool get hasLayerTransform =>
       (layerScale - 1).abs() > 0.001 ||
+      (layerScaleX - 1).abs() > 0.001 ||
+      (layerScaleY - 1).abs() > 0.001 ||
+      layerRotation.abs() > 0.0001 ||
       layerDx.abs() > 0.5 ||
       layerDy.abs() > 0.5 ||
       layerBlur > 0.5 ||

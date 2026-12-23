@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:aveditor/utils/text_fx_eval.dart';
+import 'package:aveditor/models/text_fx.dart';
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/text_composition.dart';
@@ -481,6 +483,7 @@ class TextStudioPanelState extends State<TextStudioPanel> {
                 template: pack.style,
                 composition: pack.composition,
                 animation: pack.animation,
+                fx: pack.fx,
                 loopAnimation: loopTile,
               ),
             ],
@@ -499,6 +502,7 @@ class _PackAaPreview extends StatefulWidget {
     this.fontFamily,
     this.composition,
     this.animation = TextEntranceAnimation.none,
+    this.fx,
     this.loopAnimation = false,
   });
 
@@ -508,6 +512,9 @@ class _PackAaPreview extends StatefulWidget {
   final String? fontFamily;
   final TextComposition? composition;
   final TextEntranceAnimation animation;
+
+  /// Text FX: the tile loops intro → rest → outro; idle tiles show the rest.
+  final TextFx? fx;
   final bool loopAnimation;
 
   @override
@@ -540,6 +547,7 @@ class _PackAaPreviewState extends State<_PackAaPreview>
       _loadFont();
     }
     if (oldWidget.loopAnimation != widget.loopAnimation ||
+        !identical(oldWidget.fx, widget.fx) ||
         oldWidget.animation.id != widget.animation.id ||
         oldWidget.animation.durationMs != widget.animation.durationMs) {
       _syncLoop();
@@ -562,7 +570,19 @@ class _PackAaPreviewState extends State<_PackAaPreview>
     if (mounted) setState(() => _fontReady = true);
   }
 
+  /// Text FX tile: intro, a short rest, outro, then a beat of empty tile.
+  int get _fxSpanMs {
+    final fx = widget.fx!;
+    return (fx.intro?.durationMs ?? 0) +
+        _holdMs +
+        300 +
+        (fx.outro?.durationMs ?? 0);
+  }
+
+  static const _fxGapMs = 400;
+
   int get _loopMs {
+    if (widget.fx != null) return _fxSpanMs + _fxGapMs;
     final anim = widget.animation;
     if (anim.isContinuous) return _continuousTileMs;
     return anim.durationMs.clamp(100, 10000) + _holdMs;
@@ -581,7 +601,7 @@ class _PackAaPreviewState extends State<_PackAaPreview>
 
   void _syncLoop() {
     final anim = widget.animation;
-    if (widget.loopAnimation && !anim.isNone) {
+    if (widget.loopAnimation && (!anim.isNone || widget.fx != null)) {
       _loop.duration = Duration(milliseconds: _loopMs);
       // Restart from 0 so selecting Star Crawl / Credits immediately scrolls.
       _loop
@@ -623,7 +643,7 @@ class _PackAaPreviewState extends State<_PackAaPreview>
 
     // Until Google Fonts finish loading, paint with the bundled overlay font
     // so tiles like Pastel are never blank.
-    Widget preview(TextEntranceState entrance) {
+    Widget preview(TextEntranceState? entrance, {TextFxFrame? fx}) {
       return OverlayTextDisplay(
         text: widget.text,
         color: widget.color,
@@ -633,6 +653,24 @@ class _PackAaPreviewState extends State<_PackAaPreview>
         template: widget.template,
         composition: widget.composition,
         entrance: entrance,
+        fx: fx,
+      );
+    }
+
+    final fx = widget.fx;
+    if (fx != null) {
+      TextFxFrame frameAt({required bool rest}) => evaluateTextFx(
+        fx: fx,
+        text: widget.text,
+        elapsedMs: (_loop.value * _loopMs).round(),
+        spanMs: _fxSpanMs,
+        fontSize: fontSize,
+        rest: rest,
+      );
+      if (!widget.loopAnimation) return preview(null, fx: frameAt(rest: true));
+      return AnimatedBuilder(
+        animation: _loop,
+        builder: (context, _) => preview(null, fx: frameAt(rest: false)),
       );
     }
 

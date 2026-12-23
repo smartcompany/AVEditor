@@ -5616,15 +5616,23 @@ class _EditorScreenState extends State<EditorScreen>
     if (overlay == null || _exporting) return;
     final animation = resolveOverlayAnimation(overlay);
     final span = overlay.end - overlay.start;
-    if (animation.isNone || span <= Duration.zero) return;
+    if (span <= Duration.zero) return;
+    final hasFx = resolveOverlayFx(overlay) != null;
+    if (animation.isNone && !hasFx) return;
 
-    final motion = resolvedEntranceDuration(
-      overlay: overlay,
-      animation: animation,
-    );
-    // Hold the finished look a moment; never run past the text itself.
-    final hold = motion + _textPreviewHold;
-    final length = hold < span ? hold : span;
+    final Duration length;
+    if (hasFx) {
+      // Text FX: intro, rest and outro — the whole title.
+      length = span;
+    } else {
+      final motion = resolvedEntranceDuration(
+        overlay: overlay,
+        animation: animation,
+      );
+      // Hold the finished look a moment; never run past the text itself.
+      final hold = motion + _textPreviewHold;
+      length = hold < span ? hold : span;
+    }
 
     _cancelTextPreview();
     if (_transportPlaying) _togglePlay(byUser: false);

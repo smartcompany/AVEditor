@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:aveditor/models/text_fx.dart';
 import 'package:aveditor/models/text_style_template.dart';
 import 'package:aveditor/models/text_template_pack.dart';
 import 'package:aveditor/services/text_pack_image_cache.dart';
@@ -184,15 +185,20 @@ class TextTemplatePackService extends ChangeNotifier {
       final remote = fetched.catalog;
       if (remote.allItems.isEmpty) return;
 
-      final diskVersion = (await _loadDiskCatalog())?.version;
-      final localVersion = diskVersion ?? _catalog.version;
+      final disk = await _loadDiskCatalog();
+      final localVersion = disk?.version ?? _catalog.version;
+      // A cache saved before this app knew text FX has the same version but
+      // no FX templates.
+      final localFx = disk?.fxEngine ?? _catalog.fxEngine;
       debugPrint(
         'TextTemplatePackService: remote v${remote.version}/'
         '${remote.allItems.length} vs disk v$localVersion/'
         '${_catalog.allItems.length}',
       );
 
-      if (remote.version == localVersion && hasItems) {
+      if (remote.version == localVersion &&
+          remote.fxEngine == localFx &&
+          hasItems) {
         return;
       }
 
@@ -228,7 +234,12 @@ class TextTemplatePackService extends ChangeNotifier {
 
   Future<void> _warmUnderlayImages(TextTemplatePackCatalog catalog) async {
     final keys = <String>{};
+    final images = TextPackImageCache.instance;
+    images.remoteBaseUrl = catalog.baseUrl;
     for (final item in catalog.allItems) {
+      for (final url in item.fx?.imageUrls ?? const <String>[]) {
+        keys.add(images.fxKey(url));
+      }
       final bg = item.style.lineBackground;
       if (bg == null) continue;
       final asset = bg.underlayAsset?.trim();
@@ -346,6 +357,7 @@ class TextTemplatePackService extends ChangeNotifier {
           version: catalog.version,
           baseUrl: _normalizedRoot(_resolvedBaseUrl()),
           categories: catalog.categories,
+          fxEngine: catalog.fxEngine,
         );
       }
       return catalog;
@@ -368,7 +380,11 @@ class TextTemplatePackService extends ChangeNotifier {
   _fetchRemoteCatalog(String baseUrl) async {
     final root = _normalizedRoot(baseUrl);
     final uri = Uri.parse('${root}catalog.json').replace(
-      queryParameters: {'cb': '${DateTime.now().millisecondsSinceEpoch}'},
+      queryParameters: {
+        'cb': '${DateTime.now().millisecondsSinceEpoch}',
+        // Text FX templates are only served to apps that can paint them.
+        'fx': '$kTextFxEngine',
+      },
     );
     final response = await _http
         .get(
@@ -389,6 +405,7 @@ class TextTemplatePackService extends ChangeNotifier {
           version: catalog.version,
           baseUrl: root,
           categories: catalog.categories,
+          fxEngine: catalog.fxEngine,
         ),
         rawBytes: rawBytes,
       );

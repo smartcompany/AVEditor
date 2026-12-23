@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:aveditor/models/text_fx.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:flutter/foundation.dart';
@@ -331,6 +332,13 @@ class TextEntranceAnimation {
   }
 
   static const none = TextEntranceAnimation(id: '');
+}
+
+/// The pack's text FX for [overlay], or null when the pack has none or the
+/// user picked another animation (including none) for this title.
+TextFx? resolveOverlayFx(TextOverlay overlay) {
+  if (overlay.isSticker || overlay.animationId != null) return null;
+  return TextTemplatePackService.instance.itemById(overlay.packItemId)?.fx;
 }
 
 /// Resolves overlay override → pack default → none.
