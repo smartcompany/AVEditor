@@ -45,7 +45,8 @@ class _TextOverlayEditorSheet extends StatefulWidget {
   final VoidCallback? onRevert;
 
   @override
-  State<_TextOverlayEditorSheet> createState() => _TextOverlayEditorSheetState();
+  State<_TextOverlayEditorSheet> createState() =>
+      _TextOverlayEditorSheetState();
 }
 
 class _TextOverlayEditorSheetState extends State<_TextOverlayEditorSheet> {
@@ -118,16 +119,24 @@ class _TextOverlayEditorSheetState extends State<_TextOverlayEditorSheet> {
     widget.onChanged(_draft());
   }
 
+  /// Over a text template only the look cycles; the template's motion and
+  /// effects stay (plain = the template's own look).
   void _cycleStyle() {
+    if (_packItemId != null &&
+        TextTemplatePackService.instance.itemById(_packItemId)?.composition !=
+            null) {
+      return;
+    }
     setState(() {
       _templateId = null;
-      _packItemId = null;
       _style = _style.next;
     });
     _emitLive();
   }
 
   void _selectPack(TextTemplatePackItem item) {
+    // Re-tapping the applied template keeps the user's font / look on it.
+    if (item.id == _packItemId) return;
     setState(() {
       _packItemId = item.id;
       _templateId = null;
@@ -201,9 +210,13 @@ class _TextOverlayEditorSheetState extends State<_TextOverlayEditorSheet> {
                 ),
                 const Spacer(),
                 _StyleCycleButton(
-                  style: _templateId == null && _packItemId == null
-                      ? _style
-                      : TextOverlayStyle.plain,
+                  style: overlayEffectiveBasicStyle(
+                    widget.overlay.copyWith(
+                      style: _style,
+                      templateId: _templateId,
+                      packItemId: _packItemId,
+                    ),
+                  ),
                   color: _color,
                   tooltip: l10n.textStyleCycle,
                   onPressed: _cycleStyle,

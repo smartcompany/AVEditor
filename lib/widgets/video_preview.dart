@@ -5,7 +5,6 @@ import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/text_composition.dart';
 import 'package:aveditor/models/text_entrance_animation.dart';
 import 'package:aveditor/models/text_overlay.dart';
-import 'package:aveditor/models/text_overlay_style.dart';
 import 'package:aveditor/utils/clip_segment_ops.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/overlay_event_log.dart';
@@ -1476,10 +1475,7 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
     return overlayTextFillStyle(
       color: widget.overlay.color,
       fontSize: widget.box.fontSize,
-      style:
-          widget.overlay.templateId == null && widget.overlay.packItemId == null
-          ? widget.overlay.style
-          : TextOverlayStyle.plain,
+      style: overlayEffectiveBasicStyle(widget.overlay),
       fontFamily: widget.overlay.fontFamily,
       template: template,
     ).copyWith(

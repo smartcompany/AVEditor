@@ -111,10 +111,7 @@ TextSpan buildOverlayTextSpan({
   void flush() {
     if (buffer.isEmpty) return;
     children.add(
-      TextSpan(
-        text: buffer.toString(),
-        style: inEmoji ? emojiStyle : style,
-      ),
+      TextSpan(text: buffer.toString(), style: inEmoji ? emojiStyle : style),
     );
     buffer.clear();
   }
@@ -197,10 +194,34 @@ TextStyleTemplate templateForBasicStyle(TextOverlayStyle style) {
   }
 }
 
+/// Whether the A button may restyle [overlay] while its text template stays.
+/// Multi-slot compositions keep their own look (the look is their layout).
+bool overlayPackAllowsStyleCycle(TextOverlay overlay) {
+  final pack = TextTemplatePackService.instance.itemById(overlay.packItemId);
+  return pack == null || pack.composition == null;
+}
+
+/// The A-button style that paints [overlay]'s glyphs. Over a text template,
+/// plain means the template's own look; the other styles repaint the glyphs
+/// while the template keeps its motion and effects.
+TextOverlayStyle overlayEffectiveBasicStyle(TextOverlay overlay) {
+  if (overlay.templateId != null) return TextOverlayStyle.plain;
+  if (overlay.packItemId == null) return overlay.style;
+  return overlayPackAllowsStyleCycle(overlay)
+      ? overlay.style
+      : TextOverlayStyle.plain;
+}
+
 TextStyleTemplate resolveOverlayTemplate(TextOverlay overlay) {
-  final packStyle =
-      TextTemplatePackService.instance.styleFor(overlay.packItemId);
-  if (packStyle != null) return packStyle;
+  final packStyle = TextTemplatePackService.instance.styleFor(
+    overlay.packItemId,
+  );
+  if (packStyle != null) {
+    final style = overlayEffectiveBasicStyle(overlay);
+    return style == TextOverlayStyle.plain
+        ? packStyle
+        : templateForBasicStyle(style);
+  }
   return overlay.template ?? templateForBasicStyle(overlay.style);
 }
 
@@ -763,8 +784,9 @@ double overlayOpticalTextNudgeY({
     final mid = (box.top + box.bottom) / 2;
     if (_lineIndexForY(lines, mid) != lineIndex) continue;
     inkTop = inkTop == null ? box.top : math.min(inkTop, box.top);
-    inkBottom =
-        inkBottom == null ? box.bottom : math.max(inkBottom, box.bottom);
+    inkBottom = inkBottom == null
+        ? box.bottom
+        : math.max(inkBottom, box.bottom);
   }
   if (inkTop == null || inkBottom == null || inkBottom <= inkTop) {
     return (top: metricsTop, bottom: metricsBottom);
@@ -897,16 +919,22 @@ Size measureFittedOverlayBox({
     // Small chrome pad so magenta handles clear bubble edges.
     const chromePad = 8.0;
     return Size(
-      (size.width + chromePad * 2).clamp(minOverlayBoxWidth, maxOverlayBoxWidth),
-      (size.height + chromePad * 2)
-          .clamp(minOverlayBoxHeight, maxOverlayBoxHeight),
+      (size.width + chromePad * 2).clamp(
+        minOverlayBoxWidth,
+        maxOverlayBoxWidth,
+      ),
+      (size.height + chromePad * 2).clamp(
+        minOverlayBoxHeight,
+        maxOverlayBoxHeight,
+      ),
     );
   }
 
   final padH = overlayTextPadH(fontSize: fontSize, template: template);
   final padV = overlayTextPadV(fontSize: fontSize, template: template);
-  final chromeMaxW =
-      maxWidth.clamp(minOverlayBoxWidth, maxOverlayBoxWidth).toDouble();
+  final chromeMaxW = maxWidth
+      .clamp(minOverlayBoxWidth, maxOverlayBoxWidth)
+      .toDouble();
 
   // Single horizontal line (explicit `\n` still wraps). Chrome width may clamp
   // to [chromeMaxW]; paint uses [overlayPaintMaxWidth] so glyphs that spill
@@ -921,10 +949,14 @@ Size measureFittedOverlayBox({
     maxWidth: double.infinity,
     textAlign: textAlign,
   );
-  final width =
-      (painter.width + padH * 2).clamp(minOverlayBoxWidth, chromeMaxW);
-  final height =
-      (painter.height + padV * 2).clamp(minOverlayBoxHeight, maxOverlayBoxHeight);
+  final width = (painter.width + padH * 2).clamp(
+    minOverlayBoxWidth,
+    chromeMaxW,
+  );
+  final height = (painter.height + padV * 2).clamp(
+    minOverlayBoxHeight,
+    maxOverlayBoxHeight,
+  );
   painter.dispose();
   return Size(width.toDouble(), height.toDouble());
 }
@@ -1057,7 +1089,8 @@ void paintTextStyleTemplate({
   if (state.isInvisible) return;
 
   final crawl = state.hasCrawlTransform;
-  final layerXform = state.hasLayerTransform ||
+  final layerXform =
+      state.hasLayerTransform ||
       (state.layerScale - 1).abs() > 0.001 ||
       state.glowPulse != 1.0;
   if (crawl || layerXform) {
@@ -1090,9 +1123,11 @@ void paintTextStyleTemplate({
 
   void paintStatic({required double opacity, required Offset paintOrigin}) {
     if (opacity <= 0.01) return;
-    final fillColor = template.resolveFill(accent).withValues(
-      alpha: (template.resolveFill(accent).a * opacity).clamp(0.0, 1.0),
-    );
+    final fillColor = template
+        .resolveFill(accent)
+        .withValues(
+          alpha: (template.resolveFill(accent).a * opacity).clamp(0.0, 1.0),
+        );
     final metricsPainter = createOverlayTextPainter(
       text: text,
       style: _baseTextStyle(
@@ -1110,9 +1145,11 @@ void paintTextStyleTemplate({
         canvas: canvas,
         painter: metricsPainter,
         origin: paintOrigin,
-        background: lineBg.resolveColor(accent).withValues(
-          alpha: (lineBg.resolveColor(accent).a * opacity).clamp(0.0, 1.0),
-        ),
+        background: lineBg
+            .resolveColor(accent)
+            .withValues(
+              alpha: (lineBg.resolveColor(accent).a * opacity).clamp(0.0, 1.0),
+            ),
         fontSize: fontSize,
         padHFactor: lineBg.padHFactor,
         padVFactor: lineBg.padVFactor,
@@ -1304,10 +1341,7 @@ void paintTextStyleTemplate({
           ..shader = ui.Gradient.linear(
             Offset(mirrorBounds.left, mirrorBounds.top),
             Offset(mirrorBounds.left, mirrorBounds.bottom),
-            [
-              const Color(0x73000000),
-              const Color(0x00000000),
-            ],
+            [const Color(0x73000000), const Color(0x00000000)],
           ),
       );
       canvas.restore();
@@ -1336,10 +1370,7 @@ void paintTextStyleTemplate({
             ),
         );
       }
-      paintStatic(
-        opacity: op,
-        paintOrigin: origin + Offset(dx, dy) + shift,
-      );
+      paintStatic(opacity: op, paintOrigin: origin + Offset(dx, dy) + shift);
       if (state.layerBlur > 0.5) canvas.restore();
     }
 
@@ -1377,8 +1408,7 @@ void paintTextStyleTemplate({
   var utf16 = 0;
   for (var i = 0; i < graphemes.length; i++) {
     final g = graphemes[i];
-    final opacity =
-        i < state.glyphs.length ? state.glyphs[i].opacity : 1.0;
+    final opacity = i < state.glyphs.length ? state.glyphs[i].opacity : 1.0;
     if (opacity > 0.01) {
       final caret = metricsPainter.getOffsetForCaret(
         TextPosition(offset: utf16),
@@ -1388,10 +1418,7 @@ void paintTextStyleTemplate({
       var left = caret.dx;
       var right = caret.dx + fontSize * 0.55;
       final boxes = metricsPainter.getBoxesForSelection(
-        TextSelection(
-          baseOffset: utf16,
-          extentOffset: utf16 + g.length,
-        ),
+        TextSelection(baseOffset: utf16, extentOffset: utf16 + g.length),
       );
       if (boxes.isNotEmpty) {
         left = boxes.map((b) => b.left).reduce(math.min);
@@ -1448,9 +1475,8 @@ void paintTextStyleTemplate({
         TextPosition(offset: utf16),
         Rect.zero,
       );
-      var charOrigin = origin +
-          caret +
-          Offset(glyph.dx, glyph.dy - glyphNudgeY);
+      var charOrigin =
+          origin + caret + Offset(glyph.dx, glyph.dy - glyphNudgeY);
       // Text FX: pivot at the glyph centre and push bursts outward.
       var pivotX = charOrigin.dx;
       if (state.glyphPivotCenter || glyph.radial != 0) {
@@ -1460,19 +1486,22 @@ void paintTextStyleTemplate({
         final glyphW = boxes.isEmpty
             ? fontSize * 0.55
             : boxes.map((b) => b.right).reduce(math.max) -
-                boxes.map((b) => b.left).reduce(math.min);
+                  boxes.map((b) => b.left).reduce(math.min);
         if (glyph.radial != 0) {
           final cx = caret.dx + glyphW / 2 - metricsPainter.width / 2;
           final cy = caret.dy + fontSize * 0.5 - metricsPainter.height / 2;
           final len = math.sqrt(cx * cx + cy * cy);
-          final dir = len < 0.5 ? const Offset(0, -1) : Offset(cx / len, cy / len);
+          final dir = len < 0.5
+              ? const Offset(0, -1)
+              : Offset(cx / len, cy / len);
           charOrigin += dir * glyph.radial;
         }
         if (state.glyphPivotCenter) pivotX = charOrigin.dx + glyphW / 2;
       }
       final sx = glyph.scale * glyph.scaleX;
       final sy = glyph.scale * glyph.scaleY;
-      final needsGlyphXform = (sx - 1).abs() > 0.01 ||
+      final needsGlyphXform =
+          (sx - 1).abs() > 0.01 ||
           (sy - 1).abs() > 0.01 ||
           glyph.rotation.abs() > 0.01;
       if (needsGlyphXform) {
@@ -1565,14 +1594,13 @@ void _paintGrowingLineBackgrounds({
   final padH = fontSize * padHFactor;
   final padV = fontSize * padVFactor;
 
-  final active = lineRight.keys
-      .where((i) => i >= 0 && i < lines.length)
-      .toList()
-    ..sort();
+  final active =
+      lineRight.keys.where((i) => i >= 0 && i < lines.length).toList()..sort();
   if (active.isEmpty) return;
 
   // Finished (full-line) widths decide block vs strips — same as settled paint.
-  final preferBlock = shape != TextStyleLineShape.brush &&
+  final preferBlock =
+      shape != TextStyleLineShape.brush &&
       overlayLineWidthsPreferBlock(active.map((i) => lines[i].width));
 
   if (preferBlock) {
@@ -1584,11 +1612,7 @@ void _paintGrowingLineBackgrounds({
       final line = lines[i];
       final l = lineLeft[i] ?? line.left;
       final r = lineRight[i]!;
-      final ink = overlayLineInkY(
-        painter: painter,
-        lines: lines,
-        lineIndex: i,
-      );
+      final ink = overlayLineInkY(painter: painter, lines: lines, lineIndex: i);
       left = math.min(left, l);
       right = math.max(right, r);
       top = math.min(top, ink.top);
@@ -1617,11 +1641,7 @@ void _paintGrowingLineBackgrounds({
     final left = lineLeft[i] ?? line.left;
     final right = lineRight[i]!;
     final width = (right - left).clamp(fontSize * 0.2, double.infinity);
-    final ink = overlayLineInkY(
-      painter: painter,
-      lines: lines,
-      lineIndex: i,
-    );
+    final ink = overlayLineInkY(painter: painter, lines: lines, lineIndex: i);
     final top = origin.dy + ink.top - padV;
     final height = (ink.bottom - ink.top) + padV * 2;
     final rect = Rect.fromLTWH(
@@ -1716,9 +1736,11 @@ void _paintStyledGrapheme({
   String? fontFamily,
   required double opacity,
 }) {
-  final fill = template.resolveFill(accent).withValues(
-    alpha: (template.resolveFill(accent).a * opacity).clamp(0.0, 1.0),
-  );
+  final fill = template
+      .resolveFill(accent)
+      .withValues(
+        alpha: (template.resolveFill(accent).a * opacity).clamp(0.0, 1.0),
+      );
 
   final glow = template.glow;
   if (glow != null) {
@@ -1747,7 +1769,8 @@ void _paintStyledGrapheme({
       text: grapheme,
       fontSize: fontSize,
       maxWidth: fontSize * 4,
-      origin: origin +
+      origin:
+          origin +
           Offset(fontSize * shadow.dxFactor, fontSize * shadow.dyFactor),
       color: shadowColor.withValues(
         alpha: (shadowColor.a * opacity).clamp(0.0, 1.0),

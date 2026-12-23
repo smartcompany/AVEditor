@@ -6,6 +6,7 @@ import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/text_overlay_style.dart';
 import 'package:aveditor/widgets/overlay_fonts.dart';
+import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -186,14 +187,15 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
     _emit(_overlay.copyWith(textAlign: next));
   }
 
+  /// Over a text template only the look cycles; the template's motion and
+  /// effects stay (plain = the template's own look).
   void _cycleStyle() {
-    _emit(
-      _overlay.copyWith(
-        style: _overlay.style.next,
-        templateId: null,
-        packItemId: null,
-      ),
-    );
+    if (_overlay.packItemId != null) {
+      if (!overlayPackAllowsStyleCycle(_overlay)) return;
+      _emit(_overlay.copyWith(style: _overlay.style.next));
+      return;
+    }
+    _emit(_overlay.copyWith(style: _overlay.style.next, templateId: null));
   }
 
   IconData get _alignIcon {
@@ -207,7 +209,7 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
   /// Shorts A button: fill → stroke → box → dim box.
   /// A small cycle badge on the corner says "tap to switch style".
   Widget _buildStyleGlyph() {
-    final style = _overlay.style;
+    final style = overlayEffectiveBasicStyle(_overlay);
     final color = _overlay.color;
     final fill = switch (style) {
       TextOverlayStyle.plain => color,

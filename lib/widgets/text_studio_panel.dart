@@ -191,6 +191,12 @@ class TextStudioPanelState extends State<TextStudioPanel> {
   }
 
   Future<void> _selectPack(TextTemplatePackItem item) async {
+    // Tapping the applied tile again only replays its motion: the user's
+    // font / color / A-button look over the template stay.
+    if (item.id == widget.overlay.packItemId) {
+      widget.onPackPicked?.call(widget.overlay.id);
+      return;
+    }
     if (!_packService.isInstalled(item)) {
       try {
         await _packService.install(item);
