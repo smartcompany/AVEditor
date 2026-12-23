@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 48,
   "baseUrl": "",
   "categories": [
     {
@@ -49,6 +49,559 @@
               "to": 1,
               "easing": "linear",
               "target": "B"
+            }
+          ]
+        },
+        {
+          "id": "popin",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Pop In",
+          "name": "Pop In",
+          "titles": {
+            "en": "Pop In",
+            "ko": "톡 튀어나오기",
+            "ja": "ポップイン",
+            "zh": "弹出"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "circleopen",
+          "defaultDurationMs": 600,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#F472B6",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/popin.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "scale",
+              "from": 0,
+              "to": 1.08,
+              "easing": "easeOut",
+              "target": "B",
+              "end": 0.7
+            },
+            {
+              "property": "scale",
+              "from": 1.08,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "B",
+              "start": 0.7
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            }
+          ]
+        },
+        {
+          "id": "warp",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Warp Speed",
+          "name": "Warp Speed",
+          "titles": {
+            "en": "Warp Speed",
+            "ko": "워프",
+            "ja": "ワープ",
+            "zh": "曲速"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "fade",
+          "defaultDurationMs": 650,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#22D3EE",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/warp.webp",
+          "layers": [
+            {
+              "property": "scale",
+              "from": 1,
+              "to": 1.7,
+              "easing": "easeIn",
+              "target": "A",
+              "end": 0.5,
+              "param": "intensity"
+            },
+            {
+              "property": "blur",
+              "from": 0,
+              "to": 20,
+              "target": "A",
+              "end": 0.5,
+              "mode": "zoom",
+              "param": "intensity"
+            },
+            {
+              "property": "scale",
+              "from": 0.6,
+              "to": 1,
+              "easing": "easeOut",
+              "target": "B",
+              "start": 0.5,
+              "param": "intensity"
+            },
+            {
+              "property": "blur",
+              "from": 20,
+              "to": 0,
+              "target": "B",
+              "start": 0.5,
+              "mode": "zoom",
+              "param": "intensity"
+            },
+            {
+              "property": "brightness",
+              "from": 0,
+              "to": 0.35,
+              "easing": "easeIn",
+              "target": "both",
+              "start": 0.3,
+              "end": 0.5
+            },
+            {
+              "property": "brightness",
+              "from": 0.35,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "both",
+              "start": 0.5,
+              "end": 0.75
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "target": "A",
+              "start": 0.46,
+              "end": 0.54
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "target": "B",
+              "start": 0.46,
+              "end": 0.54
+            }
+          ],
+          "parameters": {
+            "intensity": {
+              "type": "double",
+              "default": 0.7,
+              "min": 0,
+              "max": 1
+            }
+          }
+        },
+        {
+          "id": "glow",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Glow",
+          "name": "Glow",
+          "titles": {
+            "en": "Glow",
+            "ko": "빛 번짐",
+            "ja": "グロー",
+            "zh": "光晕"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "fadewhite",
+          "defaultDurationMs": 800,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#FDE68A",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/glow.webp",
+          "layers": [
+            {
+              "property": "blur",
+              "from": 0,
+              "to": 8,
+              "target": "A",
+              "end": 0.5
+            },
+            {
+              "property": "blur",
+              "from": 8,
+              "to": 0,
+              "target": "B",
+              "start": 0.5
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "A"
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "B"
+            },
+            {
+              "property": "brightness",
+              "from": 0,
+              "to": 0.6,
+              "easing": "easeIn",
+              "target": "both",
+              "end": 0.5,
+              "param": "intensity"
+            },
+            {
+              "property": "brightness",
+              "from": 0.6,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "both",
+              "start": 0.5,
+              "param": "intensity"
+            }
+          ],
+          "parameters": {
+            "intensity": {
+              "type": "double",
+              "default": 0.7,
+              "min": 0,
+              "max": 1
+            }
+          }
+        },
+        {
+          "id": "slidebounce",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Bounce Slide",
+          "name": "Bounce Slide",
+          "titles": {
+            "en": "Bounce Slide",
+            "ko": "통통 슬라이드",
+            "ja": "バウンススライド",
+            "zh": "弹跳滑动"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slideleft",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#34D399",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/slidebounce.webp",
+          "layers": [
+            {
+              "property": "translateX",
+              "from": 0,
+              "to": -1,
+              "easing": "easeIn",
+              "target": "A",
+              "end": 0.75
+            },
+            {
+              "property": "translateX",
+              "from": 1,
+              "to": -0.06,
+              "easing": "easeOut",
+              "target": "B",
+              "end": 0.75
+            },
+            {
+              "property": "translateX",
+              "from": -0.06,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "B",
+              "start": 0.75
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            }
+          ]
+        },
+        {
+          "id": "dropaway",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Drop Away",
+          "name": "Drop Away",
+          "titles": {
+            "en": "Drop Away",
+            "ko": "떨어지기",
+            "ja": "ドロップ",
+            "zh": "坠落"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slidedown",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#FBBF24",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/dropaway.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "rotation",
+              "from": 0,
+              "to": 0.04,
+              "easing": "easeIn",
+              "target": "A"
+            },
+            {
+              "property": "translateY",
+              "from": 0,
+              "to": 1.2,
+              "easing": "easeIn",
+              "target": "A"
+            }
+          ]
+        },
+        {
+          "id": "flipcolumns",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Flip Columns",
+          "name": "Flip Columns",
+          "titles": {
+            "en": "Flip Columns",
+            "ko": "세로 줄 뒤집기",
+            "ja": "縦フリップ",
+            "zh": "竖条翻转"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "pixelize",
+          "defaultDurationMs": 800,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#6366F1",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/flipcolumns.webp",
+          "layers": [
+            {
+              "property": "rotationY",
+              "from": 0,
+              "to": 0.5,
+              "easing": "easeInOut",
+              "target": "A",
+              "grid": {
+                "columns": 6,
+                "rows": 1,
+                "gap": 0.02,
+                "stagger": 0.6
+              }
+            }
+          ]
+        },
+        {
+          "id": "zoomslide",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Zoom Slide",
+          "name": "Zoom Slide",
+          "titles": {
+            "en": "Zoom Slide",
+            "ko": "줌 슬라이드",
+            "ja": "ズームスライド",
+            "zh": "缩放滑动"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slideleft",
+          "defaultDurationMs": 900,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#2DD4BF",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/zoomslide.webp",
+          "layers": [
+            {
+              "property": "scale",
+              "from": 1,
+              "to": 0.8,
+              "easing": "easeOut",
+              "target": "A",
+              "end": 0.3
+            },
+            {
+              "property": "translateX",
+              "from": 0,
+              "to": -1.05,
+              "easing": "easeInOut",
+              "target": "A",
+              "start": 0.3,
+              "end": 0.75
+            },
+            {
+              "property": "scale",
+              "from": 0.8,
+              "to": 0.8,
+              "target": "B",
+              "end": 0.75
+            },
+            {
+              "property": "translateX",
+              "from": 1.05,
+              "to": 1.05,
+              "target": "B",
+              "end": 0.3
+            },
+            {
+              "property": "translateX",
+              "from": 1.05,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "B",
+              "start": 0.3,
+              "end": 0.75
+            },
+            {
+              "property": "scale",
+              "from": 0.8,
+              "to": 1,
+              "easing": "easeOut",
+              "target": "B",
+              "start": 0.75
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            }
+          ]
+        },
+        {
+          "id": "doubleflash",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Double Flash",
+          "name": "Double Flash",
+          "titles": {
+            "en": "Double Flash",
+            "ko": "더블 플래시",
+            "ja": "ダブルフラッシュ",
+            "zh": "双闪"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "fadewhite",
+          "defaultDurationMs": 600,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#FEF08A",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/doubleflash.webp",
+          "layers": [
+            {
+              "property": "brightness",
+              "from": 0,
+              "to": 1,
+              "easing": "easeIn",
+              "target": "both",
+              "end": 0.2
+            },
+            {
+              "property": "brightness",
+              "from": 1,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "both",
+              "start": 0.2,
+              "end": 0.4
+            },
+            {
+              "property": "brightness",
+              "from": 0,
+              "to": 1,
+              "easing": "easeIn",
+              "target": "both",
+              "start": 0.4,
+              "end": 0.6
+            },
+            {
+              "property": "brightness",
+              "from": 1,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "both",
+              "start": 0.6
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "target": "A",
+              "start": 0.45,
+              "end": 0.55
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "target": "B",
+              "start": 0.45,
+              "end": 0.55
             }
           ]
         },
@@ -940,8 +1493,8 @@
           "minDurationMs": 100,
           "maxDurationMs": 3000,
           "accent": "#22D3EE",
-          "accessTier": "plus",
-          "premium": true,
+          "accessTier": "free",
+          "premium": false,
           "thumbnailUrl": "transitions/thumbs/crosszoom.webp",
           "layers": [
             {
@@ -1615,8 +2168,8 @@
           "minDurationMs": 100,
           "maxDurationMs": 3000,
           "accent": "#38BDF8",
-          "accessTier": "plus",
-          "premium": true,
+          "accessTier": "free",
+          "premium": false,
           "thumbnailUrl": "transitions/thumbs/flip.webp",
           "layers": [
             {
@@ -1734,8 +2287,8 @@
           "minDurationMs": 100,
           "maxDurationMs": 3000,
           "accent": "#C084FC",
-          "accessTier": "plus",
-          "premium": true,
+          "accessTier": "free",
+          "premium": false,
           "thumbnailUrl": "transitions/thumbs/whipleft.webp",
           "layers": [
             {
@@ -1822,8 +2375,8 @@
           "minDurationMs": 100,
           "maxDurationMs": 3000,
           "accent": "#A855F7",
-          "accessTier": "plus",
-          "premium": true,
+          "accessTier": "free",
+          "premium": false,
           "thumbnailUrl": "transitions/thumbs/whipright.webp",
           "layers": [
             {
@@ -2499,8 +3052,8 @@
           "minDurationMs": 100,
           "maxDurationMs": 3000,
           "accent": "#64748B",
-          "accessTier": "plus",
-          "premium": true,
+          "accessTier": "free",
+          "premium": false,
           "thumbnailUrl": "transitions/thumbs/blinds.webp",
           "layers": [
             {
@@ -3038,6 +3591,2512 @@
               "default": 0.7
             }
           ]
+        },
+        {
+          "id": "whipup",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Whip Up",
+          "name": "Whip Up",
+          "titles": {
+            "en": "Whip Up",
+            "ko": "위로 휙",
+            "ja": "ホイップ上",
+            "zh": "向上急甩"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slideup",
+          "defaultDurationMs": 400,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#38BDF8",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/whipup.webp",
+          "layers": [
+            {
+              "property": "translateY",
+              "from": 0,
+              "to": -1.15,
+              "easing": "easeIn",
+              "target": "A"
+            },
+            {
+              "property": "blur",
+              "from": 0,
+              "to": 14,
+              "target": "A",
+              "end": 0.7,
+              "mode": "zoom",
+              "param": "intensity"
+            },
+            {
+              "property": "translateY",
+              "from": 1.15,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "B"
+            },
+            {
+              "property": "blur",
+              "from": 14,
+              "to": 0,
+              "target": "B",
+              "start": 0.3,
+              "mode": "zoom",
+              "param": "intensity"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            }
+          ],
+          "parameters": {
+            "intensity": {
+              "type": "double",
+              "default": 0.7,
+              "min": 0,
+              "max": 1
+            }
+          }
+        },
+        {
+          "id": "whipdown",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Whip Down",
+          "name": "Whip Down",
+          "titles": {
+            "en": "Whip Down",
+            "ko": "아래로 휙",
+            "ja": "ホイップ下",
+            "zh": "向下急甩"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slidedown",
+          "defaultDurationMs": 400,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#38BDF8",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/whipdown.webp",
+          "layers": [
+            {
+              "property": "translateY",
+              "from": 0,
+              "to": 1.15,
+              "easing": "easeIn",
+              "target": "A"
+            },
+            {
+              "property": "blur",
+              "from": 0,
+              "to": 14,
+              "target": "A",
+              "end": 0.7,
+              "mode": "zoom",
+              "param": "intensity"
+            },
+            {
+              "property": "translateY",
+              "from": -1.15,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "B"
+            },
+            {
+              "property": "blur",
+              "from": 14,
+              "to": 0,
+              "target": "B",
+              "start": 0.3,
+              "mode": "zoom",
+              "param": "intensity"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            }
+          ],
+          "parameters": {
+            "intensity": {
+              "type": "double",
+              "default": 0.7,
+              "min": 0,
+              "max": 1
+            }
+          }
+        },
+        {
+          "id": "coverleft",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Cover Left",
+          "name": "Cover Left",
+          "titles": {
+            "en": "Cover Left",
+            "ko": "왼쪽으로 덮기",
+            "ja": "カバー左",
+            "zh": "向左覆盖"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slideleft",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#60A5FA",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/coverleft.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            },
+            {
+              "property": "translateX",
+              "from": 1,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "B"
+            }
+          ]
+        },
+        {
+          "id": "coverright",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Cover Right",
+          "name": "Cover Right",
+          "titles": {
+            "en": "Cover Right",
+            "ko": "오른쪽으로 덮기",
+            "ja": "カバー右",
+            "zh": "向右覆盖"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slideright",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#60A5FA",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/coverright.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            },
+            {
+              "property": "translateX",
+              "from": -1,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "B"
+            }
+          ]
+        },
+        {
+          "id": "revealleft",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Reveal Left",
+          "name": "Reveal Left",
+          "titles": {
+            "en": "Reveal Left",
+            "ko": "왼쪽으로 드러내기",
+            "ja": "リビール左",
+            "zh": "向左揭示"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slideleft",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#818CF8",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/revealleft.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "translateX",
+              "from": 0,
+              "to": -1,
+              "easing": "easeIn",
+              "target": "A"
+            }
+          ]
+        },
+        {
+          "id": "revealright",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Reveal Right",
+          "name": "Reveal Right",
+          "titles": {
+            "en": "Reveal Right",
+            "ko": "오른쪽으로 드러내기",
+            "ja": "リビール右",
+            "zh": "向右揭示"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slideright",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#818CF8",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/revealright.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "translateX",
+              "from": 0,
+              "to": 1,
+              "easing": "easeIn",
+              "target": "A"
+            }
+          ]
+        },
+        {
+          "id": "revealup",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Reveal Up",
+          "name": "Reveal Up",
+          "titles": {
+            "en": "Reveal Up",
+            "ko": "위로 드러내기",
+            "ja": "リビール上",
+            "zh": "向上揭示"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slideup",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#818CF8",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/revealup.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "translateY",
+              "from": 0,
+              "to": -1,
+              "easing": "easeIn",
+              "target": "A"
+            }
+          ]
+        },
+        {
+          "id": "revealdown",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Reveal Down",
+          "name": "Reveal Down",
+          "titles": {
+            "en": "Reveal Down",
+            "ko": "아래로 드러내기",
+            "ja": "リビール下",
+            "zh": "向下揭示"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slidedown",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#818CF8",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/revealdown.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "translateY",
+              "from": 0,
+              "to": 1,
+              "easing": "easeIn",
+              "target": "A"
+            }
+          ]
+        },
+        {
+          "id": "slidediagonal",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Diagonal Slide",
+          "name": "Diagonal Slide",
+          "titles": {
+            "en": "Diagonal Slide",
+            "ko": "대각선 슬라이드",
+            "ja": "斜めスライド",
+            "zh": "对角滑动"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slideleft",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#34D399",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/slidediagonal.webp",
+          "layers": [
+            {
+              "property": "translateX",
+              "from": 0,
+              "to": -1,
+              "easing": "easeInOut",
+              "target": "A"
+            },
+            {
+              "property": "translateY",
+              "from": 0,
+              "to": -1,
+              "easing": "easeInOut",
+              "target": "A"
+            },
+            {
+              "property": "translateX",
+              "from": 1,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "B"
+            },
+            {
+              "property": "translateY",
+              "from": 1,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "B"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            }
+          ]
+        },
+        {
+          "id": "slidefadeleft",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Soft Slide Left",
+          "name": "Soft Slide Left",
+          "titles": {
+            "en": "Soft Slide Left",
+            "ko": "부드럽게 왼쪽",
+            "ja": "ソフトスライド左",
+            "zh": "柔和左滑"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "fade",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#A3E635",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/slidefadeleft.webp",
+          "layers": [
+            {
+              "property": "translateX",
+              "from": 0,
+              "to": -0.3,
+              "easing": "easeInOut",
+              "target": "A"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "A"
+            },
+            {
+              "property": "translateX",
+              "from": 0.3,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "B"
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "B"
+            }
+          ]
+        },
+        {
+          "id": "slidefaderight",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Soft Slide Right",
+          "name": "Soft Slide Right",
+          "titles": {
+            "en": "Soft Slide Right",
+            "ko": "부드럽게 오른쪽",
+            "ja": "ソフトスライド右",
+            "zh": "柔和右滑"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "fade",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#A3E635",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/slidefaderight.webp",
+          "layers": [
+            {
+              "property": "translateX",
+              "from": 0,
+              "to": 0.3,
+              "easing": "easeInOut",
+              "target": "A"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "A"
+            },
+            {
+              "property": "translateX",
+              "from": -0.3,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "B"
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "B"
+            }
+          ]
+        },
+        {
+          "id": "slidefadeup",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Soft Slide Up",
+          "name": "Soft Slide Up",
+          "titles": {
+            "en": "Soft Slide Up",
+            "ko": "부드럽게 위로",
+            "ja": "ソフトスライド上",
+            "zh": "柔和上滑"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "fade",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#A3E635",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/slidefadeup.webp",
+          "layers": [
+            {
+              "property": "translateY",
+              "from": 0,
+              "to": -0.3,
+              "easing": "easeInOut",
+              "target": "A"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "A"
+            },
+            {
+              "property": "translateY",
+              "from": 0.3,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "B"
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "B"
+            }
+          ]
+        },
+        {
+          "id": "vortex",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Vortex",
+          "name": "Vortex",
+          "titles": {
+            "en": "Vortex",
+            "ko": "소용돌이",
+            "ja": "ボルテックス",
+            "zh": "漩涡"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "circleclose",
+          "defaultDurationMs": 800,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#C084FC",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/vortex.webp",
+          "layers": [
+            {
+              "property": "rotation",
+              "from": 0,
+              "to": 0.5,
+              "easing": "easeIn",
+              "target": "A",
+              "end": 0.5
+            },
+            {
+              "property": "scale",
+              "from": 1,
+              "to": 0.05,
+              "easing": "easeIn",
+              "target": "A",
+              "end": 0.5
+            },
+            {
+              "property": "rotation",
+              "from": -0.5,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "B",
+              "start": 0.5
+            },
+            {
+              "property": "scale",
+              "from": 0.05,
+              "to": 1,
+              "easing": "easeOut",
+              "target": "B",
+              "start": 0.5
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "target": "A",
+              "start": 0.47,
+              "end": 0.53
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "target": "B",
+              "start": 0.47,
+              "end": 0.53
+            }
+          ]
+        },
+        {
+          "id": "pullaway",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Pull Away",
+          "name": "Pull Away",
+          "titles": {
+            "en": "Pull Away",
+            "ko": "멀어지기",
+            "ja": "プルアウェイ",
+            "zh": "拉远"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "circleclose",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#A78BFA",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/pullaway.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            },
+            {
+              "property": "scale",
+              "from": 1,
+              "to": 0,
+              "easing": "easeIn",
+              "target": "A"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            }
+          ]
+        },
+        {
+          "id": "zoomthrough",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Zoom Through",
+          "name": "Zoom Through",
+          "titles": {
+            "en": "Zoom Through",
+            "ko": "뚫고 들어가기",
+            "ja": "ズームスルー",
+            "zh": "穿越缩放"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "fade",
+          "defaultDurationMs": 800,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#E879F9",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/zoomthrough.webp",
+          "layers": [
+            {
+              "property": "scale",
+              "from": 1,
+              "to": 3,
+              "easing": "easeIn",
+              "target": "A",
+              "end": 0.6,
+              "param": "intensity"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "target": "A",
+              "start": 0.4,
+              "end": 0.6
+            },
+            {
+              "property": "scale",
+              "from": 0.6,
+              "to": 1,
+              "easing": "easeOut",
+              "target": "B",
+              "start": 0.4,
+              "param": "intensity"
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "target": "B",
+              "start": 0.4,
+              "end": 0.6
+            }
+          ],
+          "parameters": {
+            "intensity": {
+              "type": "double",
+              "default": 0.7,
+              "min": 0,
+              "max": 1
+            }
+          }
+        },
+        {
+          "id": "warpout",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Warp Out",
+          "name": "Warp Out",
+          "titles": {
+            "en": "Warp Out",
+            "ko": "워프 아웃",
+            "ja": "ワープアウト",
+            "zh": "曲速退出"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "fade",
+          "defaultDurationMs": 650,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#22D3EE",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/warpout.webp",
+          "layers": [
+            {
+              "property": "scale",
+              "from": 1,
+              "to": 0.5,
+              "easing": "easeIn",
+              "target": "A",
+              "end": 0.5,
+              "param": "intensity"
+            },
+            {
+              "property": "blur",
+              "from": 0,
+              "to": 20,
+              "target": "A",
+              "end": 0.5,
+              "mode": "zoom",
+              "param": "intensity"
+            },
+            {
+              "property": "scale",
+              "from": 1.6,
+              "to": 1,
+              "easing": "easeOut",
+              "target": "B",
+              "start": 0.5,
+              "param": "intensity"
+            },
+            {
+              "property": "blur",
+              "from": 20,
+              "to": 0,
+              "target": "B",
+              "start": 0.5,
+              "mode": "zoom",
+              "param": "intensity"
+            },
+            {
+              "property": "brightness",
+              "from": 0,
+              "to": 0.35,
+              "easing": "easeIn",
+              "target": "both",
+              "start": 0.3,
+              "end": 0.5
+            },
+            {
+              "property": "brightness",
+              "from": 0.35,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "both",
+              "start": 0.5,
+              "end": 0.75
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "target": "A",
+              "start": 0.46,
+              "end": 0.54
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "target": "B",
+              "start": 0.46,
+              "end": 0.54
+            }
+          ],
+          "parameters": {
+            "intensity": {
+              "type": "double",
+              "default": 0.7,
+              "min": 0,
+              "max": 1
+            }
+          }
+        },
+        {
+          "id": "twirl",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Twirl",
+          "name": "Twirl",
+          "titles": {
+            "en": "Twirl",
+            "ko": "빙글 흐림",
+            "ja": "ツイール",
+            "zh": "旋转模糊"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "hblur",
+          "defaultDurationMs": 800,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#F0ABFC",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/twirl.webp",
+          "layers": [
+            {
+              "property": "rotation",
+              "from": 0,
+              "to": 0.5,
+              "easing": "easeIn",
+              "target": "A",
+              "end": 0.5
+            },
+            {
+              "property": "blur",
+              "from": 0,
+              "to": 14,
+              "target": "A",
+              "end": 0.5,
+              "param": "intensity"
+            },
+            {
+              "property": "rotation",
+              "from": -0.5,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "B",
+              "start": 0.5
+            },
+            {
+              "property": "blur",
+              "from": 14,
+              "to": 0,
+              "target": "B",
+              "start": 0.5,
+              "param": "intensity"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "target": "A",
+              "start": 0.44,
+              "end": 0.56
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "target": "B",
+              "start": 0.44,
+              "end": 0.56
+            }
+          ],
+          "parameters": {
+            "intensity": {
+              "type": "double",
+              "default": 0.7,
+              "min": 0,
+              "max": 1
+            }
+          }
+        },
+        {
+          "id": "spin360",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Spin 360",
+          "name": "Spin 360",
+          "titles": {
+            "en": "Spin 360",
+            "ko": "360도 회전",
+            "ja": "360度スピン",
+            "zh": "360度旋转"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "circleopen",
+          "defaultDurationMs": 800,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#FB7185",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/spin360.webp",
+          "layers": [
+            {
+              "property": "rotation",
+              "from": 0,
+              "to": 0.5,
+              "easing": "easeIn",
+              "target": "A",
+              "end": 0.5
+            },
+            {
+              "property": "scale",
+              "from": 1,
+              "to": 0.7,
+              "easing": "easeIn",
+              "target": "A",
+              "end": 0.5
+            },
+            {
+              "property": "rotation",
+              "from": 0.5,
+              "to": 1,
+              "easing": "easeOut",
+              "target": "B",
+              "start": 0.5
+            },
+            {
+              "property": "scale",
+              "from": 0.7,
+              "to": 1,
+              "easing": "easeOut",
+              "target": "B",
+              "start": 0.5
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "target": "A",
+              "start": 0.47,
+              "end": 0.53
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "target": "B",
+              "start": 0.47,
+              "end": 0.53
+            }
+          ]
+        },
+        {
+          "id": "swirlin",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Swirl In",
+          "name": "Swirl In",
+          "titles": {
+            "en": "Swirl In",
+            "ko": "휘감아 들어오기",
+            "ja": "スワールイン",
+            "zh": "旋入覆盖"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "circleopen",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#F9A8D4",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/swirlin.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "rotation",
+              "from": -0.5,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "B"
+            },
+            {
+              "property": "scale",
+              "from": 2,
+              "to": 1,
+              "easing": "easeOut",
+              "target": "B"
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "easing": "easeOut",
+              "target": "B",
+              "end": 0.5
+            }
+          ]
+        },
+        {
+          "id": "slowpush",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Slow Push",
+          "name": "Slow Push",
+          "titles": {
+            "en": "Slow Push",
+            "ko": "천천히 밀기",
+            "ja": "スロープッシュ",
+            "zh": "缓慢推进"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "fade",
+          "defaultDurationMs": 1000,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#94A3B8",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/slowpush.webp",
+          "layers": [
+            {
+              "property": "scale",
+              "from": 1,
+              "to": 1.3,
+              "easing": "easeInOut",
+              "target": "A",
+              "param": "intensity"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "A"
+            },
+            {
+              "property": "scale",
+              "from": 0.85,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "B",
+              "param": "intensity"
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "B"
+            }
+          ],
+          "parameters": {
+            "intensity": {
+              "type": "double",
+              "default": 0.7,
+              "min": 0,
+              "max": 1
+            }
+          }
+        },
+        {
+          "id": "punch",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Punch",
+          "name": "Punch",
+          "titles": {
+            "en": "Punch",
+            "ko": "펀치",
+            "ja": "パンチ",
+            "zh": "冲击"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "fadewhite",
+          "defaultDurationMs": 450,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#F97316",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/punch.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "target": "A",
+              "start": 0.12,
+              "end": 0.24
+            },
+            {
+              "property": "scale",
+              "from": 1.35,
+              "to": 1.35,
+              "target": "B",
+              "end": 0.18
+            },
+            {
+              "property": "scale",
+              "from": 1.35,
+              "to": 1,
+              "easing": "easeOut",
+              "target": "B",
+              "start": 0.18,
+              "end": 0.85,
+              "param": "intensity"
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "target": "B",
+              "start": 0.12,
+              "end": 0.24
+            },
+            {
+              "property": "brightness",
+              "from": 0,
+              "to": 0.8,
+              "easing": "easeIn",
+              "target": "both",
+              "end": 0.18
+            },
+            {
+              "property": "brightness",
+              "from": 0.8,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "both",
+              "start": 0.18,
+              "end": 0.65
+            }
+          ],
+          "parameters": {
+            "intensity": {
+              "type": "double",
+              "default": 0.7,
+              "min": 0,
+              "max": 1
+            }
+          }
+        },
+        {
+          "id": "elasticpop",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Elastic Pop",
+          "name": "Elastic Pop",
+          "titles": {
+            "en": "Elastic Pop",
+            "ko": "탄력 팝",
+            "ja": "エラスティックポップ",
+            "zh": "弹性弹出"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "fade",
+          "defaultDurationMs": 650,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#FB923C",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/elasticpop.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "target": "A",
+              "end": 0.3
+            },
+            {
+              "property": "scale",
+              "from": 0.6,
+              "to": 1.12,
+              "easing": "easeOut",
+              "target": "B",
+              "end": 0.6
+            },
+            {
+              "property": "scale",
+              "from": 1.12,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "B",
+              "start": 0.6
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "target": "B",
+              "end": 0.3
+            }
+          ]
+        },
+        {
+          "id": "heartbeat",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Heartbeat",
+          "name": "Heartbeat",
+          "titles": {
+            "en": "Heartbeat",
+            "ko": "두근두근",
+            "ja": "ハートビート",
+            "zh": "心跳"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "fade",
+          "defaultDurationMs": 900,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#F43F5E",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/heartbeat.webp",
+          "layers": [
+            {
+              "property": "scale",
+              "from": 1,
+              "to": 1.12,
+              "easing": "easeOut",
+              "target": "A",
+              "end": 0.2
+            },
+            {
+              "property": "scale",
+              "from": 1.12,
+              "to": 1,
+              "easing": "easeIn",
+              "target": "A",
+              "start": 0.2,
+              "end": 0.4
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "target": "A",
+              "start": 0.4,
+              "end": 0.55
+            },
+            {
+              "property": "scale",
+              "from": 1.15,
+              "to": 1,
+              "easing": "easeIn",
+              "target": "B",
+              "start": 0.4,
+              "end": 0.6
+            },
+            {
+              "property": "scale",
+              "from": 1,
+              "to": 1.08,
+              "easing": "easeOut",
+              "target": "B",
+              "start": 0.6,
+              "end": 0.78
+            },
+            {
+              "property": "scale",
+              "from": 1.08,
+              "to": 1,
+              "easing": "easeIn",
+              "target": "B",
+              "start": 0.78
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "target": "B",
+              "start": 0.4,
+              "end": 0.55
+            }
+          ]
+        },
+        {
+          "id": "tumble",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Tumble",
+          "name": "Tumble",
+          "titles": {
+            "en": "Tumble",
+            "ko": "굴러 떨어지기",
+            "ja": "タンブル",
+            "zh": "翻滚坠落"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slidedown",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#F59E0B",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/tumble.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "scale",
+              "from": 1,
+              "to": 0.8,
+              "easing": "easeIn",
+              "target": "A"
+            },
+            {
+              "property": "rotation",
+              "from": 0,
+              "to": 0.2,
+              "easing": "easeIn",
+              "target": "A"
+            },
+            {
+              "property": "translateY",
+              "from": 0,
+              "to": 1.3,
+              "easing": "easeIn",
+              "target": "A"
+            }
+          ]
+        },
+        {
+          "id": "rise",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Rise Up",
+          "name": "Rise Up",
+          "titles": {
+            "en": "Rise Up",
+            "ko": "솟아오르기",
+            "ja": "ライズ",
+            "zh": "升起"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slideup",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#FCD34D",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/rise.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "A"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 1,
+              "target": "B"
+            },
+            {
+              "property": "scale",
+              "from": 0.9,
+              "to": 1,
+              "easing": "easeOut",
+              "target": "B"
+            },
+            {
+              "property": "translateY",
+              "from": 1,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "B"
+            }
+          ]
+        },
+        {
+          "id": "dreamblur",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Dream Blur",
+          "name": "Dream Blur",
+          "titles": {
+            "en": "Dream Blur",
+            "ko": "꿈결 흐림",
+            "ja": "ドリームブラー",
+            "zh": "梦幻模糊"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "dissolve",
+          "defaultDurationMs": 1000,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#C4B5FD",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/dreamblur.webp",
+          "layers": [
+            {
+              "property": "blur",
+              "from": 0,
+              "to": 16,
+              "easing": "easeIn",
+              "target": "A",
+              "end": 0.6,
+              "param": "intensity"
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "A",
+              "start": 0.2,
+              "end": 0.8
+            },
+            {
+              "property": "blur",
+              "from": 16,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "B",
+              "start": 0.4,
+              "param": "intensity"
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "B",
+              "start": 0.2,
+              "end": 0.8
+            },
+            {
+              "property": "brightness",
+              "from": 0,
+              "to": 0.25,
+              "easing": "easeIn",
+              "target": "both",
+              "end": 0.5
+            },
+            {
+              "property": "brightness",
+              "from": 0.25,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "both",
+              "start": 0.5
+            }
+          ],
+          "parameters": {
+            "intensity": {
+              "type": "double",
+              "default": 0.7,
+              "min": 0,
+              "max": 1
+            }
+          }
+        },
+        {
+          "id": "blackout",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Blackout",
+          "name": "Blackout",
+          "titles": {
+            "en": "Blackout",
+            "ko": "암전",
+            "ja": "ブラックアウト",
+            "zh": "黑场"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "fadeblack",
+          "defaultDurationMs": 900,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#1F2937",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/blackout.webp",
+          "layers": [
+            {
+              "property": "brightness",
+              "from": 0,
+              "to": -1,
+              "easing": "easeIn",
+              "target": "both",
+              "end": 0.35
+            },
+            {
+              "property": "brightness",
+              "from": -1,
+              "to": -1,
+              "target": "both",
+              "start": 0.35,
+              "end": 0.65
+            },
+            {
+              "property": "brightness",
+              "from": -1,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "both",
+              "start": 0.65
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "target": "A",
+              "start": 0.45,
+              "end": 0.55
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "target": "B",
+              "start": 0.45,
+              "end": 0.55
+            }
+          ]
+        },
+        {
+          "id": "shutter",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Shutter",
+          "name": "Shutter",
+          "titles": {
+            "en": "Shutter",
+            "ko": "셔터",
+            "ja": "シャッター",
+            "zh": "快门"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "fadeblack",
+          "defaultDurationMs": 450,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#E5E7EB",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/shutter.webp",
+          "layers": [
+            {
+              "property": "brightness",
+              "from": 0,
+              "to": -1,
+              "easing": "easeIn",
+              "target": "both",
+              "end": 0.4
+            },
+            {
+              "property": "brightness",
+              "from": -1,
+              "to": 0,
+              "easing": "easeOut",
+              "target": "both",
+              "start": 0.4
+            },
+            {
+              "property": "scale",
+              "from": 1,
+              "to": 0.96,
+              "easing": "easeIn",
+              "target": "A",
+              "end": 0.4
+            },
+            {
+              "property": "scale",
+              "from": 1.1,
+              "to": 1,
+              "easing": "easeOut",
+              "target": "B",
+              "start": 0.4
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "target": "A",
+              "start": 0.37,
+              "end": 0.43000000000000005
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "target": "B",
+              "start": 0.37,
+              "end": 0.43000000000000005
+            }
+          ]
+        },
+        {
+          "id": "shake",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Shake",
+          "name": "Shake",
+          "titles": {
+            "en": "Shake",
+            "ko": "흔들기",
+            "ja": "シェイク",
+            "zh": "摇晃"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "pixelize",
+          "defaultDurationMs": 550,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#EF4444",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/shake.webp",
+          "layers": [
+            {
+              "property": "translateX",
+              "from": 0,
+              "to": 0.05,
+              "target": "A",
+              "end": 0.12
+            },
+            {
+              "property": "translateX",
+              "from": 0.05,
+              "to": -0.06,
+              "target": "A",
+              "start": 0.12,
+              "end": 0.25
+            },
+            {
+              "property": "translateX",
+              "from": -0.06,
+              "to": 0.04,
+              "target": "A",
+              "start": 0.25,
+              "end": 0.38
+            },
+            {
+              "property": "translateX",
+              "from": 0.04,
+              "to": -0.03,
+              "target": "A",
+              "start": 0.38,
+              "end": 0.5
+            },
+            {
+              "property": "translateX",
+              "from": 0.04,
+              "to": -0.04,
+              "target": "B",
+              "start": 0.5,
+              "end": 0.62
+            },
+            {
+              "property": "translateX",
+              "from": -0.04,
+              "to": 0.03,
+              "target": "B",
+              "start": 0.62,
+              "end": 0.75
+            },
+            {
+              "property": "translateX",
+              "from": 0.03,
+              "to": -0.015,
+              "target": "B",
+              "start": 0.75,
+              "end": 0.88
+            },
+            {
+              "property": "translateX",
+              "from": -0.015,
+              "to": 0,
+              "target": "B",
+              "start": 0.88
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "target": "A",
+              "start": 0.46,
+              "end": 0.54
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "target": "B",
+              "start": 0.46,
+              "end": 0.54
+            }
+          ]
+        },
+        {
+          "id": "glitchv",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Vertical Glitch",
+          "name": "Vertical Glitch",
+          "titles": {
+            "en": "Vertical Glitch",
+            "ko": "세로 글리치",
+            "ja": "縦グリッチ",
+            "zh": "垂直故障"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "pixelize",
+          "defaultDurationMs": 500,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#A855F7",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/glitchv.webp",
+          "layers": [
+            {
+              "property": "translateY",
+              "from": 0,
+              "to": 0.06,
+              "target": "A",
+              "end": 0.2,
+              "param": "intensity"
+            },
+            {
+              "property": "translateY",
+              "from": 0.06,
+              "to": -0.08,
+              "target": "A",
+              "start": 0.2,
+              "end": 0.4,
+              "param": "intensity"
+            },
+            {
+              "property": "brightness",
+              "from": 0,
+              "to": 0.35,
+              "target": "both",
+              "start": 0.15,
+              "end": 0.4
+            },
+            {
+              "property": "brightness",
+              "from": 0.35,
+              "to": 0,
+              "target": "both",
+              "start": 0.4,
+              "end": 0.7
+            },
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "target": "A",
+              "start": 0.35,
+              "end": 0.55
+            },
+            {
+              "property": "translateY",
+              "from": -0.08,
+              "to": 0.04,
+              "target": "B",
+              "start": 0.4,
+              "end": 0.65,
+              "param": "intensity"
+            },
+            {
+              "property": "translateY",
+              "from": 0.04,
+              "to": 0,
+              "target": "B",
+              "start": 0.65
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "target": "B",
+              "start": 0.4,
+              "end": 0.6
+            }
+          ],
+          "parameters": {
+            "intensity": {
+              "type": "double",
+              "default": 0.7,
+              "min": 0,
+              "max": 1
+            }
+          }
+        },
+        {
+          "id": "waterdrop",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Water Drop",
+          "name": "Water Drop",
+          "titles": {
+            "en": "Water Drop",
+            "ko": "물방울",
+            "ja": "水滴",
+            "zh": "水滴"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "hblur",
+          "defaultDurationMs": 1000,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#0EA5E9",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/waterdrop.webp",
+          "layers": [
+            {
+              "property": "ripple",
+              "from": 0,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "both"
+            }
+          ],
+          "parameters": {
+            "intensity": {
+              "type": "double",
+              "default": 1,
+              "min": 0,
+              "max": 1
+            }
+          }
+        },
+        {
+          "id": "softripple",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Soft Ripple",
+          "name": "Soft Ripple",
+          "titles": {
+            "en": "Soft Ripple",
+            "ko": "잔물결",
+            "ja": "ソフトリップル",
+            "zh": "柔和涟漪"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "hblur",
+          "defaultDurationMs": 900,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#7DD3FC",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/softripple.webp",
+          "layers": [
+            {
+              "property": "ripple",
+              "from": 0,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "both"
+            }
+          ],
+          "parameters": {
+            "intensity": {
+              "type": "double",
+              "default": 0.35,
+              "min": 0,
+              "max": 1
+            }
+          }
+        },
+        {
+          "id": "flipgrid",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Big Tile Flip",
+          "name": "Big Tile Flip",
+          "titles": {
+            "en": "Big Tile Flip",
+            "ko": "큰 타일 뒤집기",
+            "ja": "ビッグタイルフリップ",
+            "zh": "大块翻转"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "pixelize",
+          "defaultDurationMs": 800,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#6366F1",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/flipgrid.webp",
+          "layers": [
+            {
+              "property": "rotationY",
+              "from": 0,
+              "to": 0.5,
+              "easing": "easeInOut",
+              "target": "A",
+              "grid": {
+                "columns": 2,
+                "rows": 2,
+                "gap": 0.03,
+                "stagger": 0.5
+              }
+            }
+          ]
+        },
+        {
+          "id": "fliprows",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Flip Rows",
+          "name": "Flip Rows",
+          "titles": {
+            "en": "Flip Rows",
+            "ko": "가로 줄 뒤집기",
+            "ja": "横フリップ",
+            "zh": "横条翻转"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "pixelize",
+          "defaultDurationMs": 800,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#6366F1",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/fliprows.webp",
+          "layers": [
+            {
+              "property": "rotationY",
+              "from": 0,
+              "to": 0.5,
+              "easing": "easeInOut",
+              "target": "A",
+              "grid": {
+                "columns": 1,
+                "rows": 6,
+                "gap": 0.02,
+                "stagger": 0.6
+              }
+            }
+          ]
+        },
+        {
+          "id": "flipcascade",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Flip Cascade",
+          "name": "Flip Cascade",
+          "titles": {
+            "en": "Flip Cascade",
+            "ko": "연쇄 뒤집기",
+            "ja": "フリップカスケード",
+            "zh": "连锁翻转"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "pixelize",
+          "defaultDurationMs": 900,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#4F46E5",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/flipcascade.webp",
+          "layers": [
+            {
+              "property": "rotationY",
+              "from": 0,
+              "to": 0.5,
+              "easing": "easeInOut",
+              "target": "A",
+              "grid": {
+                "columns": 6,
+                "rows": 6,
+                "gap": 0.03,
+                "stagger": 0.8
+              }
+            }
+          ]
+        },
+        {
+          "id": "quickflip",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Quick Flip",
+          "name": "Quick Flip",
+          "titles": {
+            "en": "Quick Flip",
+            "ko": "빠른 뒤집기",
+            "ja": "クイックフリップ",
+            "zh": "快速翻转"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "slideleft",
+          "defaultDurationMs": 400,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#818CF8",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/quickflip.webp",
+          "layers": [
+            {
+              "property": "rotationY",
+              "from": 0,
+              "to": 0.5,
+              "easing": "easeInOut",
+              "target": "A"
+            }
+          ]
+        },
+        {
+          "id": "vblinds",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Vertical Blinds",
+          "name": "Vertical Blinds",
+          "titles": {
+            "en": "Vertical Blinds",
+            "ko": "세로 블라인드",
+            "ja": "縦ブラインド",
+            "zh": "竖百叶窗"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "pixelize",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#14B8A6",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/vblinds.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "A",
+              "grid": {
+                "columns": 8,
+                "rows": 1,
+                "gap": 0.02,
+                "stagger": 0.7
+              }
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "B",
+              "grid": {
+                "columns": 8,
+                "rows": 1,
+                "gap": 0.02,
+                "stagger": 0.7
+              }
+            }
+          ]
+        },
+        {
+          "id": "checker",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Checkerboard",
+          "name": "Checkerboard",
+          "titles": {
+            "en": "Checkerboard",
+            "ko": "체크무늬",
+            "ja": "チェッカー",
+            "zh": "棋盘格"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "pixelize",
+          "defaultDurationMs": 800,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#0D9488",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/checker.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "A",
+              "grid": {
+                "columns": 6,
+                "rows": 6,
+                "gap": 0.02,
+                "stagger": 0.8
+              }
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "B",
+              "grid": {
+                "columns": 6,
+                "rows": 6,
+                "gap": 0.02,
+                "stagger": 0.8
+              }
+            }
+          ]
+        },
+        {
+          "id": "pixelfade",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Pixel Fade",
+          "name": "Pixel Fade",
+          "titles": {
+            "en": "Pixel Fade",
+            "ko": "픽셀 페이드",
+            "ja": "ピクセルフェード",
+            "zh": "像素淡入"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "pixelize",
+          "defaultDurationMs": 800,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#10B981",
+          "accessTier": "plus",
+          "premium": true,
+          "thumbnailUrl": "transitions/thumbs/pixelfade.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "easing": "linear",
+              "target": "A",
+              "grid": {
+                "columns": 8,
+                "rows": 8,
+                "gap": 0,
+                "stagger": 0.9
+              }
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "easing": "linear",
+              "target": "B",
+              "grid": {
+                "columns": 8,
+                "rows": 8,
+                "gap": 0,
+                "stagger": 0.9
+              }
+            }
+          ]
+        },
+        {
+          "id": "bars",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Bars",
+          "name": "Bars",
+          "titles": {
+            "en": "Bars",
+            "ko": "막대",
+            "ja": "バー",
+            "zh": "条形"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "pixelize",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#059669",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/bars.webp",
+          "layers": [
+            {
+              "property": "opacity",
+              "from": 1,
+              "to": 0,
+              "easing": "easeInOut",
+              "target": "A",
+              "grid": {
+                "columns": 5,
+                "rows": 1,
+                "gap": 0,
+                "stagger": 0.55
+              }
+            },
+            {
+              "property": "opacity",
+              "from": 0,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "B",
+              "grid": {
+                "columns": 5,
+                "rows": 1,
+                "gap": 0,
+                "stagger": 0.55
+              }
+            }
+          ]
+        },
+        {
+          "id": "zoomwipeleft",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Zoom Wipe Left",
+          "name": "Zoom Wipe Left",
+          "titles": {
+            "en": "Zoom Wipe Left",
+            "ko": "왼쪽 줌 닦기",
+            "ja": "ズームワイプ左",
+            "zh": "向左缩放擦除"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "wipeleft",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#F87171",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/zoomwipeleft.webp",
+          "layers": [
+            {
+              "property": "scale",
+              "from": 1.18,
+              "to": 1,
+              "easing": "easeOut",
+              "target": "B"
+            },
+            {
+              "property": "wipe",
+              "from": 0,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "A",
+              "mode": "right"
+            }
+          ]
+        },
+        {
+          "id": "zoomwiperight",
+          "version": 1,
+          "itemVersion": 1,
+          "title": "Zoom Wipe Right",
+          "name": "Zoom Wipe Right",
+          "titles": {
+            "en": "Zoom Wipe Right",
+            "ko": "오른쪽 줌 닦기",
+            "ja": "ズームワイプ右",
+            "zh": "向右缩放擦除"
+          },
+          "category": "basic",
+          "renderer": "primitive",
+          "effectType": "xfade",
+          "ffmpegName": "wiperight",
+          "defaultDurationMs": 700,
+          "minDurationMs": 100,
+          "maxDurationMs": 3000,
+          "accent": "#F87171",
+          "accessTier": "free",
+          "premium": false,
+          "thumbnailUrl": "transitions/thumbs/zoomwiperight.webp",
+          "layers": [
+            {
+              "property": "scale",
+              "from": 1.18,
+              "to": 1,
+              "easing": "easeOut",
+              "target": "B"
+            },
+            {
+              "property": "wipe",
+              "from": 0,
+              "to": 1,
+              "easing": "easeInOut",
+              "target": "A",
+              "mode": "left"
+            }
+          ]
         }
       ]
     }
@@ -3080,6 +6139,559 @@
           "to": 1,
           "easing": "linear",
           "target": "B"
+        }
+      ]
+    },
+    {
+      "id": "popin",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Pop In",
+      "name": "Pop In",
+      "titles": {
+        "en": "Pop In",
+        "ko": "톡 튀어나오기",
+        "ja": "ポップイン",
+        "zh": "弹出"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "circleopen",
+      "defaultDurationMs": 600,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#F472B6",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/popin.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "scale",
+          "from": 0,
+          "to": 1.08,
+          "easing": "easeOut",
+          "target": "B",
+          "end": 0.7
+        },
+        {
+          "property": "scale",
+          "from": 1.08,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "B",
+          "start": 0.7
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        }
+      ]
+    },
+    {
+      "id": "warp",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Warp Speed",
+      "name": "Warp Speed",
+      "titles": {
+        "en": "Warp Speed",
+        "ko": "워프",
+        "ja": "ワープ",
+        "zh": "曲速"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "fade",
+      "defaultDurationMs": 650,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#22D3EE",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/warp.webp",
+      "layers": [
+        {
+          "property": "scale",
+          "from": 1,
+          "to": 1.7,
+          "easing": "easeIn",
+          "target": "A",
+          "end": 0.5,
+          "param": "intensity"
+        },
+        {
+          "property": "blur",
+          "from": 0,
+          "to": 20,
+          "target": "A",
+          "end": 0.5,
+          "mode": "zoom",
+          "param": "intensity"
+        },
+        {
+          "property": "scale",
+          "from": 0.6,
+          "to": 1,
+          "easing": "easeOut",
+          "target": "B",
+          "start": 0.5,
+          "param": "intensity"
+        },
+        {
+          "property": "blur",
+          "from": 20,
+          "to": 0,
+          "target": "B",
+          "start": 0.5,
+          "mode": "zoom",
+          "param": "intensity"
+        },
+        {
+          "property": "brightness",
+          "from": 0,
+          "to": 0.35,
+          "easing": "easeIn",
+          "target": "both",
+          "start": 0.3,
+          "end": 0.5
+        },
+        {
+          "property": "brightness",
+          "from": 0.35,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "both",
+          "start": 0.5,
+          "end": 0.75
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "target": "A",
+          "start": 0.46,
+          "end": 0.54
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "target": "B",
+          "start": 0.46,
+          "end": 0.54
+        }
+      ],
+      "parameters": {
+        "intensity": {
+          "type": "double",
+          "default": 0.7,
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": "glow",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Glow",
+      "name": "Glow",
+      "titles": {
+        "en": "Glow",
+        "ko": "빛 번짐",
+        "ja": "グロー",
+        "zh": "光晕"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "fadewhite",
+      "defaultDurationMs": 800,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#FDE68A",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/glow.webp",
+      "layers": [
+        {
+          "property": "blur",
+          "from": 0,
+          "to": 8,
+          "target": "A",
+          "end": 0.5
+        },
+        {
+          "property": "blur",
+          "from": 8,
+          "to": 0,
+          "target": "B",
+          "start": 0.5
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "A"
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "B"
+        },
+        {
+          "property": "brightness",
+          "from": 0,
+          "to": 0.6,
+          "easing": "easeIn",
+          "target": "both",
+          "end": 0.5,
+          "param": "intensity"
+        },
+        {
+          "property": "brightness",
+          "from": 0.6,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "both",
+          "start": 0.5,
+          "param": "intensity"
+        }
+      ],
+      "parameters": {
+        "intensity": {
+          "type": "double",
+          "default": 0.7,
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": "slidebounce",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Bounce Slide",
+      "name": "Bounce Slide",
+      "titles": {
+        "en": "Bounce Slide",
+        "ko": "통통 슬라이드",
+        "ja": "バウンススライド",
+        "zh": "弹跳滑动"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slideleft",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#34D399",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/slidebounce.webp",
+      "layers": [
+        {
+          "property": "translateX",
+          "from": 0,
+          "to": -1,
+          "easing": "easeIn",
+          "target": "A",
+          "end": 0.75
+        },
+        {
+          "property": "translateX",
+          "from": 1,
+          "to": -0.06,
+          "easing": "easeOut",
+          "target": "B",
+          "end": 0.75
+        },
+        {
+          "property": "translateX",
+          "from": -0.06,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "B",
+          "start": 0.75
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        }
+      ]
+    },
+    {
+      "id": "dropaway",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Drop Away",
+      "name": "Drop Away",
+      "titles": {
+        "en": "Drop Away",
+        "ko": "떨어지기",
+        "ja": "ドロップ",
+        "zh": "坠落"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slidedown",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#FBBF24",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/dropaway.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "rotation",
+          "from": 0,
+          "to": 0.04,
+          "easing": "easeIn",
+          "target": "A"
+        },
+        {
+          "property": "translateY",
+          "from": 0,
+          "to": 1.2,
+          "easing": "easeIn",
+          "target": "A"
+        }
+      ]
+    },
+    {
+      "id": "flipcolumns",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Flip Columns",
+      "name": "Flip Columns",
+      "titles": {
+        "en": "Flip Columns",
+        "ko": "세로 줄 뒤집기",
+        "ja": "縦フリップ",
+        "zh": "竖条翻转"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "pixelize",
+      "defaultDurationMs": 800,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#6366F1",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/flipcolumns.webp",
+      "layers": [
+        {
+          "property": "rotationY",
+          "from": 0,
+          "to": 0.5,
+          "easing": "easeInOut",
+          "target": "A",
+          "grid": {
+            "columns": 6,
+            "rows": 1,
+            "gap": 0.02,
+            "stagger": 0.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "zoomslide",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Zoom Slide",
+      "name": "Zoom Slide",
+      "titles": {
+        "en": "Zoom Slide",
+        "ko": "줌 슬라이드",
+        "ja": "ズームスライド",
+        "zh": "缩放滑动"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slideleft",
+      "defaultDurationMs": 900,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#2DD4BF",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/zoomslide.webp",
+      "layers": [
+        {
+          "property": "scale",
+          "from": 1,
+          "to": 0.8,
+          "easing": "easeOut",
+          "target": "A",
+          "end": 0.3
+        },
+        {
+          "property": "translateX",
+          "from": 0,
+          "to": -1.05,
+          "easing": "easeInOut",
+          "target": "A",
+          "start": 0.3,
+          "end": 0.75
+        },
+        {
+          "property": "scale",
+          "from": 0.8,
+          "to": 0.8,
+          "target": "B",
+          "end": 0.75
+        },
+        {
+          "property": "translateX",
+          "from": 1.05,
+          "to": 1.05,
+          "target": "B",
+          "end": 0.3
+        },
+        {
+          "property": "translateX",
+          "from": 1.05,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "B",
+          "start": 0.3,
+          "end": 0.75
+        },
+        {
+          "property": "scale",
+          "from": 0.8,
+          "to": 1,
+          "easing": "easeOut",
+          "target": "B",
+          "start": 0.75
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        }
+      ]
+    },
+    {
+      "id": "doubleflash",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Double Flash",
+      "name": "Double Flash",
+      "titles": {
+        "en": "Double Flash",
+        "ko": "더블 플래시",
+        "ja": "ダブルフラッシュ",
+        "zh": "双闪"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "fadewhite",
+      "defaultDurationMs": 600,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#FEF08A",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/doubleflash.webp",
+      "layers": [
+        {
+          "property": "brightness",
+          "from": 0,
+          "to": 1,
+          "easing": "easeIn",
+          "target": "both",
+          "end": 0.2
+        },
+        {
+          "property": "brightness",
+          "from": 1,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "both",
+          "start": 0.2,
+          "end": 0.4
+        },
+        {
+          "property": "brightness",
+          "from": 0,
+          "to": 1,
+          "easing": "easeIn",
+          "target": "both",
+          "start": 0.4,
+          "end": 0.6
+        },
+        {
+          "property": "brightness",
+          "from": 1,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "both",
+          "start": 0.6
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "target": "A",
+          "start": 0.45,
+          "end": 0.55
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "target": "B",
+          "start": 0.45,
+          "end": 0.55
         }
       ]
     },
@@ -6067,6 +9679,2512 @@
           "min": 0,
           "max": 1,
           "default": 0.7
+        }
+      ]
+    },
+    {
+      "id": "whipup",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Whip Up",
+      "name": "Whip Up",
+      "titles": {
+        "en": "Whip Up",
+        "ko": "위로 휙",
+        "ja": "ホイップ上",
+        "zh": "向上急甩"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slideup",
+      "defaultDurationMs": 400,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#38BDF8",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/whipup.webp",
+      "layers": [
+        {
+          "property": "translateY",
+          "from": 0,
+          "to": -1.15,
+          "easing": "easeIn",
+          "target": "A"
+        },
+        {
+          "property": "blur",
+          "from": 0,
+          "to": 14,
+          "target": "A",
+          "end": 0.7,
+          "mode": "zoom",
+          "param": "intensity"
+        },
+        {
+          "property": "translateY",
+          "from": 1.15,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "B"
+        },
+        {
+          "property": "blur",
+          "from": 14,
+          "to": 0,
+          "target": "B",
+          "start": 0.3,
+          "mode": "zoom",
+          "param": "intensity"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        }
+      ],
+      "parameters": {
+        "intensity": {
+          "type": "double",
+          "default": 0.7,
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": "whipdown",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Whip Down",
+      "name": "Whip Down",
+      "titles": {
+        "en": "Whip Down",
+        "ko": "아래로 휙",
+        "ja": "ホイップ下",
+        "zh": "向下急甩"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slidedown",
+      "defaultDurationMs": 400,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#38BDF8",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/whipdown.webp",
+      "layers": [
+        {
+          "property": "translateY",
+          "from": 0,
+          "to": 1.15,
+          "easing": "easeIn",
+          "target": "A"
+        },
+        {
+          "property": "blur",
+          "from": 0,
+          "to": 14,
+          "target": "A",
+          "end": 0.7,
+          "mode": "zoom",
+          "param": "intensity"
+        },
+        {
+          "property": "translateY",
+          "from": -1.15,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "B"
+        },
+        {
+          "property": "blur",
+          "from": 14,
+          "to": 0,
+          "target": "B",
+          "start": 0.3,
+          "mode": "zoom",
+          "param": "intensity"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        }
+      ],
+      "parameters": {
+        "intensity": {
+          "type": "double",
+          "default": 0.7,
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": "coverleft",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Cover Left",
+      "name": "Cover Left",
+      "titles": {
+        "en": "Cover Left",
+        "ko": "왼쪽으로 덮기",
+        "ja": "カバー左",
+        "zh": "向左覆盖"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slideleft",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#60A5FA",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/coverleft.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        },
+        {
+          "property": "translateX",
+          "from": 1,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "B"
+        }
+      ]
+    },
+    {
+      "id": "coverright",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Cover Right",
+      "name": "Cover Right",
+      "titles": {
+        "en": "Cover Right",
+        "ko": "오른쪽으로 덮기",
+        "ja": "カバー右",
+        "zh": "向右覆盖"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slideright",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#60A5FA",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/coverright.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        },
+        {
+          "property": "translateX",
+          "from": -1,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "B"
+        }
+      ]
+    },
+    {
+      "id": "revealleft",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Reveal Left",
+      "name": "Reveal Left",
+      "titles": {
+        "en": "Reveal Left",
+        "ko": "왼쪽으로 드러내기",
+        "ja": "リビール左",
+        "zh": "向左揭示"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slideleft",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#818CF8",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/revealleft.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "translateX",
+          "from": 0,
+          "to": -1,
+          "easing": "easeIn",
+          "target": "A"
+        }
+      ]
+    },
+    {
+      "id": "revealright",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Reveal Right",
+      "name": "Reveal Right",
+      "titles": {
+        "en": "Reveal Right",
+        "ko": "오른쪽으로 드러내기",
+        "ja": "リビール右",
+        "zh": "向右揭示"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slideright",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#818CF8",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/revealright.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "translateX",
+          "from": 0,
+          "to": 1,
+          "easing": "easeIn",
+          "target": "A"
+        }
+      ]
+    },
+    {
+      "id": "revealup",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Reveal Up",
+      "name": "Reveal Up",
+      "titles": {
+        "en": "Reveal Up",
+        "ko": "위로 드러내기",
+        "ja": "リビール上",
+        "zh": "向上揭示"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slideup",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#818CF8",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/revealup.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "translateY",
+          "from": 0,
+          "to": -1,
+          "easing": "easeIn",
+          "target": "A"
+        }
+      ]
+    },
+    {
+      "id": "revealdown",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Reveal Down",
+      "name": "Reveal Down",
+      "titles": {
+        "en": "Reveal Down",
+        "ko": "아래로 드러내기",
+        "ja": "リビール下",
+        "zh": "向下揭示"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slidedown",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#818CF8",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/revealdown.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "translateY",
+          "from": 0,
+          "to": 1,
+          "easing": "easeIn",
+          "target": "A"
+        }
+      ]
+    },
+    {
+      "id": "slidediagonal",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Diagonal Slide",
+      "name": "Diagonal Slide",
+      "titles": {
+        "en": "Diagonal Slide",
+        "ko": "대각선 슬라이드",
+        "ja": "斜めスライド",
+        "zh": "对角滑动"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slideleft",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#34D399",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/slidediagonal.webp",
+      "layers": [
+        {
+          "property": "translateX",
+          "from": 0,
+          "to": -1,
+          "easing": "easeInOut",
+          "target": "A"
+        },
+        {
+          "property": "translateY",
+          "from": 0,
+          "to": -1,
+          "easing": "easeInOut",
+          "target": "A"
+        },
+        {
+          "property": "translateX",
+          "from": 1,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "B"
+        },
+        {
+          "property": "translateY",
+          "from": 1,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "B"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        }
+      ]
+    },
+    {
+      "id": "slidefadeleft",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Soft Slide Left",
+      "name": "Soft Slide Left",
+      "titles": {
+        "en": "Soft Slide Left",
+        "ko": "부드럽게 왼쪽",
+        "ja": "ソフトスライド左",
+        "zh": "柔和左滑"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "fade",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#A3E635",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/slidefadeleft.webp",
+      "layers": [
+        {
+          "property": "translateX",
+          "from": 0,
+          "to": -0.3,
+          "easing": "easeInOut",
+          "target": "A"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "A"
+        },
+        {
+          "property": "translateX",
+          "from": 0.3,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "B"
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "B"
+        }
+      ]
+    },
+    {
+      "id": "slidefaderight",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Soft Slide Right",
+      "name": "Soft Slide Right",
+      "titles": {
+        "en": "Soft Slide Right",
+        "ko": "부드럽게 오른쪽",
+        "ja": "ソフトスライド右",
+        "zh": "柔和右滑"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "fade",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#A3E635",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/slidefaderight.webp",
+      "layers": [
+        {
+          "property": "translateX",
+          "from": 0,
+          "to": 0.3,
+          "easing": "easeInOut",
+          "target": "A"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "A"
+        },
+        {
+          "property": "translateX",
+          "from": -0.3,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "B"
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "B"
+        }
+      ]
+    },
+    {
+      "id": "slidefadeup",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Soft Slide Up",
+      "name": "Soft Slide Up",
+      "titles": {
+        "en": "Soft Slide Up",
+        "ko": "부드럽게 위로",
+        "ja": "ソフトスライド上",
+        "zh": "柔和上滑"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "fade",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#A3E635",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/slidefadeup.webp",
+      "layers": [
+        {
+          "property": "translateY",
+          "from": 0,
+          "to": -0.3,
+          "easing": "easeInOut",
+          "target": "A"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "A"
+        },
+        {
+          "property": "translateY",
+          "from": 0.3,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "B"
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "B"
+        }
+      ]
+    },
+    {
+      "id": "vortex",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Vortex",
+      "name": "Vortex",
+      "titles": {
+        "en": "Vortex",
+        "ko": "소용돌이",
+        "ja": "ボルテックス",
+        "zh": "漩涡"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "circleclose",
+      "defaultDurationMs": 800,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#C084FC",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/vortex.webp",
+      "layers": [
+        {
+          "property": "rotation",
+          "from": 0,
+          "to": 0.5,
+          "easing": "easeIn",
+          "target": "A",
+          "end": 0.5
+        },
+        {
+          "property": "scale",
+          "from": 1,
+          "to": 0.05,
+          "easing": "easeIn",
+          "target": "A",
+          "end": 0.5
+        },
+        {
+          "property": "rotation",
+          "from": -0.5,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "B",
+          "start": 0.5
+        },
+        {
+          "property": "scale",
+          "from": 0.05,
+          "to": 1,
+          "easing": "easeOut",
+          "target": "B",
+          "start": 0.5
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "target": "A",
+          "start": 0.47,
+          "end": 0.53
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "target": "B",
+          "start": 0.47,
+          "end": 0.53
+        }
+      ]
+    },
+    {
+      "id": "pullaway",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Pull Away",
+      "name": "Pull Away",
+      "titles": {
+        "en": "Pull Away",
+        "ko": "멀어지기",
+        "ja": "プルアウェイ",
+        "zh": "拉远"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "circleclose",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#A78BFA",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/pullaway.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        },
+        {
+          "property": "scale",
+          "from": 1,
+          "to": 0,
+          "easing": "easeIn",
+          "target": "A"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        }
+      ]
+    },
+    {
+      "id": "zoomthrough",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Zoom Through",
+      "name": "Zoom Through",
+      "titles": {
+        "en": "Zoom Through",
+        "ko": "뚫고 들어가기",
+        "ja": "ズームスルー",
+        "zh": "穿越缩放"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "fade",
+      "defaultDurationMs": 800,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#E879F9",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/zoomthrough.webp",
+      "layers": [
+        {
+          "property": "scale",
+          "from": 1,
+          "to": 3,
+          "easing": "easeIn",
+          "target": "A",
+          "end": 0.6,
+          "param": "intensity"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "target": "A",
+          "start": 0.4,
+          "end": 0.6
+        },
+        {
+          "property": "scale",
+          "from": 0.6,
+          "to": 1,
+          "easing": "easeOut",
+          "target": "B",
+          "start": 0.4,
+          "param": "intensity"
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "target": "B",
+          "start": 0.4,
+          "end": 0.6
+        }
+      ],
+      "parameters": {
+        "intensity": {
+          "type": "double",
+          "default": 0.7,
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": "warpout",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Warp Out",
+      "name": "Warp Out",
+      "titles": {
+        "en": "Warp Out",
+        "ko": "워프 아웃",
+        "ja": "ワープアウト",
+        "zh": "曲速退出"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "fade",
+      "defaultDurationMs": 650,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#22D3EE",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/warpout.webp",
+      "layers": [
+        {
+          "property": "scale",
+          "from": 1,
+          "to": 0.5,
+          "easing": "easeIn",
+          "target": "A",
+          "end": 0.5,
+          "param": "intensity"
+        },
+        {
+          "property": "blur",
+          "from": 0,
+          "to": 20,
+          "target": "A",
+          "end": 0.5,
+          "mode": "zoom",
+          "param": "intensity"
+        },
+        {
+          "property": "scale",
+          "from": 1.6,
+          "to": 1,
+          "easing": "easeOut",
+          "target": "B",
+          "start": 0.5,
+          "param": "intensity"
+        },
+        {
+          "property": "blur",
+          "from": 20,
+          "to": 0,
+          "target": "B",
+          "start": 0.5,
+          "mode": "zoom",
+          "param": "intensity"
+        },
+        {
+          "property": "brightness",
+          "from": 0,
+          "to": 0.35,
+          "easing": "easeIn",
+          "target": "both",
+          "start": 0.3,
+          "end": 0.5
+        },
+        {
+          "property": "brightness",
+          "from": 0.35,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "both",
+          "start": 0.5,
+          "end": 0.75
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "target": "A",
+          "start": 0.46,
+          "end": 0.54
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "target": "B",
+          "start": 0.46,
+          "end": 0.54
+        }
+      ],
+      "parameters": {
+        "intensity": {
+          "type": "double",
+          "default": 0.7,
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": "twirl",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Twirl",
+      "name": "Twirl",
+      "titles": {
+        "en": "Twirl",
+        "ko": "빙글 흐림",
+        "ja": "ツイール",
+        "zh": "旋转模糊"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "hblur",
+      "defaultDurationMs": 800,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#F0ABFC",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/twirl.webp",
+      "layers": [
+        {
+          "property": "rotation",
+          "from": 0,
+          "to": 0.5,
+          "easing": "easeIn",
+          "target": "A",
+          "end": 0.5
+        },
+        {
+          "property": "blur",
+          "from": 0,
+          "to": 14,
+          "target": "A",
+          "end": 0.5,
+          "param": "intensity"
+        },
+        {
+          "property": "rotation",
+          "from": -0.5,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "B",
+          "start": 0.5
+        },
+        {
+          "property": "blur",
+          "from": 14,
+          "to": 0,
+          "target": "B",
+          "start": 0.5,
+          "param": "intensity"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "target": "A",
+          "start": 0.44,
+          "end": 0.56
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "target": "B",
+          "start": 0.44,
+          "end": 0.56
+        }
+      ],
+      "parameters": {
+        "intensity": {
+          "type": "double",
+          "default": 0.7,
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": "spin360",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Spin 360",
+      "name": "Spin 360",
+      "titles": {
+        "en": "Spin 360",
+        "ko": "360도 회전",
+        "ja": "360度スピン",
+        "zh": "360度旋转"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "circleopen",
+      "defaultDurationMs": 800,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#FB7185",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/spin360.webp",
+      "layers": [
+        {
+          "property": "rotation",
+          "from": 0,
+          "to": 0.5,
+          "easing": "easeIn",
+          "target": "A",
+          "end": 0.5
+        },
+        {
+          "property": "scale",
+          "from": 1,
+          "to": 0.7,
+          "easing": "easeIn",
+          "target": "A",
+          "end": 0.5
+        },
+        {
+          "property": "rotation",
+          "from": 0.5,
+          "to": 1,
+          "easing": "easeOut",
+          "target": "B",
+          "start": 0.5
+        },
+        {
+          "property": "scale",
+          "from": 0.7,
+          "to": 1,
+          "easing": "easeOut",
+          "target": "B",
+          "start": 0.5
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "target": "A",
+          "start": 0.47,
+          "end": 0.53
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "target": "B",
+          "start": 0.47,
+          "end": 0.53
+        }
+      ]
+    },
+    {
+      "id": "swirlin",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Swirl In",
+      "name": "Swirl In",
+      "titles": {
+        "en": "Swirl In",
+        "ko": "휘감아 들어오기",
+        "ja": "スワールイン",
+        "zh": "旋入覆盖"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "circleopen",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#F9A8D4",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/swirlin.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "rotation",
+          "from": -0.5,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "B"
+        },
+        {
+          "property": "scale",
+          "from": 2,
+          "to": 1,
+          "easing": "easeOut",
+          "target": "B"
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "easing": "easeOut",
+          "target": "B",
+          "end": 0.5
+        }
+      ]
+    },
+    {
+      "id": "slowpush",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Slow Push",
+      "name": "Slow Push",
+      "titles": {
+        "en": "Slow Push",
+        "ko": "천천히 밀기",
+        "ja": "スロープッシュ",
+        "zh": "缓慢推进"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "fade",
+      "defaultDurationMs": 1000,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#94A3B8",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/slowpush.webp",
+      "layers": [
+        {
+          "property": "scale",
+          "from": 1,
+          "to": 1.3,
+          "easing": "easeInOut",
+          "target": "A",
+          "param": "intensity"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "A"
+        },
+        {
+          "property": "scale",
+          "from": 0.85,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "B",
+          "param": "intensity"
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "B"
+        }
+      ],
+      "parameters": {
+        "intensity": {
+          "type": "double",
+          "default": 0.7,
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": "punch",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Punch",
+      "name": "Punch",
+      "titles": {
+        "en": "Punch",
+        "ko": "펀치",
+        "ja": "パンチ",
+        "zh": "冲击"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "fadewhite",
+      "defaultDurationMs": 450,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#F97316",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/punch.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "target": "A",
+          "start": 0.12,
+          "end": 0.24
+        },
+        {
+          "property": "scale",
+          "from": 1.35,
+          "to": 1.35,
+          "target": "B",
+          "end": 0.18
+        },
+        {
+          "property": "scale",
+          "from": 1.35,
+          "to": 1,
+          "easing": "easeOut",
+          "target": "B",
+          "start": 0.18,
+          "end": 0.85,
+          "param": "intensity"
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "target": "B",
+          "start": 0.12,
+          "end": 0.24
+        },
+        {
+          "property": "brightness",
+          "from": 0,
+          "to": 0.8,
+          "easing": "easeIn",
+          "target": "both",
+          "end": 0.18
+        },
+        {
+          "property": "brightness",
+          "from": 0.8,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "both",
+          "start": 0.18,
+          "end": 0.65
+        }
+      ],
+      "parameters": {
+        "intensity": {
+          "type": "double",
+          "default": 0.7,
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": "elasticpop",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Elastic Pop",
+      "name": "Elastic Pop",
+      "titles": {
+        "en": "Elastic Pop",
+        "ko": "탄력 팝",
+        "ja": "エラスティックポップ",
+        "zh": "弹性弹出"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "fade",
+      "defaultDurationMs": 650,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#FB923C",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/elasticpop.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "target": "A",
+          "end": 0.3
+        },
+        {
+          "property": "scale",
+          "from": 0.6,
+          "to": 1.12,
+          "easing": "easeOut",
+          "target": "B",
+          "end": 0.6
+        },
+        {
+          "property": "scale",
+          "from": 1.12,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "B",
+          "start": 0.6
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "target": "B",
+          "end": 0.3
+        }
+      ]
+    },
+    {
+      "id": "heartbeat",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Heartbeat",
+      "name": "Heartbeat",
+      "titles": {
+        "en": "Heartbeat",
+        "ko": "두근두근",
+        "ja": "ハートビート",
+        "zh": "心跳"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "fade",
+      "defaultDurationMs": 900,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#F43F5E",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/heartbeat.webp",
+      "layers": [
+        {
+          "property": "scale",
+          "from": 1,
+          "to": 1.12,
+          "easing": "easeOut",
+          "target": "A",
+          "end": 0.2
+        },
+        {
+          "property": "scale",
+          "from": 1.12,
+          "to": 1,
+          "easing": "easeIn",
+          "target": "A",
+          "start": 0.2,
+          "end": 0.4
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "target": "A",
+          "start": 0.4,
+          "end": 0.55
+        },
+        {
+          "property": "scale",
+          "from": 1.15,
+          "to": 1,
+          "easing": "easeIn",
+          "target": "B",
+          "start": 0.4,
+          "end": 0.6
+        },
+        {
+          "property": "scale",
+          "from": 1,
+          "to": 1.08,
+          "easing": "easeOut",
+          "target": "B",
+          "start": 0.6,
+          "end": 0.78
+        },
+        {
+          "property": "scale",
+          "from": 1.08,
+          "to": 1,
+          "easing": "easeIn",
+          "target": "B",
+          "start": 0.78
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "target": "B",
+          "start": 0.4,
+          "end": 0.55
+        }
+      ]
+    },
+    {
+      "id": "tumble",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Tumble",
+      "name": "Tumble",
+      "titles": {
+        "en": "Tumble",
+        "ko": "굴러 떨어지기",
+        "ja": "タンブル",
+        "zh": "翻滚坠落"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slidedown",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#F59E0B",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/tumble.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "scale",
+          "from": 1,
+          "to": 0.8,
+          "easing": "easeIn",
+          "target": "A"
+        },
+        {
+          "property": "rotation",
+          "from": 0,
+          "to": 0.2,
+          "easing": "easeIn",
+          "target": "A"
+        },
+        {
+          "property": "translateY",
+          "from": 0,
+          "to": 1.3,
+          "easing": "easeIn",
+          "target": "A"
+        }
+      ]
+    },
+    {
+      "id": "rise",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Rise Up",
+      "name": "Rise Up",
+      "titles": {
+        "en": "Rise Up",
+        "ko": "솟아오르기",
+        "ja": "ライズ",
+        "zh": "升起"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slideup",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#FCD34D",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/rise.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "A"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 1,
+          "target": "B"
+        },
+        {
+          "property": "scale",
+          "from": 0.9,
+          "to": 1,
+          "easing": "easeOut",
+          "target": "B"
+        },
+        {
+          "property": "translateY",
+          "from": 1,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "B"
+        }
+      ]
+    },
+    {
+      "id": "dreamblur",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Dream Blur",
+      "name": "Dream Blur",
+      "titles": {
+        "en": "Dream Blur",
+        "ko": "꿈결 흐림",
+        "ja": "ドリームブラー",
+        "zh": "梦幻模糊"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "dissolve",
+      "defaultDurationMs": 1000,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#C4B5FD",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/dreamblur.webp",
+      "layers": [
+        {
+          "property": "blur",
+          "from": 0,
+          "to": 16,
+          "easing": "easeIn",
+          "target": "A",
+          "end": 0.6,
+          "param": "intensity"
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "A",
+          "start": 0.2,
+          "end": 0.8
+        },
+        {
+          "property": "blur",
+          "from": 16,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "B",
+          "start": 0.4,
+          "param": "intensity"
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "B",
+          "start": 0.2,
+          "end": 0.8
+        },
+        {
+          "property": "brightness",
+          "from": 0,
+          "to": 0.25,
+          "easing": "easeIn",
+          "target": "both",
+          "end": 0.5
+        },
+        {
+          "property": "brightness",
+          "from": 0.25,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "both",
+          "start": 0.5
+        }
+      ],
+      "parameters": {
+        "intensity": {
+          "type": "double",
+          "default": 0.7,
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": "blackout",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Blackout",
+      "name": "Blackout",
+      "titles": {
+        "en": "Blackout",
+        "ko": "암전",
+        "ja": "ブラックアウト",
+        "zh": "黑场"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "fadeblack",
+      "defaultDurationMs": 900,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#1F2937",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/blackout.webp",
+      "layers": [
+        {
+          "property": "brightness",
+          "from": 0,
+          "to": -1,
+          "easing": "easeIn",
+          "target": "both",
+          "end": 0.35
+        },
+        {
+          "property": "brightness",
+          "from": -1,
+          "to": -1,
+          "target": "both",
+          "start": 0.35,
+          "end": 0.65
+        },
+        {
+          "property": "brightness",
+          "from": -1,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "both",
+          "start": 0.65
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "target": "A",
+          "start": 0.45,
+          "end": 0.55
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "target": "B",
+          "start": 0.45,
+          "end": 0.55
+        }
+      ]
+    },
+    {
+      "id": "shutter",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Shutter",
+      "name": "Shutter",
+      "titles": {
+        "en": "Shutter",
+        "ko": "셔터",
+        "ja": "シャッター",
+        "zh": "快门"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "fadeblack",
+      "defaultDurationMs": 450,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#E5E7EB",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/shutter.webp",
+      "layers": [
+        {
+          "property": "brightness",
+          "from": 0,
+          "to": -1,
+          "easing": "easeIn",
+          "target": "both",
+          "end": 0.4
+        },
+        {
+          "property": "brightness",
+          "from": -1,
+          "to": 0,
+          "easing": "easeOut",
+          "target": "both",
+          "start": 0.4
+        },
+        {
+          "property": "scale",
+          "from": 1,
+          "to": 0.96,
+          "easing": "easeIn",
+          "target": "A",
+          "end": 0.4
+        },
+        {
+          "property": "scale",
+          "from": 1.1,
+          "to": 1,
+          "easing": "easeOut",
+          "target": "B",
+          "start": 0.4
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "target": "A",
+          "start": 0.37,
+          "end": 0.43000000000000005
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "target": "B",
+          "start": 0.37,
+          "end": 0.43000000000000005
+        }
+      ]
+    },
+    {
+      "id": "shake",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Shake",
+      "name": "Shake",
+      "titles": {
+        "en": "Shake",
+        "ko": "흔들기",
+        "ja": "シェイク",
+        "zh": "摇晃"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "pixelize",
+      "defaultDurationMs": 550,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#EF4444",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/shake.webp",
+      "layers": [
+        {
+          "property": "translateX",
+          "from": 0,
+          "to": 0.05,
+          "target": "A",
+          "end": 0.12
+        },
+        {
+          "property": "translateX",
+          "from": 0.05,
+          "to": -0.06,
+          "target": "A",
+          "start": 0.12,
+          "end": 0.25
+        },
+        {
+          "property": "translateX",
+          "from": -0.06,
+          "to": 0.04,
+          "target": "A",
+          "start": 0.25,
+          "end": 0.38
+        },
+        {
+          "property": "translateX",
+          "from": 0.04,
+          "to": -0.03,
+          "target": "A",
+          "start": 0.38,
+          "end": 0.5
+        },
+        {
+          "property": "translateX",
+          "from": 0.04,
+          "to": -0.04,
+          "target": "B",
+          "start": 0.5,
+          "end": 0.62
+        },
+        {
+          "property": "translateX",
+          "from": -0.04,
+          "to": 0.03,
+          "target": "B",
+          "start": 0.62,
+          "end": 0.75
+        },
+        {
+          "property": "translateX",
+          "from": 0.03,
+          "to": -0.015,
+          "target": "B",
+          "start": 0.75,
+          "end": 0.88
+        },
+        {
+          "property": "translateX",
+          "from": -0.015,
+          "to": 0,
+          "target": "B",
+          "start": 0.88
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "target": "A",
+          "start": 0.46,
+          "end": 0.54
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "target": "B",
+          "start": 0.46,
+          "end": 0.54
+        }
+      ]
+    },
+    {
+      "id": "glitchv",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Vertical Glitch",
+      "name": "Vertical Glitch",
+      "titles": {
+        "en": "Vertical Glitch",
+        "ko": "세로 글리치",
+        "ja": "縦グリッチ",
+        "zh": "垂直故障"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "pixelize",
+      "defaultDurationMs": 500,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#A855F7",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/glitchv.webp",
+      "layers": [
+        {
+          "property": "translateY",
+          "from": 0,
+          "to": 0.06,
+          "target": "A",
+          "end": 0.2,
+          "param": "intensity"
+        },
+        {
+          "property": "translateY",
+          "from": 0.06,
+          "to": -0.08,
+          "target": "A",
+          "start": 0.2,
+          "end": 0.4,
+          "param": "intensity"
+        },
+        {
+          "property": "brightness",
+          "from": 0,
+          "to": 0.35,
+          "target": "both",
+          "start": 0.15,
+          "end": 0.4
+        },
+        {
+          "property": "brightness",
+          "from": 0.35,
+          "to": 0,
+          "target": "both",
+          "start": 0.4,
+          "end": 0.7
+        },
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "target": "A",
+          "start": 0.35,
+          "end": 0.55
+        },
+        {
+          "property": "translateY",
+          "from": -0.08,
+          "to": 0.04,
+          "target": "B",
+          "start": 0.4,
+          "end": 0.65,
+          "param": "intensity"
+        },
+        {
+          "property": "translateY",
+          "from": 0.04,
+          "to": 0,
+          "target": "B",
+          "start": 0.65
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "target": "B",
+          "start": 0.4,
+          "end": 0.6
+        }
+      ],
+      "parameters": {
+        "intensity": {
+          "type": "double",
+          "default": 0.7,
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": "waterdrop",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Water Drop",
+      "name": "Water Drop",
+      "titles": {
+        "en": "Water Drop",
+        "ko": "물방울",
+        "ja": "水滴",
+        "zh": "水滴"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "hblur",
+      "defaultDurationMs": 1000,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#0EA5E9",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/waterdrop.webp",
+      "layers": [
+        {
+          "property": "ripple",
+          "from": 0,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "both"
+        }
+      ],
+      "parameters": {
+        "intensity": {
+          "type": "double",
+          "default": 1,
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": "softripple",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Soft Ripple",
+      "name": "Soft Ripple",
+      "titles": {
+        "en": "Soft Ripple",
+        "ko": "잔물결",
+        "ja": "ソフトリップル",
+        "zh": "柔和涟漪"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "hblur",
+      "defaultDurationMs": 900,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#7DD3FC",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/softripple.webp",
+      "layers": [
+        {
+          "property": "ripple",
+          "from": 0,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "both"
+        }
+      ],
+      "parameters": {
+        "intensity": {
+          "type": "double",
+          "default": 0.35,
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "id": "flipgrid",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Big Tile Flip",
+      "name": "Big Tile Flip",
+      "titles": {
+        "en": "Big Tile Flip",
+        "ko": "큰 타일 뒤집기",
+        "ja": "ビッグタイルフリップ",
+        "zh": "大块翻转"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "pixelize",
+      "defaultDurationMs": 800,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#6366F1",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/flipgrid.webp",
+      "layers": [
+        {
+          "property": "rotationY",
+          "from": 0,
+          "to": 0.5,
+          "easing": "easeInOut",
+          "target": "A",
+          "grid": {
+            "columns": 2,
+            "rows": 2,
+            "gap": 0.03,
+            "stagger": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "fliprows",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Flip Rows",
+      "name": "Flip Rows",
+      "titles": {
+        "en": "Flip Rows",
+        "ko": "가로 줄 뒤집기",
+        "ja": "横フリップ",
+        "zh": "横条翻转"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "pixelize",
+      "defaultDurationMs": 800,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#6366F1",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/fliprows.webp",
+      "layers": [
+        {
+          "property": "rotationY",
+          "from": 0,
+          "to": 0.5,
+          "easing": "easeInOut",
+          "target": "A",
+          "grid": {
+            "columns": 1,
+            "rows": 6,
+            "gap": 0.02,
+            "stagger": 0.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "flipcascade",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Flip Cascade",
+      "name": "Flip Cascade",
+      "titles": {
+        "en": "Flip Cascade",
+        "ko": "연쇄 뒤집기",
+        "ja": "フリップカスケード",
+        "zh": "连锁翻转"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "pixelize",
+      "defaultDurationMs": 900,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#4F46E5",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/flipcascade.webp",
+      "layers": [
+        {
+          "property": "rotationY",
+          "from": 0,
+          "to": 0.5,
+          "easing": "easeInOut",
+          "target": "A",
+          "grid": {
+            "columns": 6,
+            "rows": 6,
+            "gap": 0.03,
+            "stagger": 0.8
+          }
+        }
+      ]
+    },
+    {
+      "id": "quickflip",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Quick Flip",
+      "name": "Quick Flip",
+      "titles": {
+        "en": "Quick Flip",
+        "ko": "빠른 뒤집기",
+        "ja": "クイックフリップ",
+        "zh": "快速翻转"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "slideleft",
+      "defaultDurationMs": 400,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#818CF8",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/quickflip.webp",
+      "layers": [
+        {
+          "property": "rotationY",
+          "from": 0,
+          "to": 0.5,
+          "easing": "easeInOut",
+          "target": "A"
+        }
+      ]
+    },
+    {
+      "id": "vblinds",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Vertical Blinds",
+      "name": "Vertical Blinds",
+      "titles": {
+        "en": "Vertical Blinds",
+        "ko": "세로 블라인드",
+        "ja": "縦ブラインド",
+        "zh": "竖百叶窗"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "pixelize",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#14B8A6",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/vblinds.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "A",
+          "grid": {
+            "columns": 8,
+            "rows": 1,
+            "gap": 0.02,
+            "stagger": 0.7
+          }
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "B",
+          "grid": {
+            "columns": 8,
+            "rows": 1,
+            "gap": 0.02,
+            "stagger": 0.7
+          }
+        }
+      ]
+    },
+    {
+      "id": "checker",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Checkerboard",
+      "name": "Checkerboard",
+      "titles": {
+        "en": "Checkerboard",
+        "ko": "체크무늬",
+        "ja": "チェッカー",
+        "zh": "棋盘格"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "pixelize",
+      "defaultDurationMs": 800,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#0D9488",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/checker.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "A",
+          "grid": {
+            "columns": 6,
+            "rows": 6,
+            "gap": 0.02,
+            "stagger": 0.8
+          }
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "B",
+          "grid": {
+            "columns": 6,
+            "rows": 6,
+            "gap": 0.02,
+            "stagger": 0.8
+          }
+        }
+      ]
+    },
+    {
+      "id": "pixelfade",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Pixel Fade",
+      "name": "Pixel Fade",
+      "titles": {
+        "en": "Pixel Fade",
+        "ko": "픽셀 페이드",
+        "ja": "ピクセルフェード",
+        "zh": "像素淡入"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "pixelize",
+      "defaultDurationMs": 800,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#10B981",
+      "accessTier": "plus",
+      "premium": true,
+      "thumbnailUrl": "transitions/thumbs/pixelfade.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "easing": "linear",
+          "target": "A",
+          "grid": {
+            "columns": 8,
+            "rows": 8,
+            "gap": 0,
+            "stagger": 0.9
+          }
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "easing": "linear",
+          "target": "B",
+          "grid": {
+            "columns": 8,
+            "rows": 8,
+            "gap": 0,
+            "stagger": 0.9
+          }
+        }
+      ]
+    },
+    {
+      "id": "bars",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Bars",
+      "name": "Bars",
+      "titles": {
+        "en": "Bars",
+        "ko": "막대",
+        "ja": "バー",
+        "zh": "条形"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "pixelize",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#059669",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/bars.webp",
+      "layers": [
+        {
+          "property": "opacity",
+          "from": 1,
+          "to": 0,
+          "easing": "easeInOut",
+          "target": "A",
+          "grid": {
+            "columns": 5,
+            "rows": 1,
+            "gap": 0,
+            "stagger": 0.55
+          }
+        },
+        {
+          "property": "opacity",
+          "from": 0,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "B",
+          "grid": {
+            "columns": 5,
+            "rows": 1,
+            "gap": 0,
+            "stagger": 0.55
+          }
+        }
+      ]
+    },
+    {
+      "id": "zoomwipeleft",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Zoom Wipe Left",
+      "name": "Zoom Wipe Left",
+      "titles": {
+        "en": "Zoom Wipe Left",
+        "ko": "왼쪽 줌 닦기",
+        "ja": "ズームワイプ左",
+        "zh": "向左缩放擦除"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "wipeleft",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#F87171",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/zoomwipeleft.webp",
+      "layers": [
+        {
+          "property": "scale",
+          "from": 1.18,
+          "to": 1,
+          "easing": "easeOut",
+          "target": "B"
+        },
+        {
+          "property": "wipe",
+          "from": 0,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "A",
+          "mode": "right"
+        }
+      ]
+    },
+    {
+      "id": "zoomwiperight",
+      "version": 1,
+      "itemVersion": 1,
+      "title": "Zoom Wipe Right",
+      "name": "Zoom Wipe Right",
+      "titles": {
+        "en": "Zoom Wipe Right",
+        "ko": "오른쪽 줌 닦기",
+        "ja": "ズームワイプ右",
+        "zh": "向右缩放擦除"
+      },
+      "category": "basic",
+      "renderer": "primitive",
+      "effectType": "xfade",
+      "ffmpegName": "wiperight",
+      "defaultDurationMs": 700,
+      "minDurationMs": 100,
+      "maxDurationMs": 3000,
+      "accent": "#F87171",
+      "accessTier": "free",
+      "premium": false,
+      "thumbnailUrl": "transitions/thumbs/zoomwiperight.webp",
+      "layers": [
+        {
+          "property": "scale",
+          "from": 1.18,
+          "to": 1,
+          "easing": "easeOut",
+          "target": "B"
+        },
+        {
+          "property": "wipe",
+          "from": 0,
+          "to": 1,
+          "easing": "easeInOut",
+          "target": "A",
+          "mode": "left"
         }
       ]
     }
