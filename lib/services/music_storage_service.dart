@@ -46,6 +46,41 @@ class MusicStorageService {
     );
   }
 
+  /// Moves a narration file (made in a temp folder) into the project folder
+  /// as a timeline audio clip, named `narration_…` (not a mic take, so auto
+  /// captions leave it alone).
+  Future<ProjectMusic> importNarration({
+    required String projectDir,
+    required String path,
+    required String title,
+    required Duration? duration,
+    required Duration timelineStart,
+  }) async {
+    final fileName = 'narration_${const Uuid().v4()}${p.extension(path)}';
+    final dest = p.join(projectDir, fileName);
+    try {
+      await File(path).rename(dest);
+    } on FileSystemException {
+      // Another volume: copy instead.
+      await File(path).copy(dest);
+      await File(path).delete();
+    }
+    final fileDuration =
+        duration ?? await _probe.readDuration(dest) ?? Duration.zero;
+    final clipDuration = fileDuration < minMusicClipDuration
+        ? minMusicClipDuration
+        : fileDuration;
+    return ProjectMusic(
+      title: title,
+      fileName: fileName,
+      fileDuration: fileDuration <= Duration.zero ? clipDuration : fileDuration,
+      clipDuration: clipDuration,
+      timelineStart: timelineStart,
+      volume: 1.0,
+      source: MusicSource.local,
+    );
+  }
+
   /// Copies a mic take into the project folder as a timeline music clip.
   Future<ProjectMusic> importRecording({
     required String projectDir,

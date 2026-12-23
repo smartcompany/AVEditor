@@ -14,5 +14,6 @@ class MainActivity : FlutterActivity() {
     super.configureFlutterEngine(flutterEngine)
     NativeVideoEnginePlugin.registerWith(flutterEngine)
     MediaShareChannel.register(flutterEngine, this)
+    SpeechSynthChannel.register(flutterEngine, this)
   }
 }

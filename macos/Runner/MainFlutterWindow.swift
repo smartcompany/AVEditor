@@ -19,6 +19,8 @@ class MainFlutterWindow: NSWindow {
     // Shared with iOS (ios/Runner/NativeVideoEngine*.swift).
     NativeVideoEnginePlugin.register(
       with: flutterViewController.registrar(forPlugin: "NativeVideoEnginePlugin"))
+    // Device voices for narration (shared with iOS).
+    SpeechSynthChannel.register(messenger: flutterViewController.engine.binaryMessenger)
 
     // Web sharing (export_share_service.dart shareOnWeb): select the exported
     // files in Finder so they can be dragged onto the site's upload page.

@@ -325,8 +325,8 @@ class TimelineWidget extends StatefulWidget {
     this.addEndingLabel,
     this.onAutoCaptions,
     this.autoCaptionsLabel,
-    this.onEditAllTexts,
-    this.editAllTextsLabel,
+    this.onEditLaneTexts,
+    this.editLaneTextsLabel,
     this.onAutoCaptionsRecording,
   });
 
@@ -410,10 +410,10 @@ class TimelineWidget extends StatefulWidget {
   final VoidCallback? onAutoCaptionsRecording;
   final String? autoCaptionsLabel;
 
-  /// "텍스트 전체 편집" chip left of the text lanes (same column as auto
-  /// captions); shown while there is at least one text/sticker clip.
-  final VoidCallback? onEditAllTexts;
-  final String? editAllTextsLabel;
+  /// "텍스트 목록" chip left of each text lane (same column as auto captions);
+  /// opens that lane's clips only. Gets the lane index.
+  final ValueChanged<int>? onEditLaneTexts;
+  final String? editLaneTextsLabel;
 
   @override
   TimelineWidgetState createState() => TimelineWidgetState();
@@ -3463,31 +3463,49 @@ class TimelineWidgetState extends State<TimelineWidget>
     );
   }
 
-  /// Same column as auto captions, on the first text lane; hidden once that
-  /// lane scrolls out of the lane viewport.
-  Widget? _buildEditAllTextsChip() {
-    final top = _scrollRegionTop + _musicContentHeight - _lanesScrollY;
-    if (top < _scrollRegionTop - 0.5 || top + _laneHeight > _bodyHeight + 0.5) {
-      return null;
-    }
+  /// One chip per text lane, in the auto-captions column, each opening only
+  /// that lane's clips. Lanes with only stickers get none; a chip hides once
+  /// its lane scrolls out of the lane viewport.
+  List<Widget> _buildLaneTextsChips() {
+    final lanes = <int>{
+      for (final o in widget.overlays)
+        if (!o.isSticker) o.lane,
+    }.toList()..sort();
     final selectedId = widget.selectedOverlayId;
-    final selectedAtStart =
-        selectedId != null &&
-        widget.overlays.any(
-          (o) =>
-              o.id == selectedId &&
-              o.lane == 0 &&
-              o.start <= const Duration(milliseconds: 1),
-        );
-    return _buildLeadingChip(
-      key: const Key('timeline-edit-all-texts'),
-      label: widget.editAllTextsLabel ?? 'Edit all text',
-      icon: Icons.edit_note,
-      top: top,
-      height: _laneHeight,
-      handleShift: selectedAtStart,
-      onTap: widget.onEditAllTexts,
-    );
+    final chips = <Widget>[];
+    for (final lane in lanes) {
+      final top =
+          _scrollRegionTop +
+          _musicContentHeight +
+          lane * _laneStride -
+          _lanesScrollY;
+      if (top < _scrollRegionTop - 0.5 ||
+          top + _laneHeight > _bodyHeight + 0.5) {
+        continue;
+      }
+      final selectedAtStart =
+          selectedId != null &&
+          widget.overlays.any(
+            (o) =>
+                o.id == selectedId &&
+                o.lane == lane &&
+                o.start <= const Duration(milliseconds: 1),
+          );
+      final chip = _buildLeadingChip(
+        // Lane 0 keeps the original key (integration tests find it).
+        key: Key(
+          lane == 0 ? 'timeline-edit-all-texts' : 'timeline-edit-texts-$lane',
+        ),
+        label: widget.editLaneTextsLabel ?? 'Text list',
+        icon: Icons.edit_note,
+        top: top,
+        height: _laneHeight,
+        handleShift: selectedAtStart,
+        onTap: () => widget.onEditLaneTexts!(lane),
+      );
+      if (chip != null) chips.add(chip);
+    }
+    return chips;
   }
 
   /// A labelled chip in the empty space left of timeline start, sized to its
@@ -3800,8 +3818,7 @@ class TimelineWidgetState extends State<TimelineWidget>
               if (widget.onAutoCaptions != null) ?_buildAutoCaptionsChip(),
               if (widget.onAutoCaptionsRecording != null)
                 ?_buildRecordingCaptionsChip(),
-              if (widget.onEditAllTexts != null && widget.overlays.isNotEmpty)
-                ?_buildEditAllTextsChip(),
+              if (widget.onEditLaneTexts != null) ..._buildLaneTextsChips(),
               if (widget.onAddMedia != null) _buildAddMediaButton(),
             ],
           ),
@@ -5233,7 +5250,8 @@ class _TimelinePainter extends CustomPainter {
       final centerFraction = ((left - rect.left) + width / 2) / rect.width;
       final sourceMs =
           segment.start.inMilliseconds +
-          (segment.sourceDuration.inMilliseconds * centerFraction.clamp(0.0, 1.0))
+          (segment.sourceDuration.inMilliseconds *
+                  centerFraction.clamp(0.0, 1.0))
               .round();
       final endMs = segment.end.inMilliseconds - 1;
       final upperMs = endMs >= segment.start.inMilliseconds

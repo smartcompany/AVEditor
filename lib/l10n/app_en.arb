@@ -1116,8 +1116,8 @@
   "@autoCaptionsFailedRecognize": {
     "description": "Auto captions: on-device recognition failed (not a network problem)"
   },
-  "timelineEditAllTexts": "Edit all text",
-  "textBatchEditTitle": "Edit all text",
+  "timelineEditAllTexts": "Text list",
+  "textBatchEditTitle": "Text list",
   "textBatchEditSave": "Save",
   "textBatchEditSticker": "Sticker",
   "textBatchEditDiscardTitle": "Discard your changes?",
@@ -1374,5 +1374,133 @@
   "photoSaveWithAd": "Watch an ad and save",
   "photoSaveSubscribe": "Subscribe and save ad-free",
   "photoSaveAdNotFinished": "Watch the ad to the end to save.",
-  "photoShareTitle": "Share photo"
+  "photoShareTitle": "Share photo",
+  "textBatchNarration": "Narration",
+  "narrationSheetTitle": "Make narration",
+  "narrationSheetIntro": "Reads {count} texts aloud and adds them to the audio track, each starting with its text.",
+  "@narrationSheetIntro": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "narrationEngineDevice": "Device voice · Free",
+  "narrationEngineCloud": "AI voice",
+  "narrationEngineDeviceNote": "Reads with the voices installed on this device. They differ from device to device.",
+  "narrationEngineCloudNote": "Reads with a natural, human-like AI voice.",
+  "narrationGender": "Voice",
+  "narrationGenderFemale": "Female",
+  "narrationGenderMale": "Male",
+  "narrationTone": "Tone",
+  "narrationToneCalm": "Calm",
+  "narrationToneBright": "Bright",
+  "narrationToneWarm": "Warm",
+  "narrationToneFirm": "Clear",
+  "narrationPreview": "Preview",
+  "narrationPreviewStop": "Stop",
+  "narrationPreviewFailed": "Couldn't play the preview.",
+  "narrationMake": "Make narration",
+  "narrationWatchAd": "Watch an ad to make it",
+  "narrationSubscribeToUse": "Subscribe to use AI voices",
+  "narrationSubscribersOnly": "AI voices are for subscribers. Subscribers get credits every month.",
+  "narrationCloudLimit": "AI voices read up to {maxTexts} texts at a time, {maxChars} characters each and {totalChars} in all. Split long texts or use the device voice.",
+  "@narrationCloudLimit": {
+    "placeholders": {
+      "maxTexts": {
+        "type": "int"
+      },
+      "maxChars": {
+        "type": "int"
+      },
+      "totalChars": {
+        "type": "int"
+      }
+    }
+  },
+  "narrationNoTexts": "There's no text to read",
+  "narrationProgressTitle": "Making narration",
+  "narrationProgress": "{done} of {total} done",
+  "@narrationProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "narrationWaiting": "Lots of requests right now. Waiting a moment…",
+  "narrationDone": "Added {count} narration clips to the audio track",
+  "@narrationDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "narrationFailed": "Couldn't make the narration. Please try again shortly.",
+  "narrationNetwork": "Couldn't make the narration. Check your connection and try again.",
+  "narrationNoVoice": "No voice is available on this device. Turn on text-to-speech in Settings.",
+  "narrationAdNotFinished": "Watch the ad to the end to make the narration.",
+  "narrationOffline": "You're offline, so the narration can't be made.",
+  "narrationTipTitle": "Try a narration too",
+  "narrationTipBody": "In 'Text list' on the timeline, you can turn these captions into a voice narration.",
+  "narrationTipOpen": "Open text list",
+  "narrationTipLater": "Later",
+  "narrationLengthMinSec": "{minutes} min {seconds} s",
+  "@narrationLengthMinSec": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "narrationLengthMin": "{minutes} min",
+  "@narrationLengthMin": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "narrationLengthSec": "{seconds} s",
+  "@narrationLengthSec": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "narrationEstimate": "About {length} of speech",
+  "@narrationEstimate": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      }
+    }
+  },
+  "narrationCreditsPerBlock": "The AI voice costs {cost} credits per {length} of speech.",
+  "@narrationCreditsPerBlock": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      },
+      "cost": {
+        "type": "int"
+      }
+    }
+  },
+  "narrationAdLimit": "An ad covers up to {length} of speech. Longer narrations use credits.",
+  "@narrationAdLimit": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -43,11 +43,13 @@ import 'package:aveditor/services/media_concat_service.dart';
 import 'package:aveditor/services/ending_clip_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/services/music_storage_service.dart';
+import 'package:aveditor/services/narration_service.dart';
 import 'package:aveditor/services/project_storage_service.dart';
 import 'package:aveditor/services/video_import_service.dart';
 import 'package:aveditor/services/voice_record_service.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:photo_manager/photo_manager.dart' show AssetEntity;
 import 'package:uuid/uuid.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
@@ -1197,9 +1199,7 @@ class _EditorScreenState extends State<EditorScreen>
     } catch (e, st) {
       avEditorLog('editor load failed: $e');
       debugPrint('$st');
-      AnalyticsService.instance.log('editor_load_failed', {
-        ...errorProps(e),
-      });
+      AnalyticsService.instance.log('editor_load_failed', {...errorProps(e)});
       if (!mounted) return;
       setState(() {
         _ready = true;
@@ -1582,7 +1582,7 @@ class _EditorScreenState extends State<EditorScreen>
         return;
       }
       // Keep the dialog up while fonts load and clips are placed.
-      final added = mounted
+      final placed = mounted
           ? await _addCaptionOverlays(
               project,
               cues,
@@ -1590,7 +1590,8 @@ class _EditorScreenState extends State<EditorScreen>
               // Recordings sit on the timeline clock already.
               sequenceTime: source == AutoCaptionSource.video,
             )
-          : 0;
+          : (count: 0, lane: null);
+      final added = placed.count;
       closeDialog();
       if (!mounted) return;
       _track('auto_captions_generated', {
@@ -1617,6 +1618,10 @@ class _EditorScreenState extends State<EditorScreen>
               ? l10n.sceneCaptionsDone(added)
               : l10n.autoCaptionsDone(added),
         );
+      }
+      final lane = placed.lane;
+      if (mounted && source == AutoCaptionSource.video && lane != null) {
+        await _showNarrationTipOnce(lane);
       }
     } on AutoCaptionCancelled {
       closeDialog();
@@ -1676,11 +1681,53 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
-  /// "텍스트 전체 편집": rewrite the words of every text clip on one page
-  /// (time | text). Styles stay; each box refits its new text. One undo step.
-  Future<void> _openTextBatchEdit() async {
+  /// Puts spoken texts (from the text list) on the audio track, each where
+  /// its text starts, as one undo step. Returns how many were placed.
+  Future<int> _addNarration(List<NarrationAudio> audios) async {
     final project = _project;
-    if (project == null || project.overlays.isEmpty) return;
+    if (project == null || audios.isEmpty) return 0;
+    final dir = await _projectStorage.projectDirectory(project.id);
+    final clips = <ProjectMusic>[];
+    for (final a in audios) {
+      clips.add(
+        await _musicStorage.importNarration(
+          projectDir: dir.path,
+          path: a.path,
+          title: a.line.text,
+          duration: a.duration,
+          timelineStart: a.line.start,
+        ),
+      );
+    }
+    if (!mounted) return 0;
+    _mutate((p) {
+      for (final clip in clips) {
+        p.musicTracks.add(assignMusicLane(p.musicTracks, clip));
+      }
+      final compacted = compactMusicLanes(p.musicTracks);
+      p.musicTracks
+        ..clear()
+        ..addAll(compacted);
+    });
+    for (final clip in clips) {
+      unawaited(_ensureMusicWaveform(clip));
+    }
+    await _syncMusicPlayback();
+    _track('narration_added', {'count': clips.length});
+    return clips.length;
+  }
+
+  /// "텍스트 목록" of one timeline text lane: rewrite the words of its text
+  /// clips on one page (time | text). Styles stay; each box refits its new
+  /// text. One undo step. Its "나레이션" adds spoken texts ([_addNarration]).
+  Future<void> _openTextBatchEdit(int lane) async {
+    final project = _project;
+    if (project == null) return;
+    final laneOverlays = [
+      for (final o in project.overlays)
+        if (o.lane == lane) o,
+    ];
+    if (laneOverlays.every((o) => o.isSticker)) return;
     if (_transportPlaying) {
       if (NativeVideoEngine.instance.isTimelineActive) {
         unawaited(NativeVideoEngine.instance.pause());
@@ -1691,7 +1738,8 @@ class _EditorScreenState extends State<EditorScreen>
     final changes = await Navigator.of(context).push<Map<String, TextOverlay>>(
       MaterialPageRoute(
         builder: (_) => TextBatchEditScreen(
-          overlays: List<TextOverlay>.of(project.overlays),
+          overlays: laneOverlays,
+          onNarration: _addNarration,
         ),
       ),
     );
@@ -1716,16 +1764,55 @@ class _EditorScreenState extends State<EditorScreen>
       }
     });
     _track('text_batch_edited', {
+      'lane': lane,
       'count': changes.length,
       'restyled': restyled,
     });
     _showSnack(context.l10n.textBatchEditDone(changes.length));
   }
 
+  /// After the first AI captions on the video: once ever, says the text
+  /// list can read them aloud as a narration, and offers to open [lane]'s.
+  Future<void> _showNarrationTipOnce(int lane) async {
+    const key = 'narration_tip_shown';
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(key) ?? false) return;
+    await prefs.setBool(key, true);
+    if (!mounted) return;
+    _track('narration_tip_shown');
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          key: const Key('narration-tip'),
+          icon: const Icon(Icons.record_voice_over_outlined),
+          title: Text(l10n.narrationTipTitle),
+          content: Text(l10n.narrationTipBody),
+          actions: [
+            TextButton(
+              key: const Key('narration-tip-later'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.narrationTipLater),
+            ),
+            FilledButton(
+              key: const Key('narration-tip-open'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.narrationTipOpen),
+            ),
+          ],
+        );
+      },
+    );
+    if (open != true || !mounted) return;
+    _track('narration_tip_opened');
+    await _openTextBatchEdit(lane);
+  }
+
   /// Text clips near the bottom, one per cue: basic white text, or [pack]'s
   /// look (font, colour, effect, entrance). Returns how many were added
-  /// (one undo step).
-  Future<int> _addCaptionOverlays(
+  /// (one undo step) and the lane the first one ended up on.
+  Future<({int count, int? lane})> _addCaptionOverlays(
     VideoProject project,
     List<CaptionCue> cues,
     TextTemplatePackItem? pack, {
@@ -1734,7 +1821,7 @@ class _EditorScreenState extends State<EditorScreen>
     final fontId = pack?.style.preferredFontId;
     // Fit with the real face loaded, or Hangul measures too narrow.
     await OverlayFonts.ensureLoaded(fontId ?? OverlayFonts.defaultId);
-    if (!mounted) return 0;
+    if (!mounted) return (count: 0, lane: null);
     Color? packColor;
     if (pack != null && !pack.style.fillUseAccent) {
       final style = pack.style;
@@ -1784,7 +1871,7 @@ class _EditorScreenState extends State<EditorScreen>
       final dy = (0.84 - fitted.boxHeight / frameH).clamp(0.0, 0.9);
       overlays.add(fitted.copyWith(offset: Offset(0, dy)));
     }
-    if (overlays.isEmpty) return 0;
+    if (overlays.isEmpty) return (count: 0, lane: null);
     _mutate((p) {
       for (final o in overlays) {
         p.overlays.add(assignOverlayLane(p.overlays, o));
@@ -1798,7 +1885,9 @@ class _EditorScreenState extends State<EditorScreen>
       _selectedMusicId = null;
       _selectedTransitionAfterIndex = null;
     });
-    return overlays.length;
+    final firstId = overlays.first.id;
+    final first = project.overlays.where((o) => o.id == firstId).firstOrNull;
+    return (count: overlays.length, lane: first?.lane);
   }
 
   Future<void> _addEnding() async {
@@ -5920,9 +6009,7 @@ class _EditorScreenState extends State<EditorScreen>
     } catch (e, st) {
       avEditorLog('inline export failed: $e');
       debugPrint('$st');
-      AnalyticsService.instance.log('export_failed', {
-        ...errorProps(e),
-      });
+      AnalyticsService.instance.log('export_failed', {...errorProps(e)});
       if (mounted) {
         showLoggedSnackBar(
           context,
@@ -7093,10 +7180,10 @@ class _EditorScreenState extends State<EditorScreen>
             ? () => _openAutoCaptions(AutoCaptionSource.recordings)
             : null,
         autoCaptionsLabel: context.l10n.timelineAutoCaptions,
-        onEditAllTexts: _exporting || _appendingMedia
+        onEditLaneTexts: _exporting || _appendingMedia
             ? null
             : _openTextBatchEdit,
-        editAllTextsLabel: context.l10n.timelineEditAllTexts,
+        editLaneTextsLabel: context.l10n.timelineEditAllTexts,
         selectedOverlayId: _selectedOverlayId,
         selectedSegmentId: _selectedSegmentId,
         selectedMusicId: _selectedMusicId,

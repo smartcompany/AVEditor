@@ -3495,13 +3495,13 @@ abstract class AppLocalizations {
   /// No description provided for @timelineEditAllTexts.
   ///
   /// In en, this message translates to:
-  /// **'Edit all text'**
+  /// **'Text list'**
   String get timelineEditAllTexts;
 
   /// No description provided for @textBatchEditTitle.
   ///
   /// In en, this message translates to:
-  /// **'Edit all text'**
+  /// **'Text list'**
   String get textBatchEditTitle;
 
   /// No description provided for @textBatchEditSave.
@@ -4199,6 +4199,264 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share photo'**
   String get photoShareTitle;
+
+  /// No description provided for @textBatchNarration.
+  ///
+  /// In en, this message translates to:
+  /// **'Narration'**
+  String get textBatchNarration;
+
+  /// No description provided for @narrationSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Make narration'**
+  String get narrationSheetTitle;
+
+  /// No description provided for @narrationSheetIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads {count} texts aloud and adds them to the audio track, each starting with its text.'**
+  String narrationSheetIntro(int count);
+
+  /// No description provided for @narrationEngineDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Device voice · Free'**
+  String get narrationEngineDevice;
+
+  /// No description provided for @narrationEngineCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'AI voice'**
+  String get narrationEngineCloud;
+
+  /// No description provided for @narrationEngineDeviceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads with the voices installed on this device. They differ from device to device.'**
+  String get narrationEngineDeviceNote;
+
+  /// No description provided for @narrationEngineCloudNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads with a natural, human-like AI voice.'**
+  String get narrationEngineCloudNote;
+
+  /// No description provided for @narrationGender.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get narrationGender;
+
+  /// No description provided for @narrationGenderFemale.
+  ///
+  /// In en, this message translates to:
+  /// **'Female'**
+  String get narrationGenderFemale;
+
+  /// No description provided for @narrationGenderMale.
+  ///
+  /// In en, this message translates to:
+  /// **'Male'**
+  String get narrationGenderMale;
+
+  /// No description provided for @narrationTone.
+  ///
+  /// In en, this message translates to:
+  /// **'Tone'**
+  String get narrationTone;
+
+  /// No description provided for @narrationToneCalm.
+  ///
+  /// In en, this message translates to:
+  /// **'Calm'**
+  String get narrationToneCalm;
+
+  /// No description provided for @narrationToneBright.
+  ///
+  /// In en, this message translates to:
+  /// **'Bright'**
+  String get narrationToneBright;
+
+  /// No description provided for @narrationToneWarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm'**
+  String get narrationToneWarm;
+
+  /// No description provided for @narrationToneFirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get narrationToneFirm;
+
+  /// No description provided for @narrationPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get narrationPreview;
+
+  /// No description provided for @narrationPreviewStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get narrationPreviewStop;
+
+  /// No description provided for @narrationPreviewFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t play the preview.'**
+  String get narrationPreviewFailed;
+
+  /// No description provided for @narrationMake.
+  ///
+  /// In en, this message translates to:
+  /// **'Make narration'**
+  String get narrationMake;
+
+  /// No description provided for @narrationWatchAd.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch an ad to make it'**
+  String get narrationWatchAd;
+
+  /// No description provided for @narrationSubscribeToUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe to use AI voices'**
+  String get narrationSubscribeToUse;
+
+  /// No description provided for @narrationSubscribersOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'AI voices are for subscribers. Subscribers get credits every month.'**
+  String get narrationSubscribersOnly;
+
+  /// No description provided for @narrationCloudLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'AI voices read up to {maxTexts} texts at a time, {maxChars} characters each and {totalChars} in all. Split long texts or use the device voice.'**
+  String narrationCloudLimit(int maxTexts, int maxChars, int totalChars);
+
+  /// No description provided for @narrationNoTexts.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s no text to read'**
+  String get narrationNoTexts;
+
+  /// No description provided for @narrationProgressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Making narration'**
+  String get narrationProgressTitle;
+
+  /// No description provided for @narrationProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} done'**
+  String narrationProgress(int done, int total);
+
+  /// No description provided for @narrationWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Lots of requests right now. Waiting a moment…'**
+  String get narrationWaiting;
+
+  /// No description provided for @narrationDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {count} narration clips to the audio track'**
+  String narrationDone(int count);
+
+  /// No description provided for @narrationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t make the narration. Please try again shortly.'**
+  String get narrationFailed;
+
+  /// No description provided for @narrationNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t make the narration. Check your connection and try again.'**
+  String get narrationNetwork;
+
+  /// No description provided for @narrationNoVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'No voice is available on this device. Turn on text-to-speech in Settings.'**
+  String get narrationNoVoice;
+
+  /// No description provided for @narrationAdNotFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch the ad to the end to make the narration.'**
+  String get narrationAdNotFinished;
+
+  /// No description provided for @narrationOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline, so the narration can\'t be made.'**
+  String get narrationOffline;
+
+  /// No description provided for @narrationTipTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try a narration too'**
+  String get narrationTipTitle;
+
+  /// No description provided for @narrationTipBody.
+  ///
+  /// In en, this message translates to:
+  /// **'In \'Text list\' on the timeline, you can turn these captions into a voice narration.'**
+  String get narrationTipBody;
+
+  /// No description provided for @narrationTipOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open text list'**
+  String get narrationTipOpen;
+
+  /// No description provided for @narrationTipLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get narrationTipLater;
+
+  /// No description provided for @narrationLengthMinSec.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min {seconds} s'**
+  String narrationLengthMinSec(int minutes, int seconds);
+
+  /// No description provided for @narrationLengthMin.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String narrationLengthMin(int minutes);
+
+  /// No description provided for @narrationLengthSec.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String narrationLengthSec(int seconds);
+
+  /// No description provided for @narrationEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'About {length} of speech'**
+  String narrationEstimate(String length);
+
+  /// No description provided for @narrationCreditsPerBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'The AI voice costs {cost} credits per {length} of speech.'**
+  String narrationCreditsPerBlock(String length, int cost);
+
+  /// No description provided for @narrationAdLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'An ad covers up to {length} of speech. Longer narrations use credits.'**
+  String narrationAdLimit(String length);
 }
 
 class _AppLocalizationsDelegate

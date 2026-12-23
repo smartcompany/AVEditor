@@ -2,20 +2,34 @@ import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/services/narration_service.dart';
 import 'package:aveditor/widgets/caption_style_picker.dart';
+import 'package:aveditor/widgets/narration_sheet.dart';
+import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:flutter/material.dart';
 
-/// Edits every text clip at once (e.g. fixing auto captions): time on the
+/// Text list for one timeline text lane (e.g. fixing auto captions): time on the
 /// left, text and its style button on the right, in timeline order. Stickers
 /// are listed by time but cannot be edited here.
 ///
 /// Pops with the changed clips (new words and/or look) by overlay id, or null.
 /// Their boxes are not refitted yet.
+///
+/// "나레이션" reads the texts (as edited so far) aloud and hands the files to
+/// [onNarration], which puts them on the timeline; the list stays open.
 class TextBatchEditScreen extends StatefulWidget {
-  const TextBatchEditScreen({super.key, required this.overlays});
+  const TextBatchEditScreen({
+    super.key,
+    required this.overlays,
+    required this.onNarration,
+  });
 
   final List<TextOverlay> overlays;
+
+  /// Places spoken texts as audio clips; returns how many were placed.
+  /// Null hides the button.
+  final Future<int> Function(List<NarrationAudio> audios)? onNarration;
 
   @override
   State<TextBatchEditScreen> createState() => _TextBatchEditScreenState();
@@ -109,6 +123,35 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
     );
   }
 
+  bool _narrating = false;
+
+  /// Texts in timeline order, as edited so far.
+  List<NarrationLine> get _narrationLines => [
+    for (final o in _items)
+      if (!o.isSticker && _edited(o).text.trim().isNotEmpty)
+        NarrationLine(
+          overlayId: o.id,
+          text: _edited(o).text.trim(),
+          start: o.start,
+        ),
+  ];
+
+  Future<void> _makeNarration() async {
+    final place = widget.onNarration;
+    if (place == null || _narrating) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _narrating = true);
+    try {
+      final audios = await makeNarration(context, _narrationLines);
+      if (audios == null || audios.isEmpty || !mounted) return;
+      final placed = await place(audios);
+      if (!mounted || placed == 0) return;
+      showLoggedSnackBar(context, context.l10n.narrationDone(placed));
+    } finally {
+      if (mounted) setState(() => _narrating = false);
+    }
+  }
+
   Future<bool> _confirmDiscard() async {
     final l10n = context.l10n;
     final discard = await showDialog<bool>(
@@ -155,6 +198,13 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
         appBar: AppBar(
           title: Text(l10n.textBatchEditTitle),
           actions: [
+            if (widget.onNarration != null)
+              TextButton.icon(
+                key: const Key('text-batch-narration'),
+                onPressed: _narrating ? null : _makeNarration,
+                icon: const Icon(Icons.record_voice_over_outlined, size: 20),
+                label: Text(l10n.textBatchNarration),
+              ),
             TextButton(
               key: const Key('text-batch-save'),
               onPressed: changes.isEmpty

@@ -1935,10 +1935,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoCaptionsWorking => 'Creating captions…';
 
   @override
-  String get timelineEditAllTexts => 'Edit all text';
+  String get timelineEditAllTexts => 'Text list';
 
   @override
-  String get textBatchEditTitle => 'Edit all text';
+  String get textBatchEditTitle => 'Text list';
 
   @override
   String get textBatchEditSave => 'Save';
@@ -2346,4 +2346,163 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get photoShareTitle => 'Share photo';
+
+  @override
+  String get textBatchNarration => 'Narration';
+
+  @override
+  String get narrationSheetTitle => 'Make narration';
+
+  @override
+  String narrationSheetIntro(int count) {
+    return 'Reads $count texts aloud and adds them to the audio track, each starting with its text.';
+  }
+
+  @override
+  String get narrationEngineDevice => 'Device voice · Free';
+
+  @override
+  String get narrationEngineCloud => 'AI voice';
+
+  @override
+  String get narrationEngineDeviceNote =>
+      'Reads with the voices installed on this device. They differ from device to device.';
+
+  @override
+  String get narrationEngineCloudNote =>
+      'Reads with a natural, human-like AI voice.';
+
+  @override
+  String get narrationGender => 'Voice';
+
+  @override
+  String get narrationGenderFemale => 'Female';
+
+  @override
+  String get narrationGenderMale => 'Male';
+
+  @override
+  String get narrationTone => 'Tone';
+
+  @override
+  String get narrationToneCalm => 'Calm';
+
+  @override
+  String get narrationToneBright => 'Bright';
+
+  @override
+  String get narrationToneWarm => 'Warm';
+
+  @override
+  String get narrationToneFirm => 'Clear';
+
+  @override
+  String get narrationPreview => 'Preview';
+
+  @override
+  String get narrationPreviewStop => 'Stop';
+
+  @override
+  String get narrationPreviewFailed => 'Couldn\'t play the preview.';
+
+  @override
+  String get narrationMake => 'Make narration';
+
+  @override
+  String get narrationWatchAd => 'Watch an ad to make it';
+
+  @override
+  String get narrationSubscribeToUse => 'Subscribe to use AI voices';
+
+  @override
+  String get narrationSubscribersOnly =>
+      'AI voices are for subscribers. Subscribers get credits every month.';
+
+  @override
+  String narrationCloudLimit(int maxTexts, int maxChars, int totalChars) {
+    return 'AI voices read up to $maxTexts texts at a time, $maxChars characters each and $totalChars in all. Split long texts or use the device voice.';
+  }
+
+  @override
+  String get narrationNoTexts => 'There\'s no text to read';
+
+  @override
+  String get narrationProgressTitle => 'Making narration';
+
+  @override
+  String narrationProgress(int done, int total) {
+    return '$done of $total done';
+  }
+
+  @override
+  String get narrationWaiting =>
+      'Lots of requests right now. Waiting a moment…';
+
+  @override
+  String narrationDone(int count) {
+    return 'Added $count narration clips to the audio track';
+  }
+
+  @override
+  String get narrationFailed =>
+      'Couldn\'t make the narration. Please try again shortly.';
+
+  @override
+  String get narrationNetwork =>
+      'Couldn\'t make the narration. Check your connection and try again.';
+
+  @override
+  String get narrationNoVoice =>
+      'No voice is available on this device. Turn on text-to-speech in Settings.';
+
+  @override
+  String get narrationAdNotFinished =>
+      'Watch the ad to the end to make the narration.';
+
+  @override
+  String get narrationOffline =>
+      'You\'re offline, so the narration can\'t be made.';
+
+  @override
+  String get narrationTipTitle => 'Try a narration too';
+
+  @override
+  String get narrationTipBody =>
+      'In \'Text list\' on the timeline, you can turn these captions into a voice narration.';
+
+  @override
+  String get narrationTipOpen => 'Open text list';
+
+  @override
+  String get narrationTipLater => 'Later';
+
+  @override
+  String narrationLengthMinSec(int minutes, int seconds) {
+    return '$minutes min $seconds s';
+  }
+
+  @override
+  String narrationLengthMin(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String narrationLengthSec(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String narrationEstimate(String length) {
+    return 'About $length of speech';
+  }
+
+  @override
+  String narrationCreditsPerBlock(String length, int cost) {
+    return 'The AI voice costs $cost credits per $length of speech.';
+  }
+
+  @override
+  String narrationAdLimit(String length) {
+    return 'An ad covers up to $length of speech. Longer narrations use credits.';
+  }
 }

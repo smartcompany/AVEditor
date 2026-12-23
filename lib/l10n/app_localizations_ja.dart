@@ -1862,10 +1862,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoCaptionsWorking => '字幕を作成中…';
 
   @override
-  String get timelineEditAllTexts => 'テキスト一括編集';
+  String get timelineEditAllTexts => 'テキスト一覧';
 
   @override
-  String get textBatchEditTitle => 'テキスト一括編集';
+  String get textBatchEditTitle => 'テキスト一覧';
 
   @override
   String get textBatchEditSave => '保存';
@@ -2254,4 +2254,155 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get photoShareTitle => '写真を共有';
+
+  @override
+  String get textBatchNarration => 'ナレーション';
+
+  @override
+  String get narrationSheetTitle => 'ナレーションを作成';
+
+  @override
+  String narrationSheetIntro(int count) {
+    return '$count件のテキストを読み上げてオーディオトラックに追加します。各テキストの開始位置に合わせます。';
+  }
+
+  @override
+  String get narrationEngineDevice => '端末の音声・無料';
+
+  @override
+  String get narrationEngineCloud => 'AI音声';
+
+  @override
+  String get narrationEngineDeviceNote =>
+      'この端末にインストールされている音声で読み上げます。音声は端末によって異なります。';
+
+  @override
+  String get narrationEngineCloudNote => '人のように自然なAI音声で読み上げます。';
+
+  @override
+  String get narrationGender => '声';
+
+  @override
+  String get narrationGenderFemale => '女性';
+
+  @override
+  String get narrationGenderMale => '男性';
+
+  @override
+  String get narrationTone => 'トーン';
+
+  @override
+  String get narrationToneCalm => '落ち着いた';
+
+  @override
+  String get narrationToneBright => '明るい';
+
+  @override
+  String get narrationToneWarm => '温かい';
+
+  @override
+  String get narrationToneFirm => 'はっきり';
+
+  @override
+  String get narrationPreview => '試聴';
+
+  @override
+  String get narrationPreviewStop => '停止';
+
+  @override
+  String get narrationPreviewFailed => '試聴を再生できませんでした。';
+
+  @override
+  String get narrationMake => 'ナレーションを作成';
+
+  @override
+  String get narrationWatchAd => '広告を見て作成';
+
+  @override
+  String get narrationSubscribeToUse => 'サブスクでAI音声を使う';
+
+  @override
+  String get narrationSubscribersOnly =>
+      'AI音声はサブスク会員専用です。サブスクに登録すると毎月クレジットが届きます。';
+
+  @override
+  String narrationCloudLimit(int maxTexts, int maxChars, int totalChars) {
+    return 'AI音声は一度にテキスト$maxTexts件、1件$maxChars文字、合計$totalChars文字まで読み上げます。テキストを分けるか、端末の音声を使ってください。';
+  }
+
+  @override
+  String get narrationNoTexts => '読み上げるテキストがありません';
+
+  @override
+  String get narrationProgressTitle => 'ナレーションを作成中';
+
+  @override
+  String narrationProgress(int done, int total) {
+    return '$done / $total 件完了';
+  }
+
+  @override
+  String get narrationWaiting => 'リクエストが混み合っています。少しお待ちください…';
+
+  @override
+  String narrationDone(int count) {
+    return 'ナレーション$count件をオーディオトラックに追加しました';
+  }
+
+  @override
+  String get narrationFailed => 'ナレーションを作成できませんでした。しばらくしてからもう一度お試しください。';
+
+  @override
+  String get narrationNetwork => 'ナレーションを作成できませんでした。ネットワークを確認してもう一度お試しください。';
+
+  @override
+  String get narrationNoVoice => 'この端末で使える音声がありません。設定でテキスト読み上げ（TTS）をオンにしてください。';
+
+  @override
+  String get narrationAdNotFinished => '広告を最後まで見るとナレーションを作成できます。';
+
+  @override
+  String get narrationOffline => 'ネットワークに接続されていないため、ナレーションを作成できません。';
+
+  @override
+  String get narrationTipTitle => 'ナレーションも作ってみましょう';
+
+  @override
+  String get narrationTipBody => 'タイムラインの「テキスト一覧」から、この字幕を読み上げるナレーションを作れます。';
+
+  @override
+  String get narrationTipOpen => 'テキスト一覧を開く';
+
+  @override
+  String get narrationTipLater => 'あとで';
+
+  @override
+  String narrationLengthMinSec(int minutes, int seconds) {
+    return '$minutes分$seconds秒';
+  }
+
+  @override
+  String narrationLengthMin(int minutes) {
+    return '$minutes分';
+  }
+
+  @override
+  String narrationLengthSec(int seconds) {
+    return '$seconds秒';
+  }
+
+  @override
+  String narrationEstimate(String length) {
+    return '読み上げ時間 約$length';
+  }
+
+  @override
+  String narrationCreditsPerBlock(String length, int cost) {
+    return 'AI音声は$lengthごとに$costクレジットです。';
+  }
+
+  @override
+  String narrationAdLimit(String length) {
+    return '広告で作れるのは$lengthまでです。それより長い場合はクレジットで作成します。';
+  }
 }

@@ -144,6 +144,14 @@ class CreditService extends ChangeNotifier {
 
   bool get _isLoggedIn => FirebaseAuth.instance.currentUser != null;
 
+  /// Tests: sets the balance and the feature costs.
+  @visibleForTesting
+  void debugSet({required int balance, required Map<String, int> costs}) {
+    _balance = balance;
+    _featureCosts = costs;
+    notifyListeners();
+  }
+
   void _applyPayload(dynamic raw) {
     if (raw is! Map) return;
     final map = Map<String, dynamic>.from(raw);

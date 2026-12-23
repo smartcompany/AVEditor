@@ -1843,10 +1843,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCaptionsWorking => '正在生成字幕…';
 
   @override
-  String get timelineEditAllTexts => '批量编辑文字';
+  String get timelineEditAllTexts => '文字列表';
 
   @override
-  String get textBatchEditTitle => '批量编辑文字';
+  String get textBatchEditTitle => '文字列表';
 
   @override
   String get textBatchEditSave => '保存';
@@ -2226,4 +2226,153 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get photoShareTitle => '分享照片';
+
+  @override
+  String get textBatchNarration => '旁白';
+
+  @override
+  String get narrationSheetTitle => '生成旁白';
+
+  @override
+  String narrationSheetIntro(int count) {
+    return '朗读 $count 条文字并添加到音轨，每段与文字的开始时间对齐。';
+  }
+
+  @override
+  String get narrationEngineDevice => '设备语音 · 免费';
+
+  @override
+  String get narrationEngineCloud => 'AI 语音';
+
+  @override
+  String get narrationEngineDeviceNote => '使用此设备上安装的语音朗读，不同设备的声音会有所不同。';
+
+  @override
+  String get narrationEngineCloudNote => '使用自然逼真的 AI 语音朗读。';
+
+  @override
+  String get narrationGender => '声音';
+
+  @override
+  String get narrationGenderFemale => '女声';
+
+  @override
+  String get narrationGenderMale => '男声';
+
+  @override
+  String get narrationTone => '语气';
+
+  @override
+  String get narrationToneCalm => '沉稳';
+
+  @override
+  String get narrationToneBright => '明亮';
+
+  @override
+  String get narrationToneWarm => '温暖';
+
+  @override
+  String get narrationToneFirm => '清晰';
+
+  @override
+  String get narrationPreview => '试听';
+
+  @override
+  String get narrationPreviewStop => '停止';
+
+  @override
+  String get narrationPreviewFailed => '无法播放试听。';
+
+  @override
+  String get narrationMake => '生成旁白';
+
+  @override
+  String get narrationWatchAd => '观看广告后生成';
+
+  @override
+  String get narrationSubscribeToUse => '订阅以使用 AI 语音';
+
+  @override
+  String get narrationSubscribersOnly => 'AI 语音仅限订阅用户使用。订阅后每月可获得点数。';
+
+  @override
+  String narrationCloudLimit(int maxTexts, int maxChars, int totalChars) {
+    return 'AI 语音一次最多朗读 $maxTexts 条文字，每条 $maxChars 字，总共 $totalChars 字。请拆分文字或使用设备语音。';
+  }
+
+  @override
+  String get narrationNoTexts => '没有可朗读的文字';
+
+  @override
+  String get narrationProgressTitle => '正在生成旁白';
+
+  @override
+  String narrationProgress(int done, int total) {
+    return '已完成 $done / $total';
+  }
+
+  @override
+  String get narrationWaiting => '当前请求较多，请稍候…';
+
+  @override
+  String narrationDone(int count) {
+    return '已将 $count 段旁白添加到音轨';
+  }
+
+  @override
+  String get narrationFailed => '无法生成旁白，请稍后重试。';
+
+  @override
+  String get narrationNetwork => '无法生成旁白。请检查网络后重试。';
+
+  @override
+  String get narrationNoVoice => '此设备上没有可用的语音。请在设置中开启文字转语音（TTS）。';
+
+  @override
+  String get narrationAdNotFinished => '看完广告即可生成旁白。';
+
+  @override
+  String get narrationOffline => '未连接网络，无法生成旁白。';
+
+  @override
+  String get narrationTipTitle => '试试生成旁白';
+
+  @override
+  String get narrationTipBody => '在时间线的“文字列表”中，可以把这些字幕变成语音旁白。';
+
+  @override
+  String get narrationTipOpen => '打开文字列表';
+
+  @override
+  String get narrationTipLater => '以后再说';
+
+  @override
+  String narrationLengthMinSec(int minutes, int seconds) {
+    return '$minutes分$seconds秒';
+  }
+
+  @override
+  String narrationLengthMin(int minutes) {
+    return '$minutes分钟';
+  }
+
+  @override
+  String narrationLengthSec(int seconds) {
+    return '$seconds秒';
+  }
+
+  @override
+  String narrationEstimate(String length) {
+    return '预计时长约 $length';
+  }
+
+  @override
+  String narrationCreditsPerBlock(String length, int cost) {
+    return 'AI 语音每 $length 消耗 $cost 点数。';
+  }
+
+  @override
+  String narrationAdLimit(String length) {
+    return '观看广告最多可生成 $length 的旁白，更长的需使用点数。';
+  }
 }

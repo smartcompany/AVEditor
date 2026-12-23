@@ -45,7 +45,10 @@ Future<void> _run(WidgetTester tester, {required bool toAll}) async {
         builder: (context) => TextButton(
           onPressed: () async => result = await Navigator.of(context).push(
             MaterialPageRoute<Map<String, TextOverlay>>(
-              builder: (_) => TextBatchEditScreen(overlays: [a, b, sticker]),
+              builder: (_) => TextBatchEditScreen(
+                overlays: [a, b, sticker],
+                onNarration: null,
+              ),
             ),
           ),
           child: const Text('open'),

@@ -59,7 +59,8 @@ class AutoCaptionException implements Exception {
   const AutoCaptionException(this.code, {this.recognized = false});
 
   /// `no_speech`, `too_long`, `network`, `transcribe_failed`,
-  /// `insufficient_credits`, `scene_unreadable`.
+  /// `insufficient_credits`, `scene_unreadable`, `rate_limited`,
+  /// `needs_credits`.
   final String code;
 
   /// The server ran recognition (the API cost is spent) and found nothing
@@ -166,7 +167,10 @@ class AutoCaptionService {
         if (last.path == piece.path &&
             last.speed == piece.speed &&
             near(last.start + last.duration, piece.start) &&
-            near(last.seqStart + last.duration * (1 / last.speed), piece.seqStart)) {
+            near(
+              last.seqStart + last.duration * (1 / last.speed),
+              piece.seqStart,
+            )) {
           out[out.length - 1] = (
             id: last.id,
             path: last.path,
@@ -280,12 +284,14 @@ class AutoCaptionService {
     final tmp = await getTemporaryDirectory();
     final joined = BytesBuilder(copy: false);
     final pieces =
-        <({
-          Duration audioStart,
-          Duration length,
-          Duration seqStart,
-          double speed,
-        })>[];
+        <
+          ({
+            Duration audioStart,
+            Duration length,
+            Duration seqStart,
+            double speed,
+          })
+        >[];
     for (var w = 0; w < work.length; w++) {
       _checkCancel();
       final item = work[w];
@@ -480,6 +486,22 @@ class AutoCaptionService {
     }
   }
 
+  /// Posts JSON [body] to `/api/captions/[action]` with the app headers, for
+  /// other caption-API features (AI narration). Errors as [_post];
+  /// closing [client] stops the request (`network`).
+  Future<Map<String, dynamic>> postJson(
+    http.Client client,
+    String action,
+    Map<String, Object?> body, {
+    required Map<String, String> headers,
+  }) => _post(
+    client,
+    action,
+    Uint8List.fromList(utf8.encode(jsonEncode(body))),
+    query: const {},
+    headers: {'Content-Type': 'application/json', ...headers},
+  );
+
   /// Posts [body] to `/api/captions/[action]` and returns the JSON answer.
   ///
   /// `x-pay` in [headers]: with `credits` the server charges the feature's
@@ -514,8 +536,16 @@ class AutoCaptionService {
         throw const AutoCaptionException('too_long');
       }
       if (res.statusCode == 402) {
+        // AI narration: an ad can't pay for a run this long.
+        if (res.body.contains('"needs_credits"')) {
+          throw const AutoCaptionException('needs_credits');
+        }
         unawaited(CreditService.instance.refresh());
         throw const AutoCaptionException('insufficient_credits');
+      }
+      // AI narration: the TTS model's per-minute limit; try again shortly.
+      if (res.statusCode == 429) {
+        throw const AutoCaptionException('rate_limited');
       }
       if (res.statusCode != 200) {
         debugPrint('[AutoCaption] server ${res.statusCode}: ${res.body}');

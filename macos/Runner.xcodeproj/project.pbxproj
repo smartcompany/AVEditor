@@ -32,6 +32,7 @@
 		5F29EE34806C45473DB58BA6 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1E5F7E052876514BDEA2E2B7 /* Pods_RunnerTests.framework */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		AA16B439A10AA8CEDEEF7794 /* EnginePlatform.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0B9122C2EB9F35AE3281DC0 /* EnginePlatform.swift */; };
+		7A5E3C4D6F8091A2B3C4D5E6 /* SpeechSynthChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B6F4D5E7091A2B3C4D5E6F7 /* SpeechSynthChannel.swift */; };
 		AFC07296A9B5F6504AE227F5 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = E049ED42A20C60F565DA3408 /* InfoPlist.strings */; };
 		D9D768FFCF805E31E01468E7 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 425563663DE7321C4A26614B /* Pods_Runner.framework */; };
 /* End PBXBuildFile section */
@@ -100,6 +101,7 @@
 		B48648348DD2EBB5A9AB8D51 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		BE6B9ADC4CD8762AD61380B5 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
 		D0B9122C2EB9F35AE3281DC0 /* EnginePlatform.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EnginePlatform.swift; path = ../../ios/Runner/EnginePlatform.swift; sourceTree = "<group>"; };
+		8B6F4D5E7091A2B3C4D5E6F7 /* SpeechSynthChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SpeechSynthChannel.swift; path = ../../ios/Runner/SpeechSynthChannel.swift; sourceTree = "<group>"; };
 		E0C723F0B0CF8EE46E51731F /* ja */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		E1A2379BC8A65564B70CC146 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		EAF7350DA3FF557F3EC5B538 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
@@ -223,6 +225,7 @@
 			isa = PBXGroup;
 			children = (
 				D0B9122C2EB9F35AE3281DC0 /* EnginePlatform.swift */,
+				8B6F4D5E7091A2B3C4D5E6F7 /* SpeechSynthChannel.swift */,
 				646C88224A26D482011219D9 /* NativeVideoEngineMedia.swift */,
 				A0B40701B378C3C0A84F9ECE /* NativeVideoEnginePlugin.swift */,
 			);
@@ -499,6 +502,7 @@
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				AA16B439A10AA8CEDEEF7794 /* EnginePlatform.swift in Sources */,
+				7A5E3C4D6F8091A2B3C4D5E6 /* SpeechSynthChannel.swift in Sources */,
 				4512334A5245C4FF7E3DCC7F /* NativeVideoEngineMedia.swift in Sources */,
 				322277DBB08449DB950D9744 /* NativeVideoEnginePlugin.swift in Sources */,
 			);

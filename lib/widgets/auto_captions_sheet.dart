@@ -312,12 +312,20 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                     listenable: credits,
                     builder: (context, _) => Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _payButtons(
+                      children: aiPayButtons(
                         context,
                         sheetContext,
+                        keyPrefix: 'auto-captions',
+                        labels: AiPayLabels(
+                          watchAd: l10n.autoCaptionsWatchAd,
+                          subscribeToUse: l10n.autoCaptionsSubscribeToUse,
+                          subscribersOnly: l10n.autoCaptionsSubscribersOnly,
+                        ),
                         featureId: sceneMode
                             ? sceneCaptionsFeatureId
                             : autoCaptionsFeatureId,
+                        units: 1,
+                        adAllowed: true,
                         onStart: (payment) => Navigator.of(sheetContext).pop(
                           AutoCaptionOptions(
                             mode: mode,
@@ -357,21 +365,46 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
 const autoCaptionsFeatureId = 'auto_captions';
 const sceneCaptionsFeatureId = 'scene_captions';
 
-/// Start buttons: a saved free run alone when there is one. Otherwise the
-/// ad and "크레딧 N으로 시작" (whenever the server prices the feature):
-/// credits on top when affordable, the ad on top when short. Tapped while
-/// short, the credits button explains (plan offer / refill date).
-List<Widget> _payButtons(
+/// What [aiPayButtons] say for one AI feature.
+class AiPayLabels {
+  const AiPayLabels({
+    required this.watchAd,
+    required this.subscribeToUse,
+    required this.subscribersOnly,
+  });
+
+  /// The ad button.
+  final String watchAd;
+
+  /// Mac, not subscribed: the button that opens the plans.
+  final String subscribeToUse;
+
+  /// Mac, not subscribed: the note under it.
+  final String subscribersOnly;
+}
+
+/// Start buttons of a paid AI feature (auto captions, AI narration): a saved
+/// free run alone when there is one. Otherwise the ad and "크레딧 N으로
+/// 시작" (whenever the server prices the feature): credits on top when
+/// affordable, the ad on top when short. Tapped while short, the credits
+/// button explains (plan offer / refill date). Button keys start with
+/// [keyPrefix]. [units] times the feature's cost is charged (AI narration:
+/// per 90 s of speech); without [adAllowed] only credits can pay.
+List<Widget> aiPayButtons(
   BuildContext context,
   BuildContext sheetContext, {
+  required String keyPrefix,
+  required AiPayLabels labels,
   required String featureId,
+  required int units,
+  required bool adAllowed,
   required void Function(AutoCaptionPayment payment) onStart,
   required bool hasPass,
   required VoidCallback onCreditsChanged,
 }) {
   final l10n = context.l10n;
   final credits = CreditService.instance;
-  final cost = credits.featureCost(featureId);
+  final cost = credits.featureCost(featureId) * units;
   final balance = credits.balance;
   final sellsForCredits = cost > 0;
   final canPay = sellsForCredits && balance >= cost;
@@ -386,7 +419,7 @@ List<Widget> _payButtons(
       SizedBox(
         width: double.infinity,
         child: FilledButton.icon(
-          key: const Key('auto-captions-start-pass'),
+          key: Key('$keyPrefix-start-pass'),
           icon: const Icon(Icons.replay),
           onPressed: () => onStart(AutoCaptionPayment.pass),
           label: Text(l10n.autoCaptionsRetryFree),
@@ -404,7 +437,7 @@ List<Widget> _payButtons(
     final choice = await showDialog<String>(
       context: sheetContext,
       builder: (dialogContext) => AlertDialog(
-        key: const Key('auto-captions-credits-short'),
+        key: Key('$keyPrefix-credits-short'),
         title: Text(l10n.autoCaptionsCreditsShortTitle),
         content: Text(
           subscribed
@@ -413,7 +446,7 @@ List<Widget> _payButtons(
         ),
         actions: [
           TextButton(
-            key: const Key('auto-captions-short-close'),
+            key: Key('$keyPrefix-short-close'),
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: Text(
               subscribed
@@ -423,7 +456,7 @@ List<Widget> _payButtons(
           ),
           if (!subscribed)
             FilledButton(
-              key: const Key('auto-captions-get-credits'),
+              key: Key('$keyPrefix-get-credits'),
               onPressed: () => Navigator.of(dialogContext).pop('plan'),
               child: Text(
                 l10n.autoCaptionsSubscribeForCredits(
@@ -448,16 +481,16 @@ List<Widget> _payButtons(
   final adButton = SizedBox(
     width: double.infinity,
     child: (canPay ? OutlinedButton.icon : FilledButton.icon)(
-      key: const Key('auto-captions-start'),
+      key: Key('$keyPrefix-start'),
       icon: const Icon(Icons.play_circle_outline),
       onPressed: () => onStart(AutoCaptionPayment.ad),
-      label: Text(l10n.autoCaptionsWatchAd),
+      label: Text(labels.watchAd),
     ),
   );
   final creditsButton = SizedBox(
     width: double.infinity,
     child: (canPay ? FilledButton.icon : OutlinedButton.icon)(
-      key: const Key('auto-captions-start-credits'),
+      key: Key('$keyPrefix-start-credits'),
       icon: const Icon(Icons.toll_outlined),
       onPressed: canPay
           ? () => onStart(AutoCaptionPayment.credits)
@@ -473,25 +506,25 @@ List<Widget> _payButtons(
         SizedBox(
           width: double.infinity,
           child: FilledButton.icon(
-            key: const Key('auto-captions-subscribe'),
+            key: Key('$keyPrefix-subscribe'),
             icon: const Icon(Icons.workspace_premium_outlined),
             onPressed: () async {
               await PaywallScreen.open(context, source: featureId);
               await credits.refresh();
               onCreditsChanged();
             },
-            label: Text(l10n.autoCaptionsSubscribeToUse),
+            label: Text(labels.subscribeToUse),
           ),
         ),
         const SizedBox(height: 8),
-        Text(l10n.autoCaptionsSubscribersOnly, style: muted),
+        Text(labels.subscribersOnly, style: muted),
       ];
     }
     return [
       SizedBox(
         width: double.infinity,
         child: FilledButton.icon(
-          key: const Key('auto-captions-start-credits'),
+          key: Key('$keyPrefix-start-credits'),
           icon: const Icon(Icons.toll_outlined),
           onPressed: canPay
               ? () => onStart(AutoCaptionPayment.credits)
@@ -502,6 +535,7 @@ List<Widget> _payButtons(
     ];
   }
   if (!sellsForCredits) return [adButton];
+  if (!adAllowed) return [creditsButton];
   return canPay
       ? [creditsButton, const SizedBox(height: 8), adButton]
       : [adButton, const SizedBox(height: 8), creditsButton];
