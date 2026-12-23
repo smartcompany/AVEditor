@@ -7,6 +7,7 @@ import 'package:aveditor/services/auto_caption_ad.dart';
 import 'package:aveditor/services/auto_caption_pass.dart';
 import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/services/credit_service.dart';
+import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
@@ -120,7 +121,7 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
   await prefs.remove(_prefLegacyLanguage);
   final hasPass = await AutoCaptionPass.has();
   // Load the ad now so "광고 시청" shows it the moment it is tapped.
-  if (!hasPass) preloadAutoCaptionAd();
+  if (!hasPass && PlatformHelper.supportsAds) preloadAutoCaptionAd();
   var pack = packs.itemById(prefs.getString(_prefPack));
   if (pack != null && !packs.isInstalled(pack)) pack = null;
   var mode = scene != null && (scene.startWithScene || !scene.canUseSpeech)
@@ -464,6 +465,42 @@ List<Widget> _payButtons(
       label: Text(l10n.autoCaptionsUseCredits(cost, balance)),
     ),
   );
+  // Mac has no ads: AI is for subscribers, who start with their monthly
+  // credits (short → refill date).
+  if (!PlatformHelper.supportsAds) {
+    if (!subscribed) {
+      return [
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            key: const Key('auto-captions-subscribe'),
+            icon: const Icon(Icons.workspace_premium_outlined),
+            onPressed: () async {
+              await PaywallScreen.open(context, source: featureId);
+              await credits.refresh();
+              onCreditsChanged();
+            },
+            label: Text(l10n.autoCaptionsSubscribeToUse),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(l10n.autoCaptionsSubscribersOnly, style: muted),
+      ];
+    }
+    return [
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          key: const Key('auto-captions-start-credits'),
+          icon: const Icon(Icons.toll_outlined),
+          onPressed: canPay
+              ? () => onStart(AutoCaptionPayment.credits)
+              : explainShort,
+          label: Text(l10n.autoCaptionsUseCredits(cost, balance)),
+        ),
+      ),
+    ];
+  }
   if (!sellsForCredits) return [adButton];
   return canPay
       ? [creditsButton, const SizedBox(height: 8), adButton]

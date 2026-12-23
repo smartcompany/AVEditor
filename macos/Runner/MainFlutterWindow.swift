@@ -20,6 +20,37 @@ class MainFlutterWindow: NSWindow {
     NativeVideoEnginePlugin.register(
       with: flutterViewController.registrar(forPlugin: "NativeVideoEnginePlugin"))
 
+    // Web sharing (export_share_service.dart shareOnWeb): select the exported
+    // files in Finder so they can be dragged onto the site's upload page.
+    let files = FlutterMethodChannel(
+      name: "aveditor/mac_files", binaryMessenger: flutterViewController.engine.binaryMessenger)
+    files.setMethodCallHandler { [weak self] call, result in
+      #if DEBUG
+        // Store screenshot runs (integration_test/store_shots_test.dart) pin
+        // the window size so every capture matches.
+        if call.method == "debugSetContentSize",
+          let args = call.arguments as? [String: Any],
+          let width = args["width"] as? Double, let height = args["height"] as? Double,
+          let window = self
+        {
+          let visible = (window.screen ?? NSScreen.main)?.visibleFrame.size ?? NSSize(width: width, height: height)
+          window.setContentSize(NSSize(width: min(width, visible.width - 40), height: min(height, visible.height - 60)))
+          window.center()
+          result(true)
+          return
+        }
+      #endif
+      guard call.method == "reveal",
+        let args = call.arguments as? [String: Any],
+        let paths = args["paths"] as? [String], !paths.isEmpty
+      else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      NSWorkspace.shared.activateFileViewerSelecting(paths.map { URL(fileURLWithPath: $0) })
+      result(true)
+    }
+
     super.awakeFromNib()
   }
 }

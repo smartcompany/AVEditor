@@ -127,6 +127,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get galleryRetry => 'Retry';
 
   @override
+  String get galleryPickWithoutAccess => 'Choose in photo picker';
+
+  @override
+  String get galleryPickWithoutAccessHint =>
+      'Works without access. Only the items you choose are shared with the app.';
+
+  @override
   String get galleryTabGallery => 'Gallery';
 
   @override
@@ -1033,6 +1040,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareAppMissing => 'That app is not installed.';
 
   @override
+  String get saveToFile => 'Save to file';
+
+  @override
+  String get savedToFile => 'Saved to file.';
+
+  @override
+  String get saveToFileFailed => 'Couldn\'t save the file.';
+
+  @override
+  String get shareWebDragHint =>
+      'The file is selected in Finder. Drag it onto the web page that just opened to upload.';
+
+  @override
   String get shareFacebookOpened =>
       'Choose Facebook in the list to finish posting.';
 
@@ -1248,6 +1268,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get premiumExportTitle => 'Paid effects are in this video';
+
+  @override
+  String get premiumExportBodySubscription =>
+      'Subscribe to save with these effects.';
+
+  @override
+  String get subscribeAndSave => 'Subscribe and save';
+
+  @override
+  String get premiumExportStripPaid => 'Save without paid effects';
+
+  @override
+  String get premiumExportFreeToday => 'Save free today (once a day)';
+
+  @override
+  String get premiumExportBodyFreeToday =>
+      'Once a day you can save with these effects for free. Subscribe to save anytime.';
+
+  @override
+  String get premiumExportFreeTodayUsed =>
+      'You\'ve used today\'s free save. You get another one tomorrow.';
 
   @override
   String premiumExportBody(int max) {
@@ -1936,6 +1977,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get autoCaptionsSubscribeToUse => 'Subscribe to use AI captions';
+
+  @override
+  String get autoCaptionsSubscribersOnly =>
+      'AI captions are for subscribers. A subscription adds credits every month.';
+
+  @override
   String autoCaptionsCreditsShortSubscribed(int cost, int balance) {
     return 'Not enough credits this month (need $cost, have $balance). They refill on the 1st.';
   }
@@ -2168,6 +2216,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get photoToolBatchDesc => 'Same look on many photos at once';
 
   @override
+  String get photoOpenFiles => 'Open';
+
+  @override
+  String get photoDropHint => 'Or drag photos here';
+
+  @override
+  String get photoDropOnlyImages => 'Only photo files can be added';
+
+  @override
   String get photoLayout => 'Layout';
 
   @override
@@ -2235,6 +2292,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get photoSavedTitle => 'Saved to your album';
+
+  @override
+  String get photoSavedToFileTitle => 'Saved to file';
 
   @override
   String get photoDone => 'Done';

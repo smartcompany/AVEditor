@@ -9,6 +9,7 @@ import 'package:aveditor/widgets/editor_dock_chrome.dart';
 import 'package:aveditor/widgets/timeline_widget.dart';
 import 'package:aveditor/widgets/video_preview.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -33,6 +34,13 @@ void main() {
 
   Future<void> shot(WidgetTester tester, String name) async {
     await settle(tester, const Duration(milliseconds: 600));
+    if (Platform.isMacOS) {
+      // No in-app capture on macOS: the host script watches the log for this
+      // line and captures the window (with screencapture) while we wait.
+      debugPrint('[mac-shot] $name');
+      await settle(tester, const Duration(seconds: 3));
+      return;
+    }
     final png = await screenshotBytes(tester, name);
     if (png == null) return;
     await Directory(out).create(recursive: true);
@@ -63,11 +71,17 @@ void main() {
   }
 
   testWidgets('store screenshots', (tester) async {
-    if (video.isEmpty || out.isEmpty) {
+    if (video.isEmpty || (out.isEmpty && !Platform.isMacOS)) {
       markTestSkipped('SHOT_VIDEO / SHOT_OUT not set');
       return;
     }
     await ensureFirebase();
+    if (Platform.isMacOS) {
+      await const MethodChannel('aveditor/mac_files').invokeMethod(
+        'debugSetContentSize',
+        {'width': 600.0, 'height': 820.0},
+      );
+    }
     if (shotLocale.isNotEmpty) {
       final parts = shotLocale.split('-');
       final locale = Locale(parts[0], parts.length > 1 ? parts[1] : null);
@@ -78,7 +92,13 @@ void main() {
     }
     final tmp = await getTemporaryDirectory();
     final input = File(p.join(tmp.path, 'store_${p.basename(video)}'));
-    await File(video).copy(input.path);
+    if (video.startsWith('asset:')) {
+      // macOS sandbox: host files are out of reach, use a bundled asset.
+      final data = await rootBundle.load(video.substring('asset:'.length));
+      await input.writeAsBytes(data.buffer.asUint8List());
+    } else {
+      await File(video).copy(input.path);
+    }
     final id = await createProject([input.path]);
     await AutoCaptionPass.grant();
     await openSavedProject(tester, id);

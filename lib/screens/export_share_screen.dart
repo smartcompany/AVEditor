@@ -16,6 +16,7 @@ import 'package:aveditor/services/export_share_service.dart';
 import 'package:aveditor/services/native_video_engine.dart';
 import 'package:aveditor/services/project_storage_service.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
+import 'package:aveditor/services/save_to_file_service.dart';
 import 'package:aveditor/services/review_prompt_service.dart';
 import 'package:aveditor/services/share_catalog_service.dart';
 import 'package:aveditor/services/video_frame_grab.dart';
@@ -540,6 +541,9 @@ class _ExportShareScreenState extends State<ExportShareScreen>
     final path = _exportedPath;
     if (path == null || _savingToAlbum) return false;
     if (_savedToAlbum) return true;
+    // Mac has no camera roll: nothing is saved until "Save to file" is
+    // tapped, and the uploads read the exported file directly.
+    if (Platform.isMacOS) return true;
     // Album-picked videos are already in Photos; the picker supplied their
     // asset id, so there is nothing to save.
     if (_fromAlbumPick) return true;
@@ -643,6 +647,9 @@ class _ExportShareScreenState extends State<ExportShareScreen>
     if (!opened && mounted) {
       showLoggedSnackBar(context, context.l10n.shareAppMissing);
     }
+    if (opened && Platform.isMacOS && mounted) {
+      showLoggedSnackBar(context, context.l10n.shareWebDragHint);
+    }
   }
 
   Future<void> _shareToTikTokApp(String path) async {
@@ -652,6 +659,40 @@ class _ExportShareScreenState extends State<ExportShareScreen>
     );
     if (!opened && mounted) {
       showLoggedSnackBar(context, context.l10n.shareAppMissing);
+    }
+    if (opened && Platform.isMacOS && mounted) {
+      showLoggedSnackBar(context, context.l10n.shareWebDragHint);
+    }
+  }
+
+  static const _macHidden = {
+    ShareTargetKind.instagram,
+    ShareTargetKind.facebook,
+  };
+
+  Future<void> _saveToFile() async {
+    final path = _exportedPath;
+    if (path == null) return;
+    AnalyticsService.instance.log('share_target_tap', {'target': 'file'});
+    await _player?.pause();
+    try {
+      final saved = await const SaveToFileService().saveCopies([
+        path,
+      ], baseName: SaveToFileService.baseNameFor(DateTime.now()));
+      if (!saved || !mounted) return;
+      AnalyticsService.instance.log('share_handoff', {
+        'target': 'file',
+        'opened': true,
+      });
+      showLoggedSnackBar(context, context.l10n.savedToFile);
+    } catch (e, st) {
+      if (!mounted) return;
+      showLoggedSnackBar(
+        context,
+        context.l10n.saveToFileFailed,
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 
@@ -771,14 +812,27 @@ class _ExportShareScreenState extends State<ExportShareScreen>
     final ready = _exportedPath != null && _error == null;
     final buttons = [
       for (final target in _targets)
-        ShareTargetTile(
-          label: target.labelFor(
-            language,
-            shareTargetFallbackLabel(target.kind),
+        // Mac: no Instagram / Facebook app to hand to → "save to file".
+        if (!(Platform.isMacOS && _macHidden.contains(target.kind)))
+          ShareTargetTile(
+            label: target.labelFor(
+              language,
+              shareTargetFallbackLabel(target.kind),
+            ),
+            subtitle: _shareSubtitle(l10n, target.kind),
+            glyph: shareTargetGlyph(target.kind, size: 28),
+            onTap: ready ? () => _onTarget(target) : () {},
+            enabled: ready,
           ),
-          subtitle: _shareSubtitle(l10n, target.kind),
-          glyph: shareTargetGlyph(target.kind, size: 28),
-          onTap: ready ? () => _onTarget(target) : () {},
+      if (Platform.isMacOS)
+        ShareTargetTile(
+          label: l10n.saveToFile,
+          glyph: const Icon(
+            Icons.save_alt_rounded,
+            size: 28,
+            color: AppTheme.ink,
+          ),
+          onTap: ready ? _saveToFile : () {},
           enabled: ready,
         ),
     ];

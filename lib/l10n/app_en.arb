@@ -52,6 +52,14 @@
   "galleryBackToGrid": "Back",
   "galleryManageAccess": "Add media",
   "galleryRetry": "Retry",
+  "galleryPickWithoutAccess": "Choose in photo picker",
+  "@galleryPickWithoutAccess": {
+    "description": "Button on the photo-access-denied screen: opens the system photo picker, which needs no access."
+  },
+  "galleryPickWithoutAccessHint": "Works without access. Only the items you choose are shared with the app.",
+  "@galleryPickWithoutAccessHint": {
+    "description": "Note under the photo picker button on the access-denied screen."
+  },
   "galleryTabGallery": "Gallery",
   "galleryTabBackgrounds": "Backgrounds",
   "galleryBackgroundsEmpty": "No background templates.",
@@ -420,6 +428,16 @@
   "shareToYouTube": "YouTube",
   "shareMore": "More",
   "shareAppMissing": "That app is not installed.",
+  "saveToFile": "Save to file",
+  "@saveToFile": {
+    "description": "Mac share page button (replaces Instagram/Facebook): save a copy of the video or photos via the Finder save panel."
+  },
+  "savedToFile": "Saved to file.",
+  "saveToFileFailed": "Couldn't save the file.",
+  "shareWebDragHint": "The file is selected in Finder. Drag it onto the web page that just opened to upload.",
+  "@shareWebDragHint": {
+    "description": "Mac: after an SNS button reveals the exported file in Finder and opens the site in the browser."
+  },
   "shareFacebookOpened": "Choose Facebook in the list to finish posting.",
   "shareFacebookPosted": "Posted to Facebook",
   "shareFacebookCancelled": "Facebook post cancelled.",
@@ -565,6 +583,30 @@
   "proRestoreNone": "No purchases to restore.",
   "proSection": "Subscription",
   "premiumExportTitle": "Paid effects are in this video",
+  "premiumExportBodySubscription": "Subscribe to save with these effects.",
+  "@premiumExportBodySubscription": {
+    "description": "Mac (no ads): paid-effects export sheet body."
+  },
+  "subscribeAndSave": "Subscribe and save",
+  "@subscribeAndSave": {
+    "description": "Mac (no ads): main button on the paid-effects export sheet and the photo save sheet."
+  },
+  "premiumExportStripPaid": "Save without paid effects",
+  "@premiumExportStripPaid": {
+    "description": "Mac (no ads): save after removing paid effects."
+  },
+  "premiumExportFreeToday": "Save free today (once a day)",
+  "@premiumExportFreeToday": {
+    "description": "Mac (no ads): button on the paid-effects sheet to save once today for free."
+  },
+  "premiumExportBodyFreeToday": "Once a day you can save with these effects for free. Subscribe to save anytime.",
+  "@premiumExportBodyFreeToday": {
+    "description": "Mac (no ads): paid-effects sheet text while today's free save is unused."
+  },
+  "premiumExportFreeTodayUsed": "You've used today's free save. You get another one tomorrow.",
+  "@premiumExportFreeTodayUsed": {
+    "description": "Mac (no ads): appended to the sheet text after today's free save was used."
+  },
   "premiumExportBody": "Watch an ad for each effect to save. You'll never need more than {max} ads.",
   "@premiumExportBody": {
     "placeholders": {
@@ -1110,6 +1152,14 @@
       }
     }
   },
+  "autoCaptionsSubscribeToUse": "Subscribe to use AI captions",
+  "@autoCaptionsSubscribeToUse": {
+    "description": "Mac: AI captions sheet button for non-subscribers; opens the paywall."
+  },
+  "autoCaptionsSubscribersOnly": "AI captions are for subscribers. A subscription adds credits every month.",
+  "@autoCaptionsSubscribersOnly": {
+    "description": "Mac: note under the subscribe button on the AI captions sheet."
+  },
   "autoCaptionsCreditsShortSubscribed": "Not enough credits this month (need {cost}, have {balance}). They refill on the 1st.",
   "@autoCaptionsCreditsShortSubscribed": {
     "placeholders": {
@@ -1243,6 +1293,18 @@
   "photoToolCanvasDesc": "Fit a photo to any ratio",
   "photoToolBatch": "Batch edit",
   "photoToolBatchDesc": "Same look on many photos at once",
+  "photoOpenFiles": "Open",
+  "@photoOpenFiles": {
+    "description": "Mac photo tool card: button that opens the Finder panel to pick photos."
+  },
+  "photoDropHint": "Or drag photos here",
+  "@photoDropHint": {
+    "description": "Mac photo tool card: photos can also be dragged onto the card."
+  },
+  "photoDropOnlyImages": "Only photo files can be added",
+  "@photoDropOnlyImages": {
+    "description": "Mac: files dropped on a photo tool card held no images."
+  },
   "photoLayout": "Layout",
   "photoRatio": "Ratio",
   "photoRatioOriginal": "Original",
@@ -1266,16 +1328,47 @@
   "photoSaveFailed": "Couldn't save. Please try again.",
   "photoLoadFailed": "Couldn't load the photos.",
   "photoSavedTitle": "Saved to your album",
+  "photoSavedToFileTitle": "Saved to file",
+  "@photoSavedToFileTitle": {
+    "description": "Mac photo share page: the edited photos were saved as files in a folder the user picked."
+  },
   "photoDone": "Done",
   "photoMakeAnother": "Make another",
   "photoSavingProgress": "Saving {done}/{total}",
-  "@photoSavingProgress": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
+  "@photoSavingProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "photoSavedCount": "{count, plural, =1{1 photo} other{{count} photos}}",
-  "@photoSavedCount": {"placeholders": {"count": {"type": "int"}}},
+  "@photoSavedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "photoCollageNeedMore": "Pick at least {count} photos for a collage",
-  "@photoCollageNeedMore": {"placeholders": {"count": {"type": "int"}}},
+  "@photoCollageNeedMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "galleryMaxReached": "You can pick up to {count}",
-  "@galleryMaxReached": {"placeholders": {"count": {"type": "int"}}},
+  "@galleryMaxReached": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "photoSaveGateTitle": "Save photo",
   "photoSaveGateBody": "Watch an ad to save for free. With Plus or higher, photos save right away with no ads.",
   "photoSaveWithAd": "Watch an ad and save",

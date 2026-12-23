@@ -41,9 +41,17 @@ class YouTubeAuthService {
   final FlutterSecureStorage _storage;
   final GoogleSignIn _google;
 
+  /// iOS and macOS share the iOS OAuth client (same bundle id).
+  static bool get _usesIosClient =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
+
   static GoogleSignIn _defaultGoogle() {
-    final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-    return GoogleSignIn(clientId: ios ? iosClientId : null, scopes: scopes);
+    return GoogleSignIn(
+      clientId: _usesIosClient ? iosClientId : null,
+      scopes: scopes,
+    );
   }
 
   Future<bool> get isSignedIn async {
@@ -142,8 +150,5 @@ class YouTubeAuthService {
     }
   }
 
-  bool get _needsIosClient =>
-      !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.iOS &&
-      iosClientId.isEmpty;
+  bool get _needsIosClient => _usesIosClient && iosClientId.isEmpty;
 }

@@ -1,6 +1,6 @@
 {
-  "ko": "• 텍스트 템플릿을 고르면 글자 애니메이션이 바로 재생돼서 어떻게 움직이는지 미리 볼 수 있어요. 같은 템플릿을 한 번 더 누르면 다시 보여 줘요\n• 템플릿을 바꿔도 직접 쓴 글자가 그대로 남아요. 여러 줄 템플릿에서는 첫 줄에 내 글자가 들어가요\n• 움직이는 배경처럼 소리 없는 클립에 첫 영상의 소리가 섞이거나, 다른 클립의 소리가 사라지던 문제를 고쳤어요",
-  "en-US": "• Pick a text template and its animation plays right away, so you can see how it moves. Tap it again to watch once more\n• Your own words now stay when you switch templates. On templates with several lines, they go in the first line\n• Fixed silent clips such as moving backgrounds playing the first video's sound, or muting other clips",
-  "ja": "• テキストテンプレートを選ぶと文字のアニメーションがすぐ再生され、動きを確認できます。同じテンプレートをもう一度タップすると再生し直します\n• テンプレートを変えても、入力した文字はそのまま残ります。複数行のテンプレートでは1行目に入ります\n• 動く背景など音のないクリップで最初の動画の音が流れたり、ほかのクリップの音が消えたりする問題を修正しました",
-  "zh-Hans": "• 选择文字模板后会立即播放文字动画，方便预览效果。再次点按同一模板即可重新播放\n• 更换模板时，您输入的文字会保留。多行模板会把文字放在第一行\n• 修复了动态背景等无声片段会播放第一个视频的声音，或导致其他片段没有声音的问题"
+  "ko": "• iPhone에서 사진 접근을 허용하지 않아도 바로 사진 선택 창이 열려서, 원하는 영상만 골라 편집할 수 있어요\n• 편집 화면에서 영상 바깥 영역을 조금 밝게 바꿔, 영상 크기가 한눈에 보여요\n• 태블릿처럼 넓은 화면에서는 전환·텍스트·스티커 목록이 한 줄에 더 많이 보여요",
+  "en-US": "• On iPhone, the photo picker now opens right away even without photo access, so you can pick just the videos you want to edit\n• The area around the video in the editor is a little lighter, so you can see the video's size at a glance\n• On wide screens such as tablets, transition, text and sticker lists show more items per row",
+  "ja": "• iPhoneで写真へのアクセスを許可しなくても写真ピッカーがすぐ開き、編集したい動画だけを選べます\n• 編集画面で動画の外側を少し明るくし、動画のサイズがひと目でわかるようにしました\n• タブレットなど広い画面では、トランジション・テキスト・ステッカーの一覧が1行に多く表示されます",
+  "zh-Hans": "• 在 iPhone 上即使未允许访问照片，也会直接打开照片选择器，只需选择想编辑的视频即可\n• 编辑界面中视频外侧区域略微调亮，一眼就能看出视频尺寸\n• 在平板等宽屏上，转场、文字和贴纸列表每行显示更多项目"
 }

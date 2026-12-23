@@ -18,7 +18,8 @@ final AuthConfig easyClipAuthConfig = AuthConfig(
   textSecondaryColor: AppTheme.muted,
   enableGoogleLogin: true,
   enableKakaoLogin: kakaoNativeAppKey.isNotEmpty,
-  enableAppleLogin: !kIsWeb && Platform.isIOS,
+  // App Review 4.8: Apple sign-in next to Google on iOS and Mac.
+  enableAppleLogin: !kIsWeb && (Platform.isIOS || Platform.isMacOS),
   enableEmailLogin: false,
   shouldShowProfileSetup: null,
   profileSetupScreenBuilder: null,

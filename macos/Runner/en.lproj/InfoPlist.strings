@@ -1,0 +1,3 @@
+"NSMicrophoneUsageDescription" = "Microphone access is needed to record voice-overs on the timeline.";
+"NSPhotoLibraryUsageDescription" = "Photo library access is needed to browse and choose videos and photos for editing.";
+"NSPhotoLibraryAddUsageDescription" = "Photo library access is needed to save exported Shorts to your device.";

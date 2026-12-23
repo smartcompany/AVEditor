@@ -3971,8 +3971,8 @@
       "minDurationMs": 100,
       "maxDurationMs": 3000,
       "accent": "#22D3EE",
-      "accessTier": "plus",
-      "premium": true,
+      "accessTier": "free",
+      "premium": false,
       "thumbnailUrl": "transitions/thumbs/crosszoom.webp",
       "layers": [
         {
@@ -4646,8 +4646,8 @@
       "minDurationMs": 100,
       "maxDurationMs": 3000,
       "accent": "#38BDF8",
-      "accessTier": "plus",
-      "premium": true,
+      "accessTier": "free",
+      "premium": false,
       "thumbnailUrl": "transitions/thumbs/flip.webp",
       "layers": [
         {
@@ -4765,8 +4765,8 @@
       "minDurationMs": 100,
       "maxDurationMs": 3000,
       "accent": "#C084FC",
-      "accessTier": "plus",
-      "premium": true,
+      "accessTier": "free",
+      "premium": false,
       "thumbnailUrl": "transitions/thumbs/whipleft.webp",
       "layers": [
         {
@@ -4853,8 +4853,8 @@
       "minDurationMs": 100,
       "maxDurationMs": 3000,
       "accent": "#A855F7",
-      "accessTier": "plus",
-      "premium": true,
+      "accessTier": "free",
+      "premium": false,
       "thumbnailUrl": "transitions/thumbs/whipright.webp",
       "layers": [
         {
@@ -5530,8 +5530,8 @@
       "minDurationMs": 100,
       "maxDurationMs": 3000,
       "accent": "#64748B",
-      "accessTier": "plus",
-      "premium": true,
+      "accessTier": "free",
+      "premium": false,
       "thumbnailUrl": "transitions/thumbs/blinds.webp",
       "layers": [
         {

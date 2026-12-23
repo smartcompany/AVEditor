@@ -1,11 +1,9 @@
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
-import 'package:path/path.dart' as p;
 
-/// Saves exported videos to the photo library or a user-chosen file path.
+/// Saves exported videos to the photo library (iOS / Android).
 class ExportSaveService {
   /// Rejects exports that never materialised on disk.
   static const minExportBytes = 1024;
@@ -26,7 +24,7 @@ class ExportSaveService {
       return null;
     }
 
-    await _saveOnMacOS(filePath);
+    // Mac: no camera roll. The share page's "Save to file" copies it.
     return null;
   }
 
@@ -76,21 +74,5 @@ class ExportSaveService {
       }
       throw StateError('gallery_save_failed:${e.type.code}');
     }
-  }
-
-  Future<void> _saveOnMacOS(String filePath) async {
-    final source = File(filePath);
-    final suggestedName = p.basename(filePath);
-    final location = await getSaveLocation(
-      suggestedName: suggestedName,
-      acceptedTypeGroups: const [
-        XTypeGroup(label: 'MP4 video', extensions: ['mp4']),
-      ],
-    );
-    if (location == null) {
-      throw StateError('save_cancelled');
-    }
-
-    await source.copy(location.path);
   }
 }

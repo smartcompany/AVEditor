@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 class PlatformHelper {
   static bool get isMobile => Platform.isIOS || Platform.isAndroid;
 
@@ -23,7 +25,12 @@ class PlatformHelper {
 
   /// Rewarded ads (AdMob): phones only. On Mac, paid looks and AI captions
   /// unlock by subscription or credits.
-  static bool get supportsAds => isMobile;
+  static bool get supportsAds => debugSupportsAds ?? isMobile;
+
+  /// Tests run on a Mac host: set to check the phone (true) or Mac (false)
+  /// ad UI. Null in the app.
+  @visibleForTesting
+  static bool? debugSupportsAds;
 
   /// Hand-off to other apps (Instagram, TikTok, KakaoTalk…): phones only.
   static bool get supportsShareApps => isMobile;

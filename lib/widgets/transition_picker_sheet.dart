@@ -10,6 +10,7 @@ import 'package:aveditor/services/transition_engine.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/widgets/transition_preview_compositor.dart';
+import 'package:aveditor/widgets/studio_grid_delegate.dart';
 import 'package:flutter/material.dart';
 
 /// Docked cut-transition editor (same shell as [TextStudioPanel]).
@@ -416,13 +417,9 @@ class _TransitionPickerPanelState extends State<TransitionPickerPanel> {
                       : GridView.builder(
                           // Same grid metrics as TextStudioPanel._buildPackGrid.
                           padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 4,
-                                mainAxisSpacing: 8,
-                                crossAxisSpacing: 8,
-                                childAspectRatio: 0.85,
-                              ),
+                          gridDelegate: const StudioGridDelegate(
+                            childAspectRatio: 0.85,
+                          ),
                           itemCount: items.length,
                           itemBuilder: (context, index) {
                             final item = items[index];

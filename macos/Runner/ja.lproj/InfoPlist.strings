@@ -1,0 +1,3 @@
+"NSMicrophoneUsageDescription" = "タイムラインでナレーションを録音するため、マイクへのアクセスが必要です。";
+"NSPhotoLibraryUsageDescription" = "編集する動画や写真を選択するため、写真ライブラリへのアクセスが必要です。";
+"NSPhotoLibraryAddUsageDescription" = "書き出したShortsを端末に保存するため、写真ライブラリへのアクセスが必要です。";

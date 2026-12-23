@@ -6,6 +6,7 @@ import 'package:aveditor/services/giphy_service.dart';
 import 'package:aveditor/services/sticker_storage_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/widgets/editor_dock_chrome.dart';
+import 'package:aveditor/widgets/studio_grid_delegate.dart';
 import 'package:flutter/material.dart';
 
 /// Result of picking a Giphy sticker and caching it under the project.
@@ -329,8 +330,7 @@ class _GiphyStickerPickerPanelState extends State<GiphyStickerPickerPanel> {
 
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
+      gridDelegate: const StudioGridDelegate(
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
       ),

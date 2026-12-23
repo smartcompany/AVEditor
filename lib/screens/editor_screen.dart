@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:aveditor/models/text_template_pack.dart';
+import 'package:aveditor/services/daily_free_export_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
 import 'package:aveditor/services/analytics_service.dart';
@@ -137,7 +138,7 @@ class _EditorScreenState extends State<EditorScreen>
   static const _dockResizeHandleHeight = 26.0;
 
   /// Resize-strip fill; preview letterbox uses the same so the strip disappears.
-  static const _previewChromeColor = AppTheme.background;
+  static const _previewChromeColor = AppTheme.previewStage;
 
   /// Drag speed past which the dock finishes in the flung direction.
   static const _dockFlingVelocity = 320.0;
@@ -5861,6 +5862,7 @@ class _EditorScreenState extends State<EditorScreen>
       await _pausePlaybackForExport();
       if (!mounted) return;
       if (!await _ensureSourcesForExport(project) || !mounted) return;
+      _dailyFreeExportPending = false;
       final exportProject = await _resolvePremiumForExport(project);
       if (exportProject == null || !mounted) return;
       await _pausePlaybackForExport();
@@ -5885,6 +5887,10 @@ class _EditorScreenState extends State<EditorScreen>
           setState(() => _exportProgress = next);
         },
       );
+      if (_dailyFreeExportPending) {
+        _dailyFreeExportPending = false;
+        await DailyFreeExportService.instance.markUsed();
+      }
       if (!mounted) return;
       _visitExports++;
       AnalyticsService.instance.log('export_completed', {
@@ -6043,9 +6049,21 @@ class _EditorScreenState extends State<EditorScreen>
       'count': locked.length,
       'ads_needed': adRequiredUses(locked).length,
     });
-    final choice = await showPremiumExportSheet(context, uses: locked);
+    final dailyFree = DailyFreeExportService.instance;
+    final freeToday = await dailyFree.isAvailable();
+    if (!mounted) return null;
+    final choice = await showPremiumExportSheet(
+      context,
+      uses: locked,
+      freeTodayAvailable: freeToday,
+    );
     if (!mounted || choice == null) return null;
     switch (choice) {
+      case PremiumExportChoice.freeToday:
+        analytics.log('premium_choice_free_today');
+        // Counted once the export has finished (see _exportInline).
+        _dailyFreeExportPending = true;
+        return project;
       case PremiumExportChoice.subscribe:
         analytics.log('premium_choice_pro');
         final active = await PaywallScreen.open(
@@ -6087,6 +6105,9 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   bool _namingProject = false;
+
+  /// The daily free export (no-ads platforms) was picked for this export.
+  bool _dailyFreeExportPending = false;
 
   /// "Project N" with the first N not already used by a saved project.
   Future<String> _nextDefaultProjectName() async {

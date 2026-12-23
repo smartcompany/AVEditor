@@ -255,6 +255,16 @@ mixin PhotoSaveFlow<T extends StatefulWidget> on State<T> {
         jpegs,
         tool: photoTool,
       );
+      if (saved == null) {
+        analytics.log('photo_save_cancel', {'tool': photoTool});
+        if (mounted) {
+          setState(() {
+            saving = false;
+            savingLabel = null;
+          });
+        }
+        return;
+      }
       final paths = saved.paths;
       analytics.log('photo_saved', {
         'tool': photoTool,

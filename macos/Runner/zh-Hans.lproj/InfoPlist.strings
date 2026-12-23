@@ -1,0 +1,3 @@
+"NSMicrophoneUsageDescription" = "在时间线上录制旁白时，需要访问麦克风。";
+"NSPhotoLibraryUsageDescription" = "需要访问照片库以选择要编辑的视频和照片。";
+"NSPhotoLibraryAddUsageDescription" = "需要访问照片库以将导出的 Shorts 保存到设备。";

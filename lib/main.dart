@@ -17,6 +17,7 @@ import 'package:aveditor/services/fcm_push_service.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
+import 'package:aveditor/theme/app_scroll_behavior.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -45,6 +46,7 @@ class AveditorApp extends StatelessWidget {
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.dark(),
+        scrollBehavior: const AppScrollBehavior(),
         localizationsDelegates: const [
           AppLocalizations.delegate,
           AuthLocalizations.delegate,

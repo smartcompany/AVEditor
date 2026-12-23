@@ -330,6 +330,18 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get galleryRetry;
 
+  /// Button on the photo-access-denied screen: opens the system photo picker, which needs no access.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose in photo picker'**
+  String get galleryPickWithoutAccess;
+
+  /// Note under the photo picker button on the access-denied screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Works without access. Only the items you choose are shared with the app.'**
+  String get galleryPickWithoutAccessHint;
+
   /// No description provided for @galleryTabGallery.
   ///
   /// In en, this message translates to:
@@ -1974,6 +1986,30 @@ abstract class AppLocalizations {
   /// **'That app is not installed.'**
   String get shareAppMissing;
 
+  /// Mac share page button (replaces Instagram/Facebook): save a copy of the video or photos via the Finder save panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to file'**
+  String get saveToFile;
+
+  /// No description provided for @savedToFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to file.'**
+  String get savedToFile;
+
+  /// No description provided for @saveToFileFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the file.'**
+  String get saveToFileFailed;
+
+  /// Mac: after an SNS button reveals the exported file in Finder and opens the site in the browser.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is selected in Finder. Drag it onto the web page that just opened to upload.'**
+  String get shareWebDragHint;
+
   /// No description provided for @shareFacebookOpened.
   ///
   /// In en, this message translates to:
@@ -2351,6 +2387,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Paid effects are in this video'**
   String get premiumExportTitle;
+
+  /// Mac (no ads): paid-effects export sheet body.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe to save with these effects.'**
+  String get premiumExportBodySubscription;
+
+  /// Mac (no ads): main button on the paid-effects export sheet and the photo save sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe and save'**
+  String get subscribeAndSave;
+
+  /// Mac (no ads): save after removing paid effects.
+  ///
+  /// In en, this message translates to:
+  /// **'Save without paid effects'**
+  String get premiumExportStripPaid;
+
+  /// Mac (no ads): button on the paid-effects sheet to save once today for free.
+  ///
+  /// In en, this message translates to:
+  /// **'Save free today (once a day)'**
+  String get premiumExportFreeToday;
+
+  /// Mac (no ads): paid-effects sheet text while today's free save is unused.
+  ///
+  /// In en, this message translates to:
+  /// **'Once a day you can save with these effects for free. Subscribe to save anytime.'**
+  String get premiumExportBodyFreeToday;
+
+  /// Mac (no ads): appended to the sheet text after today's free save was used.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve used today\'s free save. You get another one tomorrow.'**
+  String get premiumExportFreeTodayUsed;
 
   /// No description provided for @premiumExportBody.
   ///
@@ -3492,6 +3564,18 @@ abstract class AppLocalizations {
   /// **'Start with {cost} credits (balance {balance})'**
   String autoCaptionsUseCredits(int cost, int balance);
 
+  /// Mac: AI captions sheet button for non-subscribers; opens the paywall.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe to use AI captions'**
+  String get autoCaptionsSubscribeToUse;
+
+  /// Mac: note under the subscribe button on the AI captions sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'AI captions are for subscribers. A subscription adds credits every month.'**
+  String get autoCaptionsSubscribersOnly;
+
   /// No description provided for @autoCaptionsCreditsShortSubscribed.
   ///
   /// In en, this message translates to:
@@ -3882,6 +3966,24 @@ abstract class AppLocalizations {
   /// **'Same look on many photos at once'**
   String get photoToolBatchDesc;
 
+  /// Mac photo tool card: button that opens the Finder panel to pick photos.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get photoOpenFiles;
+
+  /// Mac photo tool card: photos can also be dragged onto the card.
+  ///
+  /// In en, this message translates to:
+  /// **'Or drag photos here'**
+  String get photoDropHint;
+
+  /// Mac: files dropped on a photo tool card held no images.
+  ///
+  /// In en, this message translates to:
+  /// **'Only photo files can be added'**
+  String get photoDropOnlyImages;
+
   /// No description provided for @photoLayout.
   ///
   /// In en, this message translates to:
@@ -4019,6 +4121,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved to your album'**
   String get photoSavedTitle;
+
+  /// Mac photo share page: the edited photos were saved as files in a folder the user picked.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to file'**
+  String get photoSavedToFileTitle;
 
   /// No description provided for @photoDone.
   ///

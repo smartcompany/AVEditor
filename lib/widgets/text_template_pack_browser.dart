@@ -6,6 +6,7 @@ import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
+import 'package:aveditor/widgets/studio_grid_delegate.dart';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 
@@ -265,13 +266,13 @@ class _TextTemplatePackBrowserState extends State<_TextTemplatePackBrowser> {
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             itemCount: items.length,
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  mainAxisSpacing: 10,
-                                  crossAxisSpacing: 10,
-                                  childAspectRatio: 1.15,
-                                ),
+                            gridDelegate: const StudioGridDelegate(
+                              minColumns: 2,
+                              maxTileExtent: 220,
+                              mainAxisSpacing: 10,
+                              crossAxisSpacing: 10,
+                              childAspectRatio: 1.15,
+                            ),
                             itemBuilder: (context, i) {
                               final item = items[i];
                               return _PackTile(

@@ -7,19 +7,24 @@ import 'package:aveditor/services/effect_ad_unlock_service.dart';
 import 'package:aveditor/services/premium_usage.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
+import 'package:aveditor/utils/platform_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:share_lib/share_lib.dart';
 
-enum PremiumExportChoice { subscribe, strip, continueWithUnlocks }
+enum PremiumExportChoice { subscribe, strip, continueWithUnlocks, freeToday }
 
 /// Bottom sheet when export uses effects above the user's plan.
 ///
 /// Per-effect: watch an ad to unlock, for at most [kMaxAdsPerExport] effects;
 /// the others show as ready from the start. Or subscribe for the whole tier.
 /// Effects never cost credits.
+///
+/// Without ads (Mac): subscribe, or once a day [freeTodayAvailable] lets the
+/// export keep its paid effects (DailyFreeExportService).
 Future<PremiumExportChoice?> showPremiumExportSheet(
   BuildContext context, {
   required List<PremiumUse> uses,
+  bool freeTodayAvailable = false,
   @visibleForTesting
   Future<AdUnlockResult> Function() watchAd = watchAdToUnlockEffect,
 }) {
@@ -28,16 +33,24 @@ Future<PremiumExportChoice?> showPremiumExportSheet(
     isScrollControlled: true,
     showDragHandle: true,
     backgroundColor: AppTheme.surface,
-    builder: (sheetContext) =>
-        _PremiumExportSheet(uses: uses, watchAd: watchAd),
+    builder: (sheetContext) => _PremiumExportSheet(
+      uses: uses,
+      watchAd: watchAd,
+      freeTodayAvailable: freeTodayAvailable,
+    ),
   );
 }
 
 class _PremiumExportSheet extends StatefulWidget {
-  const _PremiumExportSheet({required this.uses, required this.watchAd});
+  const _PremiumExportSheet({
+    required this.uses,
+    required this.watchAd,
+    required this.freeTodayAvailable,
+  });
 
   final List<PremiumUse> uses;
   final Future<AdUnlockResult> Function() watchAd;
+  final bool freeTodayAvailable;
 
   @override
   State<_PremiumExportSheet> createState() => _PremiumExportSheetState();
@@ -68,8 +81,10 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
 
   /// Shown as ready: watched, or past the ad limit. The latter are only
   /// really unlocked with the last ad, so "save without" still drops them.
+  /// Mac (no ads): nothing unlocks here, only a plan does.
   bool _showsReady(PremiumUse use) =>
-      !_adRequired.contains(use) || _isUnlocked(use);
+      PlatformHelper.supportsAds &&
+      (!_adRequired.contains(use) || _isUnlocked(use));
 
   Future<bool> _askRetryOffline() async {
     final l10n = context.l10n;
@@ -130,6 +145,8 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final ads = PlatformHelper.supportsAds;
+    final freeToday = !ads && widget.freeTodayAvailable;
     void choose(PremiumExportChoice c) => Navigator.of(context).pop(c);
 
     return SafeArea(
@@ -142,7 +159,12 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
             Text(l10n.premiumExportTitle, style: AppType.title),
             const SizedBox(height: AppSpace.s),
             Text(
-              l10n.premiumExportBody(kMaxAdsPerExport),
+              ads
+                  ? l10n.premiumExportBody(kMaxAdsPerExport)
+                  : freeToday
+                  ? l10n.premiumExportBodyFreeToday
+                  : '${l10n.premiumExportBodySubscription} '
+                        '${l10n.premiumExportFreeTodayUsed}',
               style: AppType.caption,
             ),
             const SizedBox(height: 14),
@@ -166,6 +188,7 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
                       unlocked: unlocked,
                       busy: busy,
                       enabled: _busyKey == null && !unlocked,
+                      showWatch: ads,
                       watchLabel: l10n.premiumExportWatchAd,
                       unlockedLabel: l10n.premiumExportEffectUnlocked,
                       onWatch: () => _watchAdFor(use),
@@ -175,18 +198,34 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _busyKey == null
-                  ? () => choose(PremiumExportChoice.subscribe)
-                  : null,
-              child: Text(l10n.premiumExportWithPro),
-            ),
+            if (freeToday) ...[
+              FilledButton(
+                key: const Key('premium-export-free-today'),
+                onPressed: () => choose(PremiumExportChoice.freeToday),
+                child: Text(l10n.premiumExportFreeToday),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () => choose(PremiumExportChoice.subscribe),
+                child: Text(l10n.subscribeAndSave),
+              ),
+            ] else
+              FilledButton(
+                onPressed: _busyKey == null
+                    ? () => choose(PremiumExportChoice.subscribe)
+                    : null,
+                child: Text(
+                  ads ? l10n.premiumExportWithPro : l10n.subscribeAndSave,
+                ),
+              ),
             const SizedBox(height: 4),
             TextButton(
               onPressed: _busyKey == null
                   ? () => choose(PremiumExportChoice.strip)
                   : null,
-              child: Text(l10n.premiumExportStrip),
+              child: Text(
+                ads ? l10n.premiumExportStrip : l10n.premiumExportStripPaid,
+              ),
             ),
           ],
         ),
@@ -201,6 +240,7 @@ class _EffectUnlockRow extends StatelessWidget {
     required this.unlocked,
     required this.busy,
     required this.enabled,
+    required this.showWatch,
     required this.watchLabel,
     required this.unlockedLabel,
     required this.onWatch,
@@ -210,6 +250,9 @@ class _EffectUnlockRow extends StatelessWidget {
   final bool unlocked;
   final bool busy;
   final bool enabled;
+
+  /// False on Mac (no ads): the row only names the effect and its plan.
+  final bool showWatch;
   final String watchLabel;
   final String unlockedLabel;
   final VoidCallback onWatch;
@@ -280,7 +323,7 @@ class _EffectUnlockRow extends StatelessWidget {
                 ),
               ],
             )
-          else
+          else if (showWatch)
             OutlinedButton.icon(
               onPressed: enabled ? onWatch : null,
               icon: busy

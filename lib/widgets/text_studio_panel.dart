@@ -17,6 +17,7 @@ import 'package:aveditor/widgets/text_entrance.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/utils/pack_text_seed.dart';
 import 'package:aveditor/widgets/text_template_pack_browser.dart';
+import 'package:aveditor/widgets/studio_grid_delegate.dart';
 import 'package:flutter/material.dart';
 
 enum TextStudioTab { templates, textTemplates }
@@ -404,8 +405,7 @@ class TextStudioPanelState extends State<TextStudioPanel> {
 
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
+      gridDelegate: const StudioGridDelegate(
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
         childAspectRatio: 0.85,

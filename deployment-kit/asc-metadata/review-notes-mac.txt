@@ -1,0 +1,35 @@
+App Review Notes — EasyCut for Mac
+Bundle ID: com.smartcompany.aveditor (Universal Purchase with the iOS app)
+
+1) CORE FLOW
+• Launch → Home.
+• Import a video or photo: a Finder panel opens (File > Open style). Pick any video file.
+• Editor: scrub the timeline, split/cut, add text, AI auto captions, music, voiceover.
+• Export → choose where to save the file, then share. Edited photos are saved the same way (no Photos library access).
+• Optional uploads: YouTube Shorts (Google Sign-In) and TikTok (TikTok login, opens TikTok's upload page in the browser).
+
+2) MAC DIFFERENCES FROM iOS
+• No ads on Mac. Premium effects and AI captions use credits or a subscription (same subscriptions as iOS).
+• Instagram / Facebook sharing is not offered on Mac; "Save to file" is offered instead.
+• No camera recording on Mac.
+
+3) ACCESS
+• No account required for basic edit/export.
+• Sign in with Apple or Google is required to subscribe, restore purchases and sync credits.
+• YouTube Sign-In is only needed for Shorts upload.
+• Demo account: N/A for local editing. Use a sandbox Apple ID to test subscriptions.
+
+4) ACCOUNT DELETION (Guideline 5.1.1v)
+• Settings → Delete account. Removes the server profile and credit-account link.
+• Does not cancel App Store subscriptions (manage them in App Store settings).
+
+5) PERMISSIONS
+• Files: only files the user picks in the Finder panel (user-selected read/write).
+• Microphone: voiceover recording.
+• Network: AI captions, uploads, catalogs, stickers, music.
+
+Privacy: https://easyclip.coinpang.org/privacy
+Data deletion: https://easyclip.coinpang.org/data-deletion
+Support: https://smartcompany.github.io
+
+Thank you for reviewing EasyCut.

@@ -4,12 +4,14 @@ import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
+import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/widgets/premium_export_sheet.dart';
 import 'package:flutter/material.dart';
 
 enum _GateChoice { ad, subscribe }
 
-/// Before a photo tool saves: Plus and up save right away; free users pick
+/// Before a photo tool saves: Plus and up save right away (everyone on Mac,
+/// which has no ads); free users pick
 /// "watch an ad" (the default ad from server settings, shown in rotation by
 /// share_lib's AdService) or "subscribe".
 abstract final class PhotoSaveGate {
@@ -20,6 +22,8 @@ abstract final class PhotoSaveGate {
   /// True when the save may go ahead.
   static Future<bool> pass(BuildContext context, {required String tool}) async {
     if (bypass) return true;
+    // Mac (no ads): the photo tools are free for everyone.
+    if (!PlatformHelper.supportsAds) return true;
     final pro = ProService.instance;
     if (pro.tier != PlanTier.free) return true;
     final analytics = AnalyticsService.instance;

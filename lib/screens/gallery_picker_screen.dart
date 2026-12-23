@@ -128,8 +128,21 @@ class GalleryPickerScreen extends StatefulWidget {
     required GalleryPickerMode mode,
     double? frameAspect,
     int? maxCount,
-  }) {
-    if (usesFilePanel && mode != GalleryPickerMode.backgrounds) {
+  }) async {
+    if (defaultTargetPlatform == TargetPlatform.iOS &&
+        mode != GalleryPickerMode.backgrounds) {
+      // No photo access works like iOS private access: the system picker
+      // needs none, so it opens straight away instead of an empty grid.
+      final permission = await PhotoManager.requestPermissionExtend(
+        requestOption: const PermissionRequestOption(
+          iosAccessLevel: IosAccessLevel.readWrite,
+        ),
+      );
+      if (!permission.hasAccess) {
+        return _openWithoutAccess(mode, maxCount, permission);
+      }
+      if (!context.mounted) return null;
+    } else if (usesFilePanel && mode != GalleryPickerMode.backgrounds) {
       return _openFilePanel(mode, maxCount);
     }
     return Navigator.of(context).push<GalleryPickerResult>(
@@ -142,6 +155,49 @@ class GalleryPickerScreen extends StatefulWidget {
         ),
       ),
     );
+  }
+
+  static Future<GalleryPickerResult?> _openWithoutAccess(
+    GalleryPickerMode mode,
+    int? maxCount,
+    PermissionState permission,
+  ) async {
+    AnalyticsService.instance.log('gallery_access', {
+      'mode': mode.name,
+      'access': permission.name,
+      'count': -1,
+    });
+    final files = await _pickWithSystemPicker(mode, maxCount);
+    AnalyticsService.instance.log('gallery_denied_picker', {
+      'mode': mode.name,
+      'access': permission.name,
+      'count': files.length,
+    });
+    return files.isEmpty ? null : GalleryPickerResult(files: files);
+  }
+
+  /// The system photo picker (Android always, iOS without photo access):
+  /// picked files in selection order, empty when cancelled.
+  static Future<List<XFile>> _pickWithSystemPicker(
+    GalleryPickerMode mode,
+    int? maxCount,
+  ) async {
+    final picker = ImagePicker();
+    switch (mode) {
+      case GalleryPickerMode.singleVideo:
+        return [?await picker.pickVideo(source: ImageSource.gallery)];
+      case GalleryPickerMode.shareOne:
+        return [?await picker.pickMedia()];
+      case GalleryPickerMode.photos:
+        return maxCount == 1
+            ? [?await picker.pickImage(source: ImageSource.gallery)]
+            : await picker.pickMultiImage(limit: maxCount);
+      case GalleryPickerMode.editorImport:
+      case GalleryPickerMode.backgrounds:
+        return maxCount == 1
+            ? [?await picker.pickMedia()]
+            : await picker.pickMultipleMedia(limit: maxCount);
+    }
   }
 
   static Future<GalleryPickerResult?> _openFilePanel(
@@ -584,19 +640,17 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
     if (_openingSystemPicker) return;
     setState(() => _openingSystemPicker = true);
     try {
-      final picker = ImagePicker();
-      final max = widget.maxCount;
-      final List<XFile> files;
-      if (_shareOne) {
-        final one = await picker.pickMedia();
-        files = one == null ? const [] : [one];
-      } else if (!_photosOnly) {
-        files = await picker.pickMultipleMedia();
-      } else if (max == 1) {
-        final one = await picker.pickImage(source: ImageSource.gallery);
-        files = one == null ? const [] : [one];
-      } else {
-        files = await picker.pickMultiImage(limit: max);
+      final files = await GalleryPickerScreen._pickWithSystemPicker(
+        widget.mode,
+        widget.maxCount,
+      );
+      if (!usesSystemPicker) {
+        // iOS without photo access: the system picker needs none.
+        AnalyticsService.instance.log('gallery_denied_picker', {
+          'mode': widget.mode.name,
+          'access': _permission.name,
+          'count': files.length,
+        });
       }
       if (!mounted || files.isEmpty) return;
       _picked = true;
@@ -943,6 +997,9 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
         message: _error!,
         onOpenSettings: () => PhotoManager.openSetting(),
         onRetry: _bootstrap,
+        onPickWithoutAccess: _permission.hasAccess || _openingSystemPicker
+            ? null
+            : () => unawaited(_openSystemPicker()),
       );
     }
     if (_assets.isEmpty) {
@@ -1422,11 +1479,16 @@ class _PermissionOrError extends StatelessWidget {
     required this.message,
     required this.onOpenSettings,
     required this.onRetry,
+    this.onPickWithoutAccess,
   });
 
   final String message;
   final VoidCallback onOpenSettings;
   final VoidCallback onRetry;
+
+  /// Photo access denied: the system photo picker still works without it
+  /// (only the chosen items reach the app). Null hides the button.
+  final VoidCallback? onPickWithoutAccess;
 
   @override
   Widget build(BuildContext context) {
@@ -1442,6 +1504,21 @@ class _PermissionOrError extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(color: AppTheme.ink, fontSize: 15),
             ),
+            if (onPickWithoutAccess case final onPick?) ...[
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                key: const ValueKey('gallery-pick-without-access'),
+                onPressed: onPick,
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+                label: Text(l10n.galleryPickWithoutAccess),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.galleryPickWithoutAccessHint,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppTheme.muted, fontSize: 13),
+              ),
+            ],
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

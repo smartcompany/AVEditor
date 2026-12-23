@@ -76,6 +76,10 @@ abstract final class AppTheme {
   static const background = Color(0xFF0B0B0D);
   static const surface = Color(0xFF17171A);
   static const surfaceElevated = Color(0xFF242428);
+
+  /// Editor preview stage around the canvas: a step lighter than the black
+  /// canvas so the video's frame (what gets exported) reads at a glance.
+  static const previewStage = Color(0xFF1E1E22);
   static const ink = Color(0xFFF5F5F7);
   static const muted = Color(0xFF9C9CA4);
   static const hairline = Color(0x17FFFFFF);

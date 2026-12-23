@@ -127,6 +127,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get galleryRetry => '再試行';
 
   @override
+  String get galleryPickWithoutAccess => '写真ピッカーで選ぶ';
+
+  @override
+  String get galleryPickWithoutAccessHint =>
+      'アクセスを許可しなくても選べます。選んだ項目だけがアプリに渡されます。';
+
+  @override
   String get galleryTabGallery => 'ギャラリー';
 
   @override
@@ -1001,6 +1008,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shareAppMissing => 'そのアプリはインストールされていません。';
 
   @override
+  String get saveToFile => 'ファイルに保存';
+
+  @override
+  String get savedToFile => 'ファイルに保存しました。';
+
+  @override
+  String get saveToFileFailed => 'ファイルに保存できませんでした。';
+
+  @override
+  String get shareWebDragHint => 'Finderでファイルを表示しました。開いたWebページにドラッグして投稿してください。';
+
+  @override
   String get shareFacebookOpened => '一覧からFacebookを選んで投稿を完了してください。';
 
   @override
@@ -1212,6 +1231,25 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get premiumExportTitle => '有料エフェクトが含まれています';
+
+  @override
+  String get premiumExportBodySubscription => 'サブスクに登録すると、このエフェクトのまま保存できます。';
+
+  @override
+  String get subscribeAndSave => '登録して保存';
+
+  @override
+  String get premiumExportStripPaid => '有料エフェクトを外して保存';
+
+  @override
+  String get premiumExportFreeToday => '今日は無料で保存（1日1回）';
+
+  @override
+  String get premiumExportBodyFreeToday =>
+      '1日1回はこの効果のまま無料で保存できます。サブスクならいつでも保存できます。';
+
+  @override
+  String get premiumExportFreeTodayUsed => '今日の無料保存は使用済みです。明日また1回無料で保存できます。';
 
   @override
   String premiumExportBody(int max) {
@@ -1866,6 +1904,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get autoCaptionsSubscribeToUse => 'サブスクでAI字幕を使う';
+
+  @override
+  String get autoCaptionsSubscribersOnly =>
+      'AI字幕はサブスク会員限定です。サブスクで毎月クレジットが付与されます。';
+
+  @override
   String autoCaptionsCreditsShortSubscribed(int cost, int balance) {
     return '今月のクレジットが足りません（必要 $cost・残高 $balance）。翌月1日に補充されます。';
   }
@@ -2086,6 +2131,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get photoToolBatchDesc => '複数の写真に同じ補正をまとめて';
 
   @override
+  String get photoOpenFiles => '開く';
+
+  @override
+  String get photoDropHint => '写真をここにドラッグしてもOK';
+
+  @override
+  String get photoDropOnlyImages => '写真ファイルのみ追加できます';
+
+  @override
   String get photoLayout => 'レイアウト';
 
   @override
@@ -2153,6 +2207,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get photoSavedTitle => 'アルバムに保存しました';
+
+  @override
+  String get photoSavedToFileTitle => 'ファイルに保存しました';
 
   @override
   String get photoDone => '完了';

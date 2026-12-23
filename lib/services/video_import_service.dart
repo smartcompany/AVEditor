@@ -255,7 +255,6 @@ class VideoImportService {
   Future<({String path, String? libraryAssetId})?> pickSingleVideoFromGallery(
     BuildContext context,
   ) async {
-    if (Platform.isMacOS) return null;
     if (GalleryPickerScreen.usesSystemPicker) {
       // Android: system picker, no library id (no READ_MEDIA_* permission).
       final file = await _picker.pickVideo(source: ImageSource.gallery);
@@ -269,6 +268,13 @@ class VideoImportService {
       context,
       mode: GalleryPickerMode.singleVideo,
     );
+    if (result != null && result.files.isNotEmpty) {
+      // Mac Finder panel: plain files, no library id.
+      return (
+        path: (await _pickerFilePaths(result.files)).single,
+        libraryAssetId: null,
+      );
+    }
     final asset = result?.assets.firstOrNull;
     if (asset == null || !context.mounted) return null;
     if (!await _downloadFromICloud(context, [asset], 'share')) return null;
@@ -286,14 +292,13 @@ class VideoImportService {
   /// Null when the picker is closed.
   Future<({String path, String? libraryAssetId, bool isVideo})?>
   pickOneForShare(BuildContext context) async {
-    if (Platform.isMacOS) return null;
     final result = await GalleryPickerScreen.open(
       context,
       mode: GalleryPickerMode.shareOne,
     );
     if (result == null || result.isEmpty || !context.mounted) return null;
     if (result.files.isNotEmpty) {
-      // Android system picker: no library id.
+      // Android system picker / Mac Finder panel: no library id.
       final path = (await _pickerFilePaths(result.files)).single;
       return (
         path: path,

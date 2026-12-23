@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:aveditor/screens/gallery_picker_screen.dart';
+import 'package:aveditor/services/save_to_file_service.dart';
 import 'package:aveditor/widgets/icloud_download_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -41,7 +42,8 @@ class PhotoToolService {
       source: source,
     );
     if (local == ICloudDownloadResult.cancelled) return const [];
-    if (local == ICloudDownloadResult.failed) throw const ICloudDownloadFailed();
+    if (local == ICloudDownloadResult.failed)
+      throw const ICloudDownloadFailed();
     final out = <Uint8List>[];
     for (final asset in result.assets) {
       // A sized JPEG comes back upright (EXIF applied), HEIC included.
@@ -58,9 +60,10 @@ class PhotoToolService {
 
   static const _channel = MethodChannel('aveditor/media_share');
 
-  /// Saves [jpegs] to the camera roll. Returns their temp files (for
-  /// sharing) and, on iOS, their Photos ids (Instagram opens those).
-  Future<PhotoSaveResult> save(
+  /// Saves [jpegs] to the camera roll (Mac: a file or folder picked in
+  /// Finder). Returns their temp files (for sharing) and, on iOS, their
+  /// Photos ids (Instagram opens those). Null when the Mac panel is cancelled.
+  Future<PhotoSaveResult?> save(
     List<Uint8List> jpegs, {
     required String tool,
   }) async {
@@ -71,6 +74,13 @@ class PhotoToolService {
       final file = File(p.join(dir.path, 'easyclip_${tool}_${stamp}_$i.jpg'));
       await file.writeAsBytes(jpegs[i], flush: true);
       paths.add(file.path);
+    }
+    if (Platform.isMacOS) {
+      final saved = await const SaveToFileService().saveCopies(
+        paths,
+        baseName: SaveToFileService.baseNameFor(DateTime.now()),
+      );
+      return saved ? PhotoSaveResult(paths: paths) : null;
     }
     if (Platform.isIOS) {
       try {
@@ -102,7 +112,6 @@ class PhotoToolService {
     }
     return PhotoSaveResult(paths: paths);
   }
-
 }
 
 /// Saved photo-tool output: temp files in order, plus Photos ids on iOS.

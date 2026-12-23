@@ -127,6 +127,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get galleryRetry => '다시 시도';
 
   @override
+  String get galleryPickWithoutAccess => '사진 선택 창에서 고르기';
+
+  @override
+  String get galleryPickWithoutAccessHint =>
+      '권한을 허용하지 않아도 고를 수 있어요. 고른 항목만 앱에 전달돼요.';
+
+  @override
   String get galleryTabGallery => '갤러리';
 
   @override
@@ -1004,6 +1011,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get shareAppMissing => '해당 앱이 설치되어 있지 않습니다.';
 
   @override
+  String get saveToFile => '파일에 저장';
+
+  @override
+  String get savedToFile => '파일로 저장했어요.';
+
+  @override
+  String get saveToFileFailed => '파일로 저장하지 못했어요.';
+
+  @override
+  String get shareWebDragHint => 'Finder에 파일을 열어 뒀어요. 열린 웹페이지에 끌어다 놓아 올려 주세요.';
+
+  @override
   String get shareFacebookOpened => '목록에서 Facebook을 선택해 게시를 완료하세요.';
 
   @override
@@ -1214,6 +1233,26 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get premiumExportTitle => '유료 효과가 들어 있어요';
+
+  @override
+  String get premiumExportBodySubscription => '구독하면 이 효과를 그대로 넣어 저장할 수 있어요.';
+
+  @override
+  String get subscribeAndSave => '구독하고 저장';
+
+  @override
+  String get premiumExportStripPaid => '유료 효과 빼고 저장';
+
+  @override
+  String get premiumExportFreeToday => '오늘 무료로 저장 (하루 1번)';
+
+  @override
+  String get premiumExportBodyFreeToday =>
+      '하루 1번은 이 효과를 그대로 넣어 무료로 저장할 수 있어요. 구독하면 언제든 저장돼요.';
+
+  @override
+  String get premiumExportFreeTodayUsed =>
+      '오늘 무료 저장은 이미 썼어요. 내일 다시 1번 무료로 저장할 수 있어요.';
 
   @override
   String premiumExportBody(int max) {
@@ -1872,6 +1911,13 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get autoCaptionsSubscribeToUse => '구독하고 AI 자막 쓰기';
+
+  @override
+  String get autoCaptionsSubscribersOnly =>
+      'AI 자막은 구독자 전용이에요. 구독하면 매달 크레딧이 들어와요.';
+
+  @override
   String autoCaptionsCreditsShortSubscribed(int cost, int balance) {
     return '이번 달 크레딧이 부족해요 (필요 $cost · 잔액 $balance). 다음 달 1일에 다시 채워져요.';
   }
@@ -2094,6 +2140,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get photoToolBatchDesc => '여러 장에 같은 보정을 한 번에';
 
   @override
+  String get photoOpenFiles => '열기';
+
+  @override
+  String get photoDropHint => '사진을 여기로 끌어다 놓아도 돼요';
+
+  @override
+  String get photoDropOnlyImages => '사진 파일만 넣을 수 있어요';
+
+  @override
   String get photoLayout => '배치';
 
   @override
@@ -2161,6 +2216,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get photoSavedTitle => '앨범에 저장했어요';
+
+  @override
+  String get photoSavedToFileTitle => '파일로 저장했어요';
 
   @override
   String get photoDone => '완료';

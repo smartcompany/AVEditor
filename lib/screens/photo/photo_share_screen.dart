@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:aveditor/l10n/l10n_extensions.dart';
+import 'package:aveditor/services/save_to_file_service.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/export_share_service.dart';
 import 'package:aveditor/services/share_catalog_service.dart';
@@ -73,6 +74,26 @@ class _PhotoShareScreenState extends State<PhotoShareScreen>
     });
     if (!opened && mounted) {
       showLoggedSnackBar(context, context.l10n.shareAppMissing);
+    }
+  }
+
+  Future<void> _saveToFile() async {
+    _logTap('file');
+    try {
+      final saved = await const SaveToFileService().saveCopies(
+        widget.paths,
+        baseName: SaveToFileService.baseNameFor(DateTime.now()),
+      );
+      if (!saved || !mounted) return;
+      showLoggedSnackBar(context, context.l10n.savedToFile);
+    } catch (e, st) {
+      if (!mounted) return;
+      showLoggedSnackBar(
+        context,
+        context.l10n.saveToFileFailed,
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 
@@ -171,7 +192,12 @@ class _PhotoShareScreenState extends State<PhotoShareScreen>
                           size: 20,
                         ),
                         const SizedBox(width: AppSpace.s),
-                        Text(l10n.photoSavedTitle, style: AppType.headline),
+                        Text(
+                          Platform.isMacOS
+                              ? l10n.photoSavedToFileTitle
+                              : l10n.photoSavedTitle,
+                          style: AppType.headline,
+                        ),
                         const SizedBox(width: AppSpace.s),
                         Text(
                           l10n.photoSavedCount(count),
@@ -181,25 +207,38 @@ class _PhotoShareScreenState extends State<PhotoShareScreen>
                     ),
                     const SizedBox(height: AppSpace.l),
                   ],
-                  Row(
-                    children: [
-                      for (final kind in const [
-                        ShareTargetKind.facebook,
-                        ShareTargetKind.instagram,
-                      ]) ...[
-                        if (kind != ShareTargetKind.facebook)
-                          const SizedBox(width: 10),
-                        Expanded(
-                          child: ShareTargetTile(
-                            key: ValueKey('photo-share-${kind.name}'),
-                            label: _label(kind),
-                            glyph: shareTargetGlyph(kind, size: 28),
-                            onTap: () => _onTarget(kind),
+                  if (Platform.isMacOS)
+                    // No Instagram / Facebook app on Mac to hand photos to.
+                    ShareTargetTile(
+                      key: const ValueKey('photo-share-file'),
+                      label: l10n.saveToFile,
+                      glyph: const Icon(
+                        Icons.save_alt_rounded,
+                        size: 28,
+                        color: AppTheme.ink,
+                      ),
+                      onTap: _saveToFile,
+                    )
+                  else
+                    Row(
+                      children: [
+                        for (final kind in const [
+                          ShareTargetKind.facebook,
+                          ShareTargetKind.instagram,
+                        ]) ...[
+                          if (kind != ShareTargetKind.facebook)
+                            const SizedBox(width: 10),
+                          Expanded(
+                            child: ShareTargetTile(
+                              key: ValueKey('photo-share-${kind.name}'),
+                              label: _label(kind),
+                              glyph: shareTargetGlyph(kind, size: 28),
+                              onTap: () => _onTarget(kind),
+                            ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
                   const SizedBox(height: 10),
                   ShareTargetTile(
                     key: _moreKey,

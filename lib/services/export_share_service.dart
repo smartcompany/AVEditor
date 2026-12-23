@@ -87,6 +87,7 @@ class ExportShareService {
   /// iOS: TikTok Share Kit when client key is set; otherwise shares the file
   /// so the user can pick TikTok (plain app open cannot attach media).
   Future<bool> shareToTikTok(String path, {String? photosAssetId}) async {
+    if (Platform.isMacOS) return shareOnWeb(ShareTargetKind.tiktok, [path]);
     try {
       if (Platform.isAndroid) {
         for (final pkg in _tiktokPackages) {
@@ -275,6 +276,31 @@ class ExportShareService {
       }
     }
     await Share.shareXFiles([XFile(path)]);
+  }
+
+  static const _macFilesChannel = MethodChannel('aveditor/mac_files');
+
+  /// Mac has no TikTok app to hand the file to: shows it selected in
+  /// Finder and opens the upload page, so it can be dragged in.
+  /// False only when the browser could not be opened.
+  Future<bool> shareOnWeb(ShareTargetKind kind, List<String> paths) async {
+    try {
+      await _macFilesChannel.invokeMethod<bool>('reveal', {'paths': paths});
+    } catch (error, stack) {
+      debugPrint('[ExportShare] Finder 열기 실패: $error\n$stack');
+    }
+    return openApp(webUploadUri(kind));
+  }
+
+  Uri webUploadUri(ShareTargetKind kind) {
+    return switch (kind) {
+      ShareTargetKind.tiktok => Uri.parse(
+        'https://www.tiktok.com/tiktokstudio/upload',
+      ),
+      ShareTargetKind.youtube => Uri.parse('https://studio.youtube.com/'),
+      ShareTargetKind.instagram => Uri.parse('https://www.instagram.com/'),
+      ShareTargetKind.facebook => Uri.parse('https://www.facebook.com/'),
+    };
   }
 
   Uri? appUri(ShareTargetKind kind) {

@@ -127,6 +127,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get galleryRetry => '重试';
 
   @override
+  String get galleryPickWithoutAccess => '在照片选择器中选择';
+
+  @override
+  String get galleryPickWithoutAccessHint => '无需授权也能选择。只有你选中的内容会提供给应用。';
+
+  @override
   String get galleryTabGallery => '相册';
 
   @override
@@ -988,6 +994,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shareAppMissing => '未安装该应用。';
 
   @override
+  String get saveToFile => '保存到文件';
+
+  @override
+  String get savedToFile => '已保存到文件。';
+
+  @override
+  String get saveToFileFailed => '无法保存文件。';
+
+  @override
+  String get shareWebDragHint => '已在访达中显示文件。请将它拖到刚打开的网页上传。';
+
+  @override
   String get shareFacebookOpened => '请在列表中选择 Facebook 以完成发布。';
 
   @override
@@ -1197,6 +1215,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get premiumExportTitle => '此视频包含付费特效';
+
+  @override
+  String get premiumExportBodySubscription => '订阅后即可保留这些效果保存。';
+
+  @override
+  String get subscribeAndSave => '订阅并保存';
+
+  @override
+  String get premiumExportStripPaid => '去掉付费效果后保存';
+
+  @override
+  String get premiumExportFreeToday => '今天免费保存（每天 1 次）';
+
+  @override
+  String get premiumExportBodyFreeToday => '每天可免费保存 1 次，并保留这些效果。订阅后随时都能保存。';
+
+  @override
+  String get premiumExportFreeTodayUsed => '今天的免费保存已用完，明天可再免费保存 1 次。';
 
   @override
   String premiumExportBody(int max) {
@@ -1849,6 +1885,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get autoCaptionsSubscribeToUse => '订阅以使用 AI 字幕';
+
+  @override
+  String get autoCaptionsSubscribersOnly => 'AI 字幕仅限订阅用户。订阅后每月可获得积分。';
+
+  @override
   String autoCaptionsCreditsShortSubscribed(int cost, int balance) {
     return '本月积分不足（需要 $cost · 余额 $balance）。下月 1 日补充。';
   }
@@ -2061,6 +2103,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get photoToolBatchDesc => '一次给多张照片同样的调整';
 
   @override
+  String get photoOpenFiles => '打开';
+
+  @override
+  String get photoDropHint => '也可以把照片拖到这里';
+
+  @override
+  String get photoDropOnlyImages => '只能添加照片文件';
+
+  @override
   String get photoLayout => '布局';
 
   @override
@@ -2128,6 +2179,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get photoSavedTitle => '已保存到相册';
+
+  @override
+  String get photoSavedToFileTitle => '已保存为文件';
 
   @override
   String get photoDone => '完成';
