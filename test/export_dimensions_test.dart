@@ -121,6 +121,30 @@ void main() {
       );
     });
 
+    test('smaller copies only what is 720p already', () {
+      bool copies(int shortSide) => ExportService.canStreamCopy(
+        project: trimOnlyProject(),
+        rasters: const [],
+        quality: ExportQualityProfile.smaller,
+        sourceShortSide: shortSide,
+      );
+      expect(copies(1080), isFalse);
+      expect(copies(720), isTrue);
+    });
+
+    test('4K or 60 fps is not copied as 1080p 30 fps', () {
+      bool copies(int shortSide, double fps) => ExportService.canStreamCopy(
+        project: trimOnlyProject(),
+        rasters: const [],
+        quality: ExportQualityProfile.recommended,
+        sourceShortSide: shortSide,
+        sourceFps: fps,
+      );
+      expect(copies(1080, 30.02), isTrue);
+      expect(copies(2160, 30), isFalse);
+      expect(copies(1080, 59.94), isFalse);
+    });
+
     test('rotation blocks stream copy', () {
       expect(
         ExportService.canStreamCopy(

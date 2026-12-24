@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:aveditor/models/text_entrance_animation.dart';
@@ -29,6 +30,9 @@ class OverlayRaster {
     this.frameRate = exportEntranceFps,
     this.sequenceDurationMs,
     this.loop = false,
+    this.canvasSize,
+    this.rect,
+    this.frameRects,
   }) : assert(
          (file != null) ^ (sequenceDir != null),
          'Provide either a static file or an animated sequence',
@@ -50,6 +54,16 @@ class OverlayRaster {
   /// When true, native burns cycle frames for the whole overlay span.
   final bool loop;
 
+  /// Frame the PNGs were painted for, when they are cut to their painted
+  /// pixels ([rect] / [frameRects]); null for full-frame PNGs (stickers).
+  final ui.Size? canvasSize;
+
+  /// Where the static [file] sits in [canvasSize].
+  final ui.Rect? rect;
+
+  /// Where each `frame_NNNN.png` of [sequenceDir] sits in [canvasSize].
+  final List<ui.Rect>? frameRects;
+
   bool get isAnimated => sequenceDir != null && (frameCount ?? 0) > 0;
 }
 
@@ -68,6 +82,9 @@ class OverlayRasterService {
     required int height,
     required Directory outputDir,
     String? projectDir,
+
+    /// Share of [overlays] done (0–1), after each one.
+    void Function(double done)? onProgress,
   }) async {
     // Warm faces (incl. Basic → Noto KR fallback) before measuring / painting.
     final fontIds = <String>{};
@@ -78,7 +95,9 @@ class OverlayRasterService {
     await Future.wait(fontIds.map(OverlayFonts.ensureLoaded));
 
     final rendered = <OverlayRaster>[];
+    final canvasSize = ui.Size(width.toDouble(), height.toDouble());
     for (var i = 0; i < overlays.length; i++) {
+      if (i > 0) onProgress?.call(i / overlays.length);
       final overlay = overlays[i];
       if (overlay.isSticker) {
         final sticker = await renderStickerSequence(
@@ -113,7 +132,7 @@ class OverlayRasterService {
       if (!anim.isNone) {
         final seqDir = Directory(p.join(outputDir.path, 'overlay_${i}_seq'));
         await seqDir.create(recursive: true);
-        final count = await renderEntranceSequence(
+        final frameRects = await renderEntranceSequence(
           overlay,
           animation: anim,
           width: width,
@@ -124,7 +143,9 @@ class OverlayRasterService {
           OverlayRaster(
             overlay: overlay,
             sequenceDir: seqDir,
-            frameCount: count,
+            frameCount: frameRects.length,
+            canvasSize: canvasSize,
+            frameRects: frameRects,
             frameRate: exportEntranceFps,
             sequenceDurationMs: resolvedEntranceDuration(
               overlay: overlay,
@@ -135,11 +156,23 @@ class OverlayRasterService {
         continue;
       }
 
-      final bytes = await renderToPng(overlay, width: width, height: height);
+      final cut = await renderCroppedPng(
+        overlay,
+        width: width,
+        height: height,
+      );
       final file = File(p.join(outputDir.path, 'overlay_$i.png'));
-      await file.writeAsBytes(bytes, flush: true);
-      rendered.add(OverlayRaster(overlay: overlay, file: file));
+      await file.writeAsBytes(cut.png, flush: true);
+      rendered.add(
+        OverlayRaster(
+          overlay: overlay,
+          file: file,
+          canvasSize: canvasSize,
+          rect: cut.rect,
+        ),
+      );
     }
+    onProgress?.call(1);
     return rendered;
   }
 
@@ -181,16 +214,18 @@ class OverlayRasterService {
         TextEntranceAnimation.maxContinuousMs,
       );
       final count = math.max(2, (lengthMs / 1000 * fps).ceil() + 1);
+      final rects = <ui.Rect>[];
       for (var f = 0; f < count; f++) {
         final elapsed = fromMs + (lengthMs * f / (count - 1)).round();
-        final bytes = await renderToPng(
+        final cut = await renderCroppedPng(
           overlay,
           width: width,
           height: height,
           fx: frameAt(elapsed),
         );
         final file = 'frame_${(f + 1).toString().padLeft(4, '0')}.png';
-        await File(p.join(dir.path, file)).writeAsBytes(bytes, flush: true);
+        await File(p.join(dir.path, file)).writeAsBytes(cut.png, flush: true);
+        rects.add(cut.rect);
       }
       return OverlayRaster(
         overlay: overlay.copyWith(
@@ -201,6 +236,8 @@ class OverlayRasterService {
         frameCount: count,
         frameRate: fps,
         sequenceDurationMs: lengthMs,
+        canvasSize: ui.Size(width.toDouble(), height.toDouble()),
+        frameRects: rects,
       );
     }
 
@@ -214,14 +251,14 @@ class OverlayRasterService {
 
     final pieces = <OverlayRaster>[];
     if (introMs > 0) pieces.add(await sequence('intro', 0, introMs));
-    final still = await renderToPng(
+    final still = await renderCroppedPng(
       overlay,
       width: width,
       height: height,
       fx: frameAt(restFrom),
     );
     final stillFile = File(p.join(outputDir.path, 'overlay_${index}_rest.png'));
-    await stillFile.writeAsBytes(still, flush: true);
+    await stillFile.writeAsBytes(still.png, flush: true);
     pieces.add(
       OverlayRaster(
         overlay: overlay.copyWith(
@@ -229,6 +266,8 @@ class OverlayRasterService {
           end: overlay.start + Duration(milliseconds: restTo),
         ),
         file: stillFile,
+        canvasSize: ui.Size(width.toDouble(), height.toDouble()),
+        rect: still.rect,
       ),
     );
     if (outroMs > 0) pieces.add(await sequence('outro', restTo, spanMs));
@@ -302,9 +341,9 @@ class OverlayRasterService {
   }
 
   /// PNG sequence covering the entrance (or full crawl span); export holds
-  /// the last frame after.
+  /// the last frame after. Returns where each frame sits in the frame.
   @visibleForTesting
-  Future<int> renderEntranceSequence(
+  Future<List<ui.Rect>> renderEntranceSequence(
     TextOverlay overlay, {
     required TextEntranceAnimation animation,
     required int width,
@@ -322,6 +361,7 @@ class OverlayRasterService {
     final frameCount = math
         .max(2, (durationSec * fps).ceil() + 1)
         .clamp(2, maxFrames);
+    final rects = <ui.Rect>[];
     for (var f = 0; f < frameCount; f++) {
       final progress = (f / (frameCount - 1)).clamp(0.0, 1.0);
       final entrance = evaluateTextEntrance(
@@ -341,16 +381,17 @@ class OverlayRasterService {
           return composition.paintedSlotCount(overlay.text);
         }(),
       );
-      final bytes = await renderToPng(
+      final cut = await renderCroppedPng(
         overlay,
         width: width,
         height: height,
         entrance: entrance,
       );
       final name = 'frame_${(f + 1).toString().padLeft(4, '0')}.png';
-      await File(p.join(outputDir.path, name)).writeAsBytes(bytes, flush: true);
+      await File(p.join(outputDir.path, name)).writeAsBytes(cut.png, flush: true);
+      rects.add(cut.rect);
     }
-    return frameCount;
+    return rects;
   }
 
   @visibleForTesting
@@ -458,6 +499,103 @@ class OverlayRasterService {
     TextEntranceState? entrance,
     TextFxFrame? fx,
   }) async {
+    final picture = await _paint(
+      overlay,
+      width: width,
+      height: height,
+      entrance: entrance,
+      fx: fx,
+    );
+    try {
+      final image = await picture.toImage(width, height);
+      try {
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        if (data == null) {
+          throw StateError('Failed to encode overlay ${overlay.id}');
+        }
+        return data.buffer.asUint8List();
+      } finally {
+        image.dispose();
+      }
+    } finally {
+      picture.dispose();
+    }
+  }
+
+  /// Like [renderToPng], but the PNG holds only the painted pixels, with
+  /// [rect] saying where they sit in the frame. A caption line is a small
+  /// part of the frame: encoding and decoding the whole transparent frame for
+  /// every caption and animation frame made exports with many captions crawl.
+  /// The bounds come from the pixels themselves, so glows, particles and
+  /// moving FX are never clipped.
+  Future<({Uint8List png, ui.Rect rect})> renderCroppedPng(
+    TextOverlay overlay, {
+    required int width,
+    required int height,
+    TextEntranceState? entrance,
+    TextFxFrame? fx,
+  }) async {
+    final picture = await _paint(
+      overlay,
+      width: width,
+      height: height,
+      entrance: entrance,
+      fx: fx,
+    );
+    ui.Image? full;
+    try {
+      full = await picture.toImage(width, height);
+      final raw = await full.toByteData(format: ui.ImageByteFormat.rawRgba);
+      if (raw == null) {
+        throw StateError('Failed to read overlay ${overlay.id}');
+      }
+      final bounds = paintedPixelBounds(
+        raw.buffer.asUint32List(raw.offsetInBytes, width * height),
+        width: width,
+        height: height,
+      );
+      // Nothing painted (e.g. the first frame of a fade-in): one clear pixel.
+      final cut = bounds ?? const ui.Rect.fromLTWH(0, 0, 1, 1);
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawImageRect(
+        full,
+        cut,
+        ui.Rect.fromLTWH(0, 0, cut.width, cut.height),
+        Paint()..blendMode = BlendMode.src,
+      );
+      final croppedPicture = recorder.endRecording();
+      try {
+        final cropped = await croppedPicture.toImage(
+          cut.width.round(),
+          cut.height.round(),
+        );
+        try {
+          final data = await cropped.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
+          if (data == null) {
+            throw StateError('Failed to encode overlay ${overlay.id}');
+          }
+          return (png: data.buffer.asUint8List(), rect: cut);
+        } finally {
+          cropped.dispose();
+        }
+      } finally {
+        croppedPicture.dispose();
+      }
+    } finally {
+      full?.dispose();
+      picture.dispose();
+    }
+  }
+
+  Future<ui.Picture> _paint(
+    TextOverlay overlay, {
+    required int width,
+    required int height,
+    TextEntranceState? entrance,
+    TextFxFrame? fx,
+  }) async {
     // Same nudge on every frame: the face's ink must be measured first.
     await OverlayInkMetrics.ensure(
       overlayInkProbeStyle(overlay.fontFamily),
@@ -494,21 +632,62 @@ class OverlayRasterService {
       fx: fx,
     );
     if (box.rotation != 0) canvas.restore();
+    return recorder.endRecording();
+  }
+}
 
-    final picture = recorder.endRecording();
-    try {
-      final image = await picture.toImage(width, height);
-      try {
-        final data = await image.toByteData(format: ui.ImageByteFormat.png);
-        if (data == null) {
-          throw StateError('Failed to encode overlay ${overlay.id}');
-        }
-        return data.buffer.asUint8List();
-      } finally {
-        image.dispose();
+/// Smallest pixel-aligned rect holding every non-transparent pixel of
+/// [pixels] (one RGBA word per pixel, row by row), or null when all are
+/// clear. One pixel of margin keeps filtered edges intact.
+@visibleForTesting
+ui.Rect? paintedPixelBounds(
+  Uint32List pixels, {
+  required int width,
+  required int height,
+}) {
+  bool rowEmpty(int y) {
+    final start = y * width;
+    for (var i = start; i < start + width; i++) {
+      if (pixels[i] != 0) return false;
+    }
+    return true;
+  }
+
+  var top = 0;
+  while (top < height && rowEmpty(top)) {
+    top++;
+  }
+  if (top == height) return null;
+  var bottom = height - 1;
+  while (bottom > top && rowEmpty(bottom)) {
+    bottom--;
+  }
+  var left = width;
+  var right = -1;
+  for (var y = top; y <= bottom; y++) {
+    final row = y * width;
+    // Only the columns outside what is already known need a look.
+    for (var x = 0; x < left; x++) {
+      if (pixels[row + x] != 0) {
+        left = x;
+        break;
       }
-    } finally {
-      picture.dispose();
+    }
+    for (var x = width - 1; x > right; x--) {
+      if (pixels[row + x] != 0) {
+        right = x;
+        break;
+      }
     }
   }
+  final l = math.max(0, left - 1);
+  final t = math.max(0, top - 1);
+  final r = math.min(width, right + 2);
+  final b = math.min(height, bottom + 2);
+  return ui.Rect.fromLTRB(
+    l.toDouble(),
+    t.toDouble(),
+    r.toDouble(),
+    b.toDouble(),
+  );
 }

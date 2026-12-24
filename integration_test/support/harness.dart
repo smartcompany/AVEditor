@@ -244,6 +244,7 @@ class FakeImportService extends VideoImportService {
     bool askSource = false,
     double? frameAspect,
     VoidCallback? onPicked,
+    VoidCallback? onSystemPicker,
   }) async {
     return MediaPickBatch.paths(next);
   }

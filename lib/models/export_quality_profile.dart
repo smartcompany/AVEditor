@@ -1,52 +1,31 @@
-/// Export quality presets modelled after CapCut's defaults.
+/// Export quality presets (Settings → export quality), in the order shown.
 ///
-/// CapCut's out-of-the-box export is roughly 1080p, ~30 fps, medium-high
-/// bitrate, and it avoids re-encoding when nothing changed. These profiles
-/// mirror that behaviour.
+/// Size, frame rate and bitrate are decided here and in
+/// `utils/export_bitrate.dart`, then sent to the native encoders, so iOS and
+/// Android follow the same rule.
 enum ExportQualityProfile {
-  /// Default — 1080p cap, no upscale, CRF 20, stream copy when possible.
-  recommended,
+  /// 720p · 30 fps, small files.
+  smaller(shortSideCap: 720, fps: 30),
 
-  /// Best looking encode — CRF 18, slower preset, always re-encodes.
-  high,
+  /// Default. 1080p · 30 fps, file size close to the source's.
+  recommended(shortSideCap: 1080, fps: 30),
 
-  /// Smaller files — CRF 28, fast preset, stream copy when possible.
-  smaller,
+  /// 1080p · 60 fps at the encoder's best quality, always re-encodes.
+  high(shortSideCap: 1080, fps: 60);
 
-  /// Match the source — stream copy when possible, otherwise a light encode.
-  original,
-}
+  const ExportQualityProfile({required this.shortSideCap, required this.fps});
 
-extension ExportQualityProfileX on ExportQualityProfile {
+  /// Longest allowed short side of the picture, in pixels. Smaller sources
+  /// are never enlarged.
+  final int shortSideCap;
+
+  final int fps;
+
   /// Whether trim-only exports can skip re-encoding entirely.
-  bool get allowsStreamCopy => switch (this) {
-        ExportQualityProfile.recommended ||
-        ExportQualityProfile.smaller ||
-        ExportQualityProfile.original =>
-          true,
-        ExportQualityProfile.high => false,
-      };
+  bool get allowsStreamCopy => this != high;
 
-  /// CapCut never upscales sub-1080p footage to fake 1080p.
   bool get allowUpscale => false;
 
-  String? get crf => switch (this) {
-        ExportQualityProfile.recommended => '20',
-        ExportQualityProfile.high => '18',
-        ExportQualityProfile.smaller => '28',
-        ExportQualityProfile.original => null,
-      };
-
-  String get encodePreset => switch (this) {
-        ExportQualityProfile.recommended => 'medium',
-        ExportQualityProfile.high => 'slow',
-        ExportQualityProfile.smaller => 'fast',
-        ExportQualityProfile.original => 'medium',
-      };
-
-  /// Used when [original] must encode (overlays, rotation, etc.).
-  String get fallbackCrf => '18';
+  /// "1080p · 30fps".
+  String get spec => '${shortSideCap}p · ${fps}fps';
 }
-
-/// Scale filter quality hint for legacy graph builders / docs.
-const kExportScaleFlags = 'lanczos';

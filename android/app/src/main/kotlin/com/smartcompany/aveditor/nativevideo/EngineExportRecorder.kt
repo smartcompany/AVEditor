@@ -6,11 +6,16 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.view.Surface
 
-/** Surface-input H.264 encoder + muxer for [EngineExporter]. */
+/**
+ * Surface-input H.264 encoder + muxer for [EngineExporter].
+ * [videoBitrate] null = best quality.
+ */
 internal class EngineExportRecorder(
   width: Int,
   height: Int,
   outputPath: String,
+  videoBitrate: Int?,
+  fps: Int,
 ) {
   private val encoder: MediaCodec
   val inputSurface: Surface
@@ -26,8 +31,11 @@ internal class EngineExportRecorder(
       MediaFormat.KEY_COLOR_FORMAT,
       MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
     )
-    format.setInteger(MediaFormat.KEY_BIT_RATE, (width * height * 4).coerceAtLeast(1_500_000))
-    format.setInteger(MediaFormat.KEY_FRAME_RATE, 30)
+    format.setInteger(
+      MediaFormat.KEY_BIT_RATE,
+      videoBitrate ?: bestBitrate(width, height, fps),
+    )
+    format.setInteger(MediaFormat.KEY_FRAME_RATE, fps)
     format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
     encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
     encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
@@ -94,5 +102,28 @@ internal class EngineExportRecorder(
       }
     }
     muxer.release()
+  }
+
+  companion object {
+    /** Twice the frames need about half as many bits again, not twice. */
+    private fun bestBitrate(width: Int, height: Int, fps: Int): Int {
+      val at30 = (width * height * 4).coerceAtLeast(1_500_000)
+      return if (fps > 30) at30 * 3 / 2 else at30
+    }
+
+    /** [wanted], or 30 on phones whose encoder can't do that size so fast. */
+    fun supportedFps(width: Int, height: Int, wanted: Int): Int {
+      if (wanted <= 30) return wanted
+      val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+      try {
+        val video = encoder.codecInfo
+          .getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC)
+          .videoCapabilities
+        val ok = video?.areSizeAndRateSupported(width, height, wanted.toDouble()) ?: false
+        return if (ok) wanted else 30
+      } finally {
+        encoder.release()
+      }
+    }
   }
 }

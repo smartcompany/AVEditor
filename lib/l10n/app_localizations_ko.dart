@@ -396,6 +396,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get exporting => '동영상 내보내는 중…';
 
   @override
+  String exportMinutesLeft(int minutes) {
+    return '약 $minutes분 남음';
+  }
+
+  @override
+  String get exportUnderMinuteLeft => '1분 안에 끝나요';
+
+  @override
   String get convertingVideo => '영상을 변환하는 중…';
 
   @override
@@ -563,31 +571,28 @@ class AppLocalizationsKo extends AppLocalizations {
   String get notificationPrefSheetLater => '나중에';
 
   @override
-  String get exportQualitySection => '보내기 품질';
+  String get exportQualitySection => '내보내기 화질';
 
   @override
-  String get exportQualityRecommendedTitle => '권장';
+  String get exportQualityRecommendedTitle => '고화질';
 
   @override
-  String get exportQualityRecommendedBody => '최대 1080p. 대부분의 영상에 알맞아요.';
+  String get exportQualityRecommendedBody => '선명한 화질 · 적절한 파일 크기';
 
   @override
-  String get exportQualityHighTitle => '고화질';
+  String get exportQualityRecommendedBadge => '추천';
 
   @override
-  String get exportQualityHighBody => '가장 선명해요. 내보내는 시간이 더 걸려요.';
+  String get exportQualityHighTitle => '최고 화질';
 
   @override
-  String get exportQualitySmallerTitle => '작은 파일';
+  String get exportQualityHighBody => '부드러운 영상 · 큰 파일 크기';
 
   @override
-  String get exportQualitySmallerBody => '빨리 내보내고 용량도 작아요.';
+  String get exportQualitySmallerTitle => '일반 화질';
 
   @override
-  String get exportQualityOriginalTitle => '원본 유지';
-
-  @override
-  String get exportQualityOriginalBody => '원본 화질을 최대한 그대로 유지해요.';
+  String get exportQualitySmallerBody => '빠른 내보내기 · 작은 파일 크기';
 
   @override
   String get addMusic => '음악 추가';
@@ -1995,6 +2000,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sceneCaptionsToneFun => '재미형';
 
   @override
+  String get sceneCaptionsFocus => 'AI에게 요청 (선택)';
+
+  @override
+  String get sceneCaptionsFocusHint => '예) 사람들의 행동 위주로';
+
+  @override
   String get sceneCaptionsPreparing => '영상 화면 준비 중…';
 
   @override
@@ -2266,14 +2277,17 @@ class AppLocalizationsKo extends AppLocalizations {
   String get photoShareTitle => '사진 공유';
 
   @override
-  String get textBatchNarration => '나레이션';
+  String get textBatchNarration => '자막을 음성으로 만들기';
 
   @override
-  String get narrationSheetTitle => '나레이션 만들기';
+  String get textBatchNarrationHint => '목소리가 자막을 읽어서 오디오 트랙에 넣어줘요';
+
+  @override
+  String get narrationSheetTitle => '자막을 음성으로 만들기';
 
   @override
   String narrationSheetIntro(int count) {
-    return '텍스트 $count개를 읽어 오디오 트랙에 넣어요. 각 텍스트가 시작하는 시점에 맞춰져요.';
+    return '자막 $count개를 목소리로 읽어서 오디오 트랙에 넣어요. 각 자막이 나오는 시점에 맞춰져요.';
   }
 
   @override
@@ -2322,7 +2336,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get narrationPreviewFailed => '미리 듣기를 재생하지 못했어요.';
 
   @override
-  String get narrationMake => '나레이션 만들기';
+  String get narrationMake => '음성 만들기';
 
   @override
   String get narrationWatchAd => '광고 보고 만들기';
@@ -2339,10 +2353,10 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get narrationNoTexts => '읽을 텍스트가 없어요';
+  String get narrationNoTexts => '읽을 자막이 없어요';
 
   @override
-  String get narrationProgressTitle => '나레이션 만드는 중';
+  String get narrationProgressTitle => '자막 음성 만드는 중';
 
   @override
   String narrationProgress(int done, int total) {
@@ -2354,31 +2368,31 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String narrationDone(int count) {
-    return '나레이션 $count개를 오디오 트랙에 넣었어요';
+    return '자막 음성 $count개를 오디오 트랙에 넣었어요';
   }
 
   @override
-  String get narrationFailed => '나레이션을 만들지 못했어요. 잠시 후 다시 시도해 주세요.';
+  String get narrationFailed => '음성을 만들지 못했어요. 잠시 후 다시 시도해 주세요.';
 
   @override
-  String get narrationNetwork => '나레이션을 만들지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.';
+  String get narrationNetwork => '음성을 만들지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.';
 
   @override
   String get narrationNoVoice =>
       '이 기기에서 쓸 수 있는 음성이 없어요. 설정에서 텍스트 음성 변환(TTS)을 켜 주세요.';
 
   @override
-  String get narrationAdNotFinished => '광고를 끝까지 보면 나레이션을 만들 수 있어요.';
+  String get narrationAdNotFinished => '광고를 끝까지 보면 음성을 만들 수 있어요.';
 
   @override
-  String get narrationOffline => '네트워크에 연결되어 있지 않아 나레이션을 만들 수 없어요.';
+  String get narrationOffline => '네트워크에 연결되어 있지 않아 음성을 만들 수 없어요.';
 
   @override
-  String get narrationTipTitle => '나레이션도 만들어 보세요';
+  String get narrationTipTitle => '자막을 음성으로도 만들 수 있어요';
 
   @override
   String get narrationTipBody =>
-      '타임라인의 \'텍스트 목록\'에서 이 자막을 목소리로 읽어주는 나레이션을 만들 수 있어요.';
+      '타임라인의 \'텍스트 목록\'에서 \'자막을 음성으로 만들기\'를 누르면 목소리가 자막을 읽어줘요.';
 
   @override
   String get narrationTipOpen => '텍스트 목록 열기';
@@ -2414,5 +2428,78 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String narrationAdLimit(String length) {
     return '광고로는 $length 분량까지 만들 수 있어요. 더 길면 크레딧으로 만들어요.';
+  }
+
+  @override
+  String get exportShortsTooLongTitle => '유튜브 쇼츠는 3분까지예요';
+
+  @override
+  String exportShortsTooLongBody(String length) {
+    return '이 영상은 $length 길이라 유튜브에 올리면 쇼츠가 아닌 일반 동영상이 돼요. 일반 동영상은 홈 화면에서 위아래가 잘려 보일 수 있어요. 쇼츠로 올리려면 2분 59초 이하로 줄여 주세요.';
+  }
+
+  @override
+  String get exportShortsTrim => '편집으로 돌아가 줄이기';
+
+  @override
+  String get exportShortsKeep => '그대로 내보내기';
+
+  @override
+  String get exportShortsTrimHint => '재생 위치를 2분 59초에 맞췄어요. 이 뒤를 잘라 주세요.';
+
+  @override
+  String get backgroundExportContinues =>
+      '내보내기는 백그라운드에서 계속돼요. 화면의 동그라미에서 진행 상황을 볼 수 있어요.';
+
+  @override
+  String get backgroundUploadContinues =>
+      '업로드는 백그라운드에서 계속돼요. 화면의 동그라미에서 진행 상황을 볼 수 있어요.';
+
+  @override
+  String get backgroundTaskBusy => '진행 중인 내보내기나 업로드가 끝나면 다시 시도해 주세요.';
+
+  @override
+  String backgroundExportRunning(int percent) {
+    return '내보내는 중 $percent%';
+  }
+
+  @override
+  String backgroundUploadRunning(int percent) {
+    return '업로드 중 $percent%';
+  }
+
+  @override
+  String get backgroundExportDone => '내보내기가 끝났어요';
+
+  @override
+  String get backgroundYouTubeDone => '유튜브에 올렸어요';
+
+  @override
+  String get backgroundTikTokDone => '틱톡에 올렸어요';
+
+  @override
+  String get backgroundExportFailed => '내보내기를 마치지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String get backgroundUploadFailed => '업로드를 마치지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String get backgroundTaskOpen => '열기';
+
+  @override
+  String get backgroundWorkExportTitle => '영상을 내보내는 중';
+
+  @override
+  String get backgroundWorkYouTubeTitle => '유튜브에 올리는 중';
+
+  @override
+  String get backgroundWorkTikTokTitle => '틱톡에 올리는 중';
+
+  @override
+  String get backgroundWorkSubtitle => '앱을 나가도 계속돼요';
+
+  @override
+  String textBatchLayoutApplied(int count) {
+    return '자막 $count개에 같은 위치, 크기, 스타일을 적용했어요';
   }
 }

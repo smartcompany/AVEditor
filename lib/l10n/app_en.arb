@@ -184,6 +184,15 @@
   },
   "save": "Save",
   "exporting": "Exporting video…",
+  "exportMinutesLeft": "About {minutes} min left",
+  "@exportMinutesLeft": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "exportUnderMinuteLeft": "Less than a minute left",
   "convertingVideo": "Converting video…",
   "openingVideo": "Opening video…",
   "exportSuccess": "Saved to your library.",
@@ -264,14 +273,13 @@
   "notificationPrefSheetAllow": "Allow notifications",
   "notificationPrefSheetLater": "Not now",
   "exportQualitySection": "Export quality",
-  "exportQualityRecommendedTitle": "Recommended",
-  "exportQualityRecommendedBody": "Up to 1080p. Right for most videos.",
-  "exportQualityHighTitle": "Higher quality",
-  "exportQualityHighBody": "The sharpest result. Takes longer to export.",
-  "exportQualitySmallerTitle": "Smaller file",
-  "exportQualitySmallerBody": "Exports faster and takes less space.",
-  "exportQualityOriginalTitle": "Match original",
-  "exportQualityOriginalBody": "Keeps the original quality as much as possible.",
+  "exportQualityRecommendedTitle": "High quality",
+  "exportQualityRecommendedBody": "Sharp picture · Moderate file size",
+  "exportQualityRecommendedBadge": "Recommended",
+  "exportQualityHighTitle": "Best quality",
+  "exportQualityHighBody": "Smooth motion · Large file",
+  "exportQualitySmallerTitle": "Standard",
+  "exportQualitySmallerBody": "Fast export · Small file",
   "addMusic": "Add music",
   "recordVoice": "Record",
   "startVoiceRecording": "Start recording",
@@ -1215,6 +1223,8 @@
   "sceneCaptionsToneInfo": "Informative",
   "sceneCaptionsToneMood": "Emotional",
   "sceneCaptionsToneFun": "Funny",
+  "sceneCaptionsFocus": "Ask the AI (optional)",
+  "sceneCaptionsFocusHint": "e.g. Focus on what people are doing",
   "sceneCaptionsPreparing": "Preparing pictures…",
   "sceneCaptionsDone": "Added {count} captions. AI wrote them, so please check the facts.",
   "@sceneCaptionsDone": {
@@ -1375,9 +1385,10 @@
   "photoSaveSubscribe": "Subscribe and save ad-free",
   "photoSaveAdNotFinished": "Watch the ad to the end to save.",
   "photoShareTitle": "Share photo",
-  "textBatchNarration": "Narration",
-  "narrationSheetTitle": "Make narration",
-  "narrationSheetIntro": "Reads {count} texts aloud and adds them to the audio track, each starting with its text.",
+  "textBatchNarration": "Turn captions into voice",
+  "textBatchNarrationHint": "A voice reads your captions and adds them as audio",
+  "narrationSheetTitle": "Turn captions into voice",
+  "narrationSheetIntro": "A voice reads {count} captions and adds them to the audio track, each timed to its caption.",
   "@narrationSheetIntro": {
     "placeholders": {
       "count": {
@@ -1400,7 +1411,7 @@
   "narrationPreview": "Preview",
   "narrationPreviewStop": "Stop",
   "narrationPreviewFailed": "Couldn't play the preview.",
-  "narrationMake": "Make narration",
+  "narrationMake": "Make voice",
   "narrationWatchAd": "Watch an ad to make it",
   "narrationSubscribeToUse": "Subscribe to use AI voices",
   "narrationSubscribersOnly": "AI voices are for subscribers. Subscribers get credits every month.",
@@ -1418,8 +1429,8 @@
       }
     }
   },
-  "narrationNoTexts": "There's no text to read",
-  "narrationProgressTitle": "Making narration",
+  "narrationNoTexts": "There are no captions to read",
+  "narrationProgressTitle": "Making the voice",
   "narrationProgress": "{done} of {total} done",
   "@narrationProgress": {
     "placeholders": {
@@ -1432,7 +1443,7 @@
     }
   },
   "narrationWaiting": "Lots of requests right now. Waiting a moment…",
-  "narrationDone": "Added {count} narration clips to the audio track",
+  "narrationDone": "Added {count} voice clips to the audio track",
   "@narrationDone": {
     "placeholders": {
       "count": {
@@ -1440,13 +1451,13 @@
       }
     }
   },
-  "narrationFailed": "Couldn't make the narration. Please try again shortly.",
-  "narrationNetwork": "Couldn't make the narration. Check your connection and try again.",
+  "narrationFailed": "Couldn't make the voice. Please try again shortly.",
+  "narrationNetwork": "Couldn't make the voice. Check your connection and try again.",
   "narrationNoVoice": "No voice is available on this device. Turn on text-to-speech in Settings.",
-  "narrationAdNotFinished": "Watch the ad to the end to make the narration.",
-  "narrationOffline": "You're offline, so the narration can't be made.",
-  "narrationTipTitle": "Try a narration too",
-  "narrationTipBody": "In 'Text list' on the timeline, you can turn these captions into a voice narration.",
+  "narrationAdNotFinished": "Watch the ad to the end to make the voice.",
+  "narrationOffline": "You're offline, so the voice can't be made.",
+  "narrationTipTitle": "Turn captions into voice",
+  "narrationTipBody": "In 'Text list' on the timeline, tap 'Turn captions into voice' and a voice reads your captions.",
   "narrationTipOpen": "Open text list",
   "narrationTipLater": "Later",
   "narrationLengthMinSec": "{minutes} min {seconds} s",
@@ -1500,6 +1511,55 @@
     "placeholders": {
       "length": {
         "type": "String"
+      }
+    }
+  },
+  "exportShortsTooLongTitle": "YouTube Shorts are up to 3 minutes",
+  "exportShortsTooLongBody": "This video is {length} long, so YouTube will post it as a regular video, not a Short. Regular videos can show cropped at the top and bottom on the home feed. To post a Short, keep it to 2:59 or less.",
+  "@exportShortsTooLongBody": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      }
+    }
+  },
+  "exportShortsTrim": "Go back and shorten",
+  "exportShortsKeep": "Export anyway",
+  "exportShortsTrimHint": "The playhead is at 2:59. Trim what comes after it.",
+  "backgroundExportContinues": "The export keeps going in the background. Follow it with the circle on screen.",
+  "backgroundUploadContinues": "The upload keeps going in the background. Follow it with the circle on screen.",
+  "backgroundTaskBusy": "Try again when the current export or upload is done.",
+  "backgroundExportRunning": "Exporting {percent}%",
+  "@backgroundExportRunning": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "backgroundUploadRunning": "Uploading {percent}%",
+  "@backgroundUploadRunning": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "backgroundExportDone": "Export finished",
+  "backgroundYouTubeDone": "Posted to YouTube",
+  "backgroundTikTokDone": "Posted to TikTok",
+  "backgroundExportFailed": "The export didn't finish. Please try again.",
+  "backgroundUploadFailed": "The upload didn't finish. Please try again.",
+  "backgroundTaskOpen": "Open",
+  "backgroundWorkExportTitle": "Exporting your video",
+  "backgroundWorkYouTubeTitle": "Posting to YouTube",
+  "backgroundWorkTikTokTitle": "Posting to TikTok",
+  "backgroundWorkSubtitle": "Keeps going if you leave the app",
+  "textBatchLayoutApplied": "Applied the same position, size and style to {count} captions",
+  "@textBatchLayoutApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   }

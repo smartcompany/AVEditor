@@ -278,4 +278,63 @@ void main() {
     );
     expect(placed.lane, 2);
   });
+
+  TextOverlay clip(String id, int fromS, int toS, {int lane = 0}) =>
+      TextOverlay(
+        id: id,
+        text: id,
+        start: Duration(seconds: fromS),
+        end: Duration(seconds: toS),
+        lane: lane,
+      );
+
+  test('AI captions go on a new lane, not into the title lane', () {
+    final title = clip('title', 0, 3);
+    final captions = [clip('c1', 4, 6), clip('c2', 6, 8), clip('c3', 8, 10)];
+
+    final placed = placeOnNewOverlayLanes([title], captions);
+
+    // Lane 0 had room for every cue, yet they all sit on lane 1.
+    expect(placed.map((o) => o.lane).toSet(), {1});
+  });
+
+  test('overlapping captions pack among themselves below existing lanes', () {
+    final existing = [clip('t1', 0, 3), clip('t2', 1, 4, lane: 1)];
+    final captions = [clip('c1', 0, 5), clip('c2', 2, 6), clip('c3', 5, 8)];
+
+    final placed = placeOnNewOverlayLanes(existing, captions);
+
+    expect({for (final o in placed) o.id: o.lane}, {
+      'c1': 2,
+      'c2': 3,
+      'c3': 2,
+    });
+  });
+
+  test('keepLanes keeps a caption lane apart after reopening', () {
+    final overlays = [clip('title', 0, 3), clip('c1', 4, 6, lane: 1)];
+
+    final kept = resolveOverlayLanes(overlays, keepLanes: true);
+    expect(kept.map((o) => o.lane).toList(), [0, 1]);
+
+    // Legacy files still pack up.
+    final legacy = resolveOverlayLanes(overlays);
+    expect(legacy.map((o) => o.lane).toList(), [0, 0]);
+  });
+
+  test('keepLanes still separates clips that overlap on one lane', () {
+    final overlays = [
+      clip('a', 0, 5, lane: 2),
+      clip('b', 3, 8, lane: 2),
+      clip('c', 0, 2, lane: 5),
+    ];
+
+    final kept = resolveOverlayLanes(overlays, keepLanes: true);
+    final lanes = {for (final o in kept) o.id: o.lane};
+    // b moves to the free lane just above a; gaps are then compacted.
+    expect(lanes, {'b': 0, 'a': 1, 'c': 2});
+    expect(overlayLaneCount(kept), 3);
+    // List order is unchanged.
+    expect(kept.map((o) => o.id).toList(), ['a', 'b', 'c']);
+  });
 }

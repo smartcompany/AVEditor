@@ -90,7 +90,14 @@ internal object EngineExporter {
 
         handle = bridge.nativeCreate()
         activeHandle = handle
-        recorder = EngineExportRecorder(width, height, outputPath).also { it.start() }
+        val fps = EngineExportRecorder.supportedFps(
+          width,
+          height,
+          wanted = (args["fps"] as? Number)?.toInt() ?: 30,
+        )
+        val videoBitrate = (args["videoBitrate"] as? Number)?.toInt()
+        recorder =
+          EngineExportRecorder(width, height, outputPath, videoBitrate, fps).also { it.start() }
 
         val ready = CountDownLatch(1)
         var bootErr: Exception? = null
@@ -113,7 +120,7 @@ internal object EngineExporter {
         ready.await()
         bootErr?.let { throw it }
 
-        val rc = bridge.nativeExport(handle, outputPath, width, height)
+        val rc = bridge.nativeExport(handle, outputPath, width, height, fps)
         // Mux/finalize can take as long as encode on hard-cut exports; keep
         // progress moving so the UI is not stuck at ~95%.
         onProgress(0.95)

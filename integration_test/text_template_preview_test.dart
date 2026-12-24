@@ -1,8 +1,11 @@
 import 'dart:io';
 
+import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/navigation/app_navigator.dart';
 import 'package:aveditor/services/native_video_engine.dart';
+import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/widgets/editor_dock_chrome.dart';
+import 'package:aveditor/widgets/text_studio_panel.dart';
 import 'package:aveditor/widgets/video_preview.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -140,5 +143,115 @@ void main() {
         reason: 'tile $i (${overlay.packItemId}) dropped my words',
       );
     }
+  });
+
+  VideoPreviewWithOverlays preview(WidgetTester tester) =>
+      tester.widget(find.byType(VideoPreviewWithOverlays));
+
+  // [short]: the whole text plays, up to the very end of the video.
+  Future<void> openWithText(WidgetTester tester, {required bool short}) async {
+    await ensureFirebase();
+    final fixtures = await Fixtures.create();
+    final id = await createProject(
+      [await fixtures.landscapeVideo()],
+      edit: (project) => project.overlays.add(
+        TextOverlay(
+          text: 'HELLO',
+          start: short
+              ? project.duration - const Duration(milliseconds: 1000)
+              : Duration.zero,
+          end: project.duration,
+        ),
+      ),
+    );
+    addTearDown(() async {
+      AppNavigator.key.currentState?.popUntil((route) => route.isFirst);
+      await Future<void>.delayed(const Duration(seconds: 2));
+      await storage.delete(id);
+    });
+    await openSavedProject(tester, id);
+  }
+
+  testWidgets('TP6 the text is still there when its preview ends', (
+    tester,
+  ) async {
+    await openWithText(tester, short: true);
+    final overlay = preview(tester).overlays.single;
+    await panPlayheadTo(tester, overlay.start.inMilliseconds + 300);
+    preview(tester).onOverlayEdit!(overlay);
+    await settle(tester, const Duration(seconds: 2));
+    await tester.tap(find.text(l10n(tester).textStudioTabTextTemplates).first);
+    await settle(tester, const Duration(seconds: 2));
+
+    // The first tiles in the panel all have an outro, so pick by look: moving
+    // templates that keep their text, then one whose outro removes it.
+    final moving = TextTemplatePackService.instance.catalog.allItems.where(
+      (item) => item.fx != null || !item.animation.isNone,
+    );
+    final staying = moving.where(
+      (item) => item.fx?.outro == null && !item.animation.isContinuous,
+    );
+    final leaving = moving.where((item) => item.fx?.outro != null);
+    expect(staying, isNotEmpty);
+    for (final item in [
+      ...staying.where((i) => i.fx == null).take(3),
+      ...staying.where((i) => i.fx != null).take(2),
+      ...leaving.take(1),
+    ]) {
+      final panel = tester.widget<TextStudioPanel>(
+        find.byType(TextStudioPanel),
+      );
+      panel.onChanged(
+        preview(tester).overlays.single.copyWith(packItemId: item.id),
+      );
+      await tester.pump();
+      panel.onPackPicked!(overlay.id);
+      var sawPlaying = false;
+      final until = DateTime.now().add(const Duration(milliseconds: 3000));
+      while (DateTime.now().isBefore(until)) {
+        await tester.pump(const Duration(milliseconds: 50));
+        sawPlaying |= NativeVideoEngine.instance.isPlaying;
+      }
+      final now = preview(tester);
+      final text = now.overlays.single;
+      final visible = text.isVisibleAt(now.position);
+      debugPrint(
+        '[TP6] ${text.packItemId} outro=${item.fx?.outro != null} '
+        'played=$sawPlaying at=${now.position.inMilliseconds} '
+        'text=${text.start.inMilliseconds}-${text.end.inMilliseconds} '
+        'visible=$visible',
+      );
+      expect(text.packItemId, item.id);
+      expect(sawPlaying, isTrue, reason: item.id);
+      expect(now.isPlaying, isFalse, reason: '${item.id} kept playing');
+      // Its own outro takes the text away: meant to be gone.
+      expect(visible, item.fx?.outro == null, reason: item.id);
+    }
+    await screenshot(tester, 'TP6_after_preview');
+  });
+
+  testWidgets('TP7 dragging a text stops playback', (tester) async {
+    await openWithText(tester, short: false);
+    await NativeVideoEngine.instance.play();
+    await pumpUntil(
+      tester,
+      () => preview(tester).isPlaying,
+      reason: 'playback started',
+    );
+    await settle(tester, const Duration(milliseconds: 300));
+    final before = preview(tester).overlays.single.offset;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(VideoPreviewWithOverlays)),
+    );
+    for (var i = 0; i < 6; i++) {
+      await gesture.moveBy(const Offset(0, 8));
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    await settle(tester, const Duration(milliseconds: 500));
+    expect(NativeVideoEngine.instance.isPlaying, isFalse);
+    await gesture.up();
+    await settle(tester, const Duration(milliseconds: 500));
+    expect(NativeVideoEngine.instance.isPlaying, isFalse);
+    expect(preview(tester).overlays.single.offset.dy, greaterThan(before.dy));
   });
 }

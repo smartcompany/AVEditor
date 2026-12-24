@@ -648,20 +648,22 @@ Duration cutExportTimeAfter(List<ClipSegment> segments, int afterIndex) {
 
 /// Packed-timeline span of a cut transition, centered on the cut:
 /// `[C − ⌊td/2⌋, C + ⌈td/2⌉)`.
+///
+/// Callers that walk every cut pass the running [cutAt] and the
+/// [pictureDuration], so each call does not add up all clips again.
 ({Duration start, Duration end})? transitionSequenceSpan(
   List<ClipSegment> segments,
   int afterIndex, {
   Duration sequenceDuration = Duration.zero,
+  Duration? pictureDuration,
+  Duration? cutAt,
 }) {
   if (afterIndex < 0 || afterIndex >= segments.length) return null;
   final endCut = isEndCutIndex(segments, afterIndex);
   if (!endCut && afterIndex >= segments.length - 1) return null;
-  final pad = blackPadDuration(
-    segments: segments,
-    sequenceDuration: sequenceDuration <= Duration.zero
-        ? exportTimelineDuration(segments)
-        : sequenceDuration,
-  );
+  final picture = pictureDuration ?? exportTimelineDuration(segments);
+  final total = sequenceDuration > Duration.zero ? sequenceDuration : picture;
+  final pad = total > picture ? total - picture : Duration.zero;
   if (endCut && pad <= Duration.zero) return null;
   final td = clampedTransitionDurationAtCut(
     segments,
@@ -670,14 +672,11 @@ Duration cutExportTimeAfter(List<ClipSegment> segments, int afterIndex) {
   );
   if (td <= Duration.zero) return null;
 
-  final cut = cutExportTimeAfter(segments, afterIndex);
+  final cut = cutAt ?? cutExportTimeAfter(segments, afterIndex);
   final half = transitionHalfMs(td);
   var startMs = cut.inMilliseconds - half.before;
   var endMs = cut.inMilliseconds + half.after;
-  final totalMs = (sequenceDuration > Duration.zero
-          ? sequenceDuration
-          : exportTimelineDuration(segments))
-      .inMilliseconds;
+  final totalMs = total.inMilliseconds;
   if (startMs < 0) {
     endMs -= startMs;
     startMs = 0;

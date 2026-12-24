@@ -175,7 +175,7 @@ void main() {
     expect((synth.first.arguments as Map)['voiceId'], 'male-1');
     expect((synth.first.arguments as Map)['lang'], 'ko');
     expect(find.byKey(const Key('narration-progress')), findsNothing);
-    expect(find.text('나레이션 2개를 오디오 트랙에 넣었어요'), findsOneWidget);
+    expect(find.text('자막 음성 2개를 오디오 트랙에 넣었어요'), findsOneWidget);
     // The choice is remembered.
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('narration_gender'), 'male');

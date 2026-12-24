@@ -8,6 +8,10 @@ import 'package:aveditor/services/daily_free_export_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/navigation/app_navigator.dart';
+import 'package:aveditor/services/background_task_service.dart';
+import 'package:aveditor/utils/export_eta.dart';
+import 'package:aveditor/utils/text_preview_stop.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/pick_error_message.dart';
 import 'package:aveditor/widgets/icloud_download_dialog.dart';
@@ -17,15 +21,16 @@ import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/applied_transition.dart';
 import 'package:aveditor/models/canvas_ratio.dart';
+import 'package:aveditor/models/export_preset.dart';
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/clip_trim.dart';
 import 'package:aveditor/models/project_music.dart';
-import 'package:aveditor/models/text_entrance_animation.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/timeline_filmstrip.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/utils/export_usage.dart';
 import 'package:aveditor/screens/text_batch_edit_screen.dart';
+import 'package:aveditor/widgets/caption_style_picker.dart';
 import 'package:aveditor/screens/paywall_screen.dart';
 import 'package:aveditor/services/effect_ad_unlock_service.dart';
 import 'package:aveditor/services/premium_usage.dart';
@@ -82,6 +87,7 @@ import 'package:aveditor/services/composition_segments.dart';
 import 'package:aveditor/services/native_video_engine.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/auto_captions_sheet.dart';
+import 'package:aveditor/widgets/export_progress_overlay.dart';
 import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/widgets/video_preview.dart';
@@ -93,10 +99,10 @@ import 'package:video_player/video_player.dart';
 /// One frame at 30 fps; the end-of-picture tolerance.
 const _pastPictureTolerance = Duration(milliseconds: 34);
 
-/// Template preview: how long the finished look stays on after the motion,
-/// and the seek → first frame delay the wall-clock stop allows for.
-const _textPreviewHold = Duration(milliseconds: 700);
-const _textPreviewStartLag = Duration(milliseconds: 250);
+/// Template preview: how often the playhead is checked, and the extra time a
+/// slow start gets before the preview is stopped anyway.
+const _textPreviewPoll = Duration(milliseconds: 16);
+const _textPreviewGiveUp = Duration(seconds: 3);
 
 /// Whether [playhead] is beyond the picture (black cover), not merely on its
 /// last frame at [videoEnd].
@@ -214,8 +220,7 @@ class _EditorScreenState extends State<EditorScreen>
   StreamSubscription<Duration>? _spatialPositionSub;
   StreamSubscription<bool>? _spatialPlayingSub;
 
-  /// Bumped to cancel a running [_previewTextAnimation] (play, scrub, close).
-  int _textPreviewGen = 0;
+  /// Running [_previewTextAnimation]; play and scrub cancel it.
   Timer? _textPreviewTimer;
 
   /// Pause once the main playhead reaches this time (transition-length preview).
@@ -263,6 +268,14 @@ class _EditorScreenState extends State<EditorScreen>
   /// CapCut-style text studio is open for this overlay id.
   String? _textStudioOverlayId;
 
+  /// The text studio was opened from the text list ([_openTextBatchEdit]):
+  /// the clips of that list. Closing the studio opens the list again.
+  Set<String>? _batchEditIds;
+
+  /// "Apply to all texts" in that studio: on close, the list's other clips
+  /// get this clip's position, size and look.
+  var _batchApplyAll = false;
+
   /// Docked Giphy sticker picker (same shell as transition / text studio).
   var _stickerStudioOpen = false;
 
@@ -272,11 +285,22 @@ class _EditorScreenState extends State<EditorScreen>
   bool _ready = false;
   double? _convertProgress;
   var _appendingMedia = false;
+
+  /// The add-media picker is open or still handing over its files; a second
+  /// tap meanwhile cancelled the first pick (`multiple_request`).
+  var _pickingMedia = false;
+
+  /// [BackgroundTaskService] id of the export encoding now; leaving the
+  /// editor meanwhile lets it finish in the background.
+  int? _exportTaskId;
   var _exporting = false;
 
   /// True while catalog/entitlement refresh runs before the premium sheet.
   var _premiumGateBusy = false;
-  double? _exportProgress;
+
+  /// Set while the editor shows an export. Its own notifier: progress moves
+  /// many times a second and must not rebuild the whole editor.
+  ValueNotifier<ExportStatus>? _exportStatus;
   final _exportService = ExportService();
   final _appSettings = const AppSettingsService();
   late final _import = widget.importService ?? VideoImportService();
@@ -1289,9 +1313,12 @@ class _EditorScreenState extends State<EditorScreen>
 
   Future<void> _addTimelineMedia() async {
     final project = _project;
-    if (project == null || _appendingMedia || _exporting) return;
+    if (project == null || _appendingMedia || _pickingMedia || _exporting) {
+      return;
+    }
 
     late final MediaPickBatch batch;
+    _pickingMedia = true;
     try {
       if (PlatformHelper.supportsGallery) {
         batch = await _import.pickFromGallery(
@@ -1313,6 +1340,8 @@ class _EditorScreenState extends State<EditorScreen>
         stackTrace: st,
       );
       return;
+    } finally {
+      _pickingMedia = false;
     }
     if (!mounted || batch.isEmpty) return;
     await _appendBatch(project, batch);
@@ -1554,6 +1583,7 @@ class _EditorScreenState extends State<EditorScreen>
               project,
               language: language,
               tone: options.tone,
+              focus: options.focus,
               paidWith: options.payment.name,
               onProgress: onProgress,
             )
@@ -1719,7 +1749,7 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// "텍스트 목록" of one timeline text lane: rewrite the words of its text
   /// clips on one page (time | text). Styles stay; each box refits its new
-  /// text. One undo step. Its "나레이션" adds spoken texts ([_addNarration]).
+  /// text. One undo step. Its "자막을 음성으로 만들기" adds spoken texts ([_addNarration]).
   Future<void> _openTextBatchEdit(int lane) async {
     final project = _project;
     if (project == null) return;
@@ -1735,7 +1765,7 @@ class _EditorScreenState extends State<EditorScreen>
         unawaited(_controller?.pause());
       }
     }
-    final changes = await Navigator.of(context).push<Map<String, TextOverlay>>(
+    final result = await Navigator.of(context).push<TextBatchEditResult>(
       MaterialPageRoute(
         builder: (_) => TextBatchEditScreen(
           overlays: laneOverlays,
@@ -1743,7 +1773,22 @@ class _EditorScreenState extends State<EditorScreen>
         ),
       ),
     );
-    if (changes == null || changes.isEmpty || !mounted) return;
+    if (result == null || !mounted) return;
+    final editId = result.editId;
+    await _applyTextBatchChanges(lane, result.changes, announce: editId == null);
+    if (editId == null || !mounted) return;
+    _editTextOnVideo(
+      editId,
+      listIds: {for (final o in laneOverlays) o.id},
+    );
+  }
+
+  Future<void> _applyTextBatchChanges(
+    int lane,
+    Map<String, TextOverlay> changes, {
+    required bool announce,
+  }) async {
+    if (changes.isEmpty) return;
     // Fit with each clip's real face loaded, or the box measures too narrow.
     final fonts = {
       for (final o in changes.values) o.fontFamily ?? OverlayFonts.defaultId,
@@ -1768,7 +1813,75 @@ class _EditorScreenState extends State<EditorScreen>
       'count': changes.length,
       'restyled': restyled,
     });
-    _showSnack(context.l10n.textBatchEditDone(changes.length));
+    if (announce) _showSnack(context.l10n.textBatchEditDone(changes.length));
+  }
+
+  /// From the text list's style button: the clip on the video, playhead in
+  /// its middle (entrance done), in the text studio, where it can be moved,
+  /// resized and restyled. "Apply to all texts" carries that to [listIds].
+  void _editTextOnVideo(String id, {required Set<String> listIds}) {
+    final overlay = _project?.overlays.where((o) => o.id == id).firstOrNull;
+    if (overlay == null) return;
+    _seek(overlay.start + (overlay.end - overlay.start) ~/ 2);
+    _openTextStudio(overlay, batchListIds: listIds);
+    _track('text_batch_edit_on_video', {'count': listIds.length});
+  }
+
+  /// How many clips of the text list (other than the one in the studio)
+  /// "apply to all" would change.
+  int get _batchOtherTextCount {
+    final ids = _batchEditIds;
+    final project = _project;
+    if (ids == null || project == null) return 0;
+    return project.overlays
+        .where(
+          (o) =>
+              ids.contains(o.id) && o.id != _textStudioOverlayId && !o.isSticker,
+        )
+        .length;
+  }
+
+  /// The text studio opened from the list closed: "apply to all" carries
+  /// [source]'s position, size and look to the list's other texts, then the
+  /// list opens again.
+  void _finishBatchTextEdit(TextOverlay? source) {
+    final ids = _batchEditIds;
+    final applyAll = _batchApplyAll;
+    _batchEditIds = null;
+    _batchApplyAll = false;
+    if (ids == null) return;
+    if (source != null && applyAll) _applyLayoutToTexts(source, ids);
+    final project = _project;
+    if (project == null) return;
+    final lane =
+        source?.lane ??
+        project.overlays.where((o) => ids.contains(o.id)).firstOrNull?.lane;
+    if (lane == null) return;
+    unawaited(_openTextBatchEdit(lane));
+  }
+
+  void _applyLayoutToTexts(TextOverlay source, Set<String> ids) {
+    var count = 0;
+    _mutate((p) {
+      for (var i = 0; i < p.overlays.length; i++) {
+        final o = p.overlays[i];
+        if (o.id == source.id || o.isSticker || !ids.contains(o.id)) continue;
+        p.overlays[i] = fitOverlayBoxToText(
+          o
+              .withLookOf(source)
+              .copyWith(
+                fontSize: source.fontSize,
+                alignment: source.alignment,
+                offset: source.offset,
+                rotation: source.rotation,
+              ),
+        );
+        count++;
+      }
+    });
+    if (count == 0) return;
+    _track('text_batch_layout_applied', {'count': count});
+    _showSnack(context.l10n.textBatchLayoutApplied(count));
   }
 
   /// After the first AI captions on the video: once ever, says the text
@@ -1873,9 +1986,7 @@ class _EditorScreenState extends State<EditorScreen>
     }
     if (overlays.isEmpty) return (count: 0, lane: null);
     _mutate((p) {
-      for (final o in overlays) {
-        p.overlays.add(assignOverlayLane(p.overlays, o));
-      }
+      p.overlays.addAll(placeOnNewOverlayLanes(p.overlays, overlays));
       final compacted = compactOverlayLanes(p.overlays);
       p.overlays
         ..clear()
@@ -3781,6 +3892,7 @@ class _EditorScreenState extends State<EditorScreen>
     if (project == null || (controller == null && !_hasControllerlessTransport))
       return;
 
+    _cancelTextPreview();
     _wantPlayback = false;
     if (_sequenceTailPlaying) {
       _sequenceTailTimer?.cancel();
@@ -5460,7 +5572,8 @@ class _EditorScreenState extends State<EditorScreen>
     return segments.first.start;
   }
 
-  void _openTextStudio(TextOverlay overlay) {
+  /// [batchListIds]: opened from the text list ([_editTextOnVideo]).
+  void _openTextStudio(TextOverlay overlay, {Set<String>? batchListIds}) {
     final controller = _controller;
     if (controller != null && controller.value.isPlaying) {
       unawaited(controller.pause());
@@ -5485,6 +5598,8 @@ class _EditorScreenState extends State<EditorScreen>
         _transitionStudioCutIndex = null;
         _stickerStudioOpen = false;
         _textStudioOverlayId = fitted.id;
+        _batchEditIds = batchListIds;
+        _batchApplyAll = false;
       });
     });
   }
@@ -5520,6 +5635,7 @@ class _EditorScreenState extends State<EditorScreen>
             _clearTextStudioHeightOverride();
             _editingOverlayId = null;
           });
+          _finishBatchTextEdit(null);
         }),
       );
       return;
@@ -5532,12 +5648,18 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(
       _dismissStudioDock(() {
         if (!mounted) return;
+        final fromList = _batchEditIds != null;
         setState(() {
           _textStudioOverlayId = null;
           _clearTextStudioHeightOverride();
           _editingOverlayId = null;
-          _selectedOverlayId = source == 'preview_outside' ? null : id;
+          _selectedOverlayId = source == 'preview_outside' || fromList
+              ? null
+              : id;
         });
+        _finishBatchTextEdit(
+          _project?.overlays.where((o) => o.id == id).firstOrNull,
+        );
       }),
     );
   }
@@ -5691,47 +5813,47 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   void _cancelTextPreview() {
-    _textPreviewGen++;
     _textPreviewTimer?.cancel();
     _textPreviewTimer = null;
   }
 
   /// Like CapCut: tapping an animated template (again, too) plays the text's
   /// entrance once from its start, then pauses. Static looks don't move.
+  ///
+  /// Stops on the playhead, not on a clock: a timer ran past the text's end
+  /// and left the preview without the text.
   void _previewTextAnimation(String overlayId) {
     final overlay = _project?.overlays
         .where((o) => o.id == overlayId)
         .firstOrNull;
     if (overlay == null || _exporting) return;
-    final animation = resolveOverlayAnimation(overlay);
-    final span = overlay.end - overlay.start;
-    if (span <= Duration.zero) return;
-    final hasFx = resolveOverlayFx(overlay) != null;
-    if (animation.isNone && !hasFx) return;
+    final stop = textPreviewStop(overlay);
+    if (stop == null) return;
 
-    final Duration length;
-    if (hasFx) {
-      // Text FX: intro, rest and outro — the whole title.
-      length = span;
-    } else {
-      final motion = resolvedEntranceDuration(
-        overlay: overlay,
-        animation: animation,
-      );
-      // Hold the finished look a moment; never run past the text itself.
-      final hold = motion + _textPreviewHold;
-      length = hold < span ? hold : span;
-    }
-
-    _cancelTextPreview();
     if (_transportPlaying) _togglePlay(byUser: false);
     _seek(overlay.start);
     _togglePlay(byUser: false);
-    final gen = _textPreviewGen;
-    _textPreviewTimer = Timer(length + _textPreviewStartLag, () {
-      if (!mounted || gen != _textPreviewGen) return;
-      _textPreviewTimer = null;
-      if (_transportPlaying) _togglePlay(byUser: false);
+    final giveUpAt = DateTime.now().add(
+      stop - overlay.start + _textPreviewGiveUp,
+    );
+    // The clock can still report the time before the seek.
+    var started = false;
+    _textPreviewTimer = Timer.periodic(_textPreviewPoll, (_) {
+      if (!mounted) return;
+      final now = _playhead;
+      if (!started) {
+        started =
+            now < stop &&
+            now >= overlay.start - const Duration(milliseconds: 50);
+      }
+      final reached = started && now >= stop;
+      if (!reached && DateTime.now().isBefore(giveUpAt)) return;
+      // Something else paused it on the way: leave the playhead there.
+      if (!reached && !_transportPlaying) {
+        _cancelTextPreview();
+        return;
+      }
+      _seek(stop);
     });
   }
 
@@ -5940,10 +6062,15 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _presentExport() async {
     final project = _project;
     if (project == null || _exporting || project.segments.isEmpty) return;
+    // The native exporter runs one export at a time.
+    if (BackgroundTaskService.instance.isBusy) {
+      _showSnack(context.l10n.backgroundTaskBusy);
+      return;
+    }
     // Block share immediately so a slow premium sheet can't double-fire.
     setState(() {
       _exporting = true;
-      _exportProgress = null;
+      _exportStatus = null;
     });
     _track('export_tap');
     try {
@@ -5958,6 +6085,7 @@ class _EditorScreenState extends State<EditorScreen>
       }
       await _pausePlaybackForExport();
       if (!mounted) return;
+      if (!await _confirmShortsLength(project) || !mounted) return;
       if (!await _ensureSourcesForExport(project) || !mounted) return;
       _dailyFreeExportPending = false;
       final exportProject = await _resolvePremiumForExport(project);
@@ -5965,7 +6093,15 @@ class _EditorScreenState extends State<EditorScreen>
       await _pausePlaybackForExport();
       if (!mounted) return;
 
-      setState(() => _exportProgress = 0);
+      final tasks = BackgroundTaskService.instance;
+      final taskId = tasks.start(BackgroundTaskKind.export);
+      final status = ValueNotifier(const ExportStatus(progress: 0));
+      final eta = ExportEta();
+      final clock = Stopwatch()..start();
+      setState(() {
+        _exportStatus = status;
+        _exportTaskId = taskId;
+      });
       final quality = await _appSettings.getExportQualityProfile();
       final started = DateTime.now();
       AnalyticsService.instance.log('export_started', {
@@ -5975,20 +6111,21 @@ class _EditorScreenState extends State<EditorScreen>
         exportProject,
         quality: quality,
         onProgress: (value) {
-          if (!mounted) return;
           final next = value.clamp(0.0, 1.0);
-          final current = _exportProgress ?? 0;
-          // Always paint the last stretch — strip/hard-cut exports spend a
-          // long time near the end while the muxer finishes.
-          if ((next - current).abs() < 0.01 && next < 0.98) return;
-          setState(() => _exportProgress = next);
+          if (next >= ExportService.encodeStart) eta.add(clock.elapsed, next);
+          final minutesLeft = eta.minutesLeft(clock.elapsed);
+          tasks.progress(taskId, value, minutesLeft: minutesLeft);
+          if (!mounted) return;
+          status.value = ExportStatus(
+            progress: next,
+            minutesLeft: minutesLeft,
+          );
         },
       );
       if (_dailyFreeExportPending) {
         _dailyFreeExportPending = false;
         await DailyFreeExportService.instance.markUsed();
       }
-      if (!mounted) return;
       _visitExports++;
       AnalyticsService.instance.log('export_completed', {
         'seconds': DateTime.now().difference(started).inSeconds,
@@ -5996,7 +6133,21 @@ class _EditorScreenState extends State<EditorScreen>
         'segments': exportProject.segments.length,
         ...exportUsageProps(exportProject),
       });
-      setState(() => _exportProgress = 1);
+      // Left the editor meanwhile: the ring opens the share page.
+      tasks.finish(
+        taskId,
+        onOpen: () => AppNavigator.state?.push(
+          MaterialPageRoute<void>(
+            fullscreenDialog: true,
+            builder: (_) => ExportShareScreen(
+              project: exportProject,
+              preparedExportPath: path,
+            ),
+          ),
+        ),
+      );
+      if (!mounted) return;
+      status.value = const ExportStatus(progress: 1);
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           fullscreenDialog: true,
@@ -6010,6 +6161,8 @@ class _EditorScreenState extends State<EditorScreen>
       avEditorLog('inline export failed: $e');
       debugPrint('$st');
       AnalyticsService.instance.log('export_failed', {...errorProps(e)});
+      final taskId = _exportTaskId;
+      if (taskId != null) BackgroundTaskService.instance.fail(taskId);
       if (mounted) {
         showLoggedSnackBar(
           context,
@@ -6019,14 +6172,64 @@ class _EditorScreenState extends State<EditorScreen>
         );
       }
     } finally {
+      _exportTaskId = null;
       if (mounted) {
         setState(() {
           _exporting = false;
           _premiumGateBusy = false;
-          _exportProgress = null;
+          _exportStatus = null;
         });
       }
     }
+  }
+
+  /// A vertical or square video longer than YouTube Shorts allow: says so
+  /// before the export (YouTube would post it as a regular video, cropped
+  /// on the home feed). "줄이기" stops here with the playhead at 2:59. True
+  /// to go on with the export.
+  Future<bool> _confirmShortsLength(VideoProject project) async {
+    final preset = project.preset;
+    final length = _sequenceDuration;
+    final regular = postsAsRegularYouTubeVideo(
+      preset: preset,
+      length: length,
+      aspect: project.canvas.frameAspect(_sourceAspect),
+    );
+    if (!regular) return true;
+    _track('export_shorts_too_long', {'seconds': length.inSeconds});
+    final seconds = length.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final trim = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          key: const Key('export-shorts-too-long'),
+          title: Text(l10n.exportShortsTooLongTitle),
+          content: Text(
+            l10n.exportShortsTooLongBody('${length.inMinutes}:$seconds'),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('export-shorts-keep'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.exportShortsKeep),
+            ),
+            FilledButton(
+              key: const Key('export-shorts-trim'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.exportShortsTrim),
+            ),
+          ],
+        );
+      },
+    );
+    // Dismissed: back to editing, nothing exported.
+    if (trim == null || !mounted) return false;
+    _track('export_shorts_choice', {'trim': trim});
+    if (!trim) return true;
+    _seek(preset.safeDuration);
+    _showSnack(context.l10n.exportShortsTrimHint);
+    return false;
   }
 
   /// Before export, every source clip must be readable. Library clips whose
@@ -6238,7 +6441,16 @@ class _EditorScreenState extends State<EditorScreen>
   /// Back out of the editor. An unnamed project asks for a name first;
   /// cancelling the dialog keeps the user in the editor.
   Future<void> _handleBack() async {
-    if (_exporting) return;
+    if (_exporting) {
+      // Encoding: leave and let it finish in the background (the ring
+      // follows it). Earlier steps (sheets, ads) still hold the editor.
+      final taskId = _exportTaskId;
+      if (taskId == null) return;
+      BackgroundTaskService.instance.detach(taskId);
+      _showSnack(context.l10n.backgroundExportContinues);
+      Navigator.of(context).pop();
+      return;
+    }
     if (_namingProject) return;
     final project = _project;
     final named = !(project?.name?.trim().isEmpty ?? true);
@@ -6407,7 +6619,9 @@ class _EditorScreenState extends State<EditorScreen>
           leading: IconButton(
             icon: const Icon(Icons.logout_rounded),
             tooltip: l10n.editorExit,
-            onPressed: _exporting ? null : () => unawaited(_handleBack()),
+            onPressed: _exporting && _exportTaskId == null
+                ? null
+                : () => unawaited(_handleBack()),
           ),
           title: _buildEditorTitle(l10n, project),
           actions: [
@@ -6617,6 +6831,8 @@ class _EditorScreenState extends State<EditorScreen>
                                                           _onOverlayTextChanged,
                                                       onEditingComplete:
                                                           _finishInlineEditing,
+                                                      onOverlayDragStarted:
+                                                          _pauseIfPlaying,
                                                       onOverlayOffsetChanged:
                                                           (overlay, offset) {
                                                             _patchOverlay(
@@ -6699,12 +6915,13 @@ class _EditorScreenState extends State<EditorScreen>
                                                         );
                                                       },
                                                     ),
-                                                    if (_exportProgress != null)
+                                                    if (_exportStatus
+                                                        case final status?)
                                                       Positioned.fill(
-                                                        child: _ExportPreviewPercent(
-                                                          progress:
-                                                              _exportProgress!,
-                                                        ),
+                                                        child:
+                                                            ExportPreviewProgress(
+                                                              status: status,
+                                                            ),
                                                       ),
                                                   ],
                                                 ),
@@ -6984,6 +7201,13 @@ class _EditorScreenState extends State<EditorScreen>
                   onChanged: _updateOverlay,
                   onPackPicked: _previewTextAnimation,
                   onConfirm: () => _closeTextStudio('studio_confirm'),
+                  headerTrailing: _batchOtherTextCount > 0
+                      ? ApplyToAllCheckbox(
+                          value: _batchApplyAll,
+                          onChanged: (value) =>
+                              setState(() => _batchApplyAll = value),
+                        )
+                      : null,
                   textTabKey: _onboardTextTabKey,
                   textTemplatesTabKey: _onboardTextTemplatesTabKey,
                 ),
@@ -7056,13 +7280,8 @@ class _EditorScreenState extends State<EditorScreen>
               if (studio != null) Positioned.fill(child: studio),
               if (_premiumGateBusy)
                 const Positioned.fill(child: _ExportGateBusyOverlay()),
-              if (_exportProgress != null)
-                Positioned.fill(
-                  child: _ExportDockBusyOverlay(
-                    label: l10n.exporting,
-                    progress: _exportProgress!,
-                  ),
-                ),
+              if (_exportStatus case final status?)
+                Positioned.fill(child: ExportDockOverlay(status: status)),
             ],
           ),
         );
@@ -7852,46 +8071,6 @@ class _ProjectNameDialogState extends State<_ProjectNameDialog> {
   }
 }
 
-/// Rising fill gauge + percent over the video preview while export runs.
-class _ExportPreviewPercent extends StatelessWidget {
-  const _ExportPreviewPercent({required this.progress});
-
-  final double progress;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = progress.clamp(0.0, 1.0);
-    final percent = (p * 100).round();
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: FractionallySizedBox(
-            widthFactor: 1,
-            heightFactor: p <= 0 ? 0.02 : p,
-            alignment: Alignment.bottomCenter,
-            child: ColoredBox(color: AppTheme.accent.withValues(alpha: 0.4)),
-          ),
-        ),
-        Center(
-          child: Text(
-            '$percent%',
-            style: TextStyle(
-              fontSize: 48,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -1.2,
-              color: Colors.white,
-              shadows: const [Shadow(blurRadius: 18, color: Colors.black54)],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// Full-screen wait spinner while premium gate refreshes (no label).
 class _ExportGateBusyOverlay extends StatelessWidget {
   const _ExportGateBusyOverlay();
@@ -7910,55 +8089,6 @@ class _ExportGateBusyOverlay extends StatelessWidget {
               color: AppTheme.accent,
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Dimmed timeline dock with the exporting label and a thin progress line.
-class _ExportDockBusyOverlay extends StatelessWidget {
-  const _ExportDockBusyOverlay({required this.label, required this.progress});
-
-  final String label;
-  final double progress;
-
-  @override
-  Widget build(BuildContext context) {
-    return AbsorbPointer(
-      child: ColoredBox(
-        color: AppTheme.background.withValues(alpha: 0.86),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Full-video collapse leaves only a few pixels of dock.
-            if (constraints.maxHeight < 24) return const SizedBox.expand();
-            final showLabel = constraints.maxHeight >= 110;
-            return Center(
-              child: SizedBox(
-                width: math.min(220, constraints.maxWidth * 0.6),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (showLabel) ...[
-                      Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.headline,
-                      ),
-                      const SizedBox(height: AppSpace.l),
-                    ],
-                    LinearProgressIndicator(
-                      value: progress.clamp(0.0, 1.0),
-                      minHeight: 4,
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
         ),
       ),
     );

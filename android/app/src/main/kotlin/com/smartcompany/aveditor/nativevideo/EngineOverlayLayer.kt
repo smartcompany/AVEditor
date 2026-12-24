@@ -13,9 +13,11 @@ import kotlin.math.roundToInt
 
 /**
  * Burns text / sticker overlays into export frames. Dart rasterizes each
- * overlay to a transparent PNG the size of the canvas (or a frame_0001.png …
- * sequence for entrance animations and GIF stickers), so a visible overlay is
- * one full-frame alpha quad. Visibility and frame choice follow iOS export
+ * overlay to a transparent PNG (or a frame_0001.png … sequence for entrance
+ * animations and GIF stickers). Text PNGs are cut to their painted pixels and
+ * carry where they sit in the frame (`rect` / `frameRects` in
+ * `rasterWidth` x `rasterHeight`), so a visible overlay is one alpha quad
+ * there; PNGs without a rect fill the frame. Visibility and frame choice follow iOS export
  * (NativeVideoEngineMedia.swift overlayVisible / sequenceFramePath).
  *
  * All calls run on the compositor's GL thread.
@@ -31,6 +33,12 @@ internal class EngineOverlayLayer(overlays: List<*>) {
     val entranceDurationMs: Long,
     val loop: Boolean,
     val spans: List<Span>,
+    val rasterWidth: Float,
+    val rasterHeight: Float,
+    /** `[x, y, w, h]` of the still PNG, top-left origin; null = full frame. */
+    val rect: FloatArray?,
+    /** The same per sequence frame. */
+    val frameRects: List<FloatArray?>,
   )
 
   private val items: List<Overlay> = overlays.mapNotNull { parse(it) }
@@ -38,11 +46,18 @@ internal class EngineOverlayLayer(overlays: List<*>) {
   private val frameTextures = LinkedHashMap<String, Int>()
   private var program = 0
   private var aPos = 0
+  private var aTex = 0
   private var uTex = 0
   private val quad: FloatBuffer = ByteBuffer.allocateDirect(8 * 4)
     .order(ByteOrder.nativeOrder())
     .asFloatBuffer()
-    .put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
+
+  // PNG row 0 is the top; quad corners run bottom-left, bottom-right,
+  // top-left, top-right, so v flips.
+  private val texCoords: FloatBuffer = ByteBuffer.allocateDirect(8 * 4)
+    .order(ByteOrder.nativeOrder())
+    .asFloatBuffer()
+    .put(floatArrayOf(0f, 1f, 1f, 1f, 0f, 0f, 1f, 0f))
 
   val isEmpty: Boolean get() = items.isEmpty()
 
@@ -57,15 +72,20 @@ internal class EngineOverlayLayer(overlays: List<*>) {
     GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
     GLES20.glActiveTexture(GLES20.GL_TEXTURE2)
     GLES20.glUniform1i(uTex, 2)
-    quad.position(0)
+    texCoords.position(0)
+    GLES20.glEnableVertexAttribArray(aTex)
+    GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 0, texCoords)
     GLES20.glEnableVertexAttribArray(aPos)
-    GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 0, quad)
     for (overlay in visible) {
-      val texture = textureFor(overlay, positionMs) ?: continue
+      val frame = frameFor(overlay, positionMs) ?: continue
+      val texture = textureFor(frame) ?: continue
+      placeQuad(overlay, frame.rect)
+      GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 0, quad)
       GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
       GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
     }
     GLES20.glDisableVertexAttribArray(aPos)
+    GLES20.glDisableVertexAttribArray(aTex)
     GLES20.glDisable(GLES20.GL_BLEND)
     GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
     GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -85,14 +105,45 @@ internal class EngineOverlayLayer(overlays: List<*>) {
     return overlay.spans.any { ms >= it.startMs && ms < it.endMs }
   }
 
-  private fun textureFor(overlay: Overlay, ms: Long): Int? {
-    overlay.path?.let { path ->
+  private class Frame(val path: String, val still: Boolean, val rect: FloatArray?)
+
+  private fun frameFor(overlay: Overlay, ms: Long): Frame? {
+    overlay.path?.let { return Frame(it, still = true, rect = overlay.rect) }
+    val index = sequenceFrameIndex(overlay, ms) ?: return null
+    val dir = overlay.sequenceDir ?: return null
+    return Frame(
+      String.format("%s/frame_%04d.png", dir, index + 1),
+      still = false,
+      rect = overlay.frameRects.getOrNull(index),
+    )
+  }
+
+  /** Quad over [rect] of the raster frame, in clip space; full frame without one. */
+  private fun placeQuad(overlay: Overlay, rect: FloatArray?) {
+    val w = overlay.rasterWidth
+    val h = overlay.rasterHeight
+    val corners = if (rect == null || w <= 0f || h <= 0f) {
+      floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
+    } else {
+      val left = rect[0] / w * 2f - 1f
+      val right = (rect[0] + rect[2]) / w * 2f - 1f
+      val top = 1f - rect[1] / h * 2f
+      val bottom = 1f - (rect[1] + rect[3]) / h * 2f
+      floatArrayOf(left, bottom, right, bottom, left, top, right, top)
+    }
+    quad.position(0)
+    quad.put(corners)
+    quad.position(0)
+  }
+
+  private fun textureFor(frame: Frame): Int? {
+    val path = frame.path
+    if (frame.still) {
       stillTextures[path]?.let { return it }
       val texture = upload(path) ?: return null
       stillTextures[path] = texture
       return texture
     }
-    val path = sequenceFramePath(overlay, ms) ?: return null
     frameTextures[path]?.let { return it }
     val texture = upload(path) ?: return null
     if (frameTextures.size >= MAX_CACHED_FRAMES) {
@@ -104,21 +155,19 @@ internal class EngineOverlayLayer(overlays: List<*>) {
   }
 
   /** Entrance progress runs from the overlay's own start, across clip cuts. */
-  private fun sequenceFramePath(overlay: Overlay, ms: Long): String? {
-    val dir = overlay.sequenceDir ?: return null
-    if (overlay.frameCount <= 0) return null
+  private fun sequenceFrameIndex(overlay: Overlay, ms: Long): Int? {
+    if (overlay.sequenceDir == null || overlay.frameCount <= 0) return null
     val span = overlay.spans.firstOrNull { ms >= it.startMs && ms < it.endMs }
       ?: overlay.spans.firstOrNull()
     val exportStart = span?.startMs ?: 0L
     val sourceStart = span?.sourceStartMs ?: exportStart
     val elapsed = max(0L, sourceStart - overlay.overlayStartMs + ms - exportStart)
-    val index = entranceFrameIndex(
+    return entranceFrameIndex(
       elapsedMs = elapsed,
       durationMs = overlay.entranceDurationMs,
       frameCount = overlay.frameCount,
       loop = overlay.loop,
     )
-    return String.format("%s/frame_%04d.png", dir, index + 1)
   }
 
   private fun upload(path: String): Int? {
@@ -162,6 +211,7 @@ internal class EngineOverlayLayer(overlays: List<*>) {
     GLES20.glDeleteShader(vs)
     GLES20.glDeleteShader(fs)
     aPos = GLES20.glGetAttribLocation(program, "aPos")
+    aTex = GLES20.glGetAttribLocation(program, "aTex")
     uTex = GLES20.glGetUniformLocation(program, "uTex")
   }
 
@@ -169,13 +219,13 @@ internal class EngineOverlayLayer(overlays: List<*>) {
     private const val TAG = "EngineOverlayLayer"
     private const val MAX_CACHED_FRAMES = 4
 
-    // PNG row 0 is the top; the quad's vTex is y-up, so flip v.
     private const val VERTEX = """
       attribute vec4 aPos;
+      attribute vec2 aTex;
       varying vec2 vTex;
       void main() {
         gl_Position = aPos;
-        vTex = vec2(aPos.x * 0.5 + 0.5, 0.5 - aPos.y * 0.5);
+        vTex = aTex;
       }
     """
     private const val FRAGMENT = """
@@ -206,7 +256,18 @@ internal class EngineOverlayLayer(overlays: List<*>) {
         entranceDurationMs = (map["entranceDurationMs"] as? Number)?.toLong() ?: 0L,
         loop = map["loop"] as? Boolean ?: false,
         spans = spans,
+        rasterWidth = (map["rasterWidth"] as? Number)?.toFloat() ?: 0f,
+        rasterHeight = (map["rasterHeight"] as? Number)?.toFloat() ?: 0f,
+        rect = parseRect(map["rect"]),
+        frameRects = (map["frameRects"] as? List<*>).orEmpty().map { parseRect(it) },
       )
+    }
+
+    /** `[x, y, w, h]` in raster pixels, or null. */
+    internal fun parseRect(raw: Any?): FloatArray? {
+      val values = (raw as? List<*>)?.map { (it as? Number)?.toFloat() ?: return null }
+        ?: return null
+      return if (values.size == 4) values.toFloatArray() else null
     }
 
     internal fun entranceFrameIndex(

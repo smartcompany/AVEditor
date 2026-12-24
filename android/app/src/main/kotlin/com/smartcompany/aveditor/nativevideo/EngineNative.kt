@@ -25,7 +25,7 @@ internal abstract class EngineNative {
   external fun nativePump(handle: Long): Int
   external fun nativeCancelExport(handle: Long)
   external fun nativeSetDecodersSuspended(handle: Long, suspended: Boolean)
-  external fun nativeExport(handle: Long, path: String, width: Int, height: Int): Int
+  external fun nativeExport(handle: Long, path: String, width: Int, height: Int, fps: Int): Int
 
   @Suppress("unused")
   fun nativeOnFrame(positionMs: Long, mask: Int, t: Float, effect: String?) {

@@ -110,6 +110,27 @@ class VideoFrameGrab {
       }
     }
 
+    // Exact frame from the hardware decoder (AVAssetImageGenerator with zero
+    // tolerance / MediaCodec): it jumps to the nearest keyframe, unlike the
+    // ffmpeg path below, which decodes in software from the file start and
+    // takes seconds late in a long or 4K/HEVC clip.
+    if (accurate) {
+      try {
+        final frames = await nativeBatch(
+          video: video,
+          timesMs: [timeMs],
+          maxHeight: maxHeight,
+          maxWidth: maxWidth,
+          quality: quality,
+          exact: true,
+        );
+        final bytes = frames == null || frames.isEmpty ? null : frames.first;
+        if (bytes != null && bytes.isNotEmpty) return bytes;
+      } catch (error) {
+        avEditorLog('thumbnail native exact failed: $error');
+      }
+    }
+
     if (!accurate && !await _usesFfmpeg(video)) {
       try {
         final bytes = await VideoThumbnail.thumbnailData(

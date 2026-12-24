@@ -97,11 +97,11 @@ Java_com_smartcompany_aveditor_nativevideo_EngineNative_nativeSetDecodersSuspend
 
 JNIEXPORT jint JNICALL
 Java_com_smartcompany_aveditor_nativevideo_EngineNative_nativeExport(
-    JNIEnv *env, jobject, jlong handle, jstring path, jint width, jint height) {
+    JNIEnv *env, jobject, jlong handle, jstring path, jint width, jint height, jint fps) {
   if (!path) return -1;
   const char *utf = env->GetStringUTFChars(path, nullptr);
   const int rc =
-      aveditor_engine_export(reinterpret_cast<AveditorEngine *>(handle), utf, width, height);
+      aveditor_engine_export(reinterpret_cast<AveditorEngine *>(handle), utf, width, height, fps);
   env->ReleaseStringUTFChars(path, utf);
   return rc;
 }

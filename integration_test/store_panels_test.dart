@@ -187,6 +187,7 @@ void main() {
     await page(
       'batch',
       TextBatchEditScreen(
+        onNarration: null,
         overlays: captions(words['diary']!, 2000, [
           'effect_highlight',
           'effect_pop_green',

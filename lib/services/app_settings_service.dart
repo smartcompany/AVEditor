@@ -23,7 +23,8 @@ class AppSettingsService {
   Future<ExportQualityProfile> getExportQualityProfile() async {
     final prefs = await SharedPreferences.getInstance();
     final stored = prefs.getString(_exportQualityKey);
-    if (stored == null) {
+    // "original" was once a fourth choice.
+    if (stored == null || stored == 'original') {
       return ExportQualityProfile.recommended;
     }
     return ExportQualityProfile.values.byName(stored);

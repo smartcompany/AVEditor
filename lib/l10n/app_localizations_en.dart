@@ -399,6 +399,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exporting => 'Exporting video…';
 
   @override
+  String exportMinutesLeft(int minutes) {
+    return 'About $minutes min left';
+  }
+
+  @override
+  String get exportUnderMinuteLeft => 'Less than a minute left';
+
+  @override
   String get convertingVideo => 'Converting video…';
 
   @override
@@ -578,31 +586,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportQualitySection => 'Export quality';
 
   @override
-  String get exportQualityRecommendedTitle => 'Recommended';
+  String get exportQualityRecommendedTitle => 'High quality';
 
   @override
   String get exportQualityRecommendedBody =>
-      'Up to 1080p. Right for most videos.';
+      'Sharp picture · Moderate file size';
 
   @override
-  String get exportQualityHighTitle => 'Higher quality';
+  String get exportQualityRecommendedBadge => 'Recommended';
 
   @override
-  String get exportQualityHighBody =>
-      'The sharpest result. Takes longer to export.';
+  String get exportQualityHighTitle => 'Best quality';
 
   @override
-  String get exportQualitySmallerTitle => 'Smaller file';
+  String get exportQualityHighBody => 'Smooth motion · Large file';
 
   @override
-  String get exportQualitySmallerBody => 'Exports faster and takes less space.';
+  String get exportQualitySmallerTitle => 'Standard';
 
   @override
-  String get exportQualityOriginalTitle => 'Match original';
-
-  @override
-  String get exportQualityOriginalBody =>
-      'Keeps the original quality as much as possible.';
+  String get exportQualitySmallerBody => 'Fast export · Small file';
 
   @override
   String get addMusic => 'Add music';
@@ -2064,6 +2067,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sceneCaptionsToneFun => 'Funny';
 
   @override
+  String get sceneCaptionsFocus => 'Ask the AI (optional)';
+
+  @override
+  String get sceneCaptionsFocusHint => 'e.g. Focus on what people are doing';
+
+  @override
   String get sceneCaptionsPreparing => 'Preparing pictures…';
 
   @override
@@ -2348,14 +2357,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get photoShareTitle => 'Share photo';
 
   @override
-  String get textBatchNarration => 'Narration';
+  String get textBatchNarration => 'Turn captions into voice';
 
   @override
-  String get narrationSheetTitle => 'Make narration';
+  String get textBatchNarrationHint =>
+      'A voice reads your captions and adds them as audio';
+
+  @override
+  String get narrationSheetTitle => 'Turn captions into voice';
 
   @override
   String narrationSheetIntro(int count) {
-    return 'Reads $count texts aloud and adds them to the audio track, each starting with its text.';
+    return 'A voice reads $count captions and adds them to the audio track, each timed to its caption.';
   }
 
   @override
@@ -2406,7 +2419,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get narrationPreviewFailed => 'Couldn\'t play the preview.';
 
   @override
-  String get narrationMake => 'Make narration';
+  String get narrationMake => 'Make voice';
 
   @override
   String get narrationWatchAd => 'Watch an ad to make it';
@@ -2424,10 +2437,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get narrationNoTexts => 'There\'s no text to read';
+  String get narrationNoTexts => 'There are no captions to read';
 
   @override
-  String get narrationProgressTitle => 'Making narration';
+  String get narrationProgressTitle => 'Making the voice';
 
   @override
   String narrationProgress(int done, int total) {
@@ -2440,16 +2453,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String narrationDone(int count) {
-    return 'Added $count narration clips to the audio track';
+    return 'Added $count voice clips to the audio track';
   }
 
   @override
   String get narrationFailed =>
-      'Couldn\'t make the narration. Please try again shortly.';
+      'Couldn\'t make the voice. Please try again shortly.';
 
   @override
   String get narrationNetwork =>
-      'Couldn\'t make the narration. Check your connection and try again.';
+      'Couldn\'t make the voice. Check your connection and try again.';
 
   @override
   String get narrationNoVoice =>
@@ -2457,18 +2470,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get narrationAdNotFinished =>
-      'Watch the ad to the end to make the narration.';
+      'Watch the ad to the end to make the voice.';
 
   @override
   String get narrationOffline =>
-      'You\'re offline, so the narration can\'t be made.';
+      'You\'re offline, so the voice can\'t be made.';
 
   @override
-  String get narrationTipTitle => 'Try a narration too';
+  String get narrationTipTitle => 'Turn captions into voice';
 
   @override
   String get narrationTipBody =>
-      'In \'Text list\' on the timeline, you can turn these captions into a voice narration.';
+      'In \'Text list\' on the timeline, tap \'Turn captions into voice\' and a voice reads your captions.';
 
   @override
   String get narrationTipOpen => 'Open text list';
@@ -2504,5 +2517,82 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String narrationAdLimit(String length) {
     return 'An ad covers up to $length of speech. Longer narrations use credits.';
+  }
+
+  @override
+  String get exportShortsTooLongTitle => 'YouTube Shorts are up to 3 minutes';
+
+  @override
+  String exportShortsTooLongBody(String length) {
+    return 'This video is $length long, so YouTube will post it as a regular video, not a Short. Regular videos can show cropped at the top and bottom on the home feed. To post a Short, keep it to 2:59 or less.';
+  }
+
+  @override
+  String get exportShortsTrim => 'Go back and shorten';
+
+  @override
+  String get exportShortsKeep => 'Export anyway';
+
+  @override
+  String get exportShortsTrimHint =>
+      'The playhead is at 2:59. Trim what comes after it.';
+
+  @override
+  String get backgroundExportContinues =>
+      'The export keeps going in the background. Follow it with the circle on screen.';
+
+  @override
+  String get backgroundUploadContinues =>
+      'The upload keeps going in the background. Follow it with the circle on screen.';
+
+  @override
+  String get backgroundTaskBusy =>
+      'Try again when the current export or upload is done.';
+
+  @override
+  String backgroundExportRunning(int percent) {
+    return 'Exporting $percent%';
+  }
+
+  @override
+  String backgroundUploadRunning(int percent) {
+    return 'Uploading $percent%';
+  }
+
+  @override
+  String get backgroundExportDone => 'Export finished';
+
+  @override
+  String get backgroundYouTubeDone => 'Posted to YouTube';
+
+  @override
+  String get backgroundTikTokDone => 'Posted to TikTok';
+
+  @override
+  String get backgroundExportFailed =>
+      'The export didn\'t finish. Please try again.';
+
+  @override
+  String get backgroundUploadFailed =>
+      'The upload didn\'t finish. Please try again.';
+
+  @override
+  String get backgroundTaskOpen => 'Open';
+
+  @override
+  String get backgroundWorkExportTitle => 'Exporting your video';
+
+  @override
+  String get backgroundWorkYouTubeTitle => 'Posting to YouTube';
+
+  @override
+  String get backgroundWorkTikTokTitle => 'Posting to TikTok';
+
+  @override
+  String get backgroundWorkSubtitle => 'Keeps going if you leave the app';
+
+  @override
+  String textBatchLayoutApplied(int count) {
+    return 'Applied the same position, size and style to $count captions';
   }
 }

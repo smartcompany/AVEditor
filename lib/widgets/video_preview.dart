@@ -99,6 +99,7 @@ class VideoPreviewWithOverlays extends StatefulWidget {
     this.editingOverlayId,
     this.selectAllOnEdit = false,
     this.textHint,
+    this.onOverlayDragStarted,
     this.onOverlayOffsetChanged,
     this.onOverlayBoxChanged,
     this.onOverlaySelected,
@@ -135,6 +136,10 @@ class VideoPreviewWithOverlays extends StatefulWidget {
   final bool selectAllOnEdit;
 
   final String? textHint;
+
+  /// A move, resize or pinch really began (not a tap). Playback must stop, or
+  /// the text leaves the screen under the finger.
+  final VoidCallback? onOverlayDragStarted;
   final void Function(TextOverlay overlay, Offset offset)?
   onOverlayOffsetChanged;
   final OverlayBoxChanged? onOverlayBoxChanged;
@@ -183,7 +188,11 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
   /// the press as a cancelled drag-away.
   static const _tapActionCancelSlop = 32.0;
 
+  /// Finger jitter of a tap stays below this; beyond it the text is dragged.
+  static const _dragStartSlop = 4.0;
+
   OverlayDrag? _activeDrag;
+  bool _dragStartReported = false;
   int? _activePointer;
   TextOverlay? _tapTarget;
 
@@ -505,6 +514,7 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
       'boxH': box.height,
     });
     _activeDrag = drag;
+    _dragStartReported = false;
     if (drag.isResize) {
       _resizeStartBox = box;
       _resizeAccumulated = Offset.zero;
@@ -601,6 +611,7 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
     _rotateStartVector = null;
     _pinchStartSpan = span;
     _liveBox = start;
+    widget.onOverlayDragStarted?.call();
   }
 
   void _updatePinch() {
@@ -863,7 +874,14 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
     _pointerTravel += event.delta.distance;
     if (_pointerTravel > _tapSlop) _pointerMoved = true;
     final overlay = _gestureOverlay ?? _selectedOverlay;
-    if (overlay == null || _activeDrag == null) return;
+    final drag = _activeDrag;
+    if (overlay == null || drag == null) return;
+    if (!_dragStartReported &&
+        !drag.isTapAction &&
+        _pointerTravel > _dragStartSlop) {
+      _dragStartReported = true;
+      widget.onOverlayDragStarted?.call();
+    }
     _onPreviewPointerMoveAt(event, overlay);
   }
 

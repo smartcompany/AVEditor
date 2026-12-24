@@ -396,6 +396,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exporting => '動画を書き出し中…';
 
   @override
+  String exportMinutesLeft(int minutes) {
+    return '残り約$minutes分';
+  }
+
+  @override
+  String get exportUnderMinuteLeft => '残り1分以内';
+
+  @override
   String get convertingVideo => '動画を変換しています…';
 
   @override
@@ -562,31 +570,28 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notificationPrefSheetLater => 'あとで';
 
   @override
-  String get exportQualitySection => '書き出し品質';
+  String get exportQualitySection => '書き出し画質';
 
   @override
-  String get exportQualityRecommendedTitle => 'おすすめ';
+  String get exportQualityRecommendedTitle => '高画質';
 
   @override
-  String get exportQualityRecommendedBody => '最大1080p。ほとんどの動画に適しています。';
+  String get exportQualityRecommendedBody => '鮮明な画質 · ほどよいファイルサイズ';
 
   @override
-  String get exportQualityHighTitle => '高画質';
+  String get exportQualityRecommendedBadge => 'おすすめ';
 
   @override
-  String get exportQualityHighBody => '最も鮮明です。書き出しに時間がかかります。';
+  String get exportQualityHighTitle => '最高画質';
 
   @override
-  String get exportQualitySmallerTitle => '小さいファイル';
+  String get exportQualityHighBody => 'なめらかな動き · 大きいファイル';
 
   @override
-  String get exportQualitySmallerBody => '書き出しが速く、容量も小さくなります。';
+  String get exportQualitySmallerTitle => '標準画質';
 
   @override
-  String get exportQualityOriginalTitle => 'オリジナルに合わせる';
-
-  @override
-  String get exportQualityOriginalBody => '元の画質をできるだけそのまま保ちます。';
+  String get exportQualitySmallerBody => '書き出しが速い · 小さいファイル';
 
   @override
   String get addMusic => '音楽を追加';
@@ -1987,6 +1992,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sceneCaptionsToneFun => 'おもしろ';
 
   @override
+  String get sceneCaptionsFocus => 'AIへのリクエスト（任意）';
+
+  @override
+  String get sceneCaptionsFocusHint => '例）人の動きを中心に';
+
+  @override
   String get sceneCaptionsPreparing => '映像を準備中…';
 
   @override
@@ -2256,14 +2267,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get photoShareTitle => '写真を共有';
 
   @override
-  String get textBatchNarration => 'ナレーション';
+  String get textBatchNarration => '字幕を音声にする';
 
   @override
-  String get narrationSheetTitle => 'ナレーションを作成';
+  String get textBatchNarrationHint => '音声が字幕を読み上げてオーディオに追加します';
+
+  @override
+  String get narrationSheetTitle => '字幕を音声にする';
 
   @override
   String narrationSheetIntro(int count) {
-    return '$count件のテキストを読み上げてオーディオトラックに追加します。各テキストの開始位置に合わせます。';
+    return '$count件の字幕を音声で読み上げてオーディオトラックに追加します。各字幕の表示に合わせます。';
   }
 
   @override
@@ -2313,7 +2327,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get narrationPreviewFailed => '試聴を再生できませんでした。';
 
   @override
-  String get narrationMake => 'ナレーションを作成';
+  String get narrationMake => '音声を作成';
 
   @override
   String get narrationWatchAd => '広告を見て作成';
@@ -2331,10 +2345,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get narrationNoTexts => '読み上げるテキストがありません';
+  String get narrationNoTexts => '読み上げる字幕がありません';
 
   @override
-  String get narrationProgressTitle => 'ナレーションを作成中';
+  String get narrationProgressTitle => '音声を作成中';
 
   @override
   String narrationProgress(int done, int total) {
@@ -2346,29 +2360,30 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String narrationDone(int count) {
-    return 'ナレーション$count件をオーディオトラックに追加しました';
+    return '音声$count件をオーディオトラックに追加しました';
   }
 
   @override
-  String get narrationFailed => 'ナレーションを作成できませんでした。しばらくしてからもう一度お試しください。';
+  String get narrationFailed => '音声を作成できませんでした。しばらくしてからもう一度お試しください。';
 
   @override
-  String get narrationNetwork => 'ナレーションを作成できませんでした。ネットワークを確認してもう一度お試しください。';
+  String get narrationNetwork => '音声を作成できませんでした。ネットワークを確認してもう一度お試しください。';
 
   @override
   String get narrationNoVoice => 'この端末で使える音声がありません。設定でテキスト読み上げ（TTS）をオンにしてください。';
 
   @override
-  String get narrationAdNotFinished => '広告を最後まで見るとナレーションを作成できます。';
+  String get narrationAdNotFinished => '広告を最後まで見ると音声を作成できます。';
 
   @override
-  String get narrationOffline => 'ネットワークに接続されていないため、ナレーションを作成できません。';
+  String get narrationOffline => 'ネットワークに接続されていないため、音声を作成できません。';
 
   @override
-  String get narrationTipTitle => 'ナレーションも作ってみましょう';
+  String get narrationTipTitle => '字幕を音声にもできます';
 
   @override
-  String get narrationTipBody => 'タイムラインの「テキスト一覧」から、この字幕を読み上げるナレーションを作れます。';
+  String get narrationTipBody =>
+      'タイムラインの「テキスト一覧」で「字幕を音声にする」をタップすると、音声が字幕を読み上げます。';
 
   @override
   String get narrationTipOpen => 'テキスト一覧を開く';
@@ -2404,5 +2419,78 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String narrationAdLimit(String length) {
     return '広告で作れるのは$lengthまでです。それより長い場合はクレジットで作成します。';
+  }
+
+  @override
+  String get exportShortsTooLongTitle => 'YouTubeショートは3分までです';
+
+  @override
+  String exportShortsTooLongBody(String length) {
+    return 'この動画は$lengthあるため、YouTubeではショートではなく通常の動画として投稿されます。通常の動画はホーム画面で上下が切れて表示されることがあります。ショートにするには2分59秒以内にしてください。';
+  }
+
+  @override
+  String get exportShortsTrim => '編集に戻って短くする';
+
+  @override
+  String get exportShortsKeep => 'このまま書き出す';
+
+  @override
+  String get exportShortsTrimHint => '再生位置を2分59秒に合わせました。この後ろをカットしてください。';
+
+  @override
+  String get backgroundExportContinues =>
+      '書き出しはバックグラウンドで続きます。画面の丸で進み具合を確認できます。';
+
+  @override
+  String get backgroundUploadContinues =>
+      'アップロードはバックグラウンドで続きます。画面の丸で進み具合を確認できます。';
+
+  @override
+  String get backgroundTaskBusy => '進行中の書き出しやアップロードが終わってからもう一度お試しください。';
+
+  @override
+  String backgroundExportRunning(int percent) {
+    return '書き出し中 $percent%';
+  }
+
+  @override
+  String backgroundUploadRunning(int percent) {
+    return 'アップロード中 $percent%';
+  }
+
+  @override
+  String get backgroundExportDone => '書き出しが完了しました';
+
+  @override
+  String get backgroundYouTubeDone => 'YouTubeに投稿しました';
+
+  @override
+  String get backgroundTikTokDone => 'TikTokに投稿しました';
+
+  @override
+  String get backgroundExportFailed => '書き出しを完了できませんでした。もう一度お試しください。';
+
+  @override
+  String get backgroundUploadFailed => 'アップロードを完了できませんでした。もう一度お試しください。';
+
+  @override
+  String get backgroundTaskOpen => '開く';
+
+  @override
+  String get backgroundWorkExportTitle => '動画を書き出し中';
+
+  @override
+  String get backgroundWorkYouTubeTitle => 'YouTubeに投稿中';
+
+  @override
+  String get backgroundWorkTikTokTitle => 'TikTokに投稿中';
+
+  @override
+  String get backgroundWorkSubtitle => 'アプリを閉じても続きます';
+
+  @override
+  String textBatchLayoutApplied(int count) {
+    return '字幕$count個に同じ位置・サイズ・スタイルを適用しました';
   }
 }

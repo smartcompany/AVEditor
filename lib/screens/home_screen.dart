@@ -26,7 +26,8 @@ import 'package:aveditor/widgets/convert_progress_view.dart';
 import 'package:aveditor/widgets/home_showcase.dart';
 import 'package:aveditor/widgets/notification_preference_sheet.dart';
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart' show openAppSettings;
+import 'package:permission_handler/permission_handler.dart'
+    show openAppSettings;
 import 'package:share_lib/share_lib.dart';
 import 'package:intl/intl.dart';
 
@@ -55,6 +56,9 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   final _projectStorage = const ProjectStorageService();
   final _share = ExportShareService();
   bool _loading = false;
+
+  /// A picker is open or still handing over its files.
+  bool _picking = false;
   double? _convertProgress;
   bool _projectsLoading = true;
   String? _openingProjectId;
@@ -186,6 +190,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
             _convertProgress = null;
           });
         },
+        onSystemPicker: _showOpeningForSystemPicker,
       ),
       startWithCaptions: startWithCaptions,
     );
@@ -233,9 +238,9 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
 
   Future<void> _openPhotoTools() async {
     if (!mounted || _loading) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const PhotoHubScreen()),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const PhotoHubScreen()));
   }
 
   Future<void> _pickFiles() async {
@@ -259,6 +264,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     Future<MediaPickBatch> Function() pick, {
     bool startWithCaptions = false,
   }) async {
+    if (!_beginPick()) return;
     final analytics = AnalyticsService.instance;
     analytics.log('media_pick_open', {
       'source': source,
@@ -279,13 +285,11 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         startWithCaptions: startWithCaptions,
       );
     } catch (e, st) {
-      analytics.log('media_pick_failed', {
-        'source': source,
-        ...errorProps(e),
-      });
+      analytics.log('media_pick_failed', {'source': source, ...errorProps(e)});
       if (!mounted) return;
       _showPickError(e, st);
     } finally {
+      _picking = false;
       // Progress may have started in onPicked; clear it if resolving failed.
       if (mounted && _loading) {
         setState(() {
@@ -300,6 +304,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     String source,
     Future<List<String>> Function() pick,
   ) async {
+    if (!_beginPick()) return;
     final analytics = AnalyticsService.instance;
     analytics.log('media_pick_open', {'source': source});
     try {
@@ -314,13 +319,31 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       });
       await _createProjectFromBatch(MediaPickBatch.paths(paths));
     } catch (e, st) {
-      analytics.log('media_pick_failed', {
-        'source': source,
-        ...errorProps(e),
-      });
+      analytics.log('media_pick_failed', {'source': source, ...errorProps(e)});
       if (!mounted) return;
       _showPickError(e, st);
+    } finally {
+      _picking = false;
     }
+  }
+
+  /// One picker at a time: a second tap while the system picker still hands
+  /// over a long video cancelled the first pick (`multiple_request`).
+  bool _beginPick() {
+    if (_picking || _loading) return false;
+    _picking = true;
+    return true;
+  }
+
+  /// "Opening" from the moment the system photo picker opens: it closes
+  /// before the file arrives, which takes seconds for a long video or one
+  /// still in iCloud, and the home screen looked idle meanwhile.
+  void _showOpeningForSystemPicker() {
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _convertProgress = null;
+    });
   }
 
   /// Plain-language reason for a failed pick or import; the raw error goes to

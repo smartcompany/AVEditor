@@ -27,6 +27,10 @@ class RetentionNotificationService {
   static const idDraft72 = 1002;
   static const idShareNudge = 2001;
   static const idCatalogDrop = 3001;
+  static const idTaskResult = 4001;
+
+  static const _taskChannelId = 'easycut_task_result';
+  static const _taskChannelName = 'Export & upload results';
 
   static const _prefsDraftProject = 'retention_draft_project_id';
   static const _prefsPendingDraft = 'retention_pending_draft_project_id';
@@ -166,6 +170,39 @@ class RetentionNotificationService {
   }
 
   Future<void> cancel(int id) => _plugin.cancel(id: id);
+
+  /// An export or upload ended while the app was in the background. Shown
+  /// at once; not a reminder, so the reminder categories do not apply.
+  Future<void> showTaskResult({
+    required String title,
+    required String body,
+    required String payload,
+  }) async {
+    if (!_ready) await ensureInitialized();
+    if (kIsWeb || !(Platform.isIOS || Platform.isAndroid)) return;
+    try {
+      await _plugin.show(
+        id: idTaskResult,
+        title: title,
+        body: body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            _taskChannelId,
+            _taskChannelName,
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: DarwinNotificationDetails(
+            presentAlert: true,
+            presentSound: true,
+          ),
+        ),
+        payload: payload,
+      );
+    } catch (e, st) {
+      debugPrint('[RetentionPush] task result failed: $e\n$st');
+    }
+  }
 
   Future<bool> _categoryAllowed(PushNotificationCategory category) {
     return _settings.isNotificationCategoryEnabled(category);

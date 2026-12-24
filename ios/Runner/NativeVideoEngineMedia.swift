@@ -40,6 +40,7 @@ enum NativeVideoEngineMedia {
       "durationMs": max(0, durationMs),
       "width": max(1, width),
       "height": max(1, height),
+      "fps": Double(video?.nominalFrameRate ?? 0),
     ]
   }
 
@@ -52,17 +53,60 @@ enum NativeVideoEngineMedia {
     return try decodeWaveformAssetReader(url: url, peakCount: peakCount)
   }
 
+  /// Reads the sound in small chunks: a whole hour in one buffer took 2 GB and
+  /// iOS killed the app.
   private static func decodeWaveformAudioFile(url: URL, peakCount: Int) throws -> [String: Any] {
     let file = try AVAudioFile(forReading: url)
     let format = file.processingFormat
-    let frameCount = AVAudioFrameCount(file.length)
-    guard frameCount > 0,
-          let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount)
+    let channels = Int(format.channelCount)
+    let frames = Int(file.length)
+    let chunkFrames = 65_536
+    guard frames > 0, channels > 0,
+          let buffer = AVAudioPCMBuffer(
+            pcmFormat: format,
+            frameCapacity: AVAudioFrameCount(min(chunkFrames, frames))
+          )
     else {
       throw NSError(domain: "NativeVideoEngine", code: 10)
     }
-    try file.read(into: buffer)
-    return peaksFromBuffer(buffer, peakCount: peakCount, sampleRate: format.sampleRate)
+    let buckets = max(1, peakCount)
+    let bucketSize = max(1, frames / buckets)
+    // Loudest sum of |channel| values in each bucket.
+    var sums = [Float](repeating: 0, count: buckets)
+    var level = [Float](repeating: 0, count: Int(buffer.frameCapacity))
+    var channelLevel = level
+    var position = 0
+    while position < frames {
+      try file.read(into: buffer)
+      let count = Int(buffer.frameLength)
+      guard count > 0, let data = buffer.floatChannelData else { break }
+      vDSP_vabs(data[0], 1, &level, 1, vDSP_Length(count))
+      for channel in 1..<max(channels, 1) {
+        vDSP_vabs(data[channel], 1, &channelLevel, 1, vDSP_Length(count))
+        vDSP_vadd(level, 1, channelLevel, 1, &level, 1, vDSP_Length(count))
+      }
+      var offset = 0
+      while offset < count {
+        let bucket = (position + offset) / bucketSize
+        if bucket >= buckets { break }
+        let end = min(count, (bucket + 1) * bucketSize - position)
+        var loudest: Float = 0
+        level.withUnsafeBufferPointer { samples in
+          vDSP_maxv(samples.baseAddress! + offset, 1, &loudest, vDSP_Length(end - offset))
+        }
+        sums[bucket] = max(sums[bucket], loudest)
+        offset = end
+      }
+      position += count
+    }
+    guard position > 0 else { return ["peaks": [Double](), "durationMs": 0] }
+
+    var peaks = sums.map { Double($0 / Float(channels)).clamped(to: 0...1) }
+    if let tallest = peaks.max(), tallest > 0.05 {
+      peaks = peaks.map { ($0 / tallest).clamped(to: 0...1) }
+    }
+    let durationMs = Int((Double(position) / format.sampleRate) * 1000)
+    return ["peaks": peaks, "durationMs": durationMs]
   }
 
   private static func decodeWaveformAssetReader(url: URL, peakCount: Int) throws -> [String: Any] {
@@ -132,51 +176,6 @@ enum NativeVideoEngineMedia {
     return ["peaks": peaks, "durationMs": durationMs]
   }
 
-  private static func peaksFromBuffer(
-    _ buffer: AVAudioPCMBuffer,
-    peakCount: Int,
-    sampleRate: Double
-  ) -> [String: Any] {
-    let channels = Int(buffer.format.channelCount)
-    let frames = Int(buffer.frameLength)
-    guard frames > 0, let data = buffer.floatChannelData else {
-      return ["peaks": [Double](), "durationMs": 0]
-    }
-    let mono = [Float](unsafeUninitializedCapacity: frames) { dest, count in
-      for i in 0..<frames {
-        var sum: Float = 0
-        for c in 0..<channels {
-          sum += abs(data[c][i])
-        }
-        dest[i] = sum / Float(max(channels, 1))
-      }
-      count = frames
-    }
-    let buckets = max(1, peakCount)
-    let bucketSize = max(1, frames / buckets)
-    var peaks = [Double](repeating: 0, count: buckets)
-    var tallest = 0.0
-    for i in 0..<buckets {
-      let start = i * bucketSize
-      if start >= frames { break }
-      let end = min(start + bucketSize, frames)
-      var maxAbs: Float = 0
-      for s in start..<end {
-        maxAbs = max(maxAbs, mono[s])
-      }
-      let v = Double(maxAbs).clamped(to: 0...1)
-      peaks[i] = v
-      tallest = max(tallest, v)
-    }
-    if tallest > 0.05 {
-      for i in 0..<peaks.count {
-        peaks[i] = (peaks[i] / tallest).clamped(to: 0...1)
-      }
-    }
-    let durationMs = Int((Double(frames) / sampleRate) * 1000)
-    return ["peaks": peaks, "durationMs": durationMs]
-  }
-
   static func export(
     args: [String: Any],
     onProgress: @escaping (Double) -> Void,
@@ -209,6 +208,9 @@ private struct ExportRequest {
   let rotationDegrees: Double
   let durationMs: Int
   let streamCopy: Bool
+  /// Video bits per second to aim for; nil = the encoder's best quality.
+  let videoBitrate: Int?
+  let fps: Int
   let segments: [[String: Any]]
   let overlays: [[String: Any]]
   let music: [[String: Any]]
@@ -228,9 +230,45 @@ private struct ExportRequest {
     rotationDegrees = args["rotationDegrees"] as? Double ?? 0
     durationMs = args["durationMs"] as? Int ?? 0
     streamCopy = args["streamCopy"] as? Bool ?? false
+    videoBitrate = args["videoBitrate"] as? Int
+    fps = args["fps"] as? Int ?? 30
     segments = args["segments"] as? [[String: Any]] ?? []
     overlays = args["overlays"] as? [[String: Any]] ?? []
     music = args["music"] as? [[String: Any]] ?? []
+  }
+}
+
+/// Reports the session's progress until the caller stops the timer when the
+/// export ends. Never stops by itself: a long timeline is still `.waiting` on
+/// the first ticks, and stopping there left the progress stuck at the start.
+private func startExportProgress(
+  of session: AVAssetExportSession,
+  rendered: ExportRenderedTime? = nil,
+  onProgress: @escaping (Double) -> Void
+) -> Timer {
+  let total = CMTimeGetSeconds(session.timeRange.duration)
+  return Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
+    let drawn = total > 0 ? min(1, (rendered?.seconds ?? 0) / total) : 0
+    onProgress(max(Double(session.progress), drawn))
+  }
+}
+
+/// How far into the timeline an export has drawn frames, so the progress
+/// moves even while the session itself reports none.
+final class ExportRenderedTime {
+  private let lock = NSLock()
+  private var latest = 0.0
+
+  var seconds: Double {
+    lock.lock()
+    defer { lock.unlock() }
+    return latest
+  }
+
+  func reached(_ seconds: Double) {
+    lock.lock()
+    latest = max(latest, seconds)
+    lock.unlock()
   }
 }
 
@@ -257,10 +295,7 @@ private func exportStreamCopy(
   session.timeRange = CMTimeRange(start: start, duration: duration)
   activeExportSession = session
 
-  let timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { t in
-    onProgress(Double(session.progress))
-    if session.status != .exporting { t.invalidate() }
-  }
+  let timer = startExportProgress(of: session, onProgress: onProgress)
   session.exportAsynchronously {
     timer.invalidate()
     if activeExportSession === session { activeExportSession = nil }
@@ -278,6 +313,9 @@ private func exportStreamCopy(
     }
   }
 }
+
+/// AAC bits per second the highest quality preset writes.
+private let exportAudioBitrate = 192_000
 
 private func exportReencode(
   request: ExportRequest,
@@ -302,13 +340,15 @@ private func exportReencode(
   }
 
   let composition = AVMutableComposition()
-  // One composition track per segment — mixing different source formats
-  // (video A + photo still + video B) on the same track throws
-  // "작업을 완료할 수 없습니다". Transitions still work: each segment keeps
-  // its own track, and the compositor reads two track IDs during a blend.
+  // Segments share a composition track only with pieces of the same file
+  // that do not overlap in time (see planExportVideoTracks).
+  let trackPlan = planExportVideoTracks(
+    segments: request.segments,
+    fallbackSourcePath: request.sourcePath
+  )
   let videoTracks = makeCompositionVideoTracks(
     composition: composition,
-    count: request.segments.count
+    count: trackPlan.count
   )
   // Keep audio on one track without overlap so transitions don't double volume.
   let clipAudio = composition.addMutableTrack(
@@ -320,6 +360,7 @@ private func exportReencode(
     segments: request.segments,
     sourceVideo: sourceVideo,
     videoTracks: videoTracks,
+    trackIndices: trackPlan.indices,
     compAudio: clipAudio,
     fallbackSourcePath: request.sourcePath
   )
@@ -349,9 +390,10 @@ private func exportReencode(
 
   let renderSize = CGSize(width: request.width, height: request.height)
 
+  let rendered = ExportRenderedTime()
   let videoComp = AVMutableVideoComposition()
   videoComp.renderSize = renderSize
-  videoComp.frameDuration = CMTime(value: 1, timescale: 30)
+  videoComp.frameDuration = CMTime(value: 1, timescale: CMTimeScale(request.fps))
   let videoEnd = placements.last?.end ?? composition.duration
   let requested = request.durationMs > 0
     ? CMTime(value: CMTimeValue(request.durationMs), timescale: 1000)
@@ -438,6 +480,9 @@ private func exportReencode(
         )
       )
     }
+    for case let instruction as ExportCompositionInstruction in instructions {
+      instruction.rendered = rendered
+    }
     videoComp.instructions = instructions
   }
 
@@ -467,6 +512,12 @@ private func exportReencode(
     composition.duration
   )
   session.timeRange = CMTimeRange(start: .zero, duration: exportDuration)
+  if let videoBitrate = request.videoBitrate {
+    // The session has no bitrate setting. A length limit makes it spread that
+    // many bytes over the whole export; nothing is cut off.
+    let bitsPerSecond = Double(videoBitrate + exportAudioBitrate)
+    session.fileLengthLimit = Int64(bitsPerSecond / 8 * CMTimeGetSeconds(exportDuration))
+  }
   activeExportSession = session
   for (index, instruction) in videoComp.instructions.enumerated() {
     let range = instruction.timeRange
@@ -486,10 +537,7 @@ private func exportReencode(
     videoComp.instructions.count
   )
 
-  let timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { t in
-    onProgress(Double(session.progress))
-    if session.status != .exporting { t.invalidate() }
-  }
+  let timer = startExportProgress(of: session, rendered: rendered, onProgress: onProgress)
   session.exportAsynchronously {
     withExtendedLifetime(padAssets) {}
     withExtendedLifetime(stillAssets) {}
@@ -604,8 +652,55 @@ private func transitionHalfMs(_ tdMs: Int) -> (before: Int, after: Int) {
   return (before, max(0, tdMs) - before)
 }
 
-/// At least two tracks (transition blends); otherwise one per segment so
-/// mismatched source formats never share a composition track.
+/// Which composition video track each segment goes on, and how many.
+///
+/// A track holds pieces of one source file only: mixing formats (video A +
+/// photo still + video B) on a track throws "작업을 완료할 수 없습니다".
+/// Pieces of the same file share a track when they do not overlap in time
+/// (a transition overlaps two pieces, so those go on two tracks). One track
+/// per segment made a video cut into many pieces (66) exceed the decoder
+/// limit: the export failed with -11819 / -16978.
+func planExportVideoTracks(
+  segments: [[String: Any]],
+  fallbackSourcePath: String
+) -> (indices: [Int], count: Int) {
+  var indices: [Int] = []
+  indices.reserveCapacity(segments.count)
+  // Per track: its source file and where its last piece ends (ms).
+  var tracks: [(path: String, endMs: Int)] = []
+  var cursorMs = 0
+  var prevOutTdMs = 0
+  for segment in segments {
+    let startMs = segment["startMs"] as? Int ?? 0
+    let endMs = segment["endMs"] as? Int ?? startMs
+    let segDurMs = max(0, segment["durationMs"] as? Int ?? max(0, endMs - startMs))
+    let outTdMs = max(0, segment["transitionDurationMs"] as? Int ?? 0)
+    let path = (segment["sourcePath"] as? String)?
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let resolvedPath = path.isEmpty ? fallbackSourcePath : path
+    // Same span packTransitionPlacements gives the piece.
+    let inHalf = transitionHalfMs(prevOutTdMs)
+    let outHalf = transitionHalfMs(outTdMs)
+    let spanStart = prevOutTdMs > 0 ? cursorMs - inHalf.before : cursorMs
+    let spanEnd = outTdMs > 0
+      ? cursorMs + segDurMs - outHalf.before + outTdMs
+      : cursorMs + segDurMs
+    let free = tracks.firstIndex { $0.path == resolvedPath && $0.endMs <= spanStart }
+    if let free {
+      tracks[free].endMs = spanEnd
+      indices.append(free)
+    } else {
+      tracks.append((path: resolvedPath, endMs: spanEnd))
+      indices.append(tracks.count - 1)
+    }
+    cursorMs += segDurMs
+    prevOutTdMs = outTdMs
+  }
+  return (indices, tracks.count)
+}
+
+/// At least two tracks (transition blends); [count] from
+/// [planExportVideoTracks].
 private func makeCompositionVideoTracks(
   composition: AVMutableComposition,
   count: Int
@@ -654,6 +749,7 @@ private func packTransitionPlacements(
   segments: [[String: Any]],
   sourceVideo: AVAssetTrack,
   videoTracks: [AVMutableCompositionTrack],
+  trackIndices: [Int],
   compAudio: AVMutableCompositionTrack?,
   fallbackSourcePath: String = ""
 ) throws -> [ExportPlacement] {
@@ -687,8 +783,11 @@ private func packTransitionPlacements(
     }
     let path = (segment["sourcePath"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
     let resolvedPath = (path?.isEmpty == false ? path! : fallbackSourcePath)
-    // Never reuse a track across different source files (format mismatch).
-    let trackIndex = min(index, videoTracks.count - 1)
+    // Never a track shared across different source files (format mismatch).
+    let trackIndex = min(
+      index < trackIndices.count ? trackIndices[index] : index,
+      videoTracks.count - 1
+    )
 
     let segAsset = asset(for: resolvedPath)
     let segVideo: AVAssetTrack? = {
@@ -944,6 +1043,20 @@ private func insertScaledClip(
     return
   }
 
+  // A track shared by pieces of one file: a later piece starts after a gap
+  // (another track played meanwhile). Insert time past the end must not
+  // slide; fill the gap with an empty edit first.
+  let trackEnd = compositionTrack.timeRange.end
+  if CMTimeCompare(desiredStart, trackEnd) > 0 {
+    compositionTrack.insertEmptyTimeRange(
+      CMTimeRange(start: trackEnd, duration: CMTimeSubtract(desiredStart, trackEnd))
+    )
+  } else if CMTimeCompare(desiredStart, trackEnd) < 0,
+            CMTimeCompare(CMTimeSubtract(trackEnd, desiredStart), CMTime(value: 1, timescale: 30)) < 0 {
+    // Scaling rounded the last piece a hair long: inserting inside it would
+    // push its tail after this piece.
+    compositionTrack.removeTimeRange(CMTimeRange(start: desiredStart, end: trackEnd))
+  }
   do {
     try compositionTrack.insertTimeRange(srcRange, of: sourceTrack, at: desiredStart)
   } catch {
@@ -1623,9 +1736,13 @@ func makeTimelinePreviewItem(args: [String: Any]) throws -> (item: AVPlayerItem,
     ])
   }
   let composition = AVMutableComposition()
+  let trackPlan = planExportVideoTracks(
+    segments: segments,
+    fallbackSourcePath: sourcePath
+  )
   let videoTracks = makeCompositionVideoTracks(
     composition: composition,
-    count: segments.count
+    count: trackPlan.count
   )
   let clipAudio = composition.addMutableTrack(
     withMediaType: .audio,
@@ -1638,6 +1755,7 @@ func makeTimelinePreviewItem(args: [String: Any]) throws -> (item: AVPlayerItem,
     segments: segments,
     sourceVideo: sourceVideo,
     videoTracks: videoTracks,
+    trackIndices: trackPlan.indices,
     compAudio: clipAudio,
     fallbackSourcePath: sourcePath
   )
@@ -1834,6 +1952,8 @@ final class ExportCompositionInstruction: NSObject, AVVideoCompositionInstructio
   let timeRange: CMTimeRange
   let enablePostProcessing = true
   let containsTweening = true
+  /// Set for exports only; the preview draws with the same class.
+  var rendered: ExportRenderedTime?
   let requiredSourceTrackIDs: [NSValue]?
   let passthroughTrackID: CMPersistentTrackID = kCMPersistentTrackID_Invalid
   let outgoingTrackID: CMPersistentTrackID
@@ -1931,6 +2051,7 @@ final class ExportFrameCompositor: NSObject, AVVideoCompositing {
           instruction: instruction
         )
       }
+      instruction.rendered?.reached(compositionSeconds)
       request.finish(withComposedVideoFrame: dst)
     }
   }
@@ -1955,8 +2076,23 @@ private struct ExportPose {
   var wipeEdge: String = "left"
 }
 
+/// iOS refuses GPU work from an app in the background. While the app is
+/// there (an export that goes on after the user left), frames render on the
+/// CPU: slower, but the export finishes. Set by BackgroundWorkChannel.swift.
+enum ExportGpuGate {
+  private static let lock = NSLock()
+  private static var _useCpu = false
+
+  static var useCpu: Bool {
+    get { lock.lock(); defer { lock.unlock() }; return _useCpu }
+    set { lock.lock(); _useCpu = newValue; lock.unlock() }
+  }
+}
+
 private final class ExportFrameRenderer {
-  private let context: CIContext
+  private let gpuContext: CIContext
+  private let cpuContext: CIContext
+  private var context: CIContext { ExportGpuGate.useCpu ? cpuContext : gpuContext }
   private let lock = NSLock()
   private var overlayCache: [String: CIImage] = [:]
   /// Entrance frames are full-canvas bitmaps. Keep only the recent ones.
@@ -1969,11 +2105,11 @@ private final class ExportFrameRenderer {
       .workingFormat: NSNumber(value: CIFormat.BGRA8.rawValue),
       .workingColorSpace: CGColorSpaceCreateDeviceRGB(),
     ]
-    let device = MTLCreateSystemDefaultDevice()
-    if let device {
-      context = CIContext(mtlDevice: device, options: options)
+    cpuContext = CIContext(options: options.merging([.useSoftwareRenderer: true]) { _, new in new })
+    if let device = MTLCreateSystemDefaultDevice() {
+      gpuContext = CIContext(mtlDevice: device, options: options)
     } else {
-      context = CIContext(options: options.merging([.useSoftwareRenderer: true]) { _, new in new })
+      gpuContext = cpuContext
     }
   }
 
@@ -2024,6 +2160,7 @@ private final class ExportFrameRenderer {
 
   private func renderImage(_ image: CIImage, to destination: CVPixelBuffer, canvas: CGRect) {
     lock.lock()
+    let context = self.context
     context.render(image, to: destination, bounds: canvas, colorSpace: CGColorSpaceCreateDeviceRGB())
     renderedFrames += 1
     if renderedFrames % 30 == 0 {
@@ -2644,12 +2781,17 @@ private final class ExportFrameRenderer {
   private func overlayImage(_ overlay: [String: Any], canvas: CGRect, atMs ms: Int) -> CIImage? {
     let path: String?
     let animated: Bool
+    var cut: CGRect?
     if let file = overlay["path"] as? String {
       path = file
       animated = false
-    } else if let sequence = sequenceFramePath(overlay, atMs: ms) {
-      path = sequence
+      cut = overlayRect(overlay["rect"])
+    } else if let sequence = sequenceFrame(overlay, atMs: ms) {
+      path = sequence.path
       animated = true
+      if let rects = overlay["frameRects"] as? [Any], sequence.index < rects.count {
+        cut = overlayRect(rects[sequence.index])
+      }
     } else {
       path = nil
       animated = false
@@ -2662,12 +2804,33 @@ private final class ExportFrameRenderer {
     // at the top of the pixel buffer. An extra Y flip turns the glyphs over.
     let ci = CIImage(cgImage: cg)
     let e = ci.extent
-    let sx = canvas.width / max(e.width, 1)
-    let sy = canvas.height / max(e.height, 1)
-    let placed = ci
-      .transformed(by: CGAffineTransform(scaleX: sx, y: sy))
-      .transformed(by: CGAffineTransform(translationX: -e.origin.x * sx, y: -e.origin.y * sy))
-      .cropped(to: canvas)
+    let placed: CIImage
+    if let cut,
+       let rasterW = (overlay["rasterWidth"] as? NSNumber)?.doubleValue,
+       let rasterH = (overlay["rasterHeight"] as? NSNumber)?.doubleValue,
+       rasterW > 0, rasterH > 0 {
+      // PNG cut to its painted pixels: `cut` is its top-left rect in the
+      // rasterW x rasterH frame; Core Image counts y from the bottom.
+      let sx = canvas.width / CGFloat(rasterW)
+      let sy = canvas.height / CGFloat(rasterH)
+      let fitX = cut.width * sx / max(e.width, 1)
+      let fitY = cut.height * sy / max(e.height, 1)
+      placed = ci
+        .transformed(by: CGAffineTransform(translationX: -e.origin.x, y: -e.origin.y))
+        .transformed(by: CGAffineTransform(scaleX: fitX, y: fitY))
+        .transformed(by: CGAffineTransform(
+          translationX: cut.minX * sx,
+          y: (CGFloat(rasterH) - cut.maxY) * sy
+        ))
+        .cropped(to: canvas)
+    } else {
+      let sx = canvas.width / max(e.width, 1)
+      let sy = canvas.height / max(e.height, 1)
+      placed = ci
+        .transformed(by: CGAffineTransform(scaleX: sx, y: sy))
+        .transformed(by: CGAffineTransform(translationX: -e.origin.x * sx, y: -e.origin.y * sy))
+        .cropped(to: canvas)
+    }
     if animated {
       if sequenceFrameCache[key] == nil, sequenceFrameCache.count >= 4 {
         sequenceFrameCache.remove(at: sequenceFrameCache.startIndex)
@@ -2682,7 +2845,18 @@ private final class ExportFrameRenderer {
   /// Entrance PNGs are `frame_0001.png` …. Index matches playback:
   /// progress is time since the overlay's own start, divided by the entrance
   /// length. A later clip does not start the entrance over.
-  private func sequenceFramePath(_ overlay: [String: Any], atMs ms: Int) -> String? {
+  /// `[x, y, width, height]` in raster pixels, top-left origin.
+  private func overlayRect(_ raw: Any?) -> CGRect? {
+    guard let values = raw as? [NSNumber], values.count == 4 else { return nil }
+    return CGRect(
+      x: values[0].doubleValue,
+      y: values[1].doubleValue,
+      width: values[2].doubleValue,
+      height: values[3].doubleValue
+    )
+  }
+
+  private func sequenceFrame(_ overlay: [String: Any], atMs ms: Int) -> (path: String, index: Int)? {
     guard let dir = overlay["sequenceDir"] as? String else { return nil }
     let count = (overlay["frameCount"] as? NSNumber)?.intValue ?? 0
     if count <= 0 { return nil }
@@ -2704,7 +2878,7 @@ private final class ExportFrameRenderer {
       frameCount: count,
       loop: loop
     )
-    return String(format: "%@/frame_%04d.png", dir, index + 1)
+    return (String(format: "%@/frame_%04d.png", dir, index + 1), index)
   }
 }
 

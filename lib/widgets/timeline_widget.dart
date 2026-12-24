@@ -116,6 +116,10 @@ const _minFadeHandleGap = 10.0;
 /// Narrowest audio bar that still gets interactive fade knobs.
 const _minAudioFadeBarWidth = 14.0;
 
+/// Clips and cut chips further than this outside the viewport are not painted.
+/// Wider than anything drawn past a clip's own edges (handles, chips).
+const _offscreenMargin = 48.0;
+
 /// Fixed filmstrip tile width — only as many tiles as fit are drawn per segment.
 const _filmstripTileWidth = 48.0;
 
@@ -4104,6 +4108,7 @@ class _TimelinePainter extends CustomPainter {
       canvas,
       rect,
       _musicPeakSlice(music, peaks),
+      viewWidth: size.width,
       volumeAt: (t) {
         final local = Duration(milliseconds: (clipMs * t).round());
         return music.volumeAt(local);
@@ -4310,6 +4315,7 @@ class _TimelinePainter extends CustomPainter {
     Canvas canvas,
     Rect rect,
     List<double> peaks, {
+    required double viewWidth,
     double Function(double t)? volumeAt,
   }) {
     if (peaks.isEmpty || rect.width < 4 || rect.height < 6) return;
@@ -4317,8 +4323,13 @@ class _TimelinePainter extends CustomPainter {
     const pitch = 3.0;
     const barW = 2.0;
     final barCount = math.max(1, (rect.width / pitch).floor());
-    final bars = _resamplePeaks(peaks, barCount);
-    if (bars.isEmpty) return;
+    // Zoomed in, a long clip has tens of thousands of bars; only those on
+    // screen are read and drawn.
+    final firstBar = math.max(0, (-rect.left / pitch).floor() - 1);
+    final endBar = math.min(
+      barCount,
+      ((viewWidth - rect.left) / pitch).ceil() + 1,
+    );
 
     const bottomPad = 3.0;
     const topPad = 10.0; // leave room for the title badge
@@ -4338,10 +4349,10 @@ class _TimelinePainter extends CustomPainter {
     final barPaint = Paint()..color = _capCutAudioBar;
     final tipPaint = Paint()..color = _capCutAudioPeakTip;
 
-    for (var i = 0; i < bars.length; i++) {
+    for (var i = firstBar; i < endBar; i++) {
       final t = barCount <= 1 ? 0.0 : (i + 0.5) / barCount;
       final gain = (volumeAt?.call(t) ?? 1.0).clamp(0.0, 1.0);
-      final amp = (bars[i] * gain).clamp(0.0, 1.0);
+      final amp = (_peakForBar(peaks, i, barCount) * gain).clamp(0.0, 1.0);
       if (amp < 0.015) continue;
       final h = math.max(1.0, maxH * amp);
       final left = rect.left + i * pitch + (pitch - barW) / 2;
@@ -4364,23 +4375,18 @@ class _TimelinePainter extends CustomPainter {
     }
   }
 
-  List<double> _resamplePeaks(List<double> peaks, int barCount) {
-    if (peaks.isEmpty || barCount <= 0) return const [];
-    if (peaks.length == barCount) return List<double>.from(peaks);
-    final out = List<double>.filled(barCount, 0);
-    for (var i = 0; i < barCount; i++) {
-      final a = (i * peaks.length / barCount).floor();
-      final b = (((i + 1) * peaks.length / barCount).ceil()).clamp(
-        a + 1,
-        peaks.length,
-      );
-      var m = 0.0;
-      for (var j = a; j < b; j++) {
-        if (peaks[j] > m) m = peaks[j];
-      }
-      out[i] = m;
+  /// Loudest of the [peaks] that fall on bar [i] of [barCount].
+  double _peakForBar(List<double> peaks, int i, int barCount) {
+    final a = (i * peaks.length / barCount).floor();
+    final b = (((i + 1) * peaks.length / barCount).ceil()).clamp(
+      a + 1,
+      peaks.length,
+    );
+    var m = 0.0;
+    for (var j = a; j < b; j++) {
+      if (peaks[j] > m) m = peaks[j];
     }
-    return out;
+    return m;
   }
 
   void _paintAudioTitleBadge(Canvas canvas, Rect rect, String title) {
@@ -4482,6 +4488,11 @@ class _TimelinePainter extends CustomPainter {
         gapBefore: i > 0,
         gapAfter: i < segments.length - 1,
       );
+      if (bounds.left > size.width + _offscreenMargin) break;
+      if (bounds.right < -_offscreenMargin) {
+        sequenceOffset += segment.duration;
+        continue;
+      }
 
       final selected = segment.id == selectedSegmentId;
       final showAudio = hasSourceAudio && !_segmentIsImage(segment);
@@ -4509,7 +4520,13 @@ class _TimelinePainter extends CustomPainter {
           bounds.right,
           audioBottom,
         );
-        _paintSourceAudioBand(canvas, audioRect, segment, selected: selected);
+        _paintSourceAudioBand(
+          canvas,
+          audioRect,
+          segment,
+          selected: selected,
+          viewWidth: size.width,
+        );
       }
       if (segment.speed != 1) _paintSpeedBadge(canvas, filmRect, segment.speed);
 
@@ -4534,7 +4551,7 @@ class _TimelinePainter extends CustomPainter {
       }
     }
 
-    _paintCutMarkers(canvas, filmTop, filmBottom, audioBottom);
+    _paintCutMarkers(canvas, size, filmTop, filmBottom, audioBottom);
 
     // Selected trim caps last — outside end-caps would otherwise be covered by
     // the next segment painted later in the loop.
@@ -4599,7 +4616,7 @@ class _TimelinePainter extends CustomPainter {
       );
       if (showAudio) {
         final audioRect = Rect.fromLTRB(left, audioTop, right, audioBottom);
-        _paintSourceAudioBand(canvas, audioRect, segment, selected: false);
+        _paintSourceAudioBand(canvas, audioRect, segment, selected: false, viewWidth: viewWidth);
       }
       canvas.drawRRect(
         RRect.fromRectAndRadius(fullRect, const Radius.circular(6)),
@@ -4642,7 +4659,7 @@ class _TimelinePainter extends CustomPainter {
         floatRect.right,
         audioBottom,
       );
-      _paintSourceAudioBand(canvas, audioRect, floating, selected: true);
+      _paintSourceAudioBand(canvas, audioRect, floating, selected: true, viewWidth: viewWidth);
     }
     canvas.drawRRect(
       RRect.fromRectAndRadius(floatRect, const Radius.circular(6)),
@@ -4697,23 +4714,33 @@ class _TimelinePainter extends CustomPainter {
 
   void _paintCutMarkers(
     Canvas canvas,
+    Size size,
     double filmTop,
     double filmBottom,
     double audioBottom,
   ) {
-    final includeEnd = hasPictureBlackPad(
-      segments: segments,
-      sequenceDuration: envelopeDuration,
-    );
+    final picture = exportTimelineDuration(segments);
+    final includeEnd =
+        envelopeDuration > picture && picture > Duration.zero;
     final end = includeEnd ? segments.length : segments.length - 1;
     if (end <= 0) return;
 
+    var cutAt = Duration.zero;
     for (var i = 0; i < end; i++) {
-      if (_cutMarkerHiddenBySegmentFocus(i)) continue;
       final segment = segments[i];
+      final clipLeft = _x(cutAt);
+      cutAt += segment.duration;
+      if (clipLeft > size.width + _offscreenMargin) break;
+      // The band of a transition stays inside the two clips it joins; the
+      // last cut's runs into the black tail.
+      final reach = i < segments.length - 1
+          ? cutAt + segments[i + 1].duration
+          : envelopeDuration;
+      if (_x(reach) < -_offscreenMargin) continue;
+      if (_cutMarkerHiddenBySegmentFocus(i)) continue;
       final hasFx = segment.hasTransition;
       final selected = selectedTransitionAfterIndex == i;
-      final cutX = _x(cutExportTimeAfter(segments, i));
+      final cutX = _x(cutAt);
 
       // Applied transition: translucent yellow duration band (start→end).
       if (hasFx) {
@@ -4721,6 +4748,8 @@ class _TimelinePainter extends CustomPainter {
           segments,
           i,
           sequenceDuration: envelopeDuration,
+          pictureDuration: picture,
+          cutAt: cutAt,
         );
         if (span != null) {
           var left = _x(span.start);
@@ -4806,13 +4835,14 @@ class _TimelinePainter extends CustomPainter {
     Rect rect,
     ClipSegment segment, {
     required bool selected,
+    required double viewWidth,
   }) {
     canvas.drawRect(rect, Paint()..color = _capCutAudioBg);
 
     canvas.save();
     canvas.clipRect(rect);
 
-    _paintSegmentWaveform(canvas, rect, segment);
+    _paintSegmentWaveform(canvas, rect, segment, viewWidth: viewWidth);
 
     final volumePressed = segment.id == pressedVolumeSegmentId;
     canvas.drawPath(
@@ -4931,7 +4961,12 @@ class _TimelinePainter extends CustomPainter {
         : const Duration(milliseconds: 1);
   }
 
-  void _paintSegmentWaveform(Canvas canvas, Rect rect, ClipSegment segment) {
+  void _paintSegmentWaveform(
+    Canvas canvas,
+    Rect rect,
+    ClipSegment segment, {
+    required double viewWidth,
+  }) {
     if (rect.width < 4) return;
     final peaks = _sourcePeaksForSegment(segment);
     if (peaks.isEmpty) return;
@@ -4970,6 +5005,7 @@ class _TimelinePainter extends CustomPainter {
       canvas,
       rect,
       peaks.sublist(i0, i1),
+      viewWidth: viewWidth,
       volumeAt: (t) {
         final local = Duration(milliseconds: (clipMs * t).round());
         return segment.volumeAt(local);

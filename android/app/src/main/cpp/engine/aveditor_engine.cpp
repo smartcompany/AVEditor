@@ -850,18 +850,20 @@ void aveditor_engine_cancel_export(AveditorEngine *engine) {
   if (engine) engine->cancel_export = true;
 }
 
-int aveditor_engine_export(AveditorEngine *engine, const char *path_utf8, int width, int height) {
-  if (!engine || !path_utf8) return -1;
+int aveditor_engine_export(
+    AveditorEngine *engine, const char *path_utf8, int width, int height, int fps) {
+  if (!engine || !path_utf8 || fps <= 0) return -1;
   engine->cancel_export = false;
   // Export is driven from Kotlin (compose → encoder). Native advances the
   // composition clock in discrete frame steps and pumps decoders.
   std::lock_guard<std::mutex> lock(engine->mu);
   if (engine->plan.total_ms <= 0) return -1;
-  const int fps = 30;
-  const int64_t frame_ms = 1000 / fps;
   engine->playing = false;
   engine->has_anchor = false;
-  for (int64_t pos = 0; pos <= engine->plan.total_ms; pos += frame_ms) {
+  for (int64_t frame = 0;; ++frame) {
+    // From the frame number: adding whole milliseconds would drift.
+    const int64_t pos = frame * 1000 / fps;
+    if (pos > engine->plan.total_ms) break;
     if (engine->cancel_export.load()) return -2;
     engine->position_ms = pos;
     // Decode each clip forward, frame after frame (re-seek only on a cut or

@@ -31,6 +31,7 @@ class AutoCaptionOptions {
     required this.language,
     this.mode = CaptionMode.speech,
     this.tone = SceneTone.info,
+    this.focus,
     this.pack,
     this.payment = AutoCaptionPayment.ad,
   });
@@ -39,6 +40,10 @@ class AutoCaptionOptions {
 
   /// Scene captions: voice.
   final SceneTone tone;
+
+  /// Scene captions: what the creator asked the AI to focus on; null when
+  /// left empty.
+  final String? focus;
 
   /// Watch an ad while captions are made, or spend credits instead.
   final AutoCaptionPayment payment;
@@ -74,6 +79,9 @@ const autoCaptionLanguages = <(String, String)>[
 const _prefLegacyLanguage = 'auto_captions_language';
 const _prefPack = 'auto_captions_pack';
 const _prefTone = 'scene_captions_tone';
+
+/// Longest request typed for scene captions (the server keeps as much).
+const sceneFocusMaxChars = 100;
 
 /// Scene captions on the sheet (video clips only, not voice recordings).
 class SceneCaptionChoice {
@@ -131,6 +139,8 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
       SceneTone.values.asNameMap()[prefs.getString(_prefTone)] ??
       SceneTone.info;
   if (!context.mounted) return null;
+  // Each video wants its own request, so it always starts empty.
+  var focus = '';
 
   final result = await showModalBottomSheet<AutoCaptionOptions>(
     context: context,
@@ -226,6 +236,10 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                           ),
                       ],
                     ),
+                    const SizedBox(height: 16),
+                    Text(l10n.sceneCaptionsFocus, style: AppType.headline),
+                    const SizedBox(height: 6),
+                    _SceneFocusInput(onChanged: (v) => focus = v),
                   ] else ...[
                     Text(l10n.autoCaptionsIntro),
                     const SizedBox(height: 8),
@@ -331,6 +345,9 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                             mode: mode,
                             language: sceneMode ? sceneLanguage : language,
                             tone: tone,
+                            focus: sceneMode && focus.trim().isNotEmpty
+                                ? focus.trim()
+                                : null,
                             pack: pack,
                             payment: payment,
                           ),
@@ -539,4 +556,49 @@ List<Widget> aiPayButtons(
   return canPay
       ? [creditsButton, const SizedBox(height: 8), adButton]
       : [adButton, const SizedBox(height: 8), creditsButton];
+}
+
+/// Scene captions: the request typed for the AI; the hint shows an example.
+/// Owns its controller, so it outlives the sheet's closing animation.
+class _SceneFocusInput extends StatefulWidget {
+  const _SceneFocusInput({required this.onChanged});
+
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_SceneFocusInput> createState() => _SceneFocusInputState();
+}
+
+class _SceneFocusInputState extends State<_SceneFocusInput> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return TextField(
+      key: const Key('scene-focus'),
+      controller: _controller,
+      maxLength: sceneFocusMaxChars,
+      minLines: 1,
+      maxLines: 3,
+      textInputAction: TextInputAction.done,
+      onChanged: widget.onChanged,
+      decoration: InputDecoration(
+        isDense: true,
+        filled: true,
+        fillColor: AppTheme.surfaceElevated,
+        hintText: l10n.sceneCaptionsFocusHint,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.m),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
+  }
 }

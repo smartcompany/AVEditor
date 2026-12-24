@@ -10,8 +10,9 @@ import 'package:aveditor/utils/timeline_math.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
-/// On-disk project format version (2 = multi-source media assets).
-const int kProjectFileVersion = 2;
+/// On-disk project format version (2 = multi-source media assets,
+/// 3 = overlay lanes are kept as saved instead of re-packed on load).
+const int kProjectFileVersion = 3;
 
 /// Legacy single-file name still accepted when migrating v1 projects.
 const String kProjectSourceFileName = 'source.mp4';
@@ -427,6 +428,7 @@ class VideoProject {
                 )
                 .toList() ??
             const [],
+        keepLanes: version >= 3,
       ),
       musicTracks: musicTracks,
       preset: ExportPreset.values.byName(json['preset'] as String),

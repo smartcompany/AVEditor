@@ -53,7 +53,7 @@ final class NativeVideoEnginePlugin: NSObject, FlutterPlugin {
         do {
           let built = try makeTimelinePreviewItem(args: args)
           if built.width == session.renderWidth, built.height == session.renderHeight {
-            session.replaceItem(built.item)
+            session.replaceItem(built.item) { try makeTimelinePreviewItem(args: args).item }
             let durationMs = Int((CMTimeGetSeconds(built.item.duration) * 1000).rounded())
             result([
               "textureId": session.textureId,
@@ -78,6 +78,7 @@ final class NativeVideoEnginePlugin: NSObject, FlutterPlugin {
           registrar: registrar,
           item: built.item,
           renderSize: CGSize(width: built.width, height: built.height),
+          rebuildItem: { try makeTimelinePreviewItem(args: args).item },
           onEvent: { [weak self] event in self?.eventSink?(event) }
         )
         self.session = session
@@ -296,13 +297,21 @@ final class NativeVideoEngineSession: NSObject {
 
   private let texture: EngineFrameTexture
   private let registrar: FlutterPluginRegistrar
-  private let player: AVPlayer
-  private let videoOutput: AVPlayerItemVideoOutput
+  private var player: AVPlayer
+  private var videoOutput: AVPlayerItemVideoOutput
   private var displayLink: EngineDisplayLink?
   private var duration: CMTime
   private let preferredTransform: CGAffineTransform
   private let onEvent: ([String: Any]) -> Void
   private var didComplete = false
+
+  /// Builds the current timeline's item again after playback broke.
+  private var rebuildItem: (() throws -> AVPlayerItem)?
+  private var statusObservers: [NSKeyValueObservation] = []
+  /// The player or its item failed, or iOS restarted its media service: this
+  /// player never moves again and must be replaced before the next use.
+  private var isBroken = false
+  private var volume: Float = 1
 
   init(
     registrar: FlutterPluginRegistrar,
@@ -438,13 +447,10 @@ final class NativeVideoEngineSession: NSObject {
     registrar: FlutterPluginRegistrar,
     item: AVPlayerItem,
     renderSize: CGSize,
+    rebuildItem: @escaping () throws -> AVPlayerItem,
     onEvent: @escaping ([String: Any]) -> Void
   ) {
-    let attrs: [String: Any] = [
-      kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-      kCVPixelBufferMetalCompatibilityKey as String: true,
-    ]
-    let output = AVPlayerItemVideoOutput(pixelBufferAttributes: attrs)
+    let output = Self.makeVideoOutput()
     item.add(output)
     let player = AVPlayer(playerItem: item)
     player.actionAtItemEnd = .pause
@@ -461,6 +467,14 @@ final class NativeVideoEngineSession: NSObject {
       duration: item.duration,
       onEvent: onEvent
     )
+    self.rebuildItem = rebuildItem
+  }
+
+  private static func makeVideoOutput() -> AVPlayerItemVideoOutput {
+    AVPlayerItemVideoOutput(pixelBufferAttributes: [
+      kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+      kCVPixelBufferMetalCompatibilityKey as String: true,
+    ])
   }
 
   private init(
@@ -491,10 +505,104 @@ final class NativeVideoEngineSession: NSObject {
       name: .AVPlayerItemDidPlayToEndTime,
       object: player.currentItem
     )
+    observeFailures()
+    #if os(iOS)
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(mediaServicesWereReset),
+      name: AVAudioSession.mediaServicesWereResetNotification,
+      object: nil
+    )
+    #endif
     displayLink = EngineDisplayLink { [weak self] in self?.onDisplayLink() }
   }
 
-  func replaceItem(_ item: AVPlayerItem) {
+  /// Watches the current player and item for a failure.
+  private func observeFailures() {
+    statusObservers = [
+      player.observe(\.status) { [weak self] player, _ in
+        guard player.status == .failed else { return }
+        let error = player.error
+        DispatchQueue.main.async { self?.markBroken(player: player, item: nil, error: error) }
+      },
+    ]
+    guard let item = player.currentItem else { return }
+    statusObservers.append(
+      item.observe(\.status) { [weak self] item, _ in
+        guard item.status == .failed else { return }
+        let error = item.error
+        DispatchQueue.main.async { self?.markBroken(player: nil, item: item, error: error) }
+      }
+    )
+  }
+
+  /// Ignores a failure of a player or item that was replaced meanwhile.
+  private func markBroken(player failed: AVPlayer?, item: AVPlayerItem?, error: Error?) {
+    if let failed, failed !== player { return }
+    if let item, item !== player.currentItem { return }
+    guard !isBroken else { return }
+    isBroken = true
+    NSLog("NativeVideoEngine playback broke: %@", error.map { String(describing: $0) } ?? "media services reset")
+    player.pause()
+    onEvent(["type": "playing", "playing": false])
+  }
+
+  @objc private func mediaServicesWereReset() {
+    DispatchQueue.main.async { [weak self] in
+      self?.markBroken(player: nil, item: nil, error: nil)
+    }
+  }
+
+  /// New player and item in place of broken ones, at the same position. Runs
+  /// on the next play or seek, so a timeline that keeps failing cannot loop.
+  private func recoverIfBroken() {
+    guard isBroken, let rebuildItem else { return }
+    let item: AVPlayerItem
+    do {
+      item = try rebuildItem()
+    } catch {
+      NSLog("NativeVideoEngine playback recovery failed: %@", String(describing: error))
+      return
+    }
+    let time = player.currentTime()
+    install(item, on: AVPlayer(), at: time)
+    NSLog("NativeVideoEngine playback recovered")
+  }
+
+  /// Puts [item] on [newPlayer] with a video output of its own.
+  private func install(_ item: AVPlayerItem, on newPlayer: AVPlayer, at time: CMTime) {
+    if let current = player.currentItem {
+      NotificationCenter.default.removeObserver(self, name: .AVPlayerItemDidPlayToEndTime, object: current)
+      current.remove(videoOutput)
+    }
+    statusObservers = []
+    player.replaceCurrentItem(with: nil)
+    videoOutput = Self.makeVideoOutput()
+    item.add(videoOutput)
+    newPlayer.actionAtItemEnd = .pause
+    newPlayer.volume = volume
+    newPlayer.replaceCurrentItem(with: item)
+    player = newPlayer
+    duration = item.duration
+    didComplete = false
+    isBroken = false
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(itemDidEnd),
+      name: .AVPlayerItemDidPlayToEndTime,
+      object: item
+    )
+    observeFailures()
+    let target = CMTIME_IS_NUMERIC(time) ? time : CMTime.zero
+    player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+  }
+
+  func replaceItem(_ item: AVPlayerItem, rebuildItem: @escaping () throws -> AVPlayerItem) {
+    self.rebuildItem = rebuildItem
+    if isBroken {
+      install(item, on: AVPlayer(), at: player.currentTime())
+      return
+    }
     let time = player.currentTime()
     let wasPlaying = player.timeControlStatus == .playing
     player.pause()
@@ -512,6 +620,7 @@ final class NativeVideoEngineSession: NSObject {
       name: .AVPlayerItemDidPlayToEndTime,
       object: item
     )
+    observeFailures()
     let target = CMTIME_IS_NUMERIC(time) ? time : CMTime.zero
     player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
     if wasPlaying {
@@ -520,6 +629,7 @@ final class NativeVideoEngineSession: NSObject {
   }
 
   func play() {
+    recoverIfBroken()
     didComplete = false
     player.play()
     onEvent(["type": "playing", "playing": true])
@@ -531,7 +641,8 @@ final class NativeVideoEngineSession: NSObject {
   }
 
   func setVolume(_ volume: Float) {
-    player.volume = max(0, min(1, volume))
+    self.volume = max(0, min(1, volume))
+    player.volume = self.volume
   }
 
   /// Seeking to exactly the item's end lands after the last frame and shows
@@ -546,6 +657,7 @@ final class NativeVideoEngineSession: NSObject {
   }
 
   func seek(toMs ms: Int, completion: @escaping (Bool) -> Void) {
+    recoverIfBroken()
     didComplete = false
     let t = clampedTarget(ms: ms)
     player.pause()
@@ -561,6 +673,7 @@ final class NativeVideoEngineSession: NSObject {
   }
 
   func preroll(toMs ms: Int, completion: @escaping (Bool) -> Void) {
+    recoverIfBroken()
     didComplete = false
     let target = clampedTarget(ms: ms)
     player.pause()
@@ -579,6 +692,7 @@ final class NativeVideoEngineSession: NSObject {
   func dispose() {
     displayLink?.invalidate()
     displayLink = nil
+    statusObservers = []
     player.pause()
     player.replaceCurrentItem(with: nil)
     registrar.engineTextures.unregisterTexture(textureId)

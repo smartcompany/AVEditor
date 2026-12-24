@@ -41,14 +41,25 @@ class VideoImportService {
     bool askSource = false,
     double? frameAspect,
     VoidCallback? onPicked,
+    VoidCallback? onSystemPicker,
   }) async {
-    if (!askSource) return _pickFromLibrary(context, onPicked: onPicked);
+    if (!askSource) {
+      return _pickFromLibrary(
+        context,
+        onPicked: onPicked,
+        onSystemPicker: onSystemPicker,
+      );
+    }
     final source = await showAddMediaSourceSheet(context);
     if (source == null || !context.mounted) {
       return const MediaPickBatch(items: []);
     }
     return switch (source) {
-      AddMediaSource.gallery => _pickFromLibrary(context, onPicked: onPicked),
+      AddMediaSource.gallery => _pickFromLibrary(
+        context,
+        onPicked: onPicked,
+        onSystemPicker: onSystemPicker,
+      ),
       AddMediaSource.backgrounds => _pickBackgrounds(context, frameAspect),
     };
   }
@@ -59,11 +70,16 @@ class VideoImportService {
   /// [onPicked] runs as soon as the picker closes with a selection, before
   /// the files are resolved (that can take seconds for several videos), so
   /// the caller can show progress right away instead of a frozen screen.
+  /// [onSystemPicker] runs as the system photo picker opens: it closes before
+  /// handing the file over, which takes seconds for a long video or one still
+  /// in iCloud, with no sign of it on screen.
   Future<MediaPickBatch> _pickFromLibrary(
     BuildContext context, {
     VoidCallback? onPicked,
+    VoidCallback? onSystemPicker,
   }) async {
     if (GalleryPickerScreen.usesSystemPicker) {
+      onSystemPicker?.call();
       final files = await _picker.pickMultipleMedia();
       if (files.isEmpty) return const MediaPickBatch(items: []);
       onPicked?.call();
@@ -72,6 +88,7 @@ class VideoImportService {
     final result = await GalleryPickerScreen.open(
       context,
       mode: GalleryPickerMode.editorImport,
+      onSystemPicker: onSystemPicker,
     );
     if (result == null || result.isEmpty) {
       return const MediaPickBatch(items: []);
@@ -330,11 +347,7 @@ class VideoImportService {
       avEditorLog('share pick unresolved id=${asset.id}');
       throw StateError('empty_video');
     }
-    return (
-      path: resolved.file.path,
-      libraryAssetId: asset.id,
-      isVideo: true,
-    );
+    return (path: resolved.file.path, libraryAssetId: asset.id, isVideo: true);
   }
 
   /// Camera still returns a single video path list.

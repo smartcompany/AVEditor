@@ -441,11 +441,14 @@ class AutoCaptionService {
   /// the timeline shows, in timeline (sequence) time.
   ///
   /// The AI names the place by itself when it is sure. [language] is the
-  /// language to write in, [paidWith] as in [generate].
+  /// language to write in, [paidWith] as in [generate]. [focus] is the
+  /// creator's optional request ("focus on the food"); servers before it
+  /// ignore it.
   Future<List<CaptionCue>> generateFromScenes(
     VideoProject project, {
     required String language,
     required SceneTone tone,
+    required String? focus,
     required String paidWith,
     required void Function(AutoCaptionPhase phase, double progress) onProgress,
   }) async {
@@ -465,7 +468,11 @@ class AutoCaptionService {
         client,
         'scene',
         clip.bytes,
-        query: {'lang': language, 'tone': tone.name},
+        query: {
+          'lang': language,
+          'tone': tone.name,
+          if (focus != null && focus.isNotEmpty) 'focus': focus,
+        },
         headers: {
           'Content-Type': 'video/mp4',
           'x-video-seconds': (clip.duration.inMilliseconds / 1000)

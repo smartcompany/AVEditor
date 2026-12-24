@@ -303,6 +303,39 @@ class Fixtures {
     return out;
   }
 
+  /// 1080p video full of moving grain, hard to compress, at about 6 Mbit/s.
+  Future<String> grainyVideo({int seconds = 6}) async {
+    final out = p.join(_dir.path, 'grainy_$seconds.mp4');
+    if (File(out).existsSync()) return out;
+    await _run([
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=s=1080x1920:r=30:d=$seconds,noise=alls=25:allf=t',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=f=440:d=$seconds',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'ultrafast',
+      '-b:v',
+      '6M',
+      '-maxrate',
+      '6M',
+      '-bufsize',
+      '6M',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      out,
+    ]);
+    return out;
+  }
+
   /// Video with no audio track at all (screen recording style).
   Future<String> silentVideo() async {
     final out = p.join(_dir.path, 'silent_green.mp4');
@@ -346,6 +379,31 @@ class Fixtures {
       '-b:a',
       '96k',
       '-shortest',
+      out,
+    ]);
+    return out;
+  }
+
+  /// Sound only: silent until [silentSeconds], then a loud tone to [seconds].
+  Future<String> lateTone({
+    required int silentSeconds,
+    required int seconds,
+  }) async {
+    final out = p.join(_dir.path, 'late_tone_${silentSeconds}_$seconds.m4a');
+    if (File(out).existsSync()) return out;
+    await _run([
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:sample_rate=48000:duration=$seconds',
+      '-af',
+      "volume=6:enable='gte(t,$silentSeconds)',"
+          "volume=0:enable='lt(t,$silentSeconds)'",
+      '-ac',
+      '2',
+      '-c:a',
+      'aac',
       out,
     ]);
     return out;

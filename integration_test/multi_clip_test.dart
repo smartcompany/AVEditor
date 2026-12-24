@@ -189,7 +189,8 @@ void main() {
       if (r > 150 && g > 150 && b < 90) return 'yellow';
       if (r > 150 && g < 90 && b < 90) return 'red';
       if (b > 150 && r < 90 && g < 90) return 'blue';
-      if (g > 150 && r < 90 && b < 90) return 'green';
+      // Display P3 captures read pure green with some red in it.
+      if (g > 150 && r < 130 && b < 90) return 'green';
       if (r < 40 && g < 40 && b < 40) return 'black';
       return 'other$c';
     }

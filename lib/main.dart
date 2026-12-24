@@ -11,6 +11,7 @@ import 'package:aveditor/screens/home_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/install_attribution_service.dart';
 import 'package:aveditor/services/background_catalog_service.dart';
+import 'package:aveditor/services/background_work_bridge.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/services/fcm_push_service.dart';
@@ -22,6 +23,7 @@ import 'package:aveditor/theme/app_theme.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
+import 'package:aveditor/widgets/background_task_ring.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -55,6 +57,13 @@ class AveditorApp extends StatelessWidget {
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
+        // Exports / uploads that went on after their screen closed.
+        builder: (context, child) => Stack(
+          children: [
+            Positioned.fill(child: child ?? const SizedBox.shrink()),
+            const BackgroundTaskRing(),
+          ],
+        ),
         home: const HomeScreen(),
       ),
     );
@@ -87,6 +96,8 @@ Future<void> main() async {
   // Touch singleton so initialize() schedules after first frame.
   AppAuthProvider.shared;
 
+  // Exports / uploads go on after leaving the app; notify when they end.
+  BackgroundWorkBridge.instance.install();
   runApp(const AveditorApp());
   // Also listens for background / foreground (sessions, flush on hide).
   unawaited(
@@ -126,6 +137,10 @@ Future<void> _initRetentionPush() async {
   final push = RetentionNotificationService.instance;
   await push.ensureInitialized();
   push.onNotificationTap = (payload) {
+    if (payload == BackgroundWorkBridge.notificationPayload) {
+      BackgroundWorkBridge.instance.openFromNotification();
+      return;
+    }
     unawaited(AppNavigator.handleRetentionPayload(payload));
   };
   final launch = push.launchPayload;

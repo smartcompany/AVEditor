@@ -406,22 +406,75 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
   }
 
   Widget _buildQuality(AppLocalizations l10n) {
-    return AppGroup(
-      dividerIndent: AppSpace.l,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final profile in ExportQualityProfile.values)
-          AppRow(
-            title: _titleFor(profile, l10n),
-            subtitle: Text(_subtitleFor(profile, l10n)),
-            trailing: SizedBox(
-              width: 24,
-              child: _selected == profile
-                  ? const Icon(Icons.check_rounded, color: AppTheme.accent)
-                  : null,
-            ),
-            onTap: () => _select(profile),
-          ),
+        for (final profile in ExportQualityProfile.values) ...[
+          if (profile.index > 0) const SizedBox(height: AppSpace.m),
+          _qualityCard(profile, l10n),
+        ],
       ],
+    );
+  }
+
+  Widget _qualityCard(ExportQualityProfile profile, AppLocalizations l10n) {
+    final selected = _selected == profile;
+    final detail = AppType.caption.copyWith(color: AppTheme.muted);
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: AppTheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.l),
+          side: BorderSide(
+            color: selected ? AppTheme.accent : AppTheme.hairline,
+            width: 1.5,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _select(profile),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.l),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _titleFor(profile, l10n),
+                        style: AppType.headline,
+                      ),
+                    ),
+                    if (profile == ExportQualityProfile.recommended)
+                      _recommendedBadge(l10n),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.xs),
+                Text(profile.spec, style: detail),
+                const SizedBox(height: 2),
+                Text(_subtitleFor(profile, l10n), style: detail),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _recommendedBadge(AppLocalizations l10n) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppTheme.accent.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Text(
+        l10n.exportQualityRecommendedBadge,
+        style: AppType.caption.copyWith(color: AppTheme.accent),
+      ),
     );
   }
 
@@ -430,7 +483,6 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
       ExportQualityProfile.recommended => l10n.exportQualityRecommendedTitle,
       ExportQualityProfile.high => l10n.exportQualityHighTitle,
       ExportQualityProfile.smaller => l10n.exportQualitySmallerTitle,
-      ExportQualityProfile.original => l10n.exportQualityOriginalTitle,
     };
   }
 
@@ -439,7 +491,6 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
       ExportQualityProfile.recommended => l10n.exportQualityRecommendedBody,
       ExportQualityProfile.high => l10n.exportQualityHighBody,
       ExportQualityProfile.smaller => l10n.exportQualitySmallerBody,
-      ExportQualityProfile.original => l10n.exportQualityOriginalBody,
     };
   }
 }

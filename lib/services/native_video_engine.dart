@@ -474,21 +474,30 @@ class NativeVideoEngine {
   }
 
   /// Probe duration / size / audio via AVFoundation or Media3 — not FFprobe.
-  Future<({bool hasAudio, Duration? duration, int width, int height})> probe(
-    String path,
-  ) async {
+  Future<
+    ({bool hasAudio, Duration? duration, int width, int height, double? fps})
+  >
+  probe(String path) async {
     final result = await _channel.invokeMapMethod<String, dynamic>('probe', {
       'path': path,
     });
     if (result == null) {
-      return (hasAudio: false, duration: null, width: 1080, height: 1920);
+      return (
+        hasAudio: false,
+        duration: null,
+        width: 1080,
+        height: 1920,
+        fps: null,
+      );
     }
     final durationMs = result['durationMs'] as int?;
+    final fps = result['fps'] as double?;
     return (
       hasAudio: result['hasAudio'] as bool? ?? false,
       duration: durationMs == null ? null : Duration(milliseconds: durationMs),
       width: result['width'] as int? ?? 1080,
       height: result['height'] as int? ?? 1920,
+      fps: fps == null || fps <= 0 ? null : fps,
     );
   }
 

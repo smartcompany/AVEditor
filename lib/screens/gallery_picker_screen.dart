@@ -128,6 +128,10 @@ class GalleryPickerScreen extends StatefulWidget {
     required GalleryPickerMode mode,
     double? frameAspect,
     int? maxCount,
+
+    /// Runs as the system photo picker opens instead of the grid (see
+    /// [VideoImportService.pickFromGallery]).
+    VoidCallback? onSystemPicker,
   }) async {
     if (defaultTargetPlatform == TargetPlatform.iOS &&
         mode != GalleryPickerMode.backgrounds) {
@@ -139,6 +143,7 @@ class GalleryPickerScreen extends StatefulWidget {
         ),
       );
       if (!permission.hasAccess) {
+        onSystemPicker?.call();
         return _openWithoutAccess(mode, maxCount, permission);
       }
       if (!context.mounted) return null;
@@ -205,10 +210,12 @@ class GalleryPickerScreen extends StatefulWidget {
     int? maxCount,
   ) async {
     final videos = [
-      for (final e in MediaConcatService.videoExtensions) e.replaceFirst('.', ''),
+      for (final e in MediaConcatService.videoExtensions)
+        e.replaceFirst('.', ''),
     ];
     final images = [
-      for (final e in MediaConcatService.imageExtensions) e.replaceFirst('.', ''),
+      for (final e in MediaConcatService.imageExtensions)
+        e.replaceFirst('.', ''),
     ];
     final extensions = switch (mode) {
       GalleryPickerMode.singleVideo => videos,
@@ -458,10 +465,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
     unawaited(_reloadAssets());
   }
 
-  void _logAccess(
-    PermissionState permission, {
-    required int? count,
-  }) {
+  void _logAccess(PermissionState permission, {required int? count}) {
     AnalyticsService.instance.log('gallery_access', {
       'mode': widget.mode.name,
       'access': permission.name,
@@ -1072,6 +1076,7 @@ class _GalleryTile extends StatelessWidget {
   final bool selected;
   final GalleryTrim? trim;
   final Future<Uint8List?> thumbFuture;
+
   /// Corner button.
   final VoidCallback onPreview;
   final VoidCallback onLongPressPreview;

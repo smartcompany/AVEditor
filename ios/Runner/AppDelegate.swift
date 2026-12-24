@@ -94,6 +94,11 @@ import UIKit
     ) {
       SpeechSynthChannel.register(messenger: registrar.messenger())
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(
+      forPlugin: "BackgroundWorkChannel"
+    ) {
+      BackgroundWorkChannel.register(messenger: registrar.messenger())
+    }
     // Register after plugins so firebase_messaging can receive the APNS callback
     // (simulator + device). Calling this in didFinishLaunching is too early.
     DispatchQueue.main.async {

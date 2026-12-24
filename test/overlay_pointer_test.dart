@@ -15,6 +15,7 @@ class _PreviewHarness extends StatefulWidget {
     this.selectedId,
     this.editingId,
     this.onBoxChanged,
+    this.onDragStarted,
     this.onRequestEdit,
     this.onSelected,
     this.onEditingComplete,
@@ -29,6 +30,7 @@ class _PreviewHarness extends StatefulWidget {
   final String? selectedId;
   final String? editingId;
   final OverlayBoxChanged? onBoxChanged;
+  final VoidCallback? onDragStarted;
   final ValueChanged<TextOverlay>? onRequestEdit;
   final ValueChanged<TextOverlay>? onSelected;
   final void Function(String source)? onEditingComplete;
@@ -83,6 +85,7 @@ class _PreviewHarnessState extends State<_PreviewHarness> {
                           selectedOverlayId: widget.selectedId,
                           editingOverlayId: widget.editingId,
                           onOverlayBoxChanged: widget.onBoxChanged,
+                          onOverlayDragStarted: widget.onDragStarted,
                           onRequestEdit: widget.onRequestEdit,
                           onOverlaySelected: widget.onSelected,
                           onEditingComplete: widget.onEditingComplete,
@@ -773,6 +776,31 @@ void main() {
     await tester.pump();
 
     expect(taps, 0);
+  });
+
+  testWidgets('dragging a text reports its start once, a tap never', (
+    tester,
+  ) async {
+    final overlay = buildOverlay();
+    var starts = 0;
+    await tester.pumpWidget(
+      _PreviewHarness(overlays: [overlay], onDragStarted: () => starts++),
+    );
+    final centre = previewMapper(tester)(const Offset(180, 320));
+
+    final tap = await tester.startGesture(centre);
+    await tap.moveBy(const Offset(1, 1));
+    await tap.up();
+    await tester.pump();
+    expect(starts, 0);
+
+    final drag = await tester.startGesture(centre);
+    await drag.moveBy(const Offset(0, 12));
+    await drag.moveBy(const Offset(0, 12));
+    await tester.pump();
+    expect(starts, 1);
+    await drag.up();
+    await tester.pump();
   });
 
   testWidgets('releasing a resize does not toggle playback', (tester) async {

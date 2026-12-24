@@ -13,11 +13,26 @@ import 'package:flutter/material.dart';
 /// left, text and its style button on the right, in timeline order. Stickers
 /// are listed by time but cannot be edited here.
 ///
-/// Pops with the changed clips (new words and/or look) by overlay id, or null.
-/// Their boxes are not refitted yet.
+/// Pops with a [TextBatchEditResult] (the changed words by overlay id; boxes
+/// not refitted yet), or null. A style button pops too, naming its clip: the
+/// editor then edits that clip on the video (position, size, look), with
+/// "apply to all texts", and opens this list again.
 ///
-/// "나레이션" reads the texts (as edited so far) aloud and hands the files to
-/// [onNarration], which puts them on the timeline; the list stays open.
+/// "자막을 음성으로 만들기" (bottom bar) reads the texts (as edited so far)
+/// aloud and hands the files to [onNarration], which puts them on the
+/// timeline; the list stays open.
+/// What the text list closed with.
+@immutable
+class TextBatchEditResult {
+  const TextBatchEditResult({required this.changes, this.editId});
+
+  /// Clips with new words, by overlay id.
+  final Map<String, TextOverlay> changes;
+
+  /// A style button was tapped: edit this clip on the video next.
+  final String? editId;
+}
+
 class TextBatchEditScreen extends StatefulWidget {
   const TextBatchEditScreen({
     super.key,
@@ -42,9 +57,6 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
 
   late final List<TextOverlay> _items;
   final Map<String, TextEditingController> _controllers = {};
-
-  /// Clips in their picked look, by id; only those that were restyled.
-  final Map<String, TextOverlay> _restyled = {};
 
   @override
   void initState() {
@@ -82,8 +94,7 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
   /// [o] as edited so far (an emptied field keeps the original words).
   TextOverlay _edited(TextOverlay o) {
     final text = _controllers[o.id]?.text.trim() ?? '';
-    final styled = _restyled[o.id] ?? o;
-    return text.isEmpty ? styled : styled.copyWith(text: text);
+    return text.isEmpty ? o : o.copyWith(text: text);
   }
 
   Map<String, TextOverlay> get _changes {
@@ -91,36 +102,19 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
     for (final o in _items) {
       if (o.isSticker) continue;
       final edited = _edited(o);
-      if (edited.text != o.text || !edited.hasSameLookAs(o)) {
+      if (edited.text != o.text) {
         out[o.id] = edited;
       }
     }
     return out;
   }
 
-  Future<void> _pickStyle(TextOverlay o) async {
-    // Or the keyboard comes back over the list when the sheet closes.
+  /// Edits [o] on the video in the editor; the words typed so far go along.
+  void _editOnVideo(TextOverlay o) {
     FocusManager.instance.primaryFocus?.unfocus();
-    // Unticking "all texts" gives the other texts their earlier looks back.
-    final earlier = Map.of(_restyled);
-    await showTextStylePicker(
+    Navigator.of(
       context,
-      _edited(o),
-      offerApplyToAll: _controllers.length > 1,
-      onChanged: (picked, {required toAll}) {
-        if (!mounted) return;
-        setState(() {
-          _restyled
-            ..clear()
-            ..addAll(earlier);
-          for (final item in _items) {
-            if (item.isSticker) continue;
-            if (!toAll && item.id != o.id) continue;
-            _restyled[item.id] = item.withLookOf(picked);
-          }
-        });
-      },
-    );
+    ).pop(TextBatchEditResult(changes: _changes, editId: o.id));
   }
 
   bool _narrating = false;
@@ -198,22 +192,59 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
         appBar: AppBar(
           title: Text(l10n.textBatchEditTitle),
           actions: [
-            if (widget.onNarration != null)
-              TextButton.icon(
-                key: const Key('text-batch-narration'),
-                onPressed: _narrating ? null : _makeNarration,
-                icon: const Icon(Icons.record_voice_over_outlined, size: 20),
-                label: Text(l10n.textBatchNarration),
-              ),
             TextButton(
               key: const Key('text-batch-save'),
               onPressed: changes.isEmpty
                   ? null
-                  : () => Navigator.of(context).pop(changes),
+                  : () => Navigator.of(
+                      context,
+                    ).pop(TextBatchEditResult(changes: changes)),
               child: Text(l10n.textBatchEditSave),
             ),
           ],
         ),
+        // Hidden while typing so it doesn't ride up on the keyboard.
+        bottomNavigationBar:
+            widget.onNarration == null ||
+                MediaQuery.viewInsetsOf(context).bottom > 0
+            ? null
+            : SafeArea(
+                top: false,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  decoration: BoxDecoration(
+                    color: theme.scaffoldBackgroundColor,
+                    border: Border(
+                      top: BorderSide(
+                        color: AppTheme.muted.withValues(alpha: 0.2),
+                      ),
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FilledButton.icon(
+                        key: const Key('text-batch-narration'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                        ),
+                        onPressed: _narrating ? null : _makeNarration,
+                        icon: const Icon(Icons.record_voice_over_outlined),
+                        label: Text(l10n.textBatchNarration),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        l10n.textBatchNarrationHint,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppTheme.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
         body: SafeArea(
           child: ListView.builder(
             padding: const EdgeInsets.fromLTRB(12, 8, 16, 24),
@@ -337,8 +368,8 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
                                   const SizedBox(width: 8),
                                   TextStyleButton(
                                     key: Key('text-batch-style-${o.id}'),
-                                    overlay: _restyled[o.id] ?? o,
-                                    onPressed: () => _pickStyle(o),
+                                    overlay: o,
+                                    onPressed: () => _editOnVideo(o),
                                   ),
                                 ],
                               ),

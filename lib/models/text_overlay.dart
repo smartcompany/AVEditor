@@ -405,11 +405,46 @@ int overlayLaneCount(List<TextOverlay> overlays) {
   return maxLane + 1;
 }
 
-/// Packs overlays onto the lowest free lanes from list order (load / migrate).
-List<TextOverlay> resolveOverlayLanes(List<TextOverlay> overlays) {
+/// Load / migrate. Legacy files ([keepLanes] false) pack onto the lowest
+/// free lanes from list order. Newer files keep each overlay on its saved
+/// lane and move only clips that overlap another on the same lane, so a lane
+/// the user (or AI captions) set apart stays apart after reopening. List
+/// order is kept either way.
+List<TextOverlay> resolveOverlayLanes(
+  List<TextOverlay> overlays, {
+  bool keepLanes = false,
+}) {
+  if (!keepLanes) {
+    final packed = <TextOverlay>[];
+    for (final overlay in overlays) {
+      packed.add(assignOverlayLane(packed, overlay));
+    }
+    return compactOverlayLanes(packed);
+  }
+  final byLane = [...overlays]..sort((a, b) => a.lane.compareTo(b.lane));
   final placed = <TextOverlay>[];
-  for (final overlay in overlays) {
+  for (final overlay in byLane) {
+    placed.add(assignOverlayLane(placed, overlay, preferLowestLane: false));
+  }
+  final laneById = {for (final o in placed) o.id: o.lane};
+  return compactOverlayLanes([
+    for (final overlay in overlays)
+      laneById[overlay.id] == overlay.lane
+          ? overlay
+          : overlay.copyWith(lane: laneById[overlay.id]),
+  ]);
+}
+
+/// Places [added] on fresh lanes below every existing one, packed among
+/// themselves only — AI captions never mix into a title's lane.
+List<TextOverlay> placeOnNewOverlayLanes(
+  List<TextOverlay> existing,
+  List<TextOverlay> added,
+) {
+  final base = overlayLaneCount(existing);
+  final placed = <TextOverlay>[];
+  for (final overlay in added) {
     placed.add(assignOverlayLane(placed, overlay));
   }
-  return compactOverlayLanes(placed);
+  return [for (final o in placed) o.copyWith(lane: o.lane + base)];
 }

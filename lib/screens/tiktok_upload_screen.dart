@@ -7,6 +7,7 @@ import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/screens/tiktok_cover_picker_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/services/background_task_service.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/services/app_settings_service.dart';
 import 'package:aveditor/services/export_service.dart';
@@ -138,6 +139,10 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
   bool _branded = false;
 
   bool _busy = false;
+
+  /// [BackgroundTaskService] id of the running post; leaving the screen
+  /// meanwhile lets it finish in the background.
+  int? _taskId;
   _TikTokBusyPhase _busyPhase = _TikTokBusyPhase.idle;
   double _busyProgress = 0;
   TikTokPublishStatus? _done;
@@ -371,6 +376,8 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
     final samePhase = _busyPhase == phase;
     final samePercent = (_busyProgress * 100).round() == nextPercent;
     if (samePhase && samePercent) return;
+    final taskId = _taskId;
+    if (taskId != null) BackgroundTaskService.instance.progress(taskId, next);
     if (!mounted) return;
     setState(() {
       _busyPhase = phase;
@@ -485,6 +492,15 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
       showLoggedSnackBar(context, l10n.uploadAccountNone);
       return;
     }
+    final tasks = BackgroundTaskService.instance;
+    if (tasks.isBusy) {
+      showLoggedSnackBar(context, l10n.backgroundTaskBusy);
+      return;
+    }
+    final taskId = tasks.start(BackgroundTaskKind.tiktok);
+    _taskId = taskId;
+    // Read now: the post may end after this screen closed.
+    final username = _creator?.username ?? '';
     setState(() {
       _busy = true;
       _busyPhase = _TikTokBusyPhase.uploadingTikTok;
@@ -516,7 +532,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
         onProgress: (value) =>
             _setBusyProgress(_TikTokBusyPhase.uploadingTikTok, value),
       );
-      if (!mounted) return;
+      // Keeps going when the screen closed meanwhile (background post).
       _setBusyProgress(_TikTokBusyPhase.processingTikTok);
       final status = await _posts.waitForPublish(
         session.accessToken,
@@ -546,6 +562,20 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
         }
       }
 
+      final postId = status.postIds?.firstOrNull;
+      tasks.finish(
+        taskId,
+        onOpen: () => launchUrl(
+          Uri.parse(
+            username.isEmpty
+                ? 'https://www.tiktok.com/'
+                : postId == null
+                ? 'https://www.tiktok.com/@$username'
+                : 'https://www.tiktok.com/@$username/video/$postId',
+          ),
+          mode: LaunchMode.externalApplication,
+        ),
+      );
       if (!mounted) return;
       setState(() {
         _done = status;
@@ -557,10 +587,12 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
       AnalyticsService.instance.log('tiktok_post_failed', {
         ...errorProps(error),
       });
+      tasks.fail(taskId);
       if (!mounted) return;
       setState(() => _busy = false);
       await _showError(error);
     } finally {
+      if (_taskId == taskId) _taskId = null;
       if (mounted) {
         setState(() {
           _busy = false;
@@ -569,6 +601,16 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
         });
       }
     }
+  }
+
+  /// Back while posting: the post goes on in the background.
+  void _onPop(bool didPop, Object? _) {
+    final taskId = _taskId;
+    if (!didPop || !_busy || taskId == null) return;
+    BackgroundTaskService.instance.detach(taskId);
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(context.l10n.backgroundUploadContinues)),
+    );
   }
 
   String _errorMessage(AppLocalizations l10n, TikTokErrorKind kind, Object e) {
@@ -683,7 +725,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
     final privacyOptions = creator?.privacyOptions ?? const <String>[];
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope(
-      canPop: !_busy,
+      onPopInvokedWithResult: _onPop,
       child: UploadScaffold(
         title: l10n.tiktokUploadTitle,
         bottom: keyboardOpen ? _buildKeyboardDismissBar(l10n) : null,

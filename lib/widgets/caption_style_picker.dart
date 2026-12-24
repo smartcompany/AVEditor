@@ -1,9 +1,13 @@
 import 'package:aveditor/l10n/l10n_extensions.dart';
+import 'package:aveditor/models/text_entrance_animation.dart';
+import 'package:aveditor/models/text_fx.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/text_template_pack.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/widgets/editor_dock_chrome.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
+import 'package:aveditor/utils/text_fx_eval.dart';
+import 'package:aveditor/widgets/text_entrance.dart';
 import 'package:aveditor/widgets/text_studio_panel.dart';
 import 'package:aveditor/widgets/text_template_pack_browser.dart';
 import 'package:flutter/material.dart';
@@ -81,7 +85,7 @@ Future<void> showTextStylePicker(
                             ),
                           ),
                           if (offerApplyToAll)
-                            _ApplyToAllCheckbox(
+                            ApplyToAllCheckbox(
                               value: toAll,
                               onChanged: (value) => update(() => toAll = value),
                             ),
@@ -120,8 +124,13 @@ Future<void> showTextStylePicker(
   );
 }
 
-class _ApplyToAllCheckbox extends StatelessWidget {
-  const _ApplyToAllCheckbox({required this.value, required this.onChanged});
+/// "Apply to all texts" checkbox with its label.
+class ApplyToAllCheckbox extends StatelessWidget {
+  const ApplyToAllCheckbox({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
 
   final bool value;
   final ValueChanged<bool> onChanged;
@@ -220,21 +229,135 @@ class TextStyleButton extends StatelessWidget {
 }
 
 /// Small frame showing one caption as it will look, centred and scaled down
-/// to fit (multi-line templates included).
-class _CaptionPreview extends StatelessWidget {
+/// to fit (multi-line templates included). A template's entrance animation
+/// or text FX plays on a loop, so a pick shows how the captions will move.
+class _CaptionPreview extends StatefulWidget {
   const _CaptionPreview({required this.overlay});
 
   final TextOverlay overlay;
 
+  @override
+  State<_CaptionPreview> createState() => _CaptionPreviewState();
+}
+
+class _CaptionPreviewState extends State<_CaptionPreview>
+    with SingleTickerProviderStateMixin {
   static const _height = 60.0;
+  static const _fontSize = 22.0;
+
+  /// The settled look stays up this long before the loop starts over.
+  static const _holdMs = 900;
+
+  /// Star Crawl / Credits run ~16 s on the canvas; compressed for the frame.
+  static const _continuousMs = 4200;
+
+  /// Text FX: the rest between intro and outro.
+  static const _fxRestMs = 1000;
+
+  late final AnimationController _loop = AnimationController(vsync: this);
+  late TextEntranceAnimation _animation;
+  TextFx? _fx;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CaptionPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.overlay.hasSameLookAs(widget.overlay)) _resolve();
+  }
+
+  @override
+  void dispose() {
+    _loop.dispose();
+    super.dispose();
+  }
+
+  void _resolve() {
+    _animation = resolveOverlayAnimation(widget.overlay);
+    _fx = resolveOverlayFx(widget.overlay);
+    if (_animation.isContinuous) {
+      _animation = _animation.copyWith(
+        durationMs: _continuousMs,
+        scrollStartFactor: 2.8,
+        scrollEndFactor: -3.6,
+      );
+    }
+    if (_fx == null && _animation.isNone) {
+      _loop
+        ..stop()
+        ..value = 1;
+      return;
+    }
+    _loop
+      ..duration = Duration(milliseconds: _loopMs)
+      ..stop()
+      ..repeat();
+  }
+
+  int get _fxSpanMs =>
+      (_fx!.intro?.durationMs ?? 0) + _fxRestMs + (_fx!.outro?.durationMs ?? 0);
+
+  int get _entranceMs => _animation.isContinuous
+      ? _continuousMs
+      : _animation.durationMs.clamp(100, 10000);
+
+  int get _loopMs {
+    if (_fx != null) return _fxSpanMs + _holdMs ~/ 2;
+    if (_animation.isContinuous) return _continuousMs;
+    return _entranceMs + _holdMs;
+  }
+
+  String get _text => widget.overlay.text;
+
+  TextEntranceState _entrance() {
+    if (_animation.isNone) return TextEntranceState.fullyVisible;
+    final elapsed = _loop.value * _loopMs;
+    return evaluateTextEntrance(
+      animationId: _animation.id,
+      animation: _animation,
+      text: _text,
+      progress: (elapsed / _entranceMs).clamp(0.0, 1.0),
+      fontSize: _fontSize,
+      slotCount: TextTemplatePackService.instance
+          .itemById(widget.overlay.packItemId)
+          ?.composition
+          ?.paintedSlotCount(_text),
+    );
+  }
+
+  TextFxFrame? _fxFrame() {
+    final fx = _fx;
+    if (fx == null) return null;
+    return evaluateTextFx(
+      fx: fx,
+      text: _text,
+      elapsedMs: (_loop.value * _loopMs).round(),
+      spanMs: _fxSpanMs,
+      fontSize: _fontSize,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_fx == null && _animation.isNone) return _frame(null, null);
+    return AnimatedBuilder(
+      animation: _loop,
+      builder: (context, _) =>
+          _frame(_fx == null ? _entrance() : null, _fxFrame()),
+    );
+  }
+
+  Widget _frame(TextEntranceState? entrance, TextFxFrame? fx) {
+    final overlay = widget.overlay;
     final width = MediaQuery.sizeOf(context).width - 24;
     final text = OverlayTextDisplay(
       text: overlay.text,
       color: overlay.color,
-      fontSize: 22,
+      fontSize: _fontSize,
       maxWidth: width - 32,
       template: resolveOverlayTemplate(overlay),
       fontFamily: overlay.fontFamily,
@@ -243,6 +366,8 @@ class _CaptionPreview extends StatelessWidget {
       composition: TextTemplatePackService.instance
           .itemById(overlay.packItemId)
           ?.composition,
+      entrance: entrance,
+      fx: fx,
     );
     final packId = overlay.packItemId;
     return Container(

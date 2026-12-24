@@ -147,6 +147,11 @@
 			</array>
 		</dict>
 	</dict>
+	<!-- Exports / uploads that go on after leaving the app (BackgroundWorkChannel.swift). -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.smartcompany.aveditor.work.*</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

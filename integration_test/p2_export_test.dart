@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:aveditor/models/applied_transition.dart';
 import 'package:aveditor/models/canvas_ratio.dart';
+import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/project_music.dart';
 import 'package:aveditor/models/text_entrance_animation.dart';
 import 'package:aveditor/models/text_overlay.dart';
@@ -330,5 +331,54 @@ void main() {
 
     final out = await export(id);
     expect(await lengthMs(out), closeTo(expected, 100));
+  });
+
+  testWidgets('G5 one video cut into 72 pieces exports (track reuse)', (
+    tester,
+  ) async {
+    // A long video trimmed into many pieces (a real user had 66) used to
+    // fail on device: one composition track per piece ran out of decoders.
+    final video = await fixtures.brighteningVideo('g5_bright.mp4', seconds: 24);
+    const short = AppliedTransition(
+      id: 'fade',
+      version: 1,
+      duration: Duration(milliseconds: 200),
+    );
+    final id = await createProject(
+      [video],
+      edit: (project) {
+        final mediaId = project.segments.first.mediaId;
+        project.segments
+          ..clear()
+          ..addAll([
+            for (var k = 0; k < 72; k++)
+              ClipSegment(
+                mediaId: mediaId,
+                // 20 ms cut out between pieces, like split + delete.
+                start: Duration(milliseconds: k * 320),
+                end: Duration(milliseconds: k * 320 + 300),
+                transition: k % 8 == 7 ? short : null,
+              ),
+          ]);
+      },
+    );
+    final saved = await loadSaved(id);
+    expect(saved.segments, hasLength(72));
+    final expected = exportTimelineDuration(saved.segments).inMilliseconds;
+
+    final out = await export(id);
+    expect(await lengthMs(out), closeTo(expected, 100));
+    // Later pieces come from later (brighter) source time.
+    Future<int> lumaAt(int ms) async {
+      final frame = await fixtures.frameAt(out, Duration(milliseconds: ms));
+      final (r, g, b) = Fixtures.colorAt(frame, 0.5, 0.5);
+      return (r + g + b) ~/ 3;
+    }
+
+    final early = await lumaAt(1500);
+    final middle = await lumaAt(expected ~/ 2);
+    final late = await lumaAt(expected - 500);
+    expect(middle, greaterThan(early + 15), reason: 'early $early mid $middle');
+    expect(late, greaterThan(middle + 15), reason: 'mid $middle late $late');
   });
 }

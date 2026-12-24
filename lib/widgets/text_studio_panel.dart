@@ -37,6 +37,7 @@ class TextStudioPanel extends StatefulWidget {
     this.textTemplatesTabKey,
     this.tabs = TextStudioTab.values,
     this.chrome = true,
+    this.headerTrailing,
   });
 
   /// Tabs + close control.
@@ -62,6 +63,9 @@ class TextStudioPanel extends StatefulWidget {
   /// Draws the dock's own rounded panel background. Off when the panel is
   /// placed inside a sheet that already has one (caption style picker).
   final bool chrome;
+
+  /// Shown in the header, left of the X (e.g. "apply to all texts").
+  final Widget? headerTrailing;
 
   @override
   State<TextStudioPanel> createState() => TextStudioPanelState();
@@ -324,6 +328,7 @@ class TextStudioPanelState extends State<TextStudioPanel> {
     return Row(
       children: [
         Expanded(child: _buildTabBar(l10n)),
+        ?widget.headerTrailing,
         if (widget.onConfirm case final onConfirm?)
           EditorDockChrome.closeButton(
             onPressed: onConfirm,

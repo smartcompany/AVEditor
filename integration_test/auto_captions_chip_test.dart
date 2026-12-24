@@ -6,6 +6,7 @@ import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/services/auto_caption_pass.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/widgets/editor_dock_chrome.dart';
+import 'package:aveditor/widgets/text_studio_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -18,7 +19,8 @@ import 'support/harness.dart';
 /// its whole label, opens its sheet, and simply hides once scrolled away.
 /// TB1: "텍스트 전체 편집" chip left of the text lane opens a page that
 /// rewrites every text at once; stickers are listed, not editable.
-/// TB2: the style button right of a text changes only that text's look.
+/// TB2: the style button right of a text opens it on the video (text studio);
+/// "apply to all" gives the list's other texts its position, size and look.
 /// AC2: a photo-only timeline has the chip too (AI scene captions, SC2).
 /// AC6: the style button opens the editor's text panel (both tabs) over
 /// a caption preview; the picked look shows on the button.
@@ -206,7 +208,7 @@ void main() {
     expect(undoneById[second.id]!.text, '두 번째 자막');
   });
 
-  testWidgets('TB2 style button restyles one text, one undo step', (
+  testWidgets('TB2 style button edits a text on the video, applies to all', (
     tester,
   ) async {
     final id = await createProject(
@@ -259,9 +261,15 @@ void main() {
       '고친 첫 자막',
     );
     await tester.tap(button);
-    final picker = find.byKey(const Key('caption-style-picker'));
+    // The editor's text studio, on the video, with "apply to all".
+    final studio = find.byType(TextStudioPanel);
+    await pumpUntil(
+      tester,
+      () => studio.evaluate().isNotEmpty && page.evaluate().isEmpty,
+      reason: 'text studio on the video',
+    );
     final tiles = find.descendant(
-      of: picker,
+      of: studio,
       matching: find.byType(EditorDockTile),
     );
     await pumpUntil(
@@ -272,41 +280,63 @@ void main() {
     );
     await tester.tap(tiles.at(2));
     await settle(tester, const Duration(seconds: 3));
-    await screenshot(tester, 'tb2_picker');
-    await tester.tap(
-      find.descendant(of: picker, matching: find.byIcon(Icons.close_rounded)),
-    );
-    await pumpUntil(
-      tester,
-      () => picker.evaluate().isEmpty,
-      reason: 'picker closes',
+    // Same as dragging and pinching the text on the video.
+    final panel = tester.widget<TextStudioPanel>(studio);
+    expect(panel.overlay.text, '고친 첫 자막', reason: 'typed words kept');
+    panel.onChanged(
+      panel.overlay.copyWith(
+        offset: const Offset(0.1, 0.6),
+        fontSize: 80,
+        rotation: 0.2,
+      ),
     );
     await settle(tester, const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('text-style-apply-all')));
+    await settle(tester, const Duration(milliseconds: 500));
+    await screenshot(tester, 'tb2_studio');
+    await tester.tap(
+      find.descendant(of: studio, matching: find.byIcon(Icons.close_rounded)),
+    );
+    // Back to the list.
+    await pumpUntil(
+      tester,
+      () => page.evaluate().isNotEmpty,
+      reason: 'list opens again',
+    );
+    await settle(tester, const Duration(milliseconds: 800));
     await screenshot(tester, 'tb2_page');
-    await tester.tap(find.byKey(const Key('text-batch-save')));
+    await tester.tap(find.byType(BackButton));
     await pumpUntil(
       tester,
       () => page.evaluate().isEmpty,
-      reason: 'page closes on save',
+      reason: 'list closes',
     );
     await settle(tester, const Duration(seconds: 2));
 
     final saved = await loadSaved(id);
     final byId = {for (final o in saved.overlays) o.id: o};
-    expect(byId[first.id]!.packItemId, isNotNull);
-    expect(byId[first.id]!.text, '고친 첫 자막');
-    expect(byId[first.id]!.start, first.start);
-    expect(byId[first.id]!.end, first.end);
-    expect(byId[second.id]!.hasSameLookAs(second), isTrue);
+    final edited = byId[first.id]!;
+    expect(edited.packItemId, isNotNull);
+    expect(edited.text, '고친 첫 자막');
+    expect(edited.start, first.start);
+    expect(edited.end, first.end);
+    final other = byId[second.id]!;
+    expect(other.hasSameLookAs(edited), isTrue, reason: 'look applied to all');
+    expect(other.offset, edited.offset);
+    expect(other.fontSize, edited.fontSize);
+    expect(other.rotation, edited.rotation);
+    expect(other.text, '두 번째 자막');
+    expect(other.start, second.start);
     await screenshot(tester, 'tb2_after');
 
+    // One undo step takes "apply to all" back.
     await undo(tester);
     await settle(tester, const Duration(seconds: 2));
     final undone = (await loadSaved(id)).overlays.firstWhere(
-      (o) => o.id == first.id,
+      (o) => o.id == second.id,
     );
-    expect(undone.hasSameLookAs(first), isTrue);
-    expect(undone.text, first.text);
+    expect(undone.hasSameLookAs(second), isTrue);
+    expect(undone.offset, second.offset);
   });
 
   testWidgets('AC5 silent video and recording lane: a chip each', (

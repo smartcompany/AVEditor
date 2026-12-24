@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/services/background_task_service.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
@@ -65,6 +66,10 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
   bool _paidPromotion = false;
   bool _syntheticMedia = false;
   bool _busy = false;
+
+  /// [BackgroundTaskService] id of the running upload; leaving the screen
+  /// meanwhile lets it finish in the background.
+  int? _taskId;
   _UploadBusyPhase _busyPhase = _UploadBusyPhase.idle;
   double _busyProgress = 0;
   bool _moreOpen = false;
@@ -260,6 +265,8 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
     final samePhase = _busyPhase == phase;
     final samePercent = (_busyProgress * 100).round() == nextPercent;
     if (samePhase && samePercent) return;
+    final taskId = _taskId;
+    if (taskId != null) BackgroundTaskService.instance.progress(taskId, next);
     if (!mounted) return;
     setState(() {
       _busyPhase = phase;
@@ -525,6 +532,11 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
 
   Future<void> _submit() async {
     final l10n = context.l10n;
+    final tasks = BackgroundTaskService.instance;
+    if (tasks.isBusy) {
+      showLoggedSnackBar(context, l10n.backgroundTaskBusy);
+      return;
+    }
     var description = _descriptionController.text.trim();
     final title = _titleFromCaption(description);
     if (title.isEmpty) {
@@ -549,6 +561,8 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
       }
     }
 
+    final taskId = tasks.start(BackgroundTaskKind.youtube);
+    _taskId = taskId;
     setState(() {
       _busy = true;
       _busyPhase = _UploadBusyPhase.uploadingYouTube;
@@ -655,6 +669,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
         }
       }
 
+      _finishTask(taskId, videoId);
       if (!mounted) return;
       await _preview?.pause();
       setState(() {
@@ -669,6 +684,11 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
         ...errorProps(e),
         'uploaded': videoId != null,
       });
+      if (videoId != null) {
+        _finishTask(taskId, videoId);
+      } else {
+        tasks.fail(taskId);
+      }
       if (!mounted) return;
       if (videoId != null) {
         // The video is on YouTube; only the extra settings are missing.
@@ -684,6 +704,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
       // user doesn't have to tap again.
       if (switched && mounted) await _submit();
     } finally {
+      if (_taskId == taskId) _taskId = null;
       if (mounted) {
         setState(() {
           _busy = false;
@@ -692,6 +713,27 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
         });
       }
     }
+  }
+
+  /// Upload done: a screen left meanwhile hands the video link to the ring.
+  void _finishTask(int taskId, String videoId) {
+    BackgroundTaskService.instance.finish(
+      taskId,
+      onOpen: () => launchUrl(
+        Uri.parse('https://youtube.com/watch?v=$videoId'),
+        mode: LaunchMode.externalApplication,
+      ),
+    );
+  }
+
+  /// Back while uploading: the upload goes on in the background.
+  void _onPop(bool didPop, Object? _) {
+    final taskId = _taskId;
+    if (!didPop || !_busy || taskId == null) return;
+    BackgroundTaskService.instance.detach(taskId);
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(context.l10n.backgroundUploadContinues)),
+    );
   }
 
   String _stepNames(AppLocalizations l10n, Object error) {
@@ -733,6 +775,17 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
     if (uploadedId != null) return _buildDone(l10n, uploadedId);
 
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return PopScope(
+      onPopInvokedWithResult: _onPop,
+      child: _buildForm(l10n, preview, keyboardOpen),
+    );
+  }
+
+  Widget _buildForm(
+    AppLocalizations l10n,
+    VideoPlayerController? preview,
+    bool keyboardOpen,
+  ) {
     return UploadScaffold(
       title: l10n.uploadShorts,
       bottom: keyboardOpen ? _buildKeyboardDismissBar(l10n) : null,

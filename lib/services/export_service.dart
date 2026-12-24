@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:aveditor/models/canvas_ratio.dart';
 import 'package:aveditor/models/export_preset.dart';
@@ -9,6 +11,7 @@ import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/models/applied_transition.dart';
 import 'package:aveditor/models/transition_item.dart';
+import 'package:aveditor/services/media_concat_service.dart';
 import 'package:aveditor/services/composition_segments.dart';
 import 'package:aveditor/services/export_audio_mixdown.dart';
 import 'package:aveditor/services/export_save_service.dart';
@@ -21,6 +24,7 @@ import 'package:aveditor/services/transition_catalog_service.dart';
 import 'package:aveditor/services/video_probe_service.dart';
 import 'package:aveditor/utils/clip_rotation.dart';
 import 'package:aveditor/utils/clip_segment_ops.dart';
+import 'package:aveditor/utils/export_bitrate.dart';
 import 'package:aveditor/utils/export_dimensions.dart';
 import 'package:aveditor/utils/music_timeline_ops.dart';
 import 'package:flutter/foundation.dart';
@@ -59,12 +63,14 @@ class ExportService {
     );
   }
 
+  /// Progress at which encoding starts; the preparation before it is short.
+  static const encodeStart = 0.05;
+
   Future<String> exportToFile(
     VideoProject project, {
     ExportQualityProfile quality = ExportQualityProfile.recommended,
     void Function(double progress)? onProgress,
   }) async {
-    onProgress?.call(0.05);
 
     await TransitionCatalogService.instance.ensureInitialized();
     // Pack styles / crawl geometry resolve from the catalog during raster.
@@ -77,7 +83,7 @@ class ExportService {
     }
 
     // Same canvas basis as the editor preview: the first timeline clip.
-    final sourceSize = await probeService.readFrameSize(
+    final sourceSize = await NativeVideoEngine.instance.probe(
       project.canvasSourcePath,
     );
     final frame = computeCanvasFrameSize(
@@ -86,6 +92,7 @@ class ExportService {
       canvasAspect: project.canvas.frameAspect(
         sourceSize.width / sourceSize.height,
       ),
+      shortSideCap: quality.shortSideCap,
       allowUpscale: quality.allowUpscale,
     );
 
@@ -105,8 +112,9 @@ class ExportService {
       height: frame.height,
       outputDir: workDir,
       projectDir: project.projectDir,
+      // Many captions take a while here: keep the bar moving (up to [encodeStart]).
+      onProgress: (done) => onProgress?.call(done * encodeStart),
     );
-    onProgress?.call(0.15);
 
     final outputPath = p.join(outputDir.path, 'aveditor_export_$stamp.mp4');
     final musicPath = _musicPathForProject(project);
@@ -117,6 +125,8 @@ class ExportService {
       rasters: rasters,
       quality: quality,
       musicPath: musicPath,
+      sourceShortSide: math.min(sourceSize.width, sourceSize.height),
+      sourceFps: sourceSize.fps,
     );
 
     final request = _buildNativeExportRequest(
@@ -128,16 +138,24 @@ class ExportService {
       musicPath: musicPath,
       hasVideoAudio: hasVideoAudio,
       streamCopy: streamCopy,
+      videoBitrate: streamCopy
+          ? null
+          : exportVideoBitrate(
+              quality: quality,
+              width: frame.width,
+              height: frame.height,
+              sources: await _bitrateSources(project),
+            ),
     );
 
-    onProgress?.call(0.25);
+    onProgress?.call(encodeStart);
 
     final totalMs = request['durationMs'] as int;
     final audioInputs = Platform.isAndroid
         ? await audioMixdown.inputsFor(project, totalMs: totalMs)
         : const <AudioMixInput>[];
     // Share of the bar left for the audio pass (Android with sound only).
-    final nativeShare = audioInputs.isEmpty ? 0.74 : 0.64;
+    final nativeShare = audioInputs.isEmpty ? 0.94 : 0.84;
 
     try {
       // Native 1.0 used to map to UI 0.95, so hard-cut (strip-premium) exports
@@ -147,7 +165,7 @@ class ExportService {
         onProgress: (p) {
           final native = p.clamp(0.0, 1.0);
           // Leave a thin tail for file checks → 1.0 after return.
-          onProgress?.call(0.25 + native * nativeShare);
+          onProgress?.call(encodeStart + native * nativeShare);
         },
       );
 
@@ -162,7 +180,7 @@ class ExportService {
           outputPath: exportedPath,
           inputs: audioInputs,
           totalMs: totalMs,
-          onProgress: (p) => onProgress?.call(0.25 + nativeShare + p * 0.1),
+          onProgress: (p) => onProgress?.call(encodeStart + nativeShare + p * 0.1),
         );
         await File(pictureOnly).delete().catchError((_) => File(pictureOnly));
       }
@@ -191,6 +209,7 @@ class ExportService {
     required String? musicPath,
     required bool hasVideoAudio,
     required bool streamCopy,
+    int? videoBitrate,
   }) {
     final visual = encodeCompositionSegments(
       project.segments,
@@ -231,6 +250,14 @@ class ExportService {
           if (raster.loop) 'loop': true,
         } else
           'path': raster.file!.path,
+        // PNGs cut to their painted pixels: where they sit in the frame.
+        if (raster.canvasSize case final size?) ...{
+          'rasterWidth': size.width.round(),
+          'rasterHeight': size.height.round(),
+          if (raster.rect case final rect?) 'rect': _rectList(rect),
+          if (raster.frameRects case final rects?)
+            'frameRects': [for (final r in rects) _rectList(r)],
+        },
         'spans': [
           for (final span in spans)
             {
@@ -274,10 +301,44 @@ class ExportService {
       'streamCopy': streamCopy,
       'hasVideoAudio': hasVideoAudio,
       'quality': quality.name,
+      'fps': quality.fps,
+      'videoBitrate': ?videoBitrate,
       'segments': segments,
       'overlays': overlays,
       'music': music,
     };
+  }
+
+  /// Size, length and weight of the file behind each timeline clip.
+  Future<List<ExportBitrateSource>> _bitrateSources(
+    VideoProject project,
+  ) async {
+    final files =
+        <String, ({double? bitsPerSecond, int width, int height})>{};
+    final sources = <ExportBitrateSource>[];
+    for (final segment in project.segments) {
+      final path = project.pathForSegment(segment) ?? project.primaryVideoPath;
+      var file = files[path];
+      if (file == null) {
+        final info = await NativeVideoEngine.instance.probe(path);
+        final seconds = (info.duration?.inMilliseconds ?? 0) / 1000;
+        file = files[path] = (
+          bitsPerSecond: seconds > 0 && !MediaConcatService.isImagePath(path)
+              ? await File(path).length() * 8 / seconds
+              : null,
+          width: info.width,
+          height: info.height,
+        );
+      }
+      sources.add((
+        duration: segment.duration,
+        bitsPerSecond: file.bitsPerSecond,
+        width: file.width,
+        height: file.height,
+        speed: segment.speed,
+      ));
+    }
+    return sources;
   }
 
   static String? _musicPathForProject(VideoProject project) {
@@ -292,8 +353,16 @@ class ExportService {
     required List<OverlayRaster> rasters,
     required ExportQualityProfile quality,
     String? musicPath,
+    int? sourceShortSide,
+    double? sourceFps,
   }) {
     if (!quality.allowsStreamCopy) return false;
+    // A copy keeps the source's size and frame rate, so it must already be
+    // within what the quality promises. Phones write 30 fps as e.g. 30.02.
+    if (sourceShortSide != null && sourceShortSide > quality.shortSideCap) {
+      return false;
+    }
+    if (sourceFps != null && sourceFps > quality.fps + 1) return false;
     if (project.canvas != CanvasRatio.original) return false;
     if (project.rotation != 0) return false;
     if (rasters.isNotEmpty) return false;
@@ -377,4 +446,11 @@ class ExportService {
       ),
     );
   }
+
+  static List<int> _rectList(ui.Rect rect) => [
+    rect.left.round(),
+    rect.top.round(),
+    rect.width.round(),
+    rect.height.round(),
+  ];
 }

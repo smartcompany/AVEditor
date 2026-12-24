@@ -392,6 +392,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exporting => '正在导出视频…';
 
   @override
+  String exportMinutesLeft(int minutes) {
+    return '约剩 $minutes 分钟';
+  }
+
+  @override
+  String get exportUnderMinuteLeft => '不到 1 分钟';
+
+  @override
   String get convertingVideo => '正在转换视频…';
 
   @override
@@ -559,28 +567,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportQualitySection => '导出画质';
 
   @override
-  String get exportQualityRecommendedTitle => '推荐';
+  String get exportQualityRecommendedTitle => '高画质';
 
   @override
-  String get exportQualityRecommendedBody => '最高 1080p，适合大多数视频。';
+  String get exportQualityRecommendedBody => '画面清晰 · 文件大小适中';
 
   @override
-  String get exportQualityHighTitle => '更高画质';
+  String get exportQualityRecommendedBadge => '推荐';
 
   @override
-  String get exportQualityHighBody => '画面最清晰，导出时间更长。';
+  String get exportQualityHighTitle => '最高画质';
 
   @override
-  String get exportQualitySmallerTitle => '更小文件';
+  String get exportQualityHighBody => '画面流畅 · 文件较大';
 
   @override
-  String get exportQualitySmallerBody => '导出更快，文件更小。';
+  String get exportQualitySmallerTitle => '标准画质';
 
   @override
-  String get exportQualityOriginalTitle => '匹配原片';
-
-  @override
-  String get exportQualityOriginalBody => '尽可能保留原片画质。';
+  String get exportQualitySmallerBody => '导出快 · 文件小';
 
   @override
   String get addMusic => '添加音乐';
@@ -1963,6 +1968,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sceneCaptionsToneFun => '搞笑';
 
   @override
+  String get sceneCaptionsFocus => '对AI的要求（可选）';
+
+  @override
+  String get sceneCaptionsFocusHint => '例：以人们的动作为主';
+
+  @override
   String get sceneCaptionsPreparing => '正在准备画面…';
 
   @override
@@ -2228,14 +2239,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get photoShareTitle => '分享照片';
 
   @override
-  String get textBatchNarration => '旁白';
+  String get textBatchNarration => '将字幕转为语音';
 
   @override
-  String get narrationSheetTitle => '生成旁白';
+  String get textBatchNarrationHint => '由语音朗读字幕并添加为音频';
+
+  @override
+  String get narrationSheetTitle => '将字幕转为语音';
 
   @override
   String narrationSheetIntro(int count) {
-    return '朗读 $count 条文字并添加到音轨，每段与文字的开始时间对齐。';
+    return '用语音朗读 $count 条字幕并添加到音轨，与每条字幕的出现时间对齐。';
   }
 
   @override
@@ -2284,7 +2298,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get narrationPreviewFailed => '无法播放试听。';
 
   @override
-  String get narrationMake => '生成旁白';
+  String get narrationMake => '生成语音';
 
   @override
   String get narrationWatchAd => '观看广告后生成';
@@ -2301,10 +2315,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get narrationNoTexts => '没有可朗读的文字';
+  String get narrationNoTexts => '没有可朗读的字幕';
 
   @override
-  String get narrationProgressTitle => '正在生成旁白';
+  String get narrationProgressTitle => '正在生成语音';
 
   @override
   String narrationProgress(int done, int total) {
@@ -2316,29 +2330,29 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String narrationDone(int count) {
-    return '已将 $count 段旁白添加到音轨';
+    return '已将 $count 段语音添加到音轨';
   }
 
   @override
-  String get narrationFailed => '无法生成旁白，请稍后重试。';
+  String get narrationFailed => '无法生成语音，请稍后重试。';
 
   @override
-  String get narrationNetwork => '无法生成旁白。请检查网络后重试。';
+  String get narrationNetwork => '无法生成语音。请检查网络后重试。';
 
   @override
   String get narrationNoVoice => '此设备上没有可用的语音。请在设置中开启文字转语音（TTS）。';
 
   @override
-  String get narrationAdNotFinished => '看完广告即可生成旁白。';
+  String get narrationAdNotFinished => '看完广告即可生成语音。';
 
   @override
-  String get narrationOffline => '未连接网络，无法生成旁白。';
+  String get narrationOffline => '未连接网络，无法生成语音。';
 
   @override
-  String get narrationTipTitle => '试试生成旁白';
+  String get narrationTipTitle => '字幕也能变成语音';
 
   @override
-  String get narrationTipBody => '在时间线的“文字列表”中，可以把这些字幕变成语音旁白。';
+  String get narrationTipBody => '在时间线的“文字列表”中点按“将字幕转为语音”，即可由语音朗读字幕。';
 
   @override
   String get narrationTipOpen => '打开文字列表';
@@ -2374,5 +2388,76 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String narrationAdLimit(String length) {
     return '观看广告最多可生成 $length 的旁白，更长的需使用点数。';
+  }
+
+  @override
+  String get exportShortsTooLongTitle => 'YouTube Shorts 最长 3 分钟';
+
+  @override
+  String exportShortsTooLongBody(String length) {
+    return '此视频时长 $length，上传到 YouTube 会成为普通视频而不是 Shorts。普通视频在首页可能会被裁掉上下部分。若要作为 Shorts 发布，请缩短到 2:59 以内。';
+  }
+
+  @override
+  String get exportShortsTrim => '返回编辑缩短';
+
+  @override
+  String get exportShortsKeep => '仍然导出';
+
+  @override
+  String get exportShortsTrimHint => '已将播放位置移到 2:59，请剪掉之后的部分。';
+
+  @override
+  String get backgroundExportContinues => '导出会在后台继续进行。可通过屏幕上的圆圈查看进度。';
+
+  @override
+  String get backgroundUploadContinues => '上传会在后台继续进行。可通过屏幕上的圆圈查看进度。';
+
+  @override
+  String get backgroundTaskBusy => '请在当前的导出或上传完成后再试。';
+
+  @override
+  String backgroundExportRunning(int percent) {
+    return '正在导出 $percent%';
+  }
+
+  @override
+  String backgroundUploadRunning(int percent) {
+    return '正在上传 $percent%';
+  }
+
+  @override
+  String get backgroundExportDone => '导出完成';
+
+  @override
+  String get backgroundYouTubeDone => '已发布到 YouTube';
+
+  @override
+  String get backgroundTikTokDone => '已发布到 TikTok';
+
+  @override
+  String get backgroundExportFailed => '导出未能完成，请重试。';
+
+  @override
+  String get backgroundUploadFailed => '上传未能完成，请重试。';
+
+  @override
+  String get backgroundTaskOpen => '打开';
+
+  @override
+  String get backgroundWorkExportTitle => '正在导出视频';
+
+  @override
+  String get backgroundWorkYouTubeTitle => '正在发布到 YouTube';
+
+  @override
+  String get backgroundWorkTikTokTitle => '正在发布到 TikTok';
+
+  @override
+  String get backgroundWorkSubtitle => '离开应用也会继续';
+
+  @override
+  String textBatchLayoutApplied(int count) {
+    return '已将相同的位置、大小和样式应用到 $count 条字幕';
   }
 }

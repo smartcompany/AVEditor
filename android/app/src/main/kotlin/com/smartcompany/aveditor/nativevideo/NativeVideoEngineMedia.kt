@@ -91,9 +91,30 @@ object NativeVideoEngineMedia {
         "durationMs" to durationMs.toInt(),
         "width" to max(1, orientedWidth),
         "height" to max(1, orientedHeight),
+        "fps" to videoFrameRate(path),
       )
     } finally {
       retriever.release()
+    }
+  }
+
+  /** Frames per second written in the file's header; 0 when it says nothing. */
+  private fun videoFrameRate(path: String): Double {
+    val extractor = android.media.MediaExtractor()
+    return try {
+      extractor.setDataSource(path)
+      val format = (0 until extractor.trackCount)
+        .map { extractor.getTrackFormat(it) }
+        .firstOrNull { MimeTypes.isVideo(it.getString(MediaFormat.KEY_MIME)) }
+      if (format?.containsKey(MediaFormat.KEY_FRAME_RATE) == true) {
+        format.getInteger(MediaFormat.KEY_FRAME_RATE).toDouble()
+      } else {
+        0.0
+      }
+    } catch (_: java.io.IOException) {
+      0.0
+    } finally {
+      extractor.release()
     }
   }
 
@@ -133,7 +154,7 @@ object NativeVideoEngineMedia {
       val durationMs =
         retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
           ?: 0L
-      val peaks = WaveformDecoder.decodePeaks(path, peakCount)
+      val peaks = WaveformDecoder.decodePeaks(path, peakCount, durationMs)
       mapOf(
         "peaks" to peaks,
         "durationMs" to durationMs.toInt(),
@@ -1629,9 +1650,38 @@ private class TimedBitmapOverlay(
     synchronized(cache) {
       cache[path]?.let { if (!it.isRecycled) return it }
       val decoded = BitmapFactory.decodeFile(path) ?: return emptyBitmap
-      cache[path] = decoded
-      return decoded
+      val placed = fullFrame(decoded, rectFor(path))
+      cache[path] = placed
+      return placed
     }
+  }
+
+  /** Where a PNG cut to its painted pixels sits in the raster frame. */
+  private fun rectFor(path: String): List<Int>? {
+    fun ints(raw: Any?): List<Int>? {
+      val values = (raw as? List<*>)?.map { (it as? Number)?.toInt() ?: return null }
+      return values?.takeIf { it.size == 4 }
+    }
+    if (overlay["path"] as? String == path) return ints(overlay["rect"])
+    val index = Regex("""frame_(\d+)\.png$""").find(path)?.groupValues?.get(1)?.toIntOrNull()
+      ?: return null
+    return ints((overlay["frameRects"] as? List<*>)?.getOrNull(index - 1))
+  }
+
+  /** This overlay path draws full-frame bitmaps: put a cut PNG back in place. */
+  private fun fullFrame(bitmap: Bitmap, rect: List<Int>?): Bitmap {
+    val w = (overlay["rasterWidth"] as? Number)?.toInt() ?: 0
+    val h = (overlay["rasterHeight"] as? Number)?.toInt() ?: 0
+    if (rect == null || w <= 0 || h <= 0) return bitmap
+    val frame = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    android.graphics.Canvas(frame).drawBitmap(
+      bitmap,
+      null,
+      android.graphics.Rect(rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]),
+      null,
+    )
+    bitmap.recycle()
+    return frame
   }
 
   override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
@@ -1667,88 +1717,116 @@ private class TimedBitmapOverlay(
 
 @UnstableApi
 private object WaveformDecoder {
-  fun decodePeaks(path: String, peakCount: Int): List<Double> {
-    // Prefer scanning a short PCM dump if MediaExtractor yields audio; otherwise flat.
-    return try {
-      val extractor = android.media.MediaExtractor()
+  private const val DEQUEUE_TIMEOUT_US = 5_000L
+
+  /** Decoder rounds in a row without any input or output before giving up. */
+  private const val MAX_IDLE_ROUNDS = 1_000
+
+  /**
+   * Loudest level in each of [peakCount] equal parts of the whole file, scaled
+   * to 0..1. Only the peaks are kept while decoding, so memory does not grow
+   * with the length. Empty when there is no audio stream or it can't be read.
+   */
+  fun decodePeaks(path: String, peakCount: Int, fileDurationMs: Long): List<Double> {
+    val extractor = android.media.MediaExtractor()
+    var codec: android.media.MediaCodec? = null
+    try {
       extractor.setDataSource(path)
-      var track = -1
-      var format: MediaFormat? = null
-      for (i in 0 until extractor.trackCount) {
-        val f = extractor.getTrackFormat(i)
-        val mime = f.getString(MediaFormat.KEY_MIME) ?: continue
-        if (MimeTypes.isAudio(mime)) {
-          track = i
-          format = f
-          break
-        }
+      val track = (0 until extractor.trackCount).firstOrNull { i ->
+        MimeTypes.isAudio(extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME))
+      } ?: return emptyList()
+      val format = extractor.getTrackFormat(track)
+      // The timeline places peaks by the file's length, so prefer that one.
+      val durationUs = when {
+        fileDurationMs > 0 -> fileDurationMs * 1_000
+        format.containsKey(MediaFormat.KEY_DURATION) -> format.getLong(MediaFormat.KEY_DURATION)
+        else -> 0L
       }
-      if (track < 0 || format == null) {
-        extractor.release()
-        return emptyList()
-      }
+      if (durationUs <= 0) return emptyList()
       extractor.selectTrack(track)
-      val mime = format.getString(MediaFormat.KEY_MIME)!!
-      val codec = android.media.MediaCodec.createDecoderByType(mime)
-      codec.configure(format, null, null, 0)
-      codec.start()
-
-      val samples = ArrayList<Short>(64_000)
-      val info = android.media.MediaCodec.BufferInfo()
-      var inputDone = false
-      var safety = 0
-      while (safety++ < 400 && samples.size < 250_000) {
-        if (!inputDone) {
-          val inIndex = codec.dequeueInputBuffer(5_000)
-          if (inIndex >= 0) {
-            val buf = codec.getInputBuffer(inIndex)!!
-            val size = extractor.readSampleData(buf, 0)
-            if (size < 0) {
-              codec.queueInputBuffer(inIndex, 0, 0, 0, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-              inputDone = true
-            } else {
-              codec.queueInputBuffer(inIndex, 0, size, extractor.sampleTime, 0)
-              extractor.advance()
-            }
-          }
-        }
-        val outIndex = codec.dequeueOutputBuffer(info, 5_000)
-        if (outIndex >= 0) {
-          val out = codec.getOutputBuffer(outIndex)!!
-          out.order(ByteOrder.LITTLE_ENDIAN)
-          while (out.remaining() >= 2 && samples.size < 250_000) {
-            samples.add(out.short)
-          }
-          codec.releaseOutputBuffer(outIndex, false)
-          if (info.flags and android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
-        }
-      }
-      codec.stop()
-      codec.release()
+      val decoder = android.media.MediaCodec.createDecoderByType(
+        format.getString(MediaFormat.KEY_MIME)!!,
+      )
+      codec = decoder
+      decoder.configure(format, null, null, 0)
+      decoder.start()
+      return normalize(readLoudest(extractor, decoder, format, peakCount, durationUs))
+    } catch (e: Exception) {
+      Log.w("NativeVideoEngine", "waveform decode failed", e)
+      return emptyList()
+    } finally {
+      codec?.release()
       extractor.release()
-
-      if (samples.isEmpty()) return emptyList()
-      val bucket = max(1, samples.size / peakCount)
-      val peaks = DoubleArray(peakCount)
-      var tallest = 0.0
-      for (i in 0 until peakCount) {
-        val start = i * bucket
-        if (start >= samples.size) break
-        val end = min(start + bucket, samples.size)
-        var maxAbs = 0
-        for (s in start until end) {
-          maxAbs = max(maxAbs, abs(samples[s].toInt()))
-        }
-        val v = (maxAbs / 32768.0).coerceIn(0.0, 1.0)
-        peaks[i] = v
-        tallest = max(tallest, v)
-      }
-      if (tallest > 0.05) {
-        for (i in peaks.indices) peaks[i] = (peaks[i] / tallest).coerceIn(0.0, 1.0)
-      }
-      peaks.toList()
-    } catch (_: Exception) {
-      emptyList()
     }
+  }
+
+  private fun readLoudest(
+    extractor: android.media.MediaExtractor,
+    codec: android.media.MediaCodec,
+    inputFormat: MediaFormat,
+    peakCount: Int,
+    durationUs: Long,
+  ): IntArray {
+    val loudest = IntArray(peakCount)
+    var sampleRate = inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+    var channels = inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+    var chunk = ShortArray(0)
+    val info = android.media.MediaCodec.BufferInfo()
+    var inputDone = false
+    var idleRounds = 0
+    while (true) {
+      idleRounds++
+      if (!inputDone) {
+        val inIndex = codec.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
+        if (inIndex >= 0) {
+          idleRounds = 0
+          val size = extractor.readSampleData(codec.getInputBuffer(inIndex)!!, 0)
+          if (size < 0) {
+            codec.queueInputBuffer(
+              inIndex, 0, 0, 0, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM,
+            )
+            inputDone = true
+          } else {
+            codec.queueInputBuffer(inIndex, 0, size, extractor.sampleTime, 0)
+            extractor.advance()
+          }
+        }
+      }
+      val outIndex = codec.dequeueOutputBuffer(info, if (inputDone) DEQUEUE_TIMEOUT_US else 0)
+      if (outIndex == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+        // The decoder's real output can differ from the file's header.
+        sampleRate = codec.outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        channels = codec.outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        continue
+      }
+      if (outIndex < 0) {
+        check(idleRounds < MAX_IDLE_ROUNDS) { "audio decoder stalled" }
+        continue
+      }
+      idleRounds = 0
+      // Position and limit are already set to this buffer's samples.
+      val out = codec.getOutputBuffer(outIndex)!!.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+      val count = out.remaining()
+      if (chunk.size < count) chunk = ShortArray(count)
+      out.get(chunk, 0, count)
+      codec.releaseOutputBuffer(outIndex, false)
+      for (i in 0 until count) {
+        val timeUs = info.presentationTimeUs + (i / channels) * 1_000_000L / sampleRate
+        if (timeUs < 0) continue
+        val bucket = (timeUs * peakCount / durationUs).toInt()
+        if (bucket >= peakCount) break
+        val level = abs(chunk[i].toInt())
+        if (level > loudest[bucket]) loudest[bucket] = level
+      }
+      if (info.flags and android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return loudest
+    }
+  }
+
+  /** Same rule as iOS: near-silent files keep their raw, small values. */
+  private fun normalize(loudest: IntArray): List<Double> {
+    val peaks = loudest.map { (it / 32768.0).coerceIn(0.0, 1.0) }
+    val tallest = peaks.maxOrNull() ?: return emptyList()
+    if (tallest <= 0.05) return peaks
+    return peaks.map { (it / tallest).coerceIn(0.0, 1.0) }
   }
 }

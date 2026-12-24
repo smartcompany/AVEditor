@@ -834,6 +834,18 @@ abstract class AppLocalizations {
   /// **'Exporting video…'**
   String get exporting;
 
+  /// No description provided for @exportMinutesLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'About {minutes} min left'**
+  String exportMinutesLeft(int minutes);
+
+  /// No description provided for @exportUnderMinuteLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Less than a minute left'**
+  String get exportUnderMinuteLeft;
+
   /// No description provided for @convertingVideo.
   ///
   /// In en, this message translates to:
@@ -1131,50 +1143,44 @@ abstract class AppLocalizations {
   /// No description provided for @exportQualityRecommendedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Recommended'**
+  /// **'High quality'**
   String get exportQualityRecommendedTitle;
 
   /// No description provided for @exportQualityRecommendedBody.
   ///
   /// In en, this message translates to:
-  /// **'Up to 1080p. Right for most videos.'**
+  /// **'Sharp picture · Moderate file size'**
   String get exportQualityRecommendedBody;
+
+  /// No description provided for @exportQualityRecommendedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended'**
+  String get exportQualityRecommendedBadge;
 
   /// No description provided for @exportQualityHighTitle.
   ///
   /// In en, this message translates to:
-  /// **'Higher quality'**
+  /// **'Best quality'**
   String get exportQualityHighTitle;
 
   /// No description provided for @exportQualityHighBody.
   ///
   /// In en, this message translates to:
-  /// **'The sharpest result. Takes longer to export.'**
+  /// **'Smooth motion · Large file'**
   String get exportQualityHighBody;
 
   /// No description provided for @exportQualitySmallerTitle.
   ///
   /// In en, this message translates to:
-  /// **'Smaller file'**
+  /// **'Standard'**
   String get exportQualitySmallerTitle;
 
   /// No description provided for @exportQualitySmallerBody.
   ///
   /// In en, this message translates to:
-  /// **'Exports faster and takes less space.'**
+  /// **'Fast export · Small file'**
   String get exportQualitySmallerBody;
-
-  /// No description provided for @exportQualityOriginalTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Match original'**
-  String get exportQualityOriginalTitle;
-
-  /// No description provided for @exportQualityOriginalBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Keeps the original quality as much as possible.'**
-  String get exportQualityOriginalBody;
 
   /// No description provided for @addMusic.
   ///
@@ -3702,6 +3708,18 @@ abstract class AppLocalizations {
   /// **'Funny'**
   String get sceneCaptionsToneFun;
 
+  /// No description provided for @sceneCaptionsFocus.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the AI (optional)'**
+  String get sceneCaptionsFocus;
+
+  /// No description provided for @sceneCaptionsFocusHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Focus on what people are doing'**
+  String get sceneCaptionsFocusHint;
+
   /// No description provided for @sceneCaptionsPreparing.
   ///
   /// In en, this message translates to:
@@ -4203,19 +4221,25 @@ abstract class AppLocalizations {
   /// No description provided for @textBatchNarration.
   ///
   /// In en, this message translates to:
-  /// **'Narration'**
+  /// **'Turn captions into voice'**
   String get textBatchNarration;
+
+  /// No description provided for @textBatchNarrationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A voice reads your captions and adds them as audio'**
+  String get textBatchNarrationHint;
 
   /// No description provided for @narrationSheetTitle.
   ///
   /// In en, this message translates to:
-  /// **'Make narration'**
+  /// **'Turn captions into voice'**
   String get narrationSheetTitle;
 
   /// No description provided for @narrationSheetIntro.
   ///
   /// In en, this message translates to:
-  /// **'Reads {count} texts aloud and adds them to the audio track, each starting with its text.'**
+  /// **'A voice reads {count} captions and adds them to the audio track, each timed to its caption.'**
   String narrationSheetIntro(int count);
 
   /// No description provided for @narrationEngineDevice.
@@ -4311,7 +4335,7 @@ abstract class AppLocalizations {
   /// No description provided for @narrationMake.
   ///
   /// In en, this message translates to:
-  /// **'Make narration'**
+  /// **'Make voice'**
   String get narrationMake;
 
   /// No description provided for @narrationWatchAd.
@@ -4341,13 +4365,13 @@ abstract class AppLocalizations {
   /// No description provided for @narrationNoTexts.
   ///
   /// In en, this message translates to:
-  /// **'There\'s no text to read'**
+  /// **'There are no captions to read'**
   String get narrationNoTexts;
 
   /// No description provided for @narrationProgressTitle.
   ///
   /// In en, this message translates to:
-  /// **'Making narration'**
+  /// **'Making the voice'**
   String get narrationProgressTitle;
 
   /// No description provided for @narrationProgress.
@@ -4365,19 +4389,19 @@ abstract class AppLocalizations {
   /// No description provided for @narrationDone.
   ///
   /// In en, this message translates to:
-  /// **'Added {count} narration clips to the audio track'**
+  /// **'Added {count} voice clips to the audio track'**
   String narrationDone(int count);
 
   /// No description provided for @narrationFailed.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t make the narration. Please try again shortly.'**
+  /// **'Couldn\'t make the voice. Please try again shortly.'**
   String get narrationFailed;
 
   /// No description provided for @narrationNetwork.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t make the narration. Check your connection and try again.'**
+  /// **'Couldn\'t make the voice. Check your connection and try again.'**
   String get narrationNetwork;
 
   /// No description provided for @narrationNoVoice.
@@ -4389,25 +4413,25 @@ abstract class AppLocalizations {
   /// No description provided for @narrationAdNotFinished.
   ///
   /// In en, this message translates to:
-  /// **'Watch the ad to the end to make the narration.'**
+  /// **'Watch the ad to the end to make the voice.'**
   String get narrationAdNotFinished;
 
   /// No description provided for @narrationOffline.
   ///
   /// In en, this message translates to:
-  /// **'You\'re offline, so the narration can\'t be made.'**
+  /// **'You\'re offline, so the voice can\'t be made.'**
   String get narrationOffline;
 
   /// No description provided for @narrationTipTitle.
   ///
   /// In en, this message translates to:
-  /// **'Try a narration too'**
+  /// **'Turn captions into voice'**
   String get narrationTipTitle;
 
   /// No description provided for @narrationTipBody.
   ///
   /// In en, this message translates to:
-  /// **'In \'Text list\' on the timeline, you can turn these captions into a voice narration.'**
+  /// **'In \'Text list\' on the timeline, tap \'Turn captions into voice\' and a voice reads your captions.'**
   String get narrationTipBody;
 
   /// No description provided for @narrationTipOpen.
@@ -4457,6 +4481,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'An ad covers up to {length} of speech. Longer narrations use credits.'**
   String narrationAdLimit(String length);
+
+  /// No description provided for @exportShortsTooLongTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube Shorts are up to 3 minutes'**
+  String get exportShortsTooLongTitle;
+
+  /// No description provided for @exportShortsTooLongBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This video is {length} long, so YouTube will post it as a regular video, not a Short. Regular videos can show cropped at the top and bottom on the home feed. To post a Short, keep it to 2:59 or less.'**
+  String exportShortsTooLongBody(String length);
+
+  /// No description provided for @exportShortsTrim.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back and shorten'**
+  String get exportShortsTrim;
+
+  /// No description provided for @exportShortsKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Export anyway'**
+  String get exportShortsKeep;
+
+  /// No description provided for @exportShortsTrimHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The playhead is at 2:59. Trim what comes after it.'**
+  String get exportShortsTrimHint;
+
+  /// No description provided for @backgroundExportContinues.
+  ///
+  /// In en, this message translates to:
+  /// **'The export keeps going in the background. Follow it with the circle on screen.'**
+  String get backgroundExportContinues;
+
+  /// No description provided for @backgroundUploadContinues.
+  ///
+  /// In en, this message translates to:
+  /// **'The upload keeps going in the background. Follow it with the circle on screen.'**
+  String get backgroundUploadContinues;
+
+  /// No description provided for @backgroundTaskBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again when the current export or upload is done.'**
+  String get backgroundTaskBusy;
+
+  /// No description provided for @backgroundExportRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Exporting {percent}%'**
+  String backgroundExportRunning(int percent);
+
+  /// No description provided for @backgroundUploadRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading {percent}%'**
+  String backgroundUploadRunning(int percent);
+
+  /// No description provided for @backgroundExportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Export finished'**
+  String get backgroundExportDone;
+
+  /// No description provided for @backgroundYouTubeDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted to YouTube'**
+  String get backgroundYouTubeDone;
+
+  /// No description provided for @backgroundTikTokDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted to TikTok'**
+  String get backgroundTikTokDone;
+
+  /// No description provided for @backgroundExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The export didn\'t finish. Please try again.'**
+  String get backgroundExportFailed;
+
+  /// No description provided for @backgroundUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The upload didn\'t finish. Please try again.'**
+  String get backgroundUploadFailed;
+
+  /// No description provided for @backgroundTaskOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get backgroundTaskOpen;
+
+  /// No description provided for @backgroundWorkExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Exporting your video'**
+  String get backgroundWorkExportTitle;
+
+  /// No description provided for @backgroundWorkYouTubeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Posting to YouTube'**
+  String get backgroundWorkYouTubeTitle;
+
+  /// No description provided for @backgroundWorkTikTokTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Posting to TikTok'**
+  String get backgroundWorkTikTokTitle;
+
+  /// No description provided for @backgroundWorkSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps going if you leave the app'**
+  String get backgroundWorkSubtitle;
+
+  /// No description provided for @textBatchLayoutApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied the same position, size and style to {count} captions'**
+  String textBatchLayoutApplied(int count);
 }
 
 class _AppLocalizationsDelegate
