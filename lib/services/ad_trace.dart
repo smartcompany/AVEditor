@@ -13,7 +13,8 @@ class AdTrace {
   String? _format;
   bool _done = false;
 
-  void shown(String format) {
+  /// [error]: a failed first try before this ad showed (e.g. `show:1`).
+  void shown(String format, {String? error}) {
     if (_shownAt != null || _done) return;
     _shownAt = DateTime.now();
     _format = format;
@@ -21,6 +22,7 @@ class AdTrace {
       'placement': placement,
       'format': format,
       'wait_ms': _shownAt!.difference(_startedAt).inMilliseconds,
+      'retried_after': ?error,
     });
   }
 
@@ -37,12 +39,14 @@ class AdTrace {
   }
 
   /// [reason]: `no_unit`, `no_fill`, `show_error`, `timeout`, `offline`.
-  void failed(String reason) {
+  /// [error]: the ad SDK's code, e.g. `load:3`.
+  void failed(String reason, {String? error}) {
     if (_done || _shownAt != null) return;
     _done = true;
     AnalyticsService.instance.log('ad_failed', {
       'placement': placement,
       'reason': reason,
+      'error': ?error,
       'wait_ms': DateTime.now().difference(_startedAt).inMilliseconds,
     });
   }

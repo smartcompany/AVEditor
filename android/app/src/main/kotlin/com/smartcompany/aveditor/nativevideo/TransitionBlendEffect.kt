@@ -603,6 +603,12 @@ internal class BlendDraw(
   var toBlack: Boolean = false,
 )
 
+/** Grid gaps open from 0 and close again (Flutter `gridGapOpening`). */
+private fun gridGapOpening(t: Float): Float {
+  val x = (minOf(t, 1f - t) / 0.2f).coerceIn(0f, 1f)
+  return x * x * (3f - 2f * x)
+}
+
 internal fun resolveBlend(blend: BlendWindow, t: Float): BlendDraw {
   val draw = BlendDraw(t = t, reverse = blend.reverse, scaleFrom = blend.scaleFrom, scaleTo = blend.scaleTo)
   val layers = blend.layers
@@ -624,7 +630,7 @@ internal fun resolveBlend(blend: BlendWindow, t: Float): BlendDraw {
       val flip = layers.firstOrNull { it.property == "rotationY" }
       draw.cols = (grid?.columns ?: 1).toFloat()
       draw.rows = (grid?.rows ?: 1).toFloat()
-      draw.gap = grid?.gap ?: 0f
+      draw.gap = (grid?.gap ?: 0f) * gridGapOpening(t)
       draw.stagger = when {
         flip != null && flip.stagger > 0f -> flip.stagger
         else -> grid?.stagger ?: 0f

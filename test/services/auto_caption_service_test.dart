@@ -1,7 +1,50 @@
+import 'package:aveditor/models/clip_segment.dart';
+import 'package:aveditor/models/media_asset.dart';
+import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/services/auto_caption_service.dart';
+import 'package:aveditor/utils/caption_range.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('only the audio inside the range is sent, at each clip\'s speed', () {
+    final asset = MediaAsset(fileName: '/m/a.mp4', kind: MediaAssetKind.video);
+    final photo = MediaAsset(fileName: '/m/b.jpg', kind: MediaAssetKind.image);
+    final project = VideoProject(
+      id: 'p',
+      sourcePath: '/m/a.mp4',
+      duration: const Duration(minutes: 1),
+      mediaAssets: [asset, photo],
+      segments: [
+        ClipSegment(
+          mediaId: asset.id,
+          start: Duration.zero,
+          end: const Duration(seconds: 10),
+        ),
+        ClipSegment(
+          mediaId: photo.id,
+          start: Duration.zero,
+          end: const Duration(seconds: 5),
+        ),
+        // 10 s of source in 5 s of timeline (15..20 s).
+        ClipSegment(
+          mediaId: asset.id,
+          start: const Duration(seconds: 20),
+          end: const Duration(seconds: 30),
+          speed: 2,
+        ),
+      ],
+    );
+    Duration sent(int from, int to) => AutoCaptionService.speechDuration(
+      project,
+      AutoCaptionSource.video,
+      CaptionRange(Duration(seconds: from), Duration(seconds: to)),
+    );
+    expect(sent(0, 20), const Duration(seconds: 20));
+    expect(sent(4, 7), const Duration(seconds: 3));
+    expect(sent(8, 17), const Duration(seconds: 6));
+    expect(sent(11, 14), Duration.zero);
+  });
+
   CaptionCue cue(String text, int startMs, int endMs) => CaptionCue(
     start: Duration(milliseconds: startMs),
     end: Duration(milliseconds: endMs),

@@ -639,9 +639,9 @@ private struct ExportPlacement {
 }
 
 /// Duration-preserving packing (all transitions): composition length = A+B.
-/// Centered blend [C−⌊td/2⌋, C+⌈td/2⌉) mixes **different** frames:
-/// outgoing A[end−⌊td/2⌋, end) and incoming B[start, start+⌈td/2⌉),
-/// each stretched across the full window (visible dissolve, no rewind).
+/// Centered blend [C−⌊td/2⌋, C+⌈td/2⌉): both clips keep their normal speed.
+/// A runs on past its out point and B starts before its in point, using the
+/// trimmed-away part of the file; with none left the edge frame is held.
 private func cmTimeMs(_ ms: Int) -> CMTime {
   CMTime(value: CMTimeValue(max(0, ms)), timescale: 1000)
 }
@@ -650,6 +650,17 @@ private func cmTimeMs(_ ms: Int) -> CMTime {
 private func transitionHalfMs(_ tdMs: Int) -> (before: Int, after: Int) {
   let before = max(0, tdMs) / 2
   return (before, max(0, tdMs) - before)
+}
+
+/// Source slice stretched into a held frame; shorter than one 60 fps frame.
+private let transitionHoldSliceMs = 10
+
+/// Timeline ms of a [wantMs] transition overhang that the file can fill with
+/// [spareSrcMs] of picture beyond the cut. A rest under one frame is not
+/// worth a hold: the whole overhang plays, a hair slower.
+private func transitionHandleMs(wantMs: Int, spareSrcMs: Int, rate: Double) -> Int {
+  let have = min(wantMs, Int(Double(max(0, spareSrcMs)) / rate))
+  return wantMs - have <= transitionHoldSliceMs ? wantMs : have
 }
 
 /// Which composition video track each segment goes on, and how many.
@@ -830,57 +841,62 @@ private func packTransitionPlacements(
       ? availableMs
       : min(max(safeStartMs + 1, endMs), availableMs)
 
-    // Incoming half of the *previous* transition.
-    if prevOutTdMs > 0, inHalf.after > 0 {
-      let blendStartMs = cursorMs - inHalf.before
-      let srcStart = isImage ? 0 : safeStartMs
-      let wantSrc = isImage ? min(availableMs, max(1, inHalf.after)) : mediaMs(inHalf.after)
+    // One run from this clip's first shown frame to its last: the clip itself
+    // plus what shows past its cuts while a transition is on. The picture
+    // keeps its normal speed there by running on into the trimmed-away part of
+    // the file; where the file has nothing more, its edge frame is held (that
+    // side of the blend is the fainter one, and the sound cuts there anyway).
+    let leadMs = prevOutTdMs > 0 ? inHalf.before : 0
+    let tailMs = outTdMs > 0 ? outHalf.after : 0
+    let runAtMs = cursorMs - leadMs
+    if isImage {
+      let runMs = leadMs + segDurMs + tailMs
       try insertScaledClip(
         into: videoTracks[trackIndex],
         from: videoTrack,
-        srcStartMs: srcStart,
-        srcDurMs: wantSrc,
-        atMs: blendStartMs,
-        compDurMs: prevOutTdMs,
+        srcStartMs: 0,
+        srcDurMs: min(availableMs, max(1, runMs)),
+        atMs: runAtMs,
+        compDurMs: runMs,
         availableMs: availableMs,
-        stretchShortSource: isImage
+        stretchShortSource: true
       )
-    }
-
-    let soloCompDurMs = max(0, segDurMs - inHalf.after - outHalf.before)
-    let soloAtMs = cursorMs + inHalf.after
-    if soloCompDurMs > 0 {
-      let soloSrcStart = isImage ? 0 : (safeStartMs + mediaMs(inHalf.after))
-      let soloSrcDur = isImage
-        ? min(availableMs, max(1, soloCompDurMs))
-        : min(mediaMs(soloCompDurMs), max(1, safeEndMs - soloSrcStart))
-      try insertScaledClip(
-        into: videoTracks[trackIndex],
-        from: videoTrack,
-        srcStartMs: soloSrcStart,
-        srcDurMs: max(1, soloSrcDur),
-        atMs: soloAtMs,
-        compDurMs: soloCompDurMs,
-        availableMs: availableMs,
-        stretchShortSource: isImage
+    } else {
+      let head = transitionHandleMs(wantMs: leadMs, spareSrcMs: safeStartMs, rate: rate)
+      let tail = transitionHandleMs(
+        wantMs: tailMs,
+        spareSrcMs: availableMs - safeEndMs,
+        rate: rate
       )
-    }
-
-    if outTdMs > 0, outHalf.before > 0 {
-      let blendStartMs = cursorMs + segDurMs - outHalf.before
-      let srcStart = isImage
-        ? 0
-        : max(safeStartMs, safeEndMs - mediaMs(outHalf.before))
-      let wantSrc = isImage ? min(availableMs, max(1, outHalf.before)) : mediaMs(outHalf.before)
+      func hold(srcMs: Int, atMs: Int, durMs: Int) throws {
+        try insertScaledClip(
+          into: videoTracks[trackIndex],
+          from: videoTrack,
+          srcStartMs: srcMs,
+          srcDurMs: transitionHoldSliceMs,
+          atMs: atMs,
+          compDurMs: durMs,
+          availableMs: availableMs,
+          stretchShortSource: false
+        )
+      }
+      let srcFrom = max(0, safeStartMs - mediaMs(head))
+      let srcTo = min(availableMs, safeEndMs + mediaMs(tail))
+      try hold(srcMs: srcFrom, atMs: runAtMs, durMs: leadMs - head)
       try insertScaledClip(
         into: videoTracks[trackIndex],
         from: videoTrack,
-        srcStartMs: srcStart,
-        srcDurMs: wantSrc,
-        atMs: blendStartMs,
-        compDurMs: outTdMs,
+        srcStartMs: srcFrom,
+        srcDurMs: max(1, srcTo - srcFrom),
+        atMs: cursorMs - head,
+        compDurMs: head + segDurMs + tail,
         availableMs: availableMs,
-        stretchShortSource: isImage
+        stretchShortSource: false
+      )
+      try hold(
+        srcMs: srcTo - transitionHoldSliceMs,
+        atMs: cursorMs + segDurMs + tail,
+        durMs: tailMs - tail
       )
     }
 
@@ -2470,6 +2486,14 @@ private final class ExportFrameRenderer {
     return min(1, max(0, (progress - start) / (1 - spread)))
   }
 
+  /// How open the grid's gaps are: 0 at both ends of the transition, so the
+  /// lattice does not pop in on its first frame and out on its last. Same as
+  /// Flutter `gridGapOpening`.
+  private func gridGapOpening(_ t: CGFloat) -> CGFloat {
+    let x = min(1, max(0, min(t, 1 - t) / 0.2))
+    return x * x * (3 - 2 * x)
+  }
+
   private func rotationYFace(_ turns: CGFloat) -> (showBack: Bool, face: CGFloat) {
     let angle = turns * 2 * CGFloat.pi
     let showBack = cos(angle) < 0
@@ -2530,7 +2554,7 @@ private final class ExportFrameRenderer {
     let layout = gridLayers.first
     let cols = max(1, layout?.columns ?? 1)
     let rowCount = max(1, layout?.rows ?? 1)
-    let gap = layout?.gap ?? 0
+    let gap = (layout?.gap ?? 0) * gridGapOpening(t)
     var image = CIImage(color: .black).cropped(to: canvas)
     let base: (ExportPose, ExportPose)
     if baseLayers.isEmpty {
@@ -2920,6 +2944,23 @@ private func evaluateExportPoses(_ layers: [ExportMotion], t: CGFloat) -> (Expor
       incoming.opacity = t
     }
   }
+  // The incoming clip can already show before one of its moves starts; it
+  // waits at that move's first value instead of flashing full size.
+  var written = Set<String>()
+  for layer in layers {
+    if layer.target == "A" || !written.insert(layer.property).inserted { continue }
+    if layer.target != "B" || t >= layer.start { continue }
+    switch layer.property {
+    case "scale": incoming.scale = layer.from
+    case "rotation": incoming.turns = layer.from
+    case "translateX": incoming.tx = layer.from
+    case "translateY": incoming.ty = layer.from
+    case "blur":
+      incoming.blur = layer.from
+      if !layer.mode.isEmpty { incoming.blurMode = layer.mode }
+    default: break
+    }
+  }
   var outgoingOpacity = false
   var incomingOpacity = false
   for layer in layers where t >= layer.start {
@@ -2955,8 +2996,13 @@ private func evaluateExportPoses(_ layers: [ExportMotion], t: CGFloat) -> (Expor
     }
   }
   if hasOpacity {
-    if outgoingOpacity && !incomingOpacity { incoming.opacity = 1 - outgoing.opacity }
-    if incomingOpacity && !outgoingOpacity { outgoing.opacity = 1 - incoming.opacity }
+    // Only a side with no opacity layer at all mirrors the other. One whose
+    // layer has not started keeps its own value (it flashed in and out).
+    func authored(_ target: String) -> Bool {
+      layers.contains { $0.property == "opacity" && ($0.target == target || $0.target == "both") }
+    }
+    if outgoingOpacity && !authored("B") { incoming.opacity = 1 - outgoing.opacity }
+    if incomingOpacity && !authored("A") { outgoing.opacity = 1 - incoming.opacity }
   }
   return (outgoing, incoming, exportAOnTop(layers))
 }

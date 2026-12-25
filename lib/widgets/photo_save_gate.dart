@@ -19,6 +19,9 @@ abstract final class PhotoSaveGate {
   @visibleForTesting
   static bool bypass = false;
 
+  /// The last ad could not be loaded.
+  static bool _missedAd = false;
+
   /// True when the save may go ahead.
   static Future<bool> pass(BuildContext context, {required String tool}) async {
     if (bypass) return true;
@@ -46,19 +49,26 @@ abstract final class PhotoSaveGate {
         if (!context.mounted) return false;
         switch (result) {
           case AdUnlockResult.unlocked:
+            _missedAd = false;
             return true;
           case AdUnlockResult.notFinished:
             showLoggedSnackBar(context, l10n.photoSaveAdNotFinished);
+            return false;
+          case AdUnlockResult.unavailable:
+            // The second miss in a row saves anyway: never blocked for long.
+            if (_missedAd) {
+              _missedAd = false;
+              return true;
+            }
+            _missedAd = true;
+            showLoggedSnackBar(context, l10n.premiumAdUnavailable);
             return false;
           case AdUnlockResult.offline:
             showLoggedSnackBar(context, l10n.adNeedsNetwork);
             return false;
         }
       case _GateChoice.subscribe:
-        final active = await PaywallScreen.open(
-          context,
-          source: 'photo_save',
-        );
+        final active = await PaywallScreen.open(context, source: 'photo_save');
         return active && pro.tier != PlanTier.free;
     }
   }

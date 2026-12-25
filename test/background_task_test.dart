@@ -126,6 +126,51 @@ void main() {
     expect(find.text('내보내는 중 37%'), findsOneWidget);
   });
 
+  const exportHint = '이 페이지를 나가도 내보내기는 계속 진행돼요.';
+  const uploadHint = '이 페이지를 나가도 업로드는 계속 진행돼요.';
+
+  testWidgets('watching a task for 20 s: told once that leaving is fine', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    for (final (kind, hint) in [
+      (BackgroundTaskKind.export, exportHint),
+      (BackgroundTaskKind.youtube, uploadHint),
+      (BackgroundTaskKind.tiktok, uploadHint),
+    ]) {
+      final id = tasks.start(kind);
+      await tester.pump(const Duration(seconds: 19));
+      expect(find.text(hint), findsNothing, reason: kind.name);
+      tasks.progress(id, 0.4);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.text(hint), findsOneWidget, reason: kind.name);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 60));
+      expect(find.text(hint), findsNothing, reason: '${kind.name} again');
+      tasks.finish(id);
+    }
+  });
+
+  testWidgets('no leaving hint once the task ended or its screen closed', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    final ended = tasks.start(BackgroundTaskKind.export);
+    await tester.pump(const Duration(seconds: 10));
+    tasks.finish(ended);
+    await tester.pump(const Duration(seconds: 30));
+    expect(find.text(exportHint), findsNothing);
+
+    final left = tasks.start(BackgroundTaskKind.export);
+    await tester.pump(const Duration(seconds: 10));
+    tasks.detach(left);
+    await tester.pump(const Duration(seconds: 30));
+    expect(find.text(exportHint), findsNothing);
+  });
+
   testWidgets('done: a snack offers to open; tapping the ring opens it', (
     tester,
   ) async {

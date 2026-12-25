@@ -154,7 +154,10 @@ void main() {
         await settle(tester, const Duration(seconds: 1));
         await shot(tester, 'captions_sheet_scene');
       }
-      await tester.tap(find.byKey(const Key('auto-captions-style')));
+      await tester.tap(find.byKey(const Key('auto-captions-setup')));
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, 'caption_setup');
+      await tester.tap(find.byKey(const Key('caption-setup-style')));
       await settle(tester, const Duration(seconds: 4));
       await shot(tester, 'style_picker');
     });

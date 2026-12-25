@@ -119,7 +119,11 @@ Future<AdUnlockResult> watchAutoCaptionAd({
   final unit = await _autoCaptionAdUnit();
   if (unit == null) {
     debugPrint('[ads] auto_subtitle_ads missing — using default rotation');
-    return watchAdToUnlockEffect(placement: 'auto_captions');
+    final result = await watchAdToUnlockEffect(placement: 'auto_captions');
+    // Online but no ad: captions are never blocked by a missing ad.
+    return result == AdUnlockResult.unavailable
+        ? AdUnlockResult.unlocked
+        : result;
   }
   final trace = AdTrace('auto_captions');
   final result = Completer<bool?>();
@@ -129,11 +133,18 @@ Future<AdUnlockResult> watchAutoCaptionAd({
     if (!result.isCompleted) result.complete(value);
   }
 
+  // A loaded ad can still fail to show; one more try with a fresh one.
+  String? firstError;
+  late final Future<void> Function() present;
+
   FullScreenContentCallback<T> callbacks<T extends Ad>() =>
       FullScreenContentCallback<T>(
         onAdShowedFullScreenContent: (_) {
           shown = true;
-          trace.shown(unit.rewarded ? 'rewarded' : 'interstitial');
+          trace.shown(
+            unit.rewarded ? 'rewarded' : 'interstitial',
+            error: firstError,
+          );
           onShown?.call();
         },
         onAdDismissedFullScreenContent: (ad) {
@@ -144,31 +155,39 @@ Future<AdUnlockResult> watchAutoCaptionAd({
         onAdFailedToShowFullScreenContent: (ad, error) {
           ad.dispose();
           debugPrint('[ads] auto caption ad failed to show: $error');
-          trace.failed('show_error');
+          if (firstError == null) {
+            firstError = 'show:${error.code}';
+            unawaited(present());
+            return;
+          }
+          trace.failed('show_error', error: 'show:${error.code}');
           finish(null);
         },
       );
 
-  final ad = await _takePreloaded(unit) ?? await _loadAd(unit);
-  if (ad is RewardedAd) {
-    ad.fullScreenContentCallback = callbacks<RewardedAd>();
-    unawaited(
-      ad.show(
-        onUserEarnedReward: (_, _) {
-          earned = true;
-          onEarned?.call();
-        },
-      ),
-    );
-  } else if (ad is InterstitialAd) {
-    ad.fullScreenContentCallback = callbacks<InterstitialAd>();
-    unawaited(ad.show());
-  } else {
-    trace.failed('no_fill');
-    finish(null);
-  }
-  // Ready for the next run.
-  preloadAutoCaptionAd();
+  present = () async {
+    final ad = await _takePreloaded(unit) ?? await _loadAd(unit);
+    if (ad is RewardedAd) {
+      ad.fullScreenContentCallback = callbacks<RewardedAd>();
+      unawaited(
+        ad.show(
+          onUserEarnedReward: (_, _) {
+            earned = true;
+            onEarned?.call();
+          },
+        ),
+      );
+    } else if (ad is InterstitialAd) {
+      ad.fullScreenContentCallback = callbacks<InterstitialAd>();
+      unawaited(ad.show());
+    } else {
+      trace.failed('no_fill', error: firstError);
+      finish(null);
+    }
+    // Ready for the next run.
+    preloadAutoCaptionAd();
+  };
+  await present();
 
   final watched = await result.future.timeout(
     const Duration(minutes: 3),

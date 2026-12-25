@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:aveditor/services/ad_trace.dart';
+import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/services/effect_ad_unlock_service.dart';
 import 'package:aveditor/services/premium_usage.dart';
@@ -15,7 +16,7 @@ enum PremiumExportChoice { subscribe, strip, continueWithUnlocks, freeToday }
 
 /// Bottom sheet when export uses effects above the user's plan.
 ///
-/// Per-effect: watch an ad to unlock, for at most [kMaxAdsPerExport] effects;
+/// Per-effect: watch an ad to unlock, for at most [maxAds] effects;
 /// the others show as ready from the start. Or subscribe for the whole tier.
 /// Effects never cost credits.
 ///
@@ -24,6 +25,7 @@ enum PremiumExportChoice { subscribe, strip, continueWithUnlocks, freeToday }
 Future<PremiumExportChoice?> showPremiumExportSheet(
   BuildContext context, {
   required List<PremiumUse> uses,
+  required int maxAds,
   bool freeTodayAvailable = false,
   @visibleForTesting
   Future<AdUnlockResult> Function() watchAd = watchAdToUnlockEffect,
@@ -31,10 +33,12 @@ Future<PremiumExportChoice?> showPremiumExportSheet(
   return showModalBottomSheet<PremiumExportChoice>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     backgroundColor: AppTheme.surface,
     builder: (sheetContext) => _PremiumExportSheet(
       uses: uses,
+      maxAds: maxAds,
       watchAd: watchAd,
       freeTodayAvailable: freeTodayAvailable,
     ),
@@ -44,11 +48,13 @@ Future<PremiumExportChoice?> showPremiumExportSheet(
 class _PremiumExportSheet extends StatefulWidget {
   const _PremiumExportSheet({
     required this.uses,
+    required this.maxAds,
     required this.watchAd,
     required this.freeTodayAvailable,
   });
 
   final List<PremiumUse> uses;
+  final int maxAds;
   final Future<AdUnlockResult> Function() watchAd;
   final bool freeTodayAvailable;
 
@@ -58,8 +64,12 @@ class _PremiumExportSheet extends StatefulWidget {
 
 class _PremiumExportSheetState extends State<_PremiumExportSheet> {
   final _unlocks = EffectAdUnlockService.instance;
-  late final _adRequired = adRequiredUses(widget.uses);
+  late final _adRequired = adRequiredUses(widget.uses, widget.maxAds);
   String? _busyKey;
+
+  /// The last ad could not be loaded. The next miss in a row lets the effect
+  /// through, so a long ad outage never blocks saving.
+  bool _missedAd = false;
 
   @override
   void initState() {
@@ -127,6 +137,18 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
       showLoggedSnackBar(context, context.l10n.premiumAdNotFinished);
       return;
     }
+    if (result == AdUnlockResult.unavailable) {
+      if (!_missedAd) {
+        setState(() {
+          _busyKey = null;
+          _missedAd = true;
+        });
+        showLoggedSnackBar(context, context.l10n.premiumAdUnavailable);
+        return;
+      }
+      AnalyticsService.instance.log('premium_ad_waived', {'item': use.itemId});
+    }
+    _missedAd = false;
     await _unlocks.unlock(use);
     if (!mounted) return;
     // Last required ad → continue export without a separate confirm button.
@@ -160,7 +182,7 @@ class _PremiumExportSheetState extends State<_PremiumExportSheet> {
             const SizedBox(height: AppSpace.s),
             Text(
               ads
-                  ? l10n.premiumExportBody(kMaxAdsPerExport)
+                  ? l10n.premiumExportBody(widget.maxAds)
                   : freeToday
                   ? l10n.premiumExportBodyFreeToday
                   : '${l10n.premiumExportBodySubscription} '
@@ -345,7 +367,8 @@ class _EffectUnlockRow extends StatelessWidget {
   }
 }
 
-enum AdUnlockResult { unlocked, notFinished, offline }
+/// [unavailable]: online, but there was no ad to show.
+enum AdUnlockResult { unlocked, notFinished, offline, unavailable }
 
 /// Shows an ad through share_lib's [AdService] to unlock one effect.
 ///
@@ -354,8 +377,10 @@ enum AdUnlockResult { unlocked, notFinished, offline }
 /// - Offline (ad settings / ad can't load and the server is unreachable):
 ///   [AdUnlockResult.offline] — caller shows "no connection" + retry; the
 ///   effect is NOT unlocked for free.
-/// - Online but no ad to show (no fill / ads off on the server): unlocked so
-///   a missing ad never hard-blocks.
+/// - Online but no ad could be shown (no fill, show error — [AdService] has
+///   already retried with a fresh ad): [AdUnlockResult.unavailable], never
+///   counted as watched here; the caller decides.
+/// - Ads turned off on the server: unlocked.
 Future<AdUnlockResult> watchAdToUnlockEffect({
   String placement = 'export_premium',
 }) async {
@@ -377,6 +402,7 @@ Future<AdUnlockResult> watchAdToUnlockEffect({
       trace.failed('offline');
       return AdUnlockResult.offline;
     }
+    if (!configured()) return AdUnlockResult.unlocked;
   }
   final completer = Completer<bool?>();
   var shown = false;
@@ -390,7 +416,10 @@ Future<AdUnlockResult> watchAdToUnlockEffect({
       onAdShown: () {
         shown = true;
         final rewarded = ads.rewardedAdId?.isNotEmpty ?? false;
-        trace.shown(rewarded ? 'rewarded' : 'interstitial');
+        trace.shown(
+          rewarded ? 'rewarded' : 'interstitial',
+          error: ads.lastAdError,
+        );
       },
       onUserEarnedReward: (_) => earned = true,
       onAdDismissed: () {
@@ -404,7 +433,11 @@ Future<AdUnlockResult> watchAdToUnlockEffect({
         }
       },
       onAdFailedToShow: () {
-        trace.failed('show_error');
+        final error = ads.lastAdError;
+        trace.failed(
+          error != null && error.startsWith('load') ? 'no_fill' : 'show_error',
+          error: error,
+        );
         finish(null);
       },
     ),
@@ -413,9 +446,9 @@ Future<AdUnlockResult> watchAdToUnlockEffect({
   if (watched != null) {
     return watched ? AdUnlockResult.unlocked : AdUnlockResult.notFinished;
   }
-  // No ad was shown: offline → ask to reconnect; online → don't hard-block.
+  // No ad was shown: offline → ask to reconnect.
   if (!await _adNetworkReachable()) return AdUnlockResult.offline;
-  return AdUnlockResult.unlocked;
+  return AdUnlockResult.unavailable;
 }
 
 Future<bool> _adNetworkReachable() async {

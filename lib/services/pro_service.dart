@@ -374,6 +374,14 @@ class ProService extends ChangeNotifier {
     await _setStoreTier(tier, productId: productId, platform: platform);
   }
 
+  /// The month's credits are granted as the server confirms a plan, and its
+  /// answer carries the new balance.
+  @visibleForTesting
+  static void applyBalanceOf(Map<dynamic, dynamic> response) {
+    final balance = response['balance'];
+    if (balance is num) CreditService.instance.applyBalance(balance.toInt());
+  }
+
   /// App start: ask StoreKit what is owned, then reconcile with server /me.
   Future<void> _syncSubscriptionAtLaunch() async {
     if (!_storeConfigured) {
@@ -511,6 +519,7 @@ class ProService extends ChangeNotifier {
         if (map is Map) {
           final tier = _parseTier(map['planTier'] as String?) ?? PlanTier.free;
           final productId = (map['productId'] as String?)?.trim();
+          applyBalanceOf(map);
           await _applyTier(
             tier,
             allowDowngrade: true,
@@ -1002,6 +1011,7 @@ class ProService extends ChangeNotifier {
             tierFromProductId(purchase.productID);
         final productId =
             (map['productId'] as String?)?.trim() ?? purchase.productID;
+        applyBalanceOf(map);
         await _applyTier(
           tier,
           allowDowngrade: allowDowngrade,

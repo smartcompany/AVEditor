@@ -81,17 +81,23 @@ const _toolbarMinFontSize = 24.0;
 const _toolbarMaxFontSize = 240.0;
 
 /// YouTube Shorts–style strip above the keyboard for basic text editing.
+/// Without a keyboard ([onDismissKeyboard] null) it has no hide button.
 class BasicTextEditToolbar extends StatefulWidget {
   const BasicTextEditToolbar({
     super.key,
     required this.overlay,
     required this.onChanged,
     this.onDismissKeyboard,
+    this.customColorBelow = false,
   });
 
   final TextOverlay overlay;
   final ValueChanged<TextOverlay> onChanged;
   final VoidCallback? onDismissKeyboard;
+
+  /// Opens the custom color panel under the bar instead of over it, where it
+  /// would hide a text low on the video.
+  final bool customColorBelow;
 
   static const colors = <Color>[
     Colors.white,
@@ -304,8 +310,9 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
-    // Space above the bar is reserved for the custom color panel. Empty
-    // Stack space is transparent — the preview shows through.
+    // Space beside the bar is reserved for the custom color panel. Empty
+    // Stack space is transparent — what is behind shows through.
+    final below = widget.customColorBelow;
     return SizedBox(
       height: BasicTextEditToolbar.barHeight + _customPanelSpace,
       child: Stack(
@@ -314,7 +321,8 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
           Positioned(
             left: 0,
             right: 0,
-            bottom: 0,
+            top: below ? 0 : null,
+            bottom: below ? null : 0,
             height: BasicTextEditToolbar.barHeight,
             child: TapRegion(
               groupId: kBasicTextEditTapGroup,
@@ -345,7 +353,10 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
                                     onChanged: (size) => _emit(
                                       _overlay.copyWith(fontSize: size),
                                     ),
-                                    onDismissKeyboard: _dismissKeyboard,
+                                    onDismissKeyboard:
+                                        widget.onDismissKeyboard == null
+                                        ? null
+                                        : _dismissKeyboard,
                                   ),
                                 ),
                               ),
@@ -360,7 +371,8 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
             Positioned(
               left: 8,
               right: 8,
-              bottom: BasicTextEditToolbar.barHeight + 6,
+              top: below ? BasicTextEditToolbar.barHeight + 6 : null,
+              bottom: below ? null : BasicTextEditToolbar.barHeight + 6,
               child: TapRegion(
                 groupId: kBasicTextEditTapGroup,
                 child: ExcludeFocus(

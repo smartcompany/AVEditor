@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/services/media_concat_service.dart';
 import 'package:aveditor/services/source_frame_store.dart';
+import 'package:aveditor/utils/caption_range.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/return_code.dart';
 import 'package:flutter/foundation.dart';
@@ -21,12 +22,12 @@ class SceneClip {
 
   final Uint8List bytes;
 
-  /// Timeline time it covers, from the start.
+  /// Timeline time it covers.
   final Duration duration;
 }
 
 /// Shrinks the edited timeline to a tiny silent mp4 (1 frame every
-/// [frameSpacing], ≤ [_longSide] px, first [maxDuration]) for AI scene captions. Frames are
+/// [frameSpacing], ≤ [_longSide] px, at most [maxDuration] of it) for AI scene captions. Frames are
 /// redrawn, so no sound, location or other metadata leaves the device.
 class SceneClipService {
   SceneClipService._();
@@ -56,30 +57,45 @@ class SceneClipService {
     return total;
   }
 
-  static Duration coveredDuration(VideoProject project) {
+  /// The part of [range] (all when null) the AI gets to see.
+  static CaptionRange coveredRange(
+    VideoProject project, [
+    CaptionRange? range,
+  ]) {
     final total = contentDuration(project);
-    return total > maxDuration ? maxDuration : total;
+    final start = range?.start ?? Duration.zero;
+    var end = range?.end ?? total;
+    if (end > total) end = total;
+    if (end - start > maxDuration) end = start + maxDuration;
+    return CaptionRange(start, end < start ? start : end);
   }
 
-  /// The middle of every [frameSpacing] of the timeline, in order. Videos use
+  /// The middle of every [frameSpacing] of [range], in order. Videos use
   /// the stored picture of that source second (see [SourceFrameStore]), at
   /// most half a second off, unless it was cut away.
   @visibleForTesting
-  static List<SceneSample> samples(VideoProject project) {
-    final covered = coveredDuration(project);
+  static List<SceneSample> samples(
+    VideoProject project, [
+    CaptionRange? range,
+  ]) {
+    final part = coveredRange(project, range);
+    final covered = part.length;
     final out = <SceneSample>[];
     var offset = Duration.zero;
     final spacing = frameSpacing.inMilliseconds;
     var step = 0;
     for (final seg in project.segments) {
-      if (offset >= covered) break;
+      if (offset >= part.end) break;
       final end = offset + seg.duration;
       final path = project.pathForSegment(seg);
       while (step * spacing < covered.inMilliseconds) {
         // A last partial step is sampled in its own middle.
         final from = Duration(milliseconds: step * spacing);
         final length = covered - from;
-        final at = from + (length < frameSpacing ? length : frameSpacing) ~/ 2;
+        final at =
+            part.start +
+            from +
+            (length < frameSpacing ? length : frameSpacing) ~/ 2;
         if (at >= end) break;
         step++;
         if (path == null) continue;
@@ -107,14 +123,17 @@ class SceneClipService {
   /// Null when no picture could be read or encoded.
   Future<SceneClip?> build(
     VideoProject project, {
+    CaptionRange? range,
     void Function(double progress)? onProgress,
     bool Function()? cancelled,
   }) async {
-    final plan = samples(project);
+    final plan = samples(project, range);
+    final covered = coveredRange(project, range).length;
     if (plan.isEmpty) return null;
-    final key = plan
-        .map((s) => '${s.path}@${s.sourceTime.inMilliseconds}')
-        .join('|');
+    final key = [
+      covered.inMilliseconds,
+      for (final s in plan) '${s.path}@${s.sourceTime.inMilliseconds}',
+    ].join('|');
     final last = _last;
     if (last != null && last.$1 == key) return last.$2;
 
@@ -197,10 +216,7 @@ class SceneClipService {
         debugPrint('[SceneClip] encode failed: ${await session.getOutput()}');
         return null;
       }
-      final clip = SceneClip(
-        bytes: await mp4.readAsBytes(),
-        duration: coveredDuration(project),
-      );
+      final clip = SceneClip(bytes: await mp4.readAsBytes(), duration: covered);
       debugPrint(
         '[SceneClip] ${plan.length} frames ${size.width}x${size.height} '
         '${clip.bytes.length}B',

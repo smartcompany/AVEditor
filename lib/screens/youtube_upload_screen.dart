@@ -731,9 +731,11 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
     final taskId = _taskId;
     if (!didPop || !_busy || taskId == null) return;
     BackgroundTaskService.instance.detach(taskId);
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(context.l10n.backgroundUploadContinues)),
-    );
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(context.l10n.backgroundUploadContinues)),
+      );
   }
 
   String _stepNames(AppLocalizations l10n, Object error) {

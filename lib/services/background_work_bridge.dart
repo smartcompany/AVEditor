@@ -78,6 +78,11 @@ class BackgroundWorkBridge implements BackgroundTaskHost {
       _invoke('begin', {
         'title': _title(l10n, task.kind),
         'subtitle': l10n.backgroundWorkSubtitle,
+        // Android declares uploads and exports as different kinds of work.
+        'upload': switch (task.kind) {
+          BackgroundTaskKind.export => false,
+          BackgroundTaskKind.youtube || BackgroundTaskKind.tiktok => true,
+        },
       }),
     );
   }

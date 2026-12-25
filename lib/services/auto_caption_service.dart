@@ -13,6 +13,7 @@ import 'package:aveditor/services/scene_clip_service.dart';
 import 'package:characters/characters.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_min_gpl/return_code.dart';
+import 'package:aveditor/utils/caption_range.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
@@ -113,8 +114,9 @@ class AutoCaptionService {
   /// the timeline (sequence time).
   static List<_AudioPiece> _work(
     VideoProject project,
-    AutoCaptionSource source,
-  ) {
+    AutoCaptionSource source, [
+    CaptionRange? range,
+  ]) {
     final out = <_AudioPiece>[];
     switch (source) {
       case AutoCaptionSource.video:
@@ -150,7 +152,26 @@ class AutoCaptionService {
           ));
         }
     }
-    return _joinContinuous(out);
+    final joined = _joinContinuous(out);
+    if (range == null) return joined;
+    return [for (final piece in joined) ?_within(piece, range)];
+  }
+
+  /// The part of [piece] inside [range]; null when there is none.
+  static _AudioPiece? _within(_AudioPiece piece, CaptionRange range) {
+    final pieceEnd = piece.seqStart + piece.duration * (1 / piece.speed);
+    if (range.start <= piece.seqStart && range.end >= pieceEnd) return piece;
+    final from = range.start > piece.seqStart ? range.start : piece.seqStart;
+    final to = range.end < pieceEnd ? range.end : pieceEnd;
+    if (to <= from) return null;
+    return (
+      id: piece.id,
+      path: piece.path,
+      start: piece.start + (from - piece.seqStart) * piece.speed,
+      duration: (to - from) * piece.speed,
+      seqStart: from,
+      speed: piece.speed,
+    );
   }
 
   /// Merges pieces that are one continuous run of the same file: a clip cut
@@ -187,13 +208,25 @@ class AutoCaptionService {
     return out;
   }
 
-  /// Total length of the audio [source] would send.
+  /// Where the last voice recording ends on the timeline.
+  static Duration recordingsEnd(VideoProject project) =>
+      _work(project, AutoCaptionSource.recordings).fold(Duration.zero, (
+        end,
+        piece,
+      ) {
+        final pieceEnd = piece.seqStart + piece.duration;
+        return pieceEnd > end ? pieceEnd : end;
+      });
+
+  /// Total length of the audio [source] would send ([range] of it).
   static Duration speechDuration(
     VideoProject project, [
     AutoCaptionSource source = AutoCaptionSource.video,
+    CaptionRange? range,
   ]) => _work(
     project,
     source,
+    range,
   ).fold(Duration.zero, (sum, piece) => sum + piece.duration);
 
   static bool _isVideo(VideoProject project, ClipSegment seg) {
@@ -261,20 +294,22 @@ class AutoCaptionService {
   /// Recognises speech in [source] (the video clips' own audio, or voice
   /// recordings) and returns cues in timeline (sequence) time.
   ///
+  /// Only [range] of the timeline is recognised when given.
   /// [language] is an ISO 639-1 code (`ko`, `en`, …) or `auto`.
   /// [paidWith] is how the user pays: `ad`, `credits` (the server charges
   /// them) or `pass` (a saved free run); the server logs it per call.
   Future<List<CaptionCue>> generate(
     VideoProject project, {
     AutoCaptionSource source = AutoCaptionSource.video,
+    CaptionRange? range,
     required String language,
     String paidWith = 'ad',
     required void Function(AutoCaptionPhase phase, double progress) onProgress,
   }) async {
     _cancelled = false;
-    final work = _work(project, source);
+    final work = _work(project, source, range);
     if (work.isEmpty) throw const AutoCaptionException('no_speech');
-    if (speechDuration(project, source) >
+    if (speechDuration(project, source, range) >
         maxAudio + const Duration(seconds: 1)) {
       throw const AutoCaptionException('too_long');
     }
@@ -437,8 +472,8 @@ class AutoCaptionService {
     }
   }
 
-  /// Captions written from what the first [SceneClipService.maxDuration] of
-  /// the timeline shows, in timeline (sequence) time.
+  /// Captions written from what [range] of the timeline shows (at most
+  /// [SceneClipService.maxDuration]), in timeline (sequence) time.
   ///
   /// The AI names the place by itself when it is sure. [language] is the
   /// language to write in, [paidWith] as in [generate]. [focus] is the
@@ -446,6 +481,7 @@ class AutoCaptionService {
   /// ignore it.
   Future<List<CaptionCue>> generateFromScenes(
     VideoProject project, {
+    required CaptionRange range,
     required String language,
     required SceneTone tone,
     required String? focus,
@@ -455,6 +491,7 @@ class AutoCaptionService {
     _cancelled = false;
     final clip = await SceneClipService.instance.build(
       project,
+      range: range,
       onProgress: (v) => onProgress(AutoCaptionPhase.prepare, v),
       cancelled: () => _cancelled,
     );
@@ -483,7 +520,17 @@ class AutoCaptionService {
       );
       final cues = [
         for (final c in _readCues(data))
-          if (c.text.trim().isNotEmpty && c.end > c.start) c,
+          if (c.text.trim().isNotEmpty &&
+              c.end > c.start &&
+              range.start + c.start < range.end)
+            // The AI saw the range as a video of its own, from 0.
+            CaptionCue(
+              start: range.start + c.start,
+              end: range.start + c.end < range.end
+                  ? range.start + c.end
+                  : range.end,
+              text: c.text,
+            ),
       ];
       if (cues.isEmpty) throw const AutoCaptionException('transcribe_failed');
       return cues;

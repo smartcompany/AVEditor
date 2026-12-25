@@ -31,6 +31,8 @@ void main() {
     WidgetTester tester,
     List<PremiumUse> uses, {
     AdUnlockResult result = AdUnlockResult.unlocked,
+    List<AdUnlockResult>? results,
+    int maxAds = 3,
     String locale = 'en',
     Size size = const Size(390, 1200),
     bool freeToday = false,
@@ -52,7 +54,8 @@ void main() {
                 await showPremiumExportSheet(
                   context,
                   uses: uses,
-                  watchAd: () async => result,
+                  maxAds: maxAds,
+                  watchAd: () async => results?.removeAt(0) ?? result,
                   freeTodayAvailable: freeToday,
                 ),
               ),
@@ -120,6 +123,62 @@ void main() {
     expect(out, isEmpty);
     expect(uses.any(unlocks.isUnlocked), isFalse);
     expect(find.text('Watch ad to use'), findsNWidgets(3));
+  });
+
+  testWidgets('an ad that did not show is not counted as watched', (
+    tester,
+  ) async {
+    final uses = _uses(2);
+    final out = await open(
+      tester,
+      uses,
+      results: [
+        AdUnlockResult.unavailable,
+        AdUnlockResult.unlocked,
+        AdUnlockResult.unlocked,
+      ],
+    );
+    await tester.tap(find.text('Watch ad to use').first);
+    await tester.pumpAndSettle();
+    expect(uses.any(unlocks.isUnlocked), isFalse);
+    expect(find.text('Watch ad to use'), findsNWidgets(2));
+    expect(find.textContaining("The ad didn't load"), findsOneWidget);
+    for (var i = 0; i < 2; i++) {
+      expect(out, isEmpty);
+      await tester.tap(find.text('Watch ad to use').first);
+      await tester.pumpAndSettle();
+    }
+    expect(out, [PremiumExportChoice.continueWithUnlocks]);
+  });
+
+  testWidgets('two misses in a row let one effect through, not all', (
+    tester,
+  ) async {
+    final uses = _uses(2);
+    final out = await open(tester, uses, result: AdUnlockResult.unavailable);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.text('Watch ad to use').first);
+      await tester.pumpAndSettle();
+    }
+    expect(uses.map(unlocks.isUnlocked), [true, false]);
+    expect(out, isEmpty);
+  });
+
+  for (final (maxAds, text) in [(1, 'more than 1 ad.'), (4, 'than 4 ads.')]) {
+    testWidgets('server limit $maxAds', (tester) async {
+      await open(tester, _uses(5), maxAds: maxAds);
+      expect(find.text('Watch ad to use'), findsNWidgets(maxAds));
+      expect(find.text('Ready'), findsNWidgets(5 - maxAds));
+      expect(find.textContaining(text), findsOneWidget);
+    });
+  }
+
+  test('server limit: read from settings, 3 when missing or invalid', () {
+    expect(maxAdsPerExport({'export_max_ads': 5}), 5);
+    expect(maxAdsPerExport(null), 3);
+    expect(maxAdsPerExport({}), 3);
+    expect(maxAdsPerExport({'export_max_ads': 0}), 3);
+    expect(maxAdsPerExport({'export_max_ads': '2'}), 3);
   });
 
   testWidgets('Mac (no ads): subscribe or save without, no ad buttons', (

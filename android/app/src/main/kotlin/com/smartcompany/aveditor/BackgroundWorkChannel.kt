@@ -27,11 +27,12 @@ object BackgroundWorkChannel {
       when (call.method) {
         "begin" -> {
           val title = call.argument<String>("title")
-          if (title == null) {
-            result.error("bad_args", "title", null)
+          val upload = call.argument<Boolean>("upload")
+          if (title == null || upload == null) {
+            result.error("bad_args", "title/upload", null)
             return@setMethodCallHandler
           }
-          BackgroundWorkService.start(app, title, call.argument<String>("subtitle") ?: "")
+          BackgroundWorkService.start(app, title, call.argument<String>("subtitle") ?: "", upload)
           result.success(true)
         }
         "update" -> {
@@ -60,6 +61,7 @@ class BackgroundWorkService : Service() {
     private const val ACTION_START = "start"
     private const val EXTRA_TITLE = "title"
     private const val EXTRA_SUBTITLE = "subtitle"
+    private const val EXTRA_UPLOAD = "upload"
 
     private var title = ""
     private var subtitle = ""
@@ -69,7 +71,7 @@ class BackgroundWorkService : Service() {
     /// The service is up in the foreground.
     private var service: BackgroundWorkService? = null
 
-    fun start(context: Context, title: String, subtitle: String) {
+    fun start(context: Context, title: String, subtitle: String, upload: Boolean) {
       this.title = title
       this.subtitle = subtitle
       percent = 0
@@ -77,6 +79,7 @@ class BackgroundWorkService : Service() {
         .setAction(ACTION_START)
         .putExtra(EXTRA_TITLE, title)
         .putExtra(EXTRA_SUBTITLE, subtitle)
+        .putExtra(EXTRA_UPLOAD, upload)
       try {
         androidx.core.content.ContextCompat.startForegroundService(context, intent)
         running = true
@@ -146,13 +149,19 @@ class BackgroundWorkService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
-    val type = when {
-      Build.VERSION.SDK_INT >= 35 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-      Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-      else -> 0
-    }
     try {
-      ServiceCompat.startForeground(this, NOTIFICATION_ID, build(this), type)
+      // The types declared in Play Console: uploads are data sync, exports
+      // media processing (Android 15+; data sync before it).
+      // Not ServiceCompat: it drops the media processing type it does not
+      // know, and Android 15+ refuses a service without a type.
+      val upload = intent.getBooleanExtra(EXTRA_UPLOAD, false)
+      when {
+        Build.VERSION.SDK_INT >= 35 && !upload ->
+          startForeground(NOTIFICATION_ID, build(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+          startForeground(NOTIFICATION_ID, build(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        else -> startForeground(NOTIFICATION_ID, build(this))
+      }
     } catch (e: Exception) {
       android.util.Log.w("BackgroundWork", "startForeground failed: $e")
       running = false

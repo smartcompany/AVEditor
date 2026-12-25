@@ -825,6 +825,7 @@ object NativeVideoEngineMedia {
           endMs = endMs,
           durationMs = if (durationMs > 0L) durationMs else media,
           sourcePath = path,
+          sourceDurationMs = (segment["sourceDurationMs"] as? Number)?.toLong() ?: endMs,
           mediaKind = (segment["kind"] as? String)?.lowercase(Locale.US) ?: "video",
           transitionMs = (segment["transitionDurationMs"] as? Number)?.toLong() ?: 0L,
           effect = (segment["transitionEffect"] as? String)?.lowercase(Locale.US) ?: "fade",
@@ -940,40 +941,32 @@ object NativeVideoEngineMedia {
       val td = seg.transitionMs.coerceAtLeast(0L)
       val inHalf = transitionHalf(prevTd)
       val outHalf = transitionHalf(td)
-      if (prevTd > 0L && inHalf.second > 0L) {
+      // One run from this clip's first shown frame to its last: past its cuts
+      // it plays on into the trimmed-away part of the file at normal speed;
+      // with none left the edge frame is held (same as iOS).
+      val lead = if (prevTd > 0L) inHalf.first else 0L
+      val tail = if (td > 0L) outHalf.second else 0L
+      val head = if (seg.isImage) lead else handleMs(lead, seg.startMs, mediaDur, segDur)
+      val foot =
+        if (seg.isImage) tail
+        else handleMs(tail, seg.sourceDurationMs - seg.endMs, mediaDur, segDur)
+      val srcFrom = (seg.startMs - mediaMs(head)).coerceAtLeast(0L)
+      val srcTo = seg.endMs + mediaMs(foot)
+      if (lead > head) {
+        tracks[track].add(pieceOf(seg, cursor - lead, lead - head, srcFrom, 1L))
+      }
+      if (segDur > 0L) {
         tracks[track].add(
-          pieceOf(
-            seg,
-            compStartMs = cursor - inHalf.first,
-            compDurMs = prevTd,
-            srcStartMs = seg.startMs,
-            srcDurMs = mediaMs(inHalf.second),
-          ),
+          pieceOf(seg, cursor - head, head + segDur + foot, srcFrom, srcTo - srcFrom),
         )
       }
-      val soloDur = (segDur - inHalf.second - outHalf.first).coerceAtLeast(0L)
-      if (soloDur > 0L) {
+      if (tail > foot) {
         tracks[track].add(
-          pieceOf(
-            seg,
-            compStartMs = cursor + inHalf.second,
-            compDurMs = soloDur,
-            srcStartMs = seg.startMs + mediaMs(inHalf.second),
-            srcDurMs = mediaMs(soloDur),
-          ),
+          pieceOf(seg, cursor + segDur + foot, tail - foot, (srcTo - HOLD_SLICE_MS).coerceAtLeast(0L), 1L),
         )
       }
       if (td > 0L && outHalf.first > 0L) {
         val blendStart = cursor + segDur - outHalf.first
-        tracks[track].add(
-          pieceOf(
-            seg,
-            compStartMs = blendStart,
-            compDurMs = td,
-            srcStartMs = seg.endMs - mediaMs(outHalf.first),
-            srcDurMs = mediaMs(outHalf.first),
-          ),
-        )
         // Last segment outro → black pad: no next clip on the other track.
         val endCut = index == segments.lastIndex
         blends.add(
@@ -1121,17 +1114,32 @@ object NativeVideoEngineMedia {
     return result
   }
 
+  /**
+   * Timeline ms of a [wantMs] transition overhang the file can fill with
+   * [spareSrcMs] of picture beyond the cut. A rest under one frame plays too.
+   */
+  private fun handleMs(wantMs: Long, spareSrcMs: Long, mediaDur: Long, segDur: Long): Long {
+    if (mediaDur <= 0L || segDur <= 0L) return 0L
+    val have = min(wantMs, spareSrcMs.coerceAtLeast(0L) * segDur / mediaDur)
+    return if (wantMs - have <= HOLD_SLICE_MS) wantMs else have
+  }
+
   private fun transitionHalf(tdMs: Long): Pair<Long, Long> {
     val before = tdMs / 2
     return before to (tdMs - before)
   }
 }
 
+/** End slice of the file shown as a held frame; also the rest not worth one. */
+private const val HOLD_SLICE_MS = 10L
+
 private data class ExportSegment(
   val startMs: Long,
   val endMs: Long,
   val durationMs: Long,
   val sourcePath: String,
+  /** Length of the whole file; what lies past [endMs] is trimmed away. */
+  val sourceDurationMs: Long = endMs,
   val mediaKind: String = "video",
   val transitionMs: Long,
   val effect: String,
@@ -1300,6 +1308,23 @@ internal fun evaluateMotionPoses(layers: List<MotionLayer>, t: Float): Pair<Moti
     } else {
       outgoing.opacity = 1f - t
       incoming.opacity = t
+    }
+  }
+  // The incoming clip can already show before one of its moves starts; it
+  // waits at that move's first value instead of flashing full size.
+  val written = HashSet<String>()
+  for (layer in layers) {
+    if (layer.target == "A" || !written.add(layer.property)) continue
+    if (layer.target != "B" || t >= layer.start) continue
+    when (layer.property) {
+      "scale" -> incoming.scale = layer.from
+      "rotation" -> incoming.turns = layer.from
+      "translateX" -> incoming.tx = layer.from
+      "translateY" -> incoming.ty = layer.from
+      "blur" -> {
+        incoming.blur = layer.from
+        if (layer.mode.isNotEmpty()) incoming.blurMode = layer.mode
+      }
     }
   }
   var outgoingOpacity = false

@@ -112,9 +112,11 @@ class VideoPreviewWithOverlays extends StatefulWidget {
     this.onOverlayEdit,
     this.hostViewportSize,
     this.projectDir,
+    this.canDeleteAndCopy = true,
   });
 
-  final Widget videoChild;
+  /// Null draws the texts alone, over whatever is behind.
+  final Widget? videoChild;
   final double videoAspectRatio;
 
   /// Project frame. The video is fitted inside this shape.
@@ -167,6 +169,9 @@ class VideoPreviewWithOverlays extends StatefulWidget {
 
   /// Project root for resolving sticker relative paths (`media/stickers/…`).
   final String? projectDir;
+
+  /// Whether the selected text has the delete and copy corner knobs.
+  final bool canDeleteAndCopy;
 
   @override
   State<VideoPreviewWithOverlays> createState() =>
@@ -774,7 +779,7 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
 
     final selected = _selectedOverlay;
     if (selected != null) {
-      final drag = OverlayGeometry.hitTestPreviewPoint(
+      var drag = OverlayGeometry.hitTestPreviewPoint(
         local,
         previewW: _previewW,
         previewH: _previewH,
@@ -783,6 +788,12 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
         clampRect: _knobClampRect,
         screenScale: _canvasScreenScale,
       );
+      // Without those knobs their corners are just part of the text.
+      if (!widget.canDeleteAndCopy &&
+          (drag?.kind == OverlayDragKind.delete ||
+              drag?.kind == OverlayDragKind.duplicate)) {
+        drag = OverlayDrag.move;
+      }
       if (drag != null) {
         OverlayEventLog.log('PreviewCanvas', 'dragStart', {
           'local': local,
@@ -1091,13 +1102,14 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
               clipBehavior: Clip.none,
               fit: StackFit.expand,
               children: [
-                IgnorePointer(
-                  child: _VideoCanvasBackground(
-                    videoAspectRatio: widget.videoAspectRatio,
-                    videoChild: widget.videoChild,
-                    rotation: _clipRotation,
+                if (widget.videoChild case final videoChild?)
+                  IgnorePointer(
+                    child: _VideoCanvasBackground(
+                      videoAspectRatio: widget.videoAspectRatio,
+                      videoChild: videoChild,
+                      rotation: _clipRotation,
+                    ),
                   ),
-                ),
                 ...visible.map(
                   (overlay) => _DraggableOverlayLabel(
                     key: ValueKey(overlay.id),
@@ -1118,6 +1130,7 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
                         overlay.id == widget.editingOverlayId,
                     textHint: widget.textHint,
                     projectDir: widget.projectDir,
+                    canDeleteAndCopy: widget.canDeleteAndCopy,
                     onTextChanged: (text) =>
                         widget.onOverlayTextChanged?.call(overlay, text),
                     onEditingComplete: widget.onEditingComplete,
@@ -1162,8 +1175,10 @@ class _DraggableOverlayLabel extends StatefulWidget {
     this.onEditingComplete,
     this.textHint,
     this.projectDir,
+    required this.canDeleteAndCopy,
   });
 
+  final bool canDeleteAndCopy;
   final TextOverlay overlay;
 
   /// Size, font and offset already resolved into canvas pixels.
@@ -1991,9 +2006,14 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
               top: pad + boxH + OverlayGeometry.gripOutset - 3,
               child: IgnorePointer(child: _buildMoveGrip()),
             ),
-            _knobAt(corners.delete, _buildIconKnob(Icons.close_rounded)),
+            if (widget.canDeleteAndCopy)
+              _knobAt(corners.delete, _buildIconKnob(Icons.close_rounded)),
             _knobAt(corners.edit, _buildIconKnob(Icons.edit_rounded)),
-            _knobAt(corners.duplicate, _buildIconKnob(Icons.copy_all_rounded)),
+            if (widget.canDeleteAndCopy)
+              _knobAt(
+                corners.duplicate,
+                _buildIconKnob(Icons.copy_all_rounded),
+              ),
             _knobAt(
               corners.resizeRotate,
               _buildIconKnob(Icons.open_in_full_rounded),

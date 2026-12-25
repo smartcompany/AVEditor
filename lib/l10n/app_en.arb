@@ -615,7 +615,7 @@
   "@premiumExportFreeTodayUsed": {
     "description": "Mac (no ads): appended to the sheet text after today's free save was used."
   },
-  "premiumExportBody": "Watch an ad for each effect to save. You'll never need more than {max} ads.",
+  "premiumExportBody": "Watch an ad for each effect to save. You'll never need more than {max, plural, =1{1 ad} other{{max} ads}}.",
   "@premiumExportBody": {
     "placeholders": {
       "max": {
@@ -662,6 +662,7 @@
   "premiumExportEffectUnlocked": "Ready",
   "premiumExportContinue": "Continue",
   "premiumAdNotFinished": "Watch the whole ad to unlock this effect.",
+  "premiumAdUnavailable": "The ad didn't load. Please tap again.",
   "premiumCreditsSpendFailed": "Not enough credits yet. Watch more ads or subscribe.",
   "loginRequiredForSubscribe": "Sign in to subscribe.",
   "accountSection": "Account",
@@ -681,6 +682,12 @@
   "accountDeleteConfirm": "Delete account",
   "accountDeleteFailed": "Couldn’t delete the account. Sign in again and retry.",
   "accountDeleteNeedsRelogin": "For security, sign in again to delete your account.",
+  "proCreditsGranted": "{count} credits added. Use them for AI features like AI captions.",
+  "@proCreditsGranted": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "creditsBalanceLabel": "{balance} credits",
   "@creditsBalanceLabel": {
     "placeholders": {
@@ -1058,7 +1065,7 @@
       }
     }
   },
-  "autoCaptionsIntro": "Recognizes speech in your video and adds captions at the bottom. Only the audio is sent to our server for recognition, and it is not stored.",
+  "autoCaptionsIntro": "Recognizes speech in your video and adds captions. Only the audio is sent to our server for recognition, and it is not stored.",
   "@autoCaptionsIntro": {
     "description": "Auto captions (on-device speech to text)"
   },
@@ -1095,9 +1102,27 @@
   "@autoCaptionsLanguageAuto": {
     "description": "Auto captions options sheet"
   },
-  "autoCaptionsStyle": "Caption style",
-  "@autoCaptionsStyle": {
-    "description": "Auto captions options sheet"
+  "captionSetupTitle": "Part and style",
+  "captionSetupHint": "Drag the caption to place it. Tap it to change the style.",
+  "captionSetupStyle": "Style: {style}",
+  "@captionSetupStyle": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "captionRangeAll": "All",
+  "captionRangeFromHere": "From current position",
+  "captionRangeEarlier": "1 second earlier",
+  "captionRangeLater": "1 second later",
+  "captionRangeMaxNote": "Up to {minutes} minutes at a time.",
+  "@captionRangeMaxNote": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
   },
   "autoCaptionsStyleDefault": "Basic",
   "@autoCaptionsStyleDefault": {
@@ -1109,7 +1134,7 @@
   },
   "autoCaptionsFailedRecognize": "Couldn't create captions. Please try again.",
   "autoCaptionsWatchAd": "Watch an ad while captions are made",
-  "autoCaptionsTooLong": "AI auto captions support up to {minutes} minutes of video clips in total. Shorten the clips and try again.",
+  "autoCaptionsTooLong": "AI auto captions cover up to {minutes} minutes at a time. Pick a shorter part and try again.",
   "@autoCaptionsTooLong": {
     "placeholders": {
       "minutes": {
@@ -1141,14 +1166,6 @@
     }
   },
   "autoCaptionsStylePreview": "Your captions look like this",
-  "autoCaptionsMaxNote": "Videos up to {minutes} minutes are supported.",
-  "@autoCaptionsMaxNote": {
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
   "autoCaptionsUseCredits": "Start with {cost} credits (balance {balance})",
   "@autoCaptionsUseCredits": {
     "placeholders": {
@@ -1211,14 +1228,6 @@
   "sceneCaptionsNoAudio": "This video has no sound, so only AI scene captions are available.",
   "sceneCaptionsIntro": "No speech needed. AI looks at your video, recognizes well-known places and writes captions that fit.",
   "sceneCaptionsPrivacy": "When you start, small pictures of your video (1 every 2 seconds, no sound or location data) are sent through our server to Google Gemini AI. They are not stored.",
-  "sceneCaptionsFirstMinutes": "Captions are made for the first {minutes} minutes.",
-  "@sceneCaptionsFirstMinutes": {
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
   "sceneCaptionsTone": "Tone",
   "sceneCaptionsToneInfo": "Informative",
   "sceneCaptionsToneMood": "Emotional",
@@ -1528,6 +1537,8 @@
   "exportShortsTrimHint": "The playhead is at 2:59. Trim what comes after it.",
   "backgroundExportContinues": "The export keeps going in the background. Follow it with the circle on screen.",
   "backgroundUploadContinues": "The upload keeps going in the background. Follow it with the circle on screen.",
+  "backgroundExportCanLeave": "You can leave this page. The export will keep going.",
+  "backgroundUploadCanLeave": "You can leave this page. The upload will keep going.",
   "backgroundTaskBusy": "Try again when the current export or upload is done.",
   "backgroundExportRunning": "Exporting {percent}%",
   "@backgroundExportRunning": {

@@ -151,6 +151,10 @@ List<Map<String, dynamic>> encodeCompositionSegments(
       if (segment.mediaId != null) 'mediaId': segment.mediaId,
       if (path != null) 'sourcePath': path,
       'kind': kind,
+      // What a transition may show past the clip's out point (Android; iOS
+      // reads the file itself).
+      if (asset != null && asset.duration > Duration.zero)
+        'sourceDurationMs': asset.duration.inMilliseconds,
       if (segment.id == canvasSegmentId) 'canvasSource': true,
       if (effect != null) ...{
         'transitionEffect': effect,

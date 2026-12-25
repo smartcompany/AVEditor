@@ -1278,6 +1278,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get premiumAdNotFinished => '完整观看广告后即可解锁此特效。';
 
   @override
+  String get premiumAdUnavailable => '广告加载失败，请再点一次。';
+
+  @override
   String get premiumCreditsSpendFailed => '积分不足。请继续观看广告或订阅。';
 
   @override
@@ -1315,6 +1318,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountDeleteNeedsRelogin => '出于安全考虑，删除账户前请重新登录。';
+
+  @override
+  String proCreditsGranted(int count) {
+    return '已到账 $count 积分，可用于 AI 字幕等 AI 功能。';
+  }
 
   @override
   String creditsBalanceLabel(int balance) {
@@ -1790,7 +1798,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get autoCaptionsIntro => '识别视频中的语音，并在画面底部添加字幕。仅将音频发送到服务器进行识别，不会保存。';
+  String get autoCaptionsIntro => '识别视频中的语音，并添加字幕。仅将音频发送到服务器进行识别，不会保存。';
 
   @override
   String get autoCaptionsStart => '生成字幕';
@@ -1816,7 +1824,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCaptionsLanguageAuto => '自动检测';
 
   @override
-  String get autoCaptionsStyle => '字幕样式';
+  String get captionSetupTitle => '范围和样式';
+
+  @override
+  String get captionSetupHint => '拖动字幕调整位置，点按即可更改样式。';
+
+  @override
+  String captionSetupStyle(String style) {
+    return '样式：$style';
+  }
+
+  @override
+  String get captionRangeAll => '全部';
+
+  @override
+  String get captionRangeFromHere => '从当前位置开始';
+
+  @override
+  String get captionRangeEarlier => '提前 1 秒';
+
+  @override
+  String get captionRangeLater => '延后 1 秒';
+
+  @override
+  String captionRangeMaxNote(int minutes) {
+    return '每次最多可生成 $minutes 分钟。';
+  }
 
   @override
   String get autoCaptionsStyleDefault => '基础';
@@ -1832,7 +1865,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String autoCaptionsTooLong(int minutes) {
-    return 'AI 自动字幕最多支持视频片段合计 $minutes 分钟。请缩短片段后重试。';
+    return 'AI 自动字幕每次最多可生成 $minutes 分钟。请缩短范围后重试。';
   }
 
   @override
@@ -1878,11 +1911,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get autoCaptionsStylePreview => '字幕将这样显示';
-
-  @override
-  String autoCaptionsMaxNote(int minutes) {
-    return '最长支持 $minutes 分钟的视频。';
-  }
 
   @override
   String autoCaptionsUseCredits(int cost, int balance) {
@@ -1949,11 +1977,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get sceneCaptionsPrivacy =>
       '开始制作时，会将缩小的画面（每 2 秒 1 张，不含声音和位置信息）通过服务器发送给 Google Gemini AI，不会保存。';
-
-  @override
-  String sceneCaptionsFirstMinutes(int minutes) {
-    return '仅为前 $minutes 分钟制作字幕。';
-  }
 
   @override
   String get sceneCaptionsTone => '语气';
@@ -2412,6 +2435,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backgroundUploadContinues => '上传会在后台继续进行。可通过屏幕上的圆圈查看进度。';
+
+  @override
+  String get backgroundExportCanLeave => '离开此页面，导出也会继续进行。';
+
+  @override
+  String get backgroundUploadCanLeave => '离开此页面，上传也会继续进行。';
 
   @override
   String get backgroundTaskBusy => '请在当前的导出或上传完成后再试。';

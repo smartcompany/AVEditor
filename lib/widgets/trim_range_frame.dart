@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+
+/// Look of the trim bars: a strip with the picked range in a yellow frame, a
+/// grip at each end, the rest dimmed, and a playhead. Positions are parts of
+/// the strip's width (0..1); the strip starts [handleWidth] from the left.
+class TrimRangeFrame extends StatelessWidget {
+  const TrimRangeFrame({
+    super.key,
+    required this.strip,
+    required this.start,
+    required this.end,
+    required this.playhead,
+  });
+
+  final Widget strip;
+  final double start;
+  final double end;
+  final double playhead;
+
+  static const handleWidth = 18.0;
+  static const _color = Color(0xFFFFC400);
+
+  /// Width the strip gets inside a bar [width] wide.
+  static double stripWidth(double width) =>
+      (width - handleWidth * 2).clamp(1.0, double.infinity);
+
+  @override
+  Widget build(BuildContext context) {
+    const hw = handleWidth;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = stripWidth(constraints.maxWidth);
+        final startX = width * start;
+        final endX = width * end;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: hw,
+              width: width,
+              top: 4,
+              bottom: 4,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: strip,
+              ),
+            ),
+            // Dim what is left out.
+            Positioned(
+              left: hw,
+              width: startX,
+              top: 4,
+              bottom: 4,
+              child: const ColoredBox(color: Colors.black54),
+            ),
+            Positioned(
+              left: hw + endX,
+              width: width - endX,
+              top: 4,
+              bottom: 4,
+              child: const ColoredBox(color: Colors.black54),
+            ),
+            // Yellow frame with a grip at each end.
+            Positioned(
+              left: startX,
+              width: endX - startX + hw * 2,
+              top: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: const Border.symmetric(
+                      horizontal: BorderSide(color: _color, width: 4),
+                    ),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    children: [
+                      _grip(left: true),
+                      const Spacer(),
+                      _grip(left: false),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Playhead.
+            Positioned(
+              left: hw + width * playhead - 1.5,
+              top: 0,
+              bottom: 0,
+              width: 3,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(2),
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black45, blurRadius: 2),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _grip({required bool left}) {
+    return Container(
+      width: handleWidth,
+      decoration: BoxDecoration(
+        color: _color,
+        borderRadius: BorderRadius.horizontal(
+          left: left ? const Radius.circular(6) : Radius.zero,
+          right: left ? Radius.zero : const Radius.circular(6),
+        ),
+      ),
+      child: Icon(
+        left ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+        color: Colors.black87,
+        size: 18,
+      ),
+    );
+  }
+}

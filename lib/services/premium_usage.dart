@@ -105,13 +105,21 @@ List<PremiumUse> lockedUsesIn(
   ];
 }
 
-/// Most ads one save ever asks for, however many paid effects it uses.
-const kMaxAdsPerExport = 3;
+/// Most ads one save asks for when the server has not said (older server,
+/// settings not loaded).
+const kFallbackMaxAdsPerExport = 3;
+
+/// Most ads one save ever asks for, however many paid effects it uses:
+/// `export_max_ads` of `/api/settings`, set on the dashboard's 수익 tab.
+int maxAdsPerExport(Map<String, dynamic>? settings) {
+  final value = settings?['export_max_ads'];
+  return value is int && value > 0 ? value : kFallbackMaxAdsPerExport;
+}
 
 /// The uses that need an ad each; the rest of [locked] come along for free
 /// once these are watched.
-List<PremiumUse> adRequiredUses(List<PremiumUse> locked) =>
-    locked.take(kMaxAdsPerExport).toList();
+List<PremiumUse> adRequiredUses(List<PremiumUse> locked, int maxAds) =>
+    locked.take(maxAds).toList();
 
 /// Removes items above [userTier] that are not ad-unlocked: Plus/Pro
 /// transitions become cuts; paid text looks fall back to the basic style.

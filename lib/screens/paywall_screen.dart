@@ -429,6 +429,11 @@ class _PaywallScreenState extends State<PaywallScreen> with AnalyticsScreen {
     // Store charges Apple/Google; entitlement is stored under the app account.
     // Caller owns `_busy` overlay for the whole subscribe flow.
     _paywallLog('purchase() call kind=$kind id=${plan.id}');
+    // Signing in may have just merged another phone's credits: count what the
+    // purchase adds from the server's current balance.
+    await CreditService.instance.refresh();
+    if (!mounted) return;
+    final creditsBefore = CreditService.instance.balance;
     final result = await _pro.purchase(plan);
     if (!mounted) {
       _paywallLog('purchase finished but unmounted result=$result');
@@ -444,6 +449,8 @@ class _PaywallScreenState extends State<PaywallScreen> with AnalyticsScreen {
           'tier': plan.tier.name,
           'change': kind.name,
         });
+        final granted = CreditService.instance.balance - creditsBefore;
+        if (granted > 0) _snack(context.l10n.proCreditsGranted(granted));
         _close();
       case ProPurchaseResult.cancelled:
         analytics.log('purchase_cancelled', {'plan': plan.id});

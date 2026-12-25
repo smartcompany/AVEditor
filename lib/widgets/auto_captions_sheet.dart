@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:aveditor/l10n/l10n_extensions.dart';
+import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/text_template_pack.dart';
 import 'package:aveditor/screens/paywall_screen.dart';
 import 'package:aveditor/services/auto_caption_ad.dart';
@@ -11,8 +12,11 @@ import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/widgets/sheet_body.dart';
+import 'package:aveditor/utils/caption_range.dart';
+import 'package:aveditor/utils/duration_format.dart';
 import 'package:aveditor/widgets/app_ui.dart';
-import 'package:aveditor/widgets/caption_style_picker.dart';
+import 'package:aveditor/widgets/caption_setup_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,13 +32,18 @@ enum AutoCaptionPayment {
 /// What the user picked on the auto captions sheet.
 class AutoCaptionOptions {
   const AutoCaptionOptions({
+    required this.range,
     required this.language,
     this.mode = CaptionMode.speech,
     this.tone = SceneTone.info,
     this.focus,
     this.pack,
+    this.sample,
     this.payment = AutoCaptionPayment.ad,
   });
+
+  /// Part of the timeline to caption.
+  final CaptionRange range;
 
   final CaptionMode mode;
 
@@ -54,6 +63,10 @@ class AutoCaptionOptions {
 
   /// Text template applied to every caption; null = basic white text.
   final TextTemplatePackItem? pack;
+
+  /// The sample caption as the user placed it on the video; null when they
+  /// left the default place and size.
+  final TextOverlay? sample;
 }
 
 /// Spoken languages offered (ISO 639-1), shown in their own names.
@@ -88,7 +101,6 @@ class SceneCaptionChoice {
   const SceneCaptionChoice({
     required this.canUseSpeech,
     required this.startWithScene,
-    required this.firstMinutesOnly,
   });
 
   /// False when the video has no sound: scene captions are then fixed.
@@ -96,10 +108,50 @@ class SceneCaptionChoice {
 
   /// Which one is picked first.
   final bool startWithScene;
-
-  /// Set when the video is longer than scene captions cover.
-  final int? firstMinutesOnly;
 }
+
+/// The timeline the caption range is picked from.
+class CaptionRangeChoice {
+  const CaptionRangeChoice({
+    required this.total,
+    required this.here,
+    required this.maxMinutes,
+    required this.fits,
+    required this.pick,
+  });
+
+  final Duration total;
+
+  /// Where the editor stands.
+  final Duration Function() here;
+
+  /// Longest range of each kind.
+  final int Function(CaptionMode mode) maxMinutes;
+  final bool Function(CaptionMode mode, CaptionRange range) fits;
+
+  /// Lets the user change the range and the caption's look and place over the
+  /// video; null when dismissed.
+  final Future<CaptionSetup?> Function(
+    CaptionMode mode,
+    CaptionRange current,
+    TextOverlay? sample,
+    TextTemplatePackItem? pack,
+  )
+  pick;
+
+  /// [picked], or what is offered before anything is; never longer than one
+  /// run of [mode] covers.
+  CaptionRange forMode(CaptionMode mode, CaptionRange? picked) {
+    bool fitsMode(CaptionRange range) => fits(mode, range);
+    return picked == null
+        ? defaultCaptionRange(total: total, here: here(), fits: fitsMode)
+        : fitCaptionRange(picked, fitsMode);
+  }
+}
+
+/// Closes the sheet to set up range and look; it opens again with the rest
+/// kept.
+const _setUp = Object();
 
 /// Confirm sheet: spoken language (auto by default) and caption style.
 /// Paying: credits when the balance covers [creditCost] (any plan; credits
@@ -108,19 +160,20 @@ class SceneCaptionChoice {
 /// refill. Language always
 /// starts at auto-detect (each video differs); the style is remembered.
 /// With [scene] the user picks between speech and AI scene captions.
+/// [sample] is the caption as placed earlier in this editor, if it was.
+/// [range] is all of the timeline unless one run can't cover it.
 /// Returns null when dismissed.
 Future<AutoCaptionOptions?> showAutoCaptionsSheet(
   BuildContext context, {
-  required int maxMinutes,
+  required CaptionRangeChoice range,
   SceneCaptionChoice? scene,
+  TextOverlay? sample,
 }) async {
   final credits = CreditService.instance;
   // Fresh balance (cost may have changed on the dashboard too), fetched
-  // while the sheet is already up; the pay buttons rebuild when it lands.
+  // while the sheet is already up; the pay buttons appear when it lands.
   // Waiting for it first held the sheet back by a network round trip.
-  unawaited(
-    credits.refresh().timeout(const Duration(seconds: 4), onTimeout: () {}),
-  );
+  unawaited(credits.refresh());
   final prefs = await SharedPreferences.getInstance();
   final packs = TextTemplatePackService.instance;
   await packs.ensureInitialized();
@@ -130,8 +183,11 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
   final hasPass = await AutoCaptionPass.has();
   // Load the ad now so "광고 시청" shows it the moment it is tapped.
   if (!hasPass && PlatformHelper.supportsAds) preloadAutoCaptionAd();
-  var pack = packs.itemById(prefs.getString(_prefPack));
+  var pack = packs.itemById(
+    sample == null ? prefs.getString(_prefPack) : sample.packItemId,
+  );
   if (pack != null && !packs.isInstalled(pack)) pack = null;
+  var placed = sample;
   var mode = scene != null && (scene.startWithScene || !scene.canUseSpeech)
       ? CaptionMode.scene
       : CaptionMode.speech;
@@ -141,11 +197,13 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
   if (!context.mounted) return null;
   // Each video wants its own request, so it always starts empty.
   var focus = '';
+  CaptionRange? pickedRange;
 
-  final result = await showModalBottomSheet<AutoCaptionOptions>(
+  Future<Object?> open() => showModalBottomSheet<Object>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (sheetContext) {
       final l10n = sheetContext.l10n;
       final theme = Theme.of(sheetContext);
@@ -153,218 +211,219 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
       return StatefulBuilder(
         builder: (context, setSheetState) {
           final sceneMode = mode == CaptionMode.scene;
+          final part = range.forMode(mode, pickedRange);
+          final whole = CaptionRange(Duration.zero, range.total);
+          final span =
+              '${formatDuration(part.start)} – ${formatDuration(part.end)}';
           final sceneLanguage = Localizations.localeOf(context).languageCode;
-          return SafeArea(
-            child: SingleChildScrollView(
-              // Keeps the place field and the buttons above the keyboard.
-              padding: EdgeInsets.fromLTRB(
-                24,
-                0,
-                24,
-                16 + MediaQuery.viewInsetsOf(context).bottom,
-              ),
-              child: Column(
-                key: const Key('auto-captions-sheet'),
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.autoCaptionsTitle, style: AppType.title),
-                  const SizedBox(height: 4),
+          return SheetBody(
+            title: l10n.autoCaptionsTitle,
+            child: Column(
+              key: const Key('auto-captions-sheet'),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 8),
+                if (scene != null) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<CaptionMode>(
+                      key: const Key('caption-mode'),
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(
+                          value: CaptionMode.speech,
+                          enabled: scene.canUseSpeech,
+                          icon: const Icon(Icons.mic_none, size: 18),
+                          label: Text(l10n.captionModeSpeech),
+                        ),
+                        ButtonSegment(
+                          value: CaptionMode.scene,
+                          icon: const Icon(Icons.landscape_outlined, size: 18),
+                          label: Text(l10n.captionModeScene),
+                        ),
+                      ],
+                      selected: {mode},
+                      onSelectionChanged: (v) =>
+                          setSheetState(() => mode = v.first),
+                    ),
+                  ),
+                  if (!scene.canUseSpeech) ...[
+                    const SizedBox(height: 6),
+                    Text(l10n.sceneCaptionsNoAudio, style: muted),
+                  ],
                   const SizedBox(height: 12),
-                  if (scene != null) ...[
-                    SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<CaptionMode>(
-                        key: const Key('caption-mode'),
-                        showSelectedIcon: false,
-                        segments: [
-                          ButtonSegment(
-                            value: CaptionMode.speech,
-                            enabled: scene.canUseSpeech,
-                            icon: const Icon(Icons.mic_none, size: 18),
-                            label: Text(l10n.captionModeSpeech),
-                          ),
-                          ButtonSegment(
-                            value: CaptionMode.scene,
-                            icon: const Icon(
-                              Icons.landscape_outlined,
-                              size: 18,
-                            ),
-                            label: Text(l10n.captionModeScene),
-                          ),
-                        ],
-                        selected: {mode},
-                        onSelectionChanged: (v) =>
-                            setSheetState(() => mode = v.first),
-                      ),
-                    ),
-                    if (!scene.canUseSpeech) ...[
-                      const SizedBox(height: 6),
-                      Text(l10n.sceneCaptionsNoAudio, style: muted),
-                    ],
-                    const SizedBox(height: 12),
-                  ],
-                  if (sceneMode && scene != null) ...[
-                    Text(l10n.sceneCaptionsIntro),
-                    const SizedBox(height: 8),
-                    Text(l10n.sceneCaptionsPrivacy, style: muted),
-                    if (scene.firstMinutesOnly != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        l10n.sceneCaptionsFirstMinutes(scene.firstMinutesOnly!),
-                        key: const Key('scene-captions-first-seconds'),
-                        style: muted,
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    Text(l10n.sceneCaptionsTone, style: AppType.headline),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final t in SceneTone.values)
-                          AppPill(
-                            key: Key('scene-tone-${t.name}'),
-                            label: switch (t) {
-                              SceneTone.info => l10n.sceneCaptionsToneInfo,
-                              SceneTone.mood => l10n.sceneCaptionsToneMood,
-                              SceneTone.fun => l10n.sceneCaptionsToneFun,
-                            },
-                            selected: tone == t,
-                            onTap: () => setSheetState(() => tone = t),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Text(l10n.sceneCaptionsFocus, style: AppType.headline),
-                    const SizedBox(height: 6),
-                    _SceneFocusInput(onChanged: (v) => focus = v),
-                  ] else ...[
-                    Text(l10n.autoCaptionsIntro),
-                    const SizedBox(height: 8),
-                    Text(l10n.autoCaptionsMaxNote(maxMinutes), style: muted),
-                    const SizedBox(height: 20),
-                    Text(l10n.autoCaptionsLanguage, style: AppType.headline),
-                    const SizedBox(height: 6),
-                    DropdownButtonFormField<String>(
-                      key: const Key('auto-captions-language'),
-                      initialValue: language,
-                      isExpanded: true,
-                      dropdownColor: AppTheme.surfaceElevated,
-                      borderRadius: BorderRadius.circular(AppRadius.m),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        filled: true,
-                        fillColor: AppTheme.surfaceElevated,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.m),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                      items: [
-                        DropdownMenuItem(
-                          value: 'auto',
-                          child: Text(l10n.autoCaptionsLanguageAuto),
-                        ),
-                        for (final (code, name) in autoCaptionLanguages)
-                          DropdownMenuItem(value: code, child: Text(name)),
-                      ],
-                      onChanged: (v) =>
-                          setSheetState(() => language = v ?? 'auto'),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(l10n.autoCaptionsLanguageHint, style: muted),
-                  ],
+                ],
+                if (sceneMode && scene != null) ...[
+                  Text(l10n.sceneCaptionsIntro),
+                  const SizedBox(height: 8),
+                  Text(l10n.sceneCaptionsPrivacy, style: muted),
                   const SizedBox(height: 16),
-                  Text(l10n.autoCaptionsStyle, style: AppType.headline),
+                  Text(l10n.sceneCaptionsTone, style: AppType.headline),
                   const SizedBox(height: 6),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: const Key('auto-captions-style'),
-                          style: OutlinedButton.styleFrom(
-                            alignment: Alignment.centerLeft,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 14,
-                            ),
-                          ),
-                          icon: const Icon(Icons.text_fields, size: 18),
-                          label: Row(
+                      for (final t in SceneTone.values)
+                        AppPill(
+                          key: Key('scene-tone-${t.name}'),
+                          label: switch (t) {
+                            SceneTone.info => l10n.sceneCaptionsToneInfo,
+                            SceneTone.mood => l10n.sceneCaptionsToneMood,
+                            SceneTone.fun => l10n.sceneCaptionsToneFun,
+                          },
+                          selected: tone == t,
+                          onTap: () => setSheetState(() => tone = t),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(l10n.sceneCaptionsFocus, style: AppType.headline),
+                  const SizedBox(height: 6),
+                  _SceneFocusInput(initial: focus, onChanged: (v) => focus = v),
+                ] else ...[
+                  Text(l10n.autoCaptionsIntro),
+                  const SizedBox(height: 16),
+                  Text(l10n.autoCaptionsLanguage, style: AppType.headline),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    key: const Key('auto-captions-language'),
+                    initialValue: language,
+                    isExpanded: true,
+                    dropdownColor: AppTheme.surfaceElevated,
+                    borderRadius: BorderRadius.circular(AppRadius.m),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      filled: true,
+                      fillColor: AppTheme.surfaceElevated,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.m),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'auto',
+                        child: Text(l10n.autoCaptionsLanguageAuto),
+                      ),
+                      for (final (code, name) in autoCaptionLanguages)
+                        DropdownMenuItem(value: code, child: Text(name)),
+                    ],
+                    onChanged: (v) =>
+                        setSheetState(() => language = v ?? 'auto'),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(l10n.autoCaptionsLanguageHint, style: muted),
+                ],
+                const SizedBox(height: 16),
+                Text(l10n.captionSetupTitle, style: AppType.headline),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    key: const Key('auto-captions-setup'),
+                    style: OutlinedButton.styleFrom(
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(sheetContext).pop(_setUp),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  pack?.title ?? l10n.autoCaptionsStyleDefault,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                              _SetupLine(
+                                icon: Icons.content_cut_rounded,
+                                text: part == whole
+                                    ? '${l10n.captionRangeAll} ($span)'
+                                    : span,
                               ),
-                              AppRow.chevron,
+                              const SizedBox(height: 8),
+                              _SetupLine(
+                                icon: Icons.text_fields,
+                                text:
+                                    pack?.title ??
+                                    l10n.autoCaptionsStyleDefault,
+                              ),
                             ],
                           ),
-                          onPressed: () async {
-                            final picked = await showCaptionStylePicker(
-                              context,
-                              initial: pack,
-                            );
-                            setSheetState(() => pack = picked);
-                          },
                         ),
-                      ),
-                      if (pack != null)
-                        IconButton(
-                          key: const Key('auto-captions-style-reset'),
-                          tooltip: l10n.autoCaptionsStyleDefault,
-                          icon: const Icon(Icons.close),
-                          onPressed: () => setSheetState(() => pack = null),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  ListenableBuilder(
-                    listenable: credits,
-                    builder: (context, _) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: aiPayButtons(
-                        context,
-                        sheetContext,
-                        keyPrefix: 'auto-captions',
-                        labels: AiPayLabels(
-                          watchAd: l10n.autoCaptionsWatchAd,
-                          subscribeToUse: l10n.autoCaptionsSubscribeToUse,
-                          subscribersOnly: l10n.autoCaptionsSubscribersOnly,
-                        ),
-                        featureId: sceneMode
-                            ? sceneCaptionsFeatureId
-                            : autoCaptionsFeatureId,
-                        units: 1,
-                        adAllowed: true,
-                        onStart: (payment) => Navigator.of(sheetContext).pop(
-                          AutoCaptionOptions(
-                            mode: mode,
-                            language: sceneMode ? sceneLanguage : language,
-                            tone: tone,
-                            focus: sceneMode && focus.trim().isNotEmpty
-                                ? focus.trim()
-                                : null,
-                            pack: pack,
-                            payment: payment,
-                          ),
-                        ),
-                        hasPass: hasPass,
-                        onCreditsChanged: () => setSheetState(() {}),
-                      ),
+                        AppRow.chevron,
+                      ],
                     ),
                   ),
+                ),
+                if (!range.fits(mode, whole)) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.captionRangeMaxNote(range.maxMinutes(mode)),
+                    key: const Key('auto-captions-range-max'),
+                    style: muted,
+                  ),
                 ],
-              ),
+                const SizedBox(height: 20),
+                ListenableBuilder(
+                  listenable: credits,
+                  builder: (context, _) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: aiPayButtons(
+                      context,
+                      sheetContext,
+                      keyPrefix: 'auto-captions',
+                      labels: AiPayLabels(
+                        watchAd: l10n.autoCaptionsWatchAd,
+                        subscribeToUse: l10n.autoCaptionsSubscribeToUse,
+                        subscribersOnly: l10n.autoCaptionsSubscribersOnly,
+                      ),
+                      featureId: sceneMode
+                          ? sceneCaptionsFeatureId
+                          : autoCaptionsFeatureId,
+                      units: 1,
+                      adAllowed: true,
+                      onStart: (payment) => Navigator.of(sheetContext).pop(
+                        AutoCaptionOptions(
+                          range: part,
+                          mode: mode,
+                          language: sceneMode ? sceneLanguage : language,
+                          tone: tone,
+                          focus: sceneMode && focus.trim().isNotEmpty
+                              ? focus.trim()
+                              : null,
+                          pack: pack,
+                          sample: placed,
+                          payment: payment,
+                        ),
+                      ),
+                      hasPass: hasPass,
+                      onCreditsChanged: () => setSheetState(() {}),
+                    ),
+                  ),
+                ),
+              ],
             ),
           );
         },
       );
     },
   );
+  var closed = await open();
+  while (identical(closed, _setUp)) {
+    final shown = range.forMode(mode, pickedRange);
+    final setup = await range.pick(mode, shown, placed, pack);
+    if (setup != null) {
+      pickedRange = setup.range;
+      placed = setup.sample;
+      pack = packs.itemById(setup.sample.packItemId);
+    }
+    if (!context.mounted) return null;
+    closed = await open();
+  }
+  final result = closed as AutoCaptionOptions?;
   if (result != null) {
     if (result.mode == CaptionMode.scene) {
       await prefs.setString(_prefTone, result.tone.name);
@@ -444,6 +503,23 @@ List<Widget> aiPayButtons(
       ),
       const SizedBox(height: 8),
       Text(l10n.autoCaptionsRetryFreeNote, style: muted),
+    ];
+  }
+
+  // Which button leads depends on the balance: shown before it is known they
+  // would trade places under the finger. Takes the room of two buttons.
+  if (credits.isRefreshing) {
+    return [
+      SizedBox(
+        key: Key('$keyPrefix-pay-loading'),
+        height: 104,
+        child: const Center(
+          child: SizedBox.square(
+            dimension: 24,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      ),
     ];
   }
 
@@ -560,8 +636,26 @@ List<Widget> aiPayButtons(
 
 /// Scene captions: the request typed for the AI; the hint shows an example.
 /// Owns its controller, so it outlives the sheet's closing animation.
+class _SetupLine extends StatelessWidget {
+  const _SetupLine({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon, size: 18),
+      const SizedBox(width: 8),
+      Expanded(child: Text(text, overflow: TextOverflow.ellipsis)),
+    ],
+  );
+}
+
 class _SceneFocusInput extends StatefulWidget {
-  const _SceneFocusInput({required this.onChanged});
+  const _SceneFocusInput({required this.initial, required this.onChanged});
+
+  final String initial;
 
   final ValueChanged<String> onChanged;
 
@@ -570,7 +664,7 @@ class _SceneFocusInput extends StatefulWidget {
 }
 
 class _SceneFocusInputState extends State<_SceneFocusInput> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initial);
 
   @override
   void dispose() {

@@ -116,7 +116,7 @@ void main() {
       'SC4 ${clip!.bytes.length}B ${clip.duration.inMilliseconds}ms '
       'built in ${clock.elapsedMilliseconds}ms',
     );
-    expect(clip.duration, SceneClipService.coveredDuration(project));
+    expect(clip.duration, SceneClipService.coveredRange(project).length);
     expect(clip.bytes.length, lessThan(3 * 1024 * 1024));
     const out = String.fromEnvironment('IT_SCENE_OUT');
     if (out.isNotEmpty) await File(out).writeAsBytes(clip.bytes);

@@ -19,7 +19,7 @@ export default {
 
 ■ AI 자동 자막, 두 가지 방법
 • 음성 자막: 영상 속 말소리나 녹음한 목소리를 듣고 타이밍에 맞춰 자막을 만들어요 (16개 언어, 자동 감지)
-• AI 장면 자막: 말이 없는 영상도 AI가 화면을 보고 어울리는 자막을 써 줘요 (영상 앞 60초)
+• AI 장면 자막: 말이 없는 영상도 AI가 화면을 보고 어울리는 자막을 써 줘요 (한 번에 최대 3분, 구간 선택 가능)
 • 정보형·감성형·재미형 중에서 장면 자막의 말투를 고를 수 있어요
 
 ■ 여기가 어디였더라? AI가 알아봐요
@@ -78,7 +78,7 @@ Stop hunting through the timeline to add them one by one. EasyCut's AI auto capt
 
 ■ AI AUTO CAPTIONS, TWO WAYS
 • Speech captions: AI listens to your clips or voice recordings and adds timed captions (16 languages, or auto-detect)
-• AI scene captions: no talking? AI looks at the picture and writes captions that fit (first 60 seconds)
+• AI scene captions: no talking? AI looks at the picture and writes captions that fit (up to 3 minutes at a time, any part you pick)
 • Pick an informative, emotional or funny tone for scene captions
 
 ■ WHERE WAS THIS AGAIN? AI CAN TELL
@@ -137,7 +137,7 @@ Terms of Use: https://easyclip.coinpang.org/terms
 
 ■ AI自動字幕、2つの方法
 • 音声字幕：動画の話し声や録音した声を聞き取り、タイミングの合った字幕を作成（16言語、自動検出）
-• AIシーン字幕：話し声のない動画も、AIが映像を見てぴったりの字幕を書きます（最初の60秒）
+• AIシーン字幕：話し声のない動画も、AIが映像を見てぴったりの字幕を書きます（一度に最大3分、範囲を選べます）
 • シーン字幕の口調は、情報・エモい・おもしろから選べます
 
 ■ ここ、どこだっけ？AIが見つけます
@@ -189,7 +189,7 @@ Terms of Use: https://easyclip.coinpang.org/terms
 
 ■ AI 自动字幕，两种方式
 • 语音字幕：识别视频中的说话声或录音，生成时间对齐的字幕（16 种语言，自动检测）
-• AI 画面字幕：没人说话也可以，AI 会看画面写出合适的字幕（前 60 秒）
+• AI 画面字幕：没人说话也可以，AI 会看画面写出合适的字幕（每次最多 3 分钟，可自选范围）
 • 画面字幕可选择资讯、文艺、搞笑三种语气
 
 ■ 这是哪里来着？AI 帮你认出来

@@ -2433,7 +2433,7 @@ abstract class AppLocalizations {
   /// No description provided for @premiumExportBody.
   ///
   /// In en, this message translates to:
-  /// **'Watch an ad for each effect to save. You\'ll never need more than {max} ads.'**
+  /// **'Watch an ad for each effect to save. You\'ll never need more than {max, plural, =1{1 ad} other{{max} ads}}.'**
   String premiumExportBody(int max);
 
   /// No description provided for @premiumExportWithPro.
@@ -2489,6 +2489,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Watch the whole ad to unlock this effect.'**
   String get premiumAdNotFinished;
+
+  /// No description provided for @premiumAdUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The ad didn\'t load. Please tap again.'**
+  String get premiumAdUnavailable;
 
   /// No description provided for @premiumCreditsSpendFailed.
   ///
@@ -2561,6 +2567,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'For security, sign in again to delete your account.'**
   String get accountDeleteNeedsRelogin;
+
+  /// No description provided for @proCreditsGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} credits added. Use them for AI features like AI captions.'**
+  String proCreditsGranted(int count);
 
   /// No description provided for @creditsBalanceLabel.
   ///
@@ -3393,7 +3405,7 @@ abstract class AppLocalizations {
   /// Auto captions (on-device speech to text)
   ///
   /// In en, this message translates to:
-  /// **'Recognizes speech in your video and adds captions at the bottom. Only the audio is sent to our server for recognition, and it is not stored.'**
+  /// **'Recognizes speech in your video and adds captions. Only the audio is sent to our server for recognition, and it is not stored.'**
   String get autoCaptionsIntro;
 
   /// Auto captions (on-device speech to text)
@@ -3438,11 +3450,53 @@ abstract class AppLocalizations {
   /// **'Detect automatically'**
   String get autoCaptionsLanguageAuto;
 
-  /// Auto captions options sheet
+  /// No description provided for @captionSetupTitle.
   ///
   /// In en, this message translates to:
-  /// **'Caption style'**
-  String get autoCaptionsStyle;
+  /// **'Part and style'**
+  String get captionSetupTitle;
+
+  /// No description provided for @captionSetupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the caption to place it. Tap it to change the style.'**
+  String get captionSetupHint;
+
+  /// No description provided for @captionSetupStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Style: {style}'**
+  String captionSetupStyle(String style);
+
+  /// No description provided for @captionRangeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get captionRangeAll;
+
+  /// No description provided for @captionRangeFromHere.
+  ///
+  /// In en, this message translates to:
+  /// **'From current position'**
+  String get captionRangeFromHere;
+
+  /// No description provided for @captionRangeEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'1 second earlier'**
+  String get captionRangeEarlier;
+
+  /// No description provided for @captionRangeLater.
+  ///
+  /// In en, this message translates to:
+  /// **'1 second later'**
+  String get captionRangeLater;
+
+  /// No description provided for @captionRangeMaxNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {minutes} minutes at a time.'**
+  String captionRangeMaxNote(int minutes);
 
   /// Auto captions options sheet
   ///
@@ -3471,7 +3525,7 @@ abstract class AppLocalizations {
   /// No description provided for @autoCaptionsTooLong.
   ///
   /// In en, this message translates to:
-  /// **'AI auto captions support up to {minutes} minutes of video clips in total. Shorten the clips and try again.'**
+  /// **'AI auto captions cover up to {minutes} minutes at a time. Pick a shorter part and try again.'**
   String autoCaptionsTooLong(int minutes);
 
   /// No description provided for @autoCaptionsAdNotFinished.
@@ -3557,12 +3611,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your captions look like this'**
   String get autoCaptionsStylePreview;
-
-  /// No description provided for @autoCaptionsMaxNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Videos up to {minutes} minutes are supported.'**
-  String autoCaptionsMaxNote(int minutes);
 
   /// No description provided for @autoCaptionsUseCredits.
   ///
@@ -3677,12 +3725,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'When you start, small pictures of your video (1 every 2 seconds, no sound or location data) are sent through our server to Google Gemini AI. They are not stored.'**
   String get sceneCaptionsPrivacy;
-
-  /// No description provided for @sceneCaptionsFirstMinutes.
-  ///
-  /// In en, this message translates to:
-  /// **'Captions are made for the first {minutes} minutes.'**
-  String sceneCaptionsFirstMinutes(int minutes);
 
   /// No description provided for @sceneCaptionsTone.
   ///
@@ -4523,6 +4565,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The upload keeps going in the background. Follow it with the circle on screen.'**
   String get backgroundUploadContinues;
+
+  /// No description provided for @backgroundExportCanLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave this page. The export will keep going.'**
+  String get backgroundExportCanLeave;
+
+  /// No description provided for @backgroundUploadCanLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave this page. The upload will keep going.'**
+  String get backgroundUploadCanLeave;
 
   /// No description provided for @backgroundTaskBusy.
   ///

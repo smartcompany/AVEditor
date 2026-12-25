@@ -114,8 +114,16 @@ void main() {
     await settle(tester, const Duration(milliseconds: 600));
 
     const styleIndex = int.fromEnvironment('SHOT_STYLE', defaultValue: 6);
-    await tester.tap(find.byKey(const Key('auto-captions-style')));
-    final picker = find.byKey(const Key('caption-style-picker'));
+    await tester.tap(find.byKey(const Key('auto-captions-setup')));
+    final openStyle = find.byKey(const Key('caption-setup-style'));
+    await pumpUntil(
+      tester,
+      () => openStyle.evaluate().isNotEmpty,
+      reason: 'range and style screen',
+    );
+    await settle(tester, const Duration(milliseconds: 600));
+    await tester.tap(openStyle);
+    final picker = find.byKey(const Key('caption-style-panel'));
     await pumpUntil(
       tester,
       () => picker.evaluate().isNotEmpty,
@@ -138,6 +146,9 @@ void main() {
       find.descendant(of: picker, matching: find.byIcon(Icons.close_rounded)),
     );
     await pumpUntil(tester, () => picker.evaluate().isEmpty, reason: 'closed');
+    await tester.tap(find.byKey(const Key('caption-range-done')));
+    await pumpUntil(tester, () => sheet.evaluate().isNotEmpty, reason: 'back');
+    await settle(tester, const Duration(milliseconds: 600));
     await shot(tester, 'captions_sheet');
 
     await tester.tap(find.byKey(const Key('auto-captions-start-pass')));

@@ -478,4 +478,47 @@ void main() {
       );
     });
   });
+
+  test('grid gaps open from zero and close again', () {
+    expect(gridGapOpening(0), 0);
+    expect(gridGapOpening(1), 0);
+    expect(gridGapOpening(0.5), 1);
+    // About one frame of a 700 ms transition: barely visible.
+    expect(gridGapOpening(0.04), lessThan(0.15));
+    expect(gridGapOpening(0.96), closeTo(gridGapOpening(0.04), 1e-9));
+  });
+
+  test('incoming clip never shows full size before its moves start', () {
+    const layers = [
+      TransitionLayer(
+        property: TransitionProperty.opacity,
+        from: 1,
+        to: 0,
+        target: TransitionLayerTarget.a,
+        start: 0.2,
+        end: 0.5,
+      ),
+      TransitionLayer(
+        property: TransitionProperty.scale,
+        from: 0.05,
+        to: 1,
+        target: TransitionLayerTarget.b,
+        start: 0.5,
+      ),
+      TransitionLayer(
+        property: TransitionProperty.opacity,
+        from: 0,
+        to: 1,
+        target: TransitionLayerTarget.b,
+        start: 0.4,
+        end: 0.6,
+      ),
+    ];
+    // A is fading, B's opacity has not started: B stays hidden.
+    expect(evaluateTransitionLayers(layers: layers, t: 0.35).b.opacity, 0);
+    // B shows before its scale starts: small, not full size.
+    final b = evaluateTransitionLayers(layers: layers, t: 0.45).b;
+    expect(b.opacity, greaterThan(0));
+    expect(b.scale, 0.05);
+  });
 }

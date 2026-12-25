@@ -608,9 +608,11 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
     final taskId = _taskId;
     if (!didPop || !_busy || taskId == null) return;
     BackgroundTaskService.instance.detach(taskId);
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(context.l10n.backgroundUploadContinues)),
-    );
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(context.l10n.backgroundUploadContinues)),
+      );
   }
 
   String _errorMessage(AppLocalizations l10n, TikTokErrorKind kind, Object e) {

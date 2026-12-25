@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:aveditor/services/video_filmstrip_cache.dart';
+import 'package:aveditor/widgets/trim_range_frame.dart';
 import 'package:aveditor/widgets/video_thumbnail_scrubber.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
@@ -36,7 +37,7 @@ class VideoTrimBar extends StatefulWidget {
   final int frameCount;
   final double height;
 
-  static const handleWidth = 18.0;
+  static const handleWidth = TrimRangeFrame.handleWidth;
 
   /// Shortest range a trim may leave.
   static const minLength = Duration(milliseconds: 500);
@@ -71,8 +72,6 @@ class VideoTrimBar extends StatefulWidget {
 enum _Drag { start, end, seek }
 
 class _VideoTrimBarState extends State<VideoTrimBar> {
-  static const _frameColor = Color(0xFFFFC400);
-
   late List<Uint8List?> _frames = List.filled(widget.frameCount, null);
   var _loadGen = 0;
   _Drag? _drag;
@@ -198,20 +197,15 @@ class _VideoTrimBarState extends State<VideoTrimBar> {
     }
   }
 
+  double _part(Duration t) => _xOf(t, 1);
+
   @override
   Widget build(BuildContext context) {
-    const hw = VideoTrimBar.handleWidth;
     return SizedBox(
       height: widget.height,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final stripWidth = (constraints.maxWidth - hw * 2).clamp(
-            1.0,
-            double.infinity,
-          );
-          final startX = _xOf(widget.start, stripWidth);
-          final endX = _xOf(widget.end, stripWidth);
-          final playX = _xOf(widget.player.value.position, stripWidth);
+          final stripWidth = TrimRangeFrame.stripWidth(constraints.maxWidth);
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onHorizontalDragStart: (d) =>
@@ -224,117 +218,28 @@ class _VideoTrimBarState extends State<VideoTrimBar> {
               _onDragUpdate(d.localPosition, stripWidth);
               _drag = null;
             },
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // Filmstrip.
-                Positioned(
-                  left: hw,
-                  width: stripWidth,
-                  top: 4,
-                  bottom: 4,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: Row(
-                      children: [
-                        for (final frame in _frames)
-                          Expanded(
-                            child: frame == null
-                                ? const ColoredBox(color: Colors.white10)
-                                : Image.memory(
-                                    frame,
-                                    fit: BoxFit.cover,
-                                    gaplessPlayback: true,
-                                    height: double.infinity,
-                                  ),
-                          ),
-                      ],
+            child: TrimRangeFrame(
+              start: _part(widget.start),
+              end: _part(widget.end),
+              playhead: _part(widget.player.value.position),
+              strip: Row(
+                children: [
+                  for (final frame in _frames)
+                    Expanded(
+                      child: frame == null
+                          ? const ColoredBox(color: Colors.white10)
+                          : Image.memory(
+                              frame,
+                              fit: BoxFit.cover,
+                              gaplessPlayback: true,
+                              height: double.infinity,
+                            ),
                     ),
-                  ),
-                ),
-                // Dim what is trimmed away.
-                Positioned(
-                  left: hw,
-                  width: startX,
-                  top: 4,
-                  bottom: 4,
-                  child: const ColoredBox(color: Colors.black54),
-                ),
-                Positioned(
-                  left: hw + endX,
-                  width: stripWidth - endX,
-                  top: 4,
-                  bottom: 4,
-                  child: const ColoredBox(color: Colors.black54),
-                ),
-                // Yellow frame with a grip at each end.
-                Positioned(
-                  left: startX,
-                  width: endX - startX + hw * 2,
-                  top: 0,
-                  bottom: 0,
-                  child: IgnorePointer(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        border: Border.symmetric(
-                          horizontal: const BorderSide(
-                            color: _frameColor,
-                            width: 4,
-                          ),
-                          vertical: BorderSide.none,
-                        ),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        children: [
-                          _grip(left: true),
-                          const Spacer(),
-                          _grip(left: false),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                // Playhead.
-                Positioned(
-                  left: hw + playX - 1.5,
-                  top: 0,
-                  bottom: 0,
-                  width: 3,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(2),
-                        boxShadow: const [
-                          BoxShadow(color: Colors.black45, blurRadius: 2),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _grip({required bool left}) {
-    return Container(
-      width: VideoTrimBar.handleWidth,
-      decoration: BoxDecoration(
-        color: _frameColor,
-        borderRadius: BorderRadius.horizontal(
-          left: left ? const Radius.circular(6) : Radius.zero,
-          right: left ? Radius.zero : const Radius.circular(6),
-        ),
-      ),
-      child: Icon(
-        left ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
-        color: Colors.black87,
-        size: 18,
       ),
     );
   }

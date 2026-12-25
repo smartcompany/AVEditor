@@ -421,15 +421,23 @@ void main() {
           .initialValue,
       'auto',
     );
-    final styleButton = find.byKey(const Key('auto-captions-style'));
+    final styleButton = find.byKey(const Key('auto-captions-setup'));
     String styleLabel() => tester
         .widget<Text>(
-          find.descendant(of: styleButton, matching: find.byType(Text)),
+          find.descendant(of: styleButton, matching: find.byType(Text)).last,
         )
         .data!;
     final before = styleLabel();
     await tester.tap(styleButton);
-    final picker = find.byKey(const Key('caption-style-picker'));
+    final openStyle = find.byKey(const Key('caption-setup-style'));
+    await pumpUntil(
+      tester,
+      () => openStyle.evaluate().isNotEmpty,
+      reason: 'range and style screen',
+    );
+    await settle(tester, const Duration(milliseconds: 600));
+    await tester.tap(openStyle);
+    final picker = find.byKey(const Key('caption-style-panel'));
     await pumpUntil(
       tester,
       () => picker.evaluate().isNotEmpty,
@@ -478,7 +486,13 @@ void main() {
       () => picker.evaluate().isEmpty,
       reason: 'picker closes',
     );
-    await settle(tester, const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('caption-range-done')));
+    await pumpUntil(
+      tester,
+      () => sheet.evaluate().isNotEmpty,
+      reason: 'sheet again',
+    );
+    await settle(tester, const Duration(milliseconds: 600));
     expect(styleLabel(), isNot(before), reason: 'picked look on the button');
     await screenshot(tester, 'ac6_sheet');
     // Dismiss without starting (choices are saved only on start).

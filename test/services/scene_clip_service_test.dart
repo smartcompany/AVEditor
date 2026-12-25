@@ -2,6 +2,7 @@ import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/media_asset.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/services/scene_clip_service.dart';
+import 'package:aveditor/utils/caption_range.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -78,9 +79,22 @@ void main() {
 
   test('stops at 3 minutes', () {
     final p = project([('/m/a.mp4', 0, 300000)]);
-    expect(SceneClipService.coveredDuration(p), const Duration(minutes: 3));
+    expect(SceneClipService.coveredRange(p).length, const Duration(minutes: 3));
     expect(plan(p).length, 90);
     expect(plan(p).last, ('/m/a.mp4', 179500));
+  });
+
+  test('a range is sampled from its own start, across cuts', () {
+    final p = project([('/m/a.mp4', 0, 10000), ('/m/b.jpg', 0, 10000)]);
+    const range = CaptionRange(Duration(seconds: 7), Duration(seconds: 12));
+    expect(
+      [
+        for (final s in SceneClipService.samples(p, range))
+          (s.path, s.sourceTime.inMilliseconds),
+      ],
+      [('/m/a.mp4', 8500), ('/m/b.jpg', 0), ('/m/b.jpg', 1500)],
+    );
+    expect(SceneClipService.coveredRange(p, range), range);
   });
 
   test('the bundled ending is left out', () {

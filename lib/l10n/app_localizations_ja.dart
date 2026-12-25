@@ -1295,6 +1295,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get premiumAdNotFinished => '広告を最後まで見ると、このエフェクトを使えます。';
 
   @override
+  String get premiumAdUnavailable => '広告を読み込めませんでした。もう一度タップしてください。';
+
+  @override
   String get premiumCreditsSpendFailed => 'クレジットが足りません。広告を見るか登録してください。';
 
   @override
@@ -1332,6 +1335,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get accountDeleteNeedsRelogin => 'セキュリティのため、削除するには再ログインが必要です。';
+
+  @override
+  String proCreditsGranted(int count) {
+    return 'クレジットが$count追加されました。AI字幕などのAI機能に使えます。';
+  }
 
   @override
   String creditsBalanceLabel(int balance) {
@@ -1809,7 +1817,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get autoCaptionsIntro =>
-      '動画内の音声を認識して、画面下部に字幕を追加します。音声のみをサーバーに送って認識し、保存はしません。';
+      '動画内の音声を認識して、字幕を追加します。音声のみをサーバーに送って認識し、保存はしません。';
 
   @override
   String get autoCaptionsStart => '字幕を作成';
@@ -1835,7 +1843,32 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoCaptionsLanguageAuto => '自動検出';
 
   @override
-  String get autoCaptionsStyle => '字幕スタイル';
+  String get captionSetupTitle => '範囲とスタイル';
+
+  @override
+  String get captionSetupHint => '字幕をドラッグして位置を決め、タップするとスタイルを変えられます。';
+
+  @override
+  String captionSetupStyle(String style) {
+    return 'スタイル：$style';
+  }
+
+  @override
+  String get captionRangeAll => '全体';
+
+  @override
+  String get captionRangeFromHere => '現在の位置から';
+
+  @override
+  String get captionRangeEarlier => '1秒前へ';
+
+  @override
+  String get captionRangeLater => '1秒後へ';
+
+  @override
+  String captionRangeMaxNote(int minutes) {
+    return '一度に最大$minutes分まで作成できます。';
+  }
 
   @override
   String get autoCaptionsStyleDefault => 'ベーシック';
@@ -1851,7 +1884,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String autoCaptionsTooLong(int minutes) {
-    return 'AI自動字幕は動画クリップ合計$minutes分まで対応しています。クリップを短くしてもう一度お試しください。';
+    return 'AI自動字幕は一度に$minutes分まで作成できます。範囲を短くしてもう一度お試しください。';
   }
 
   @override
@@ -1897,11 +1930,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get autoCaptionsStylePreview => '字幕はこう表示されます';
-
-  @override
-  String autoCaptionsMaxNote(int minutes) {
-    return '最大$minutes分の動画に対応しています。';
-  }
 
   @override
   String autoCaptionsUseCredits(int cost, int balance) {
@@ -1973,11 +2001,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get sceneCaptionsPrivacy =>
       '開始すると、縮小した画像（2秒に1枚、音声・位置情報なし）が、サーバーを経由してGoogle Gemini AIに送信されます。保存はしません。';
-
-  @override
-  String sceneCaptionsFirstMinutes(int minutes) {
-    return '最初の$minutes分まで字幕を作成します。';
-  }
 
   @override
   String get sceneCaptionsTone => '口調';
@@ -2445,6 +2468,12 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get backgroundUploadContinues =>
       'アップロードはバックグラウンドで続きます。画面の丸で進み具合を確認できます。';
+
+  @override
+  String get backgroundExportCanLeave => 'このページを離れても、書き出しは続きます。';
+
+  @override
+  String get backgroundUploadCanLeave => 'このページを離れても、アップロードは続きます。';
 
   @override
   String get backgroundTaskBusy => '進行中の書き出しやアップロードが終わってからもう一度お試しください。';

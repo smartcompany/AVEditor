@@ -12,28 +12,6 @@ import 'package:aveditor/widgets/text_studio_panel.dart';
 import 'package:aveditor/widgets/text_template_pack_browser.dart';
 import 'package:flutter/material.dart';
 
-/// Caption look for auto captions, previewed on a sample sentence. Returns
-/// the pack (null = basic).
-Future<TextTemplatePackItem?> showCaptionStylePicker(
-  BuildContext context, {
-  TextTemplatePackItem? initial,
-}) async {
-  var packId = initial?.id;
-  await showTextStylePicker(
-    context,
-    TextOverlay(
-      text: context.l10n.autoCaptionsStylePreview,
-      start: Duration.zero,
-      end: const Duration(seconds: 3),
-      fontSize: 64,
-      packItemId: initial?.id,
-      fontFamily: initial?.style.preferredFontId,
-    ),
-    onChanged: (picked, {required toAll}) => packId = picked.packItemId,
-  );
-  return TextTemplatePackService.instance.itemById(packId);
-}
-
 /// Title, "apply to all" checkbox and X, in one row at the top of the sheet.
 const _pickerHeaderHeight = 44.0;
 

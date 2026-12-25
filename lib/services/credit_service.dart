@@ -35,6 +35,7 @@ class CreditService extends ChangeNotifier {
   int _defaultTransition = 40;
   int _defaultText = 25;
   bool _ready = false;
+  int _refreshes = 0;
 
   int get balance => _balance;
 
@@ -42,7 +43,7 @@ class CreditService extends ChangeNotifier {
   /// 0 = not sold for credits (ad only).
   int featureCost(String featureId) => _featureCosts[featureId] ?? 0;
 
-  /// Balance the server returned after charging a feature.
+  /// Balance the server returned after charging a feature or a purchase.
   void applyBalance(int balance) {
     if (balance == _balance) return;
     _balance = balance;
@@ -52,6 +53,9 @@ class CreditService extends ChangeNotifier {
   String get planTier => _planTier;
   int get adReward => _adReward;
   bool get isReady => _ready;
+
+  /// The balance is being fetched: what [balance] says may be out of date.
+  bool get isRefreshing => _refreshes > 0;
   List<RemotePlan> get plans => _plans;
 
   RemotePlan? planById(String id) {
@@ -119,19 +123,25 @@ class CreditService extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
-    final key = await deviceKey();
+    _refreshes++;
+    notifyListeners();
     try {
-      final res = await http.get(
-        Uri.parse(
-          '$baseUrl/api/credits',
-        ).replace(queryParameters: {'deviceKey': key}),
-      );
+      final key = await deviceKey();
+      final res = await http
+          .get(
+            Uri.parse(
+              '$baseUrl/api/credits',
+            ).replace(queryParameters: {'deviceKey': key}),
+          )
+          .timeout(const Duration(seconds: 4));
       if (res.statusCode >= 200 && res.statusCode < 300) {
         _applyPayload(jsonDecode(utf8.decode(res.bodyBytes)));
-        notifyListeners();
       }
     } catch (e) {
       debugPrint('[credits] refresh failed: $e');
+    } finally {
+      _refreshes--;
+      notifyListeners();
     }
   }
 

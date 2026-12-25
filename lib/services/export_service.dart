@@ -368,6 +368,9 @@ class ExportService {
     if (rasters.isNotEmpty) return false;
     if (musicPath != null) return false;
     if (project.segments.length != 1) return false;
+    // A photo has no video to copy.
+    final asset = project.assetById(project.segments.first.mediaId);
+    if (asset != null && !asset.isVideo) return false;
     if (!project.segments.first.audioEnvelope.isDefault) return false;
     if (project.segments.first.speed != 1) return false;
     return true;

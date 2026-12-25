@@ -1298,6 +1298,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get premiumAdNotFinished => '광고를 끝까지 봐야 이 효과를 쓸 수 있어요.';
 
   @override
+  String get premiumAdUnavailable => '광고를 불러오지 못했어요. 한 번 더 눌러 주세요.';
+
+  @override
   String get premiumCreditsSpendFailed => '크레딧이 부족합니다. 광고를 더 보거나 구독하세요.';
 
   @override
@@ -1335,6 +1338,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get accountDeleteNeedsRelogin => '보안을 위해 계정을 삭제하려면 다시 로그인해 주세요.';
+
+  @override
+  String proCreditsGranted(int count) {
+    return '크레딧 $count개가 들어왔어요. AI 자막 같은 AI 기능에 쓸 수 있어요.';
+  }
 
   @override
   String creditsBalanceLabel(int balance) {
@@ -1816,7 +1824,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get autoCaptionsIntro =>
-      '영상 속 말소리를 인식해서 화면 하단에 자막을 넣어 드려요. 영상의 소리만 서버로 보내 인식하고, 저장하지 않아요.';
+      '영상 속 말소리를 인식해서 자막을 넣어 드려요. 영상의 소리만 서버로 보내 인식하고, 저장하지 않아요.';
 
   @override
   String get autoCaptionsStart => '자막 만들기';
@@ -1842,7 +1850,32 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCaptionsLanguageAuto => '자동 감지';
 
   @override
-  String get autoCaptionsStyle => '자막 스타일';
+  String get captionSetupTitle => '구간과 스타일';
+
+  @override
+  String get captionSetupHint => '자막을 끌어서 위치를 정하고, 누르면 스타일을 바꿀 수 있어요.';
+
+  @override
+  String captionSetupStyle(String style) {
+    return '스타일: $style';
+  }
+
+  @override
+  String get captionRangeAll => '전체';
+
+  @override
+  String get captionRangeFromHere => '현재 위치부터';
+
+  @override
+  String get captionRangeEarlier => '1초 앞당기기';
+
+  @override
+  String get captionRangeLater => '1초 늦추기';
+
+  @override
+  String captionRangeMaxNote(int minutes) {
+    return '한 번에 최대 $minutes분까지 만들 수 있어요.';
+  }
 
   @override
   String get autoCaptionsStyleDefault => '기본';
@@ -1858,7 +1891,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String autoCaptionsTooLong(int minutes) {
-    return 'AI 자동 자막은 영상 클립 합계 $minutes분까지 지원해요. 클립을 줄인 뒤 다시 시도해 주세요.';
+    return 'AI 자동 자막은 한 번에 $minutes분까지 만들 수 있어요. 구간을 줄인 뒤 다시 시도해 주세요.';
   }
 
   @override
@@ -1904,11 +1937,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get autoCaptionsStylePreview => '자막은 이렇게 보여요';
-
-  @override
-  String autoCaptionsMaxNote(int minutes) {
-    return '영상 길이는 최대 $minutes분까지 지원해요.';
-  }
 
   @override
   String autoCaptionsUseCredits(int cost, int balance) {
@@ -1981,11 +2009,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get sceneCaptionsPrivacy =>
       '시작하면 화면을 작게 줄인 사진(2초에 1장, 소리·위치 정보 제외)을 서버를 거쳐 Google Gemini AI로 보내요. 저장하지 않아요.';
-
-  @override
-  String sceneCaptionsFirstMinutes(int minutes) {
-    return '앞 $minutes분까지만 자막을 만들어요.';
-  }
 
   @override
   String get sceneCaptionsTone => '말투';
@@ -2454,6 +2477,12 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get backgroundUploadContinues =>
       '업로드는 백그라운드에서 계속돼요. 화면의 동그라미에서 진행 상황을 볼 수 있어요.';
+
+  @override
+  String get backgroundExportCanLeave => '이 페이지를 나가도 내보내기는 계속 진행돼요.';
+
+  @override
+  String get backgroundUploadCanLeave => '이 페이지를 나가도 업로드는 계속 진행돼요.';
 
   @override
   String get backgroundTaskBusy => '진행 중인 내보내기나 업로드가 끝나면 다시 시도해 주세요.';

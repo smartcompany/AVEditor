@@ -1295,7 +1295,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String premiumExportBody(int max) {
-    return 'Watch an ad for each effect to save. You\'ll never need more than $max ads.';
+    String _temp0 = intl.Intl.pluralLogic(
+      max,
+      locale: localeName,
+      other: '$max ads',
+      one: '1 ad',
+    );
+    return 'Watch an ad for each effect to save. You\'ll never need more than $_temp0.';
   }
 
   @override
@@ -1332,6 +1338,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get premiumAdNotFinished =>
       'Watch the whole ad to unlock this effect.';
+
+  @override
+  String get premiumAdUnavailable => 'The ad didn\'t load. Please tap again.';
 
   @override
   String get premiumCreditsSpendFailed =>
@@ -1374,6 +1383,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get accountDeleteNeedsRelogin =>
       'For security, sign in again to delete your account.';
+
+  @override
+  String proCreditsGranted(int count) {
+    return '$count credits added. Use them for AI features like AI captions.';
+  }
 
   @override
   String creditsBalanceLabel(int balance) {
@@ -1875,7 +1889,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoCaptionsIntro =>
-      'Recognizes speech in your video and adds captions at the bottom. Only the audio is sent to our server for recognition, and it is not stored.';
+      'Recognizes speech in your video and adds captions. Only the audio is sent to our server for recognition, and it is not stored.';
 
   @override
   String get autoCaptionsStart => 'Create captions';
@@ -1902,7 +1916,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoCaptionsLanguageAuto => 'Detect automatically';
 
   @override
-  String get autoCaptionsStyle => 'Caption style';
+  String get captionSetupTitle => 'Part and style';
+
+  @override
+  String get captionSetupHint =>
+      'Drag the caption to place it. Tap it to change the style.';
+
+  @override
+  String captionSetupStyle(String style) {
+    return 'Style: $style';
+  }
+
+  @override
+  String get captionRangeAll => 'All';
+
+  @override
+  String get captionRangeFromHere => 'From current position';
+
+  @override
+  String get captionRangeEarlier => '1 second earlier';
+
+  @override
+  String get captionRangeLater => '1 second later';
+
+  @override
+  String captionRangeMaxNote(int minutes) {
+    return 'Up to $minutes minutes at a time.';
+  }
 
   @override
   String get autoCaptionsStyleDefault => 'Basic';
@@ -1920,7 +1960,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String autoCaptionsTooLong(int minutes) {
-    return 'AI auto captions support up to $minutes minutes of video clips in total. Shorten the clips and try again.';
+    return 'AI auto captions cover up to $minutes minutes at a time. Pick a shorter part and try again.';
   }
 
   @override
@@ -1968,11 +2008,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoCaptionsStylePreview => 'Your captions look like this';
-
-  @override
-  String autoCaptionsMaxNote(int minutes) {
-    return 'Videos up to $minutes minutes are supported.';
-  }
 
   @override
   String autoCaptionsUseCredits(int cost, int balance) {
@@ -2048,11 +2083,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sceneCaptionsPrivacy =>
       'When you start, small pictures of your video (1 every 2 seconds, no sound or location data) are sent through our server to Google Gemini AI. They are not stored.';
-
-  @override
-  String sceneCaptionsFirstMinutes(int minutes) {
-    return 'Captions are made for the first $minutes minutes.';
-  }
 
   @override
   String get sceneCaptionsTone => 'Tone';
@@ -2544,6 +2574,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get backgroundUploadContinues =>
       'The upload keeps going in the background. Follow it with the circle on screen.';
+
+  @override
+  String get backgroundExportCanLeave =>
+      'You can leave this page. The export will keep going.';
+
+  @override
+  String get backgroundUploadCanLeave =>
+      'You can leave this page. The upload will keep going.';
 
   @override
   String get backgroundTaskBusy =>

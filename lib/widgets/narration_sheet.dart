@@ -9,6 +9,7 @@ import 'package:aveditor/services/auto_caption_ad.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/narration_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/widgets/sheet_body.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/widgets/app_ui.dart';
@@ -211,9 +212,7 @@ Future<NarrationRequest?> showNarrationSheet(
   required List<NarrationLine> lines,
 }) async {
   final credits = CreditService.instance;
-  unawaited(
-    credits.refresh().timeout(const Duration(seconds: 4), onTimeout: () {}),
-  );
+  unawaited(credits.refresh());
   final prefs = await SharedPreferences.getInstance();
   if (PlatformHelper.supportsAds) preloadAutoCaptionAd();
   if (!context.mounted) return null;
@@ -221,6 +220,7 @@ Future<NarrationRequest?> showNarrationSheet(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (_) => _NarrationSheet(
       lines: lines,
       engine:
@@ -360,181 +360,175 @@ class _NarrationSheetState extends State<_NarrationSheet> {
     final units = NarrationService.cloudUnits(widget.lines);
     final blockLabel = narrationLengthLabel(l10n, NarrationService.adBlock);
     final blockCost = CreditService.instance.featureCost(aiNarrationFeatureId);
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-        child: Column(
-          key: const Key('narration-sheet'),
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.narrationSheetTitle, style: AppType.title),
-            const SizedBox(height: 8),
-            Text(l10n.narrationSheetIntro(widget.lines.length)),
-            const SizedBox(height: 4),
-            Text(
-              l10n.narrationEstimate(
-                narrationLengthLabel(
-                  l10n,
-                  NarrationService.estimateSpeech(widget.lines),
-                ),
+    return SheetBody(
+      title: l10n.narrationSheetTitle,
+      child: Column(
+        key: const Key('narration-sheet'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.narrationSheetIntro(widget.lines.length)),
+          const SizedBox(height: 4),
+          Text(
+            l10n.narrationEstimate(
+              narrationLengthLabel(
+                l10n,
+                NarrationService.estimateSpeech(widget.lines),
               ),
-              key: const Key('narration-estimate'),
-              style: muted,
             ),
-            const SizedBox(height: 16),
+            key: const Key('narration-estimate'),
+            style: muted,
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<NarrationEngine>(
+              key: const Key('narration-engine'),
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(
+                  value: NarrationEngine.device,
+                  icon: const Icon(Icons.phone_iphone, size: 18),
+                  label: Text(l10n.narrationEngineDevice),
+                ),
+                ButtonSegment(
+                  value: NarrationEngine.cloud,
+                  icon: const Icon(Icons.auto_awesome, size: 18),
+                  label: Text(l10n.narrationEngineCloud),
+                ),
+              ],
+              selected: {_engine},
+              onSelectionChanged: (v) => _pick(() => _engine = v.first),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            cloud
+                ? l10n.narrationEngineCloudNote
+                : l10n.narrationEngineDeviceNote,
+            style: muted,
+          ),
+          const SizedBox(height: 16),
+          Text(l10n.narrationGender, style: AppType.headline),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final g in NarrationGender.values)
+                AppPill(
+                  key: Key('narration-gender-${g.name}'),
+                  label: switch (g) {
+                    NarrationGender.female => l10n.narrationGenderFemale,
+                    NarrationGender.male => l10n.narrationGenderMale,
+                  },
+                  selected: _gender == g,
+                  onTap: () => _pick(() => _gender = g),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(l10n.narrationTone, style: AppType.headline),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final t in NarrationTone.values)
+                AppPill(
+                  key: Key('narration-tone-${t.name}'),
+                  label: switch (t) {
+                    NarrationTone.calm => l10n.narrationToneCalm,
+                    NarrationTone.bright => l10n.narrationToneBright,
+                    NarrationTone.warm => l10n.narrationToneWarm,
+                    NarrationTone.firm => l10n.narrationToneFirm,
+                  },
+                  selected: _tone == t,
+                  onTap: () => _pick(() => _tone = t),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('narration-preview'),
+              onPressed: _previewLoading ? null : _preview,
+              icon: _previewLoading
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      _previewing
+                          ? Icons.stop_circle_outlined
+                          : Icons.play_circle_outline,
+                    ),
+              label: Text(
+                _previewing ? l10n.narrationPreviewStop : l10n.narrationPreview,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (!cloud)
             SizedBox(
               width: double.infinity,
-              child: SegmentedButton<NarrationEngine>(
-                key: const Key('narration-engine'),
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: NarrationEngine.device,
-                    icon: const Icon(Icons.phone_iphone, size: 18),
-                    label: Text(l10n.narrationEngineDevice),
-                  ),
-                  ButtonSegment(
-                    value: NarrationEngine.cloud,
-                    icon: const Icon(Icons.auto_awesome, size: 18),
-                    label: Text(l10n.narrationEngineCloud),
+              child: FilledButton.icon(
+                key: const Key('narration-start-device'),
+                icon: const Icon(Icons.record_voice_over_outlined),
+                onPressed: () => _start(null),
+                label: Text(l10n.narrationMake),
+              ),
+            )
+          else if (cloudLimit != null)
+            Text(
+              l10n.narrationCloudLimit(
+                NarrationService.maxLines,
+                NarrationService.maxTextChars,
+                NarrationService.maxTotalChars,
+              ),
+              key: const Key('narration-cloud-limit'),
+              style: muted,
+            )
+          else
+            ListenableBuilder(
+              listenable: CreditService.instance,
+              builder: (sheetContext, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (blockCost > 0) ...[
+                    Text(
+                      PlatformHelper.supportsAds && units > 1
+                          ? l10n.narrationAdLimit(blockLabel)
+                          : l10n.narrationCreditsPerBlock(
+                              blockLabel,
+                              blockCost,
+                            ),
+                      key: const Key('narration-cost-note'),
+                      style: muted,
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  ...aiPayButtons(
+                    context,
+                    sheetContext,
+                    keyPrefix: 'narration',
+                    labels: AiPayLabels(
+                      watchAd: l10n.narrationWatchAd,
+                      subscribeToUse: l10n.narrationSubscribeToUse,
+                      subscribersOnly: l10n.narrationSubscribersOnly,
+                    ),
+                    featureId: aiNarrationFeatureId,
+                    units: units,
+                    adAllowed: units <= 1,
+                    onStart: _start,
+                    hasPass: false,
+                    onCreditsChanged: () => setState(() {}),
                   ),
                 ],
-                selected: {_engine},
-                onSelectionChanged: (v) => _pick(() => _engine = v.first),
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              cloud
-                  ? l10n.narrationEngineCloudNote
-                  : l10n.narrationEngineDeviceNote,
-              style: muted,
-            ),
-            const SizedBox(height: 16),
-            Text(l10n.narrationGender, style: AppType.headline),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final g in NarrationGender.values)
-                  AppPill(
-                    key: Key('narration-gender-${g.name}'),
-                    label: switch (g) {
-                      NarrationGender.female => l10n.narrationGenderFemale,
-                      NarrationGender.male => l10n.narrationGenderMale,
-                    },
-                    selected: _gender == g,
-                    onTap: () => _pick(() => _gender = g),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(l10n.narrationTone, style: AppType.headline),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final t in NarrationTone.values)
-                  AppPill(
-                    key: Key('narration-tone-${t.name}'),
-                    label: switch (t) {
-                      NarrationTone.calm => l10n.narrationToneCalm,
-                      NarrationTone.bright => l10n.narrationToneBright,
-                      NarrationTone.warm => l10n.narrationToneWarm,
-                      NarrationTone.firm => l10n.narrationToneFirm,
-                    },
-                    selected: _tone == t,
-                    onTap: () => _pick(() => _tone = t),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: const Key('narration-preview'),
-                onPressed: _previewLoading ? null : _preview,
-                icon: _previewLoading
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(
-                        _previewing
-                            ? Icons.stop_circle_outlined
-                            : Icons.play_circle_outline,
-                      ),
-                label: Text(
-                  _previewing
-                      ? l10n.narrationPreviewStop
-                      : l10n.narrationPreview,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (!cloud)
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  key: const Key('narration-start-device'),
-                  icon: const Icon(Icons.record_voice_over_outlined),
-                  onPressed: () => _start(null),
-                  label: Text(l10n.narrationMake),
-                ),
-              )
-            else if (cloudLimit != null)
-              Text(
-                l10n.narrationCloudLimit(
-                  NarrationService.maxLines,
-                  NarrationService.maxTextChars,
-                  NarrationService.maxTotalChars,
-                ),
-                key: const Key('narration-cloud-limit'),
-                style: muted,
-              )
-            else
-              ListenableBuilder(
-                listenable: CreditService.instance,
-                builder: (sheetContext, _) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (blockCost > 0) ...[
-                      Text(
-                        PlatformHelper.supportsAds && units > 1
-                            ? l10n.narrationAdLimit(blockLabel)
-                            : l10n.narrationCreditsPerBlock(
-                                blockLabel,
-                                blockCost,
-                              ),
-                        key: const Key('narration-cost-note'),
-                        style: muted,
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    ...aiPayButtons(
-                      context,
-                      sheetContext,
-                      keyPrefix: 'narration',
-                      labels: AiPayLabels(
-                        watchAd: l10n.narrationWatchAd,
-                        subscribeToUse: l10n.narrationSubscribeToUse,
-                        subscribersOnly: l10n.narrationSubscribersOnly,
-                      ),
-                      featureId: aiNarrationFeatureId,
-                      units: units,
-                      adAllowed: units <= 1,
-                      onStart: _start,
-                      hasPass: false,
-                      onCreditsChanged: () => setState(() {}),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }

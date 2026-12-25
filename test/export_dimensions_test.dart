@@ -1,6 +1,8 @@
 import 'package:aveditor/models/canvas_ratio.dart';
+import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/services/export_service.dart';
 import 'package:aveditor/models/export_quality_profile.dart';
+import 'package:aveditor/models/media_asset.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/utils/export_dimensions.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -143,6 +145,33 @@ void main() {
       expect(copies(1080, 30.02), isTrue);
       expect(copies(2160, 30), isFalse);
       expect(copies(1080, 59.94), isFalse);
+    });
+
+    test('one untouched photo is encoded, one untouched video copied', () {
+      bool copies(MediaAssetKind kind) {
+        final asset = MediaAsset(fileName: 'media/a', kind: kind);
+        return ExportService.canStreamCopy(
+          project: VideoProject(
+            id: 'p',
+            sourcePath: '/tmp/p/media/a',
+            duration: const Duration(seconds: 3),
+            mediaAssets: [asset],
+            segments: [
+              ClipSegment(
+                id: 's',
+                mediaId: asset.id,
+                start: Duration.zero,
+                end: const Duration(seconds: 3),
+              ),
+            ],
+          ),
+          rasters: const [],
+          quality: ExportQualityProfile.recommended,
+        );
+      }
+
+      expect(copies(MediaAssetKind.image), isFalse);
+      expect(copies(MediaAssetKind.video), isTrue);
     });
 
     test('rotation blocks stream copy', () {

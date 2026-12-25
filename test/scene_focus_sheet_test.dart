@@ -1,10 +1,13 @@
 import 'dart:io';
 
 import 'package:aveditor/l10n/app_localizations.dart';
+import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/platform_helper.dart';
+import 'package:aveditor/utils/caption_range.dart';
 import 'package:aveditor/widgets/auto_captions_sheet.dart';
+import 'package:aveditor/widgets/sheet_body.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +46,15 @@ void main() {
     await tmp.delete(recursive: true);
   });
 
+  CaptionRange? offered;
+  CaptionRange? pickResult;
+  final pickedSample = TextOverlay(
+    text: 's',
+    start: Duration.zero,
+    end: const Duration(seconds: 6),
+    offset: const Offset(0, -0.5),
+  );
+
   Future<AutoCaptionOptions?> run(
     WidgetTester tester,
     Future<void> Function() interact,
@@ -61,11 +73,19 @@ void main() {
               onPressed: () async {
                 picked = await showAutoCaptionsSheet(
                   context,
-                  maxMinutes: 10,
+                  range: CaptionRangeChoice(
+                    total: const Duration(minutes: 5),
+                    here: () => const Duration(minutes: 1),
+                    maxMinutes: (_) => 3,
+                    fits: (_, r) => r.length <= const Duration(minutes: 3),
+                    pick: (_, current, _, _) async {
+                      offered = current;
+                      return (range: pickResult!, sample: pickedSample);
+                    },
+                  ),
                   scene: const SceneCaptionChoice(
                     canUseSpeech: false,
                     startWithScene: true,
-                    firstMinutesOnly: null,
                   ),
                 );
                 done = true;
@@ -104,6 +124,39 @@ void main() {
     return picked;
   }
 
+  testWidgets('a picked range is used and what was typed stays', (
+    tester,
+  ) async {
+    const minute = Duration(minutes: 1);
+    pickResult = CaptionRange(minute * 2, minute * 3);
+    final picked = await run(tester, () async {
+      expect(find.text('01:00 – 04:00'), findsOneWidget);
+      expect(find.text('한 번에 최대 3분까지 만들 수 있어요.'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('scene-focus')), '강아지');
+      final row = find.byKey(const Key('auto-captions-setup'));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      // The sheet was opened in real time, so its result arrives in it too.
+      await tester.runAsync(() async {
+        for (
+          var i = 0;
+          i < 40 && find.text('02:00 – 03:00').evaluate().isEmpty;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(offered, CaptionRange(minute, minute * 4));
+      expect(find.text('02:00 – 03:00'), findsOneWidget);
+    });
+    expect(picked?.range, pickResult);
+    expect(picked?.sample, same(pickedSample));
+    expect(picked?.focus, '강아지');
+  }, variant: _ios);
+
   testWidgets('the field shows an example as its hint', (tester) async {
     await run(tester, () async {
       expect(find.text('예) 사람들의 행동 위주로'), findsOneWidget);
@@ -127,5 +180,83 @@ void main() {
   testWidgets('no request leaves focus null', (tester) async {
     final empty = await run(tester, () async {});
     expect(empty?.focus, isNull);
+  }, variant: _ios);
+
+  testWidgets('small phone: the header stays on screen and closes the sheet', (
+    tester,
+  ) async {
+    // iPhone 13 mini, with its notch and home indicator.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.padding = const FakeViewPadding(top: 50, bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(top: 50, bottom: 34);
+    addTearDown(tester.view.reset);
+    // Larger text makes the scene captions taller than the screen.
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    var closed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ko'),
+        theme: AppTheme.dark(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                await showAutoCaptionsSheet(
+                  context,
+                  range: CaptionRangeChoice(
+                    total: const Duration(minutes: 5),
+                    here: () => Duration.zero,
+                    maxMinutes: (_) => 3,
+                    fits: (_, r) => r.length <= const Duration(minutes: 3),
+                    pick: (_, _, _, _) async => null,
+                  ),
+                  scene: const SceneCaptionChoice(
+                    canUseSpeech: false,
+                    startWithScene: true,
+                  ),
+                );
+                closed = true;
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.text('open'));
+      for (
+        var i = 0;
+        i < 40 && find.byKey(const Key('scene-focus')).evaluate().isEmpty;
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+    final scroll = tester.state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(SheetBody),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(scroll.position.maxScrollExtent, greaterThan(0));
+    expect(tester.getRect(find.byType(BottomSheet)).top, 50);
+    final close = find.byKey(const Key('sheet-close'));
+    scroll.position.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pump();
+    expect(close.hitTestable(), findsOneWidget);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    expect(find.byType(SheetBody), findsNothing);
+    expect(closed, isTrue);
   }, variant: _ios);
 }

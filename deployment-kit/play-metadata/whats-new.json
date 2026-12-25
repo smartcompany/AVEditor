@@ -1,0 +1,6 @@
+{
+  "ko": "• AI 자막을 만들 구간을 직접 고를 수 있어요. 긴 영상도 원하는 부분만 골라 만들어 보세요\n• AI 장면 자막에 원하는 내용을 요청할 수 있어요\n• 내보내기 화질을 고를 수 있어요: 720p, 1080p, 1080p 60fps\n• 내보내는 동안 몇 분 남았는지 알려 줘요\n• 내보내기나 업로드를 걸어 두고 다른 화면을 볼 수 있어요\n• 자막 하나의 위치, 크기, 스타일을 모든 자막에 한 번에 적용해요\n• 긴 영상과 여러 조각으로 자른 영상을 더 안정적으로 편집하고 내보내요",
+  "en-US": "• Pick which part of your video gets AI captions, even in long videos\n• Tell the AI what to focus on in scene captions\n• Choose export quality: 720p, 1080p or 1080p 60 fps\n• See about how many minutes an export has left\n• Keep using the app while a video exports or uploads\n• Apply one caption's position, size and style to all\n• Steadier editing and exporting of long videos and videos cut into many pieces",
+  "ja": "• AI字幕を作る範囲を選べます。長い動画も必要な部分だけでOK\n• AIシーン字幕に、書いてほしい内容をリクエストできます\n• 書き出し画質を選べます：720p、1080p、1080p 60fps\n• 書き出しの残り時間の目安を表示します\n• 書き出しやアップロード中も、ほかの画面を使えます\n• 1つの字幕の位置・サイズ・スタイルをすべての字幕に適用できます\n• 長い動画や細かくカットした動画の編集と書き出しが安定しました",
+  "zh-Hans": "• 可自选生成 AI 字幕的范围，长视频也能只做需要的部分\n• 制作 AI 画面字幕时，可以告诉 AI 你想要的内容\n• 可选择导出画质：720p、1080p、1080p 60fps\n• 导出时提示大约还剩几分钟\n• 导出或上传时可以继续使用其他页面\n• 可将一条字幕的位置、大小和样式应用到所有字幕\n• 长视频和剪成很多片段的视频，编辑和导出更稳定"
+}

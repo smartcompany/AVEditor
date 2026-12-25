@@ -79,4 +79,21 @@ void main() {
     expect(duration, isNotNull);
     expect(duration!.inMilliseconds, closeTo(expectedMs, 70));
   });
+
+  // One untouched photo was copied as if it were a video and failed at once
+  // (1.0.15 user log, 2026-12-24).
+  testWidgets('B8 a single untouched photo exports', (tester) async {
+    final id = await storage.createFromImports(
+      MediaPickBatch.paths([await fixtures.portraitPhoto()]),
+    );
+    final project = await loadSaved(id);
+    final expectedMs = exportTimelineDuration(project.segments).inMilliseconds;
+
+    final out = await const ExportService().exportToFile(project);
+    const probe = VideoProbeService();
+    final size = await probe.readFrameSize(out);
+    expect(size.height, greaterThan(size.width));
+    final duration = await probe.readDuration(out);
+    expect(duration!.inMilliseconds, closeTo(expectedMs, 70));
+  });
 }

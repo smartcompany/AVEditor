@@ -14,6 +14,9 @@ import 'package:aveditor/utils/export_eta.dart';
 import 'package:aveditor/utils/text_preview_stop.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/pick_error_message.dart';
+import 'package:aveditor/utils/caption_range.dart';
+import 'package:aveditor/utils/caption_placement.dart';
+import 'package:aveditor/widgets/caption_setup_screen.dart';
 import 'package:aveditor/widgets/icloud_download_dialog.dart';
 import 'package:aveditor/services/auto_caption_ad.dart';
 import 'package:aveditor/services/auto_caption_service.dart';
@@ -94,6 +97,7 @@ import 'package:aveditor/widgets/video_preview.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:share_lib/share_lib.dart' show AdService;
 import 'package:video_player/video_player.dart';
 
 /// One frame at 30 fps; the end-of-picture tolerance.
@@ -341,6 +345,13 @@ class _EditorScreenState extends State<EditorScreen>
   final _thumbnailService = const TimelineThumbnailService();
   final _probe = const VideoProbeService();
   final _previewKey = GlobalKey<VideoPreviewWithOverlaysState>();
+  final _previewSlotKey = GlobalKey();
+
+  /// The sample caption as last placed for AI captions on this video.
+  TextOverlay? _captionSample;
+
+  /// The caption setup covers the editor: its own controls hide.
+  var _captionSetupOpen = false;
   final _timelineKey = GlobalKey<TimelineWidgetState>();
   final _editorBodyKey = GlobalKey();
   final _onboardSplitKey = GlobalKey();
@@ -1349,6 +1360,72 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Timeline "+ 엔딩" chip: appends the bundled EasyCut ending as a normal
   /// clip (trim / delete like any other).
+  /// Frame height in overlay units (frame width is [kOverlayFrameWidth]).
+  double _overlayFrameHeight(VideoProject project) {
+    final aspect = project.canvas.frameAspect(_sourceAspect);
+    return kOverlayFrameWidth / (aspect > 0 ? aspect : 9 / 16);
+  }
+
+  /// The sample caption before the user touches it.
+  Future<TextOverlay> _newCaptionSample(
+    VideoProject project,
+    TextTemplatePackItem? pack,
+  ) async {
+    // Fit with the real face loaded, or Hangul measures too narrow.
+    await OverlayFonts.ensureLoaded(
+      pack?.style.preferredFontId ?? OverlayFonts.defaultId,
+    );
+    return captionSample(
+      text: mounted ? context.l10n.autoCaptionsStylePreview : '',
+      pack: pack,
+      frameHeight: _overlayFrameHeight(project),
+    );
+  }
+
+  /// Usual dock height with nothing drawn over the video but its texts.
+  /// Returns the dock height to put back.
+  Future<double?> _showWholePreview() async {
+    final dock = _dockHeight.value;
+    setState(() {
+      _captionSetupOpen = true;
+      _canvasRatioOpen = false;
+      _speedBarSegmentId = null;
+      _selectedOverlayId = null;
+    });
+    await _setDockHeight(null);
+    await WidgetsBinding.instance.endOfFrame;
+    return dock;
+  }
+
+  /// Where the preview is on screen.
+  Rect? _previewSlot() {
+    final box = _previewSlotKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  /// Filmstrip picture of the clip at [at] on the packed timeline.
+  ui.Image? _filmstripImageAt(Duration at) {
+    final project = _project;
+    if (project == null) return null;
+    var offset = Duration.zero;
+    for (final seg in project.segments) {
+      final local = at - offset;
+      offset += seg.duration;
+      if (at >= offset) continue;
+      final still = project.assetById(seg.mediaId)?.isImage ?? false;
+      return _filmstrip
+          .nearest(
+            seg.sourceAt(local),
+            mediaId: seg.mediaId,
+            start: still ? null : seg.start,
+            end: still ? null : seg.end,
+          )
+          ?.image;
+    }
+    return null;
+  }
+
   /// Auto captions (timeline chip): confirm → clips' audio, or small frames
   /// for AI scene captions, to our server (Gemini) while a rewarded ad plays
   /// (free plan) → text clips at the bottom. [preferScene] opens the sheet on
@@ -1370,14 +1447,71 @@ class _EditorScreenState extends State<EditorScreen>
     final l10n = context.l10n;
     final service = AutoCaptionService.instance;
     final maxMinutes = AutoCaptionService.maxAudio.inMinutes;
+    // Recordings sit on the timeline clock; clips on the packed sequence.
+    final sourceClock =
+        source == AutoCaptionSource.video && !_usesPackedPlayhead;
+    var here = sourceClock
+        ? sourceTimeToExportTime(project.segments, _playhead) ?? Duration.zero
+        : _playhead;
+    void showAt(Duration at) => _seek(
+      sourceClock ? exportTimeToSourceTime(project.segments, at) : at,
+    );
+    bool fits(CaptionMode mode, CaptionRange range) =>
+        mode == CaptionMode.scene
+        ? range.length <= SceneClipService.maxDuration
+        : AutoCaptionService.speechDuration(project, source, range) <=
+              AutoCaptionService.maxAudio;
+    int maxMinutesOf(CaptionMode mode) => mode == CaptionMode.scene
+        ? SceneClipService.maxDuration.inMinutes
+        : maxMinutes;
     final hasVideoClip =
         AutoCaptionService.speechDuration(project) > Duration.zero;
     final canUseSpeech =
         hasVideoClip && (_hasSourceAudioTrack || !_sourceAudioChecked);
     final sceneLength = SceneClipService.contentDuration(project);
+    final total = source == AutoCaptionSource.video
+        ? sceneLength
+        : AutoCaptionService.recordingsEnd(project);
+    if (total <= Duration.zero) return;
+    if (here > total) here = total;
     final options = await showAutoCaptionsSheet(
       context,
-      maxMinutes: maxMinutes,
+      range: CaptionRangeChoice(
+        total: total,
+        here: () => here,
+        maxMinutes: maxMinutesOf,
+        fits: fits,
+        pick: (mode, current, sample, pack) async {
+          final placed = sample ?? await _newCaptionSample(project, pack);
+          if (!mounted) return null;
+          final dock = await _showWholePreview();
+          if (!mounted) return null;
+          showAt(current.start);
+          final setup = await showCaptionSetup(
+            context,
+            previewSlot: _previewSlot,
+            canvasAspect: project.canvas.frameAspect(_sourceAspect),
+            range: current,
+            sample: placed,
+            total: total,
+            here: here,
+            maxMinutes: maxMinutesOf(mode),
+            fits: (range) => fits(mode, range),
+            onSeek: showAt,
+            onHereChanged: (at) => here = at,
+            frameAt: _filmstripImageAt,
+          );
+          if (!mounted) return setup;
+          setState(() => _captionSetupOpen = false);
+          // Back to where the user was, not the last handle position.
+          showAt(here);
+          _dockHeight.value = dock;
+          // The next captions on this video start from the same place.
+          if (setup != null) _captionSample = setup.sample;
+          return setup;
+        },
+      ),
+      sample: _captionSample,
       scene: source != AutoCaptionSource.video || sceneLength <= Duration.zero
           ? null
           : SceneCaptionChoice(
@@ -1389,9 +1523,6 @@ class _EditorScreenState extends State<EditorScreen>
                       !_sourceAudioWaveforms.values.any(
                         AudioWaveformService.loudEnoughForSpeech,
                       )),
-              firstMinutesOnly: sceneLength > SceneClipService.maxDuration
-                  ? SceneClipService.maxDuration.inMinutes
-                  : null,
             ),
     );
     if (options == null) {
@@ -1400,19 +1531,23 @@ class _EditorScreenState extends State<EditorScreen>
     }
     if (!mounted) return;
     final sceneMode = options.mode == CaptionMode.scene;
+    final range = options.range;
+    // Only pictures in the range: say so before an ad or credits are spent.
     if (!sceneMode &&
-        AutoCaptionService.speechDuration(project, source) >
-            AutoCaptionService.maxAudio + const Duration(seconds: 1)) {
+        AutoCaptionService.speechDuration(project, source, range) <=
+            Duration.zero) {
       _track('auto_captions_failed', {
-        'reason': 'too_long',
+        'reason': 'no_speech',
         'mode': options.mode.name,
       });
-      _showSnack(l10n.autoCaptionsTooLong(maxMinutes));
+      _showSnack(l10n.autoCaptionsNoSpeech);
       return;
     }
     _track('auto_captions_start', {
       'pay': options.payment.name,
       'mode': options.mode.name,
+      'rangeSeconds': range.length.inSeconds,
+      'wholeTimeline': range == CaptionRange(Duration.zero, total),
     });
     // Credits (any plan) or a saved free run skip the ad; otherwise one ad
     // plays meanwhile.
@@ -1581,6 +1716,7 @@ class _EditorScreenState extends State<EditorScreen>
       final cues = sceneMode
           ? await service.generateFromScenes(
               project,
+              range: range,
               language: language,
               tone: options.tone,
               focus: options.focus,
@@ -1590,6 +1726,7 @@ class _EditorScreenState extends State<EditorScreen>
           : await service.generate(
               project,
               source: source,
+              range: range,
               language: language,
               paidWith: options.payment.name,
               onProgress: onProgress,
@@ -1612,11 +1749,13 @@ class _EditorScreenState extends State<EditorScreen>
         return;
       }
       // Keep the dialog up while fonts load and clips are placed.
+      final sample =
+          options.sample ?? await _newCaptionSample(project, options.pack);
       final placed = mounted
           ? await _addCaptionOverlays(
               project,
               cues,
-              options.pack,
+              sample,
               // Recordings sit on the timeline clock already.
               sequenceTime: source == AutoCaptionSource.video,
             )
@@ -1633,6 +1772,7 @@ class _EditorScreenState extends State<EditorScreen>
         'audioSeconds': AutoCaptionService.speechDuration(
           project,
           source,
+          range,
         ).inSeconds,
         'source': source.name,
         'withAd': withAd,
@@ -1922,33 +2062,21 @@ class _EditorScreenState extends State<EditorScreen>
     await _openTextBatchEdit(lane);
   }
 
-  /// Text clips near the bottom, one per cue: basic white text, or [pack]'s
-  /// look (font, colour, effect, entrance). Returns how many were added
-  /// (one undo step) and the lane the first one ended up on.
+  /// One text clip per cue, with the look, size and place of [sample].
+  /// Returns how many were added (one undo step) and the lane the first one
+  /// ended up on.
   Future<({int count, int? lane})> _addCaptionOverlays(
     VideoProject project,
     List<CaptionCue> cues,
-    TextTemplatePackItem? pack, {
+    TextOverlay sample, {
     bool sequenceTime = true,
   }) async {
-    final fontId = pack?.style.preferredFontId;
     // Fit with the real face loaded, or Hangul measures too narrow.
-    await OverlayFonts.ensureLoaded(fontId ?? OverlayFonts.defaultId);
+    await OverlayFonts.ensureLoaded(
+      sample.fontFamily ?? OverlayFonts.defaultId,
+    );
     if (!mounted) return (count: 0, lane: null);
-    Color? packColor;
-    if (pack != null && !pack.style.fillUseAccent) {
-      final style = pack.style;
-      if (style.fillArgb != null) {
-        packColor = Color(style.fillArgb!);
-      } else if (style.fillGradient != null &&
-          style.fillGradient!.colorArgb.isNotEmpty) {
-        final colors = style.fillGradient!.colorArgb;
-        packColor = Color(colors[colors.length ~/ 2]);
-      }
-    }
-    // Frame height in overlay units (frame width is kOverlayFrameWidth).
-    final aspect = project.canvas.frameAspect(_sourceAspect);
-    final frameH = kOverlayFrameWidth / (aspect > 0 ? aspect : 9 / 16);
+    final frameHeight = _overlayFrameHeight(project);
     final overlays = <TextOverlay>[];
     for (final cue in cues) {
       var start = cue.start;
@@ -1969,20 +2097,15 @@ class _EditorScreenState extends State<EditorScreen>
           if (start < Duration.zero) start = Duration.zero;
         }
       }
-      final fitted = fitOverlayBoxToText(
-        TextOverlay(
+      overlays.add(
+        captionLike(
+          sample,
           text: cue.text,
           start: start,
           end: end,
-          fontSize: 64,
-          packItemId: pack?.id,
-          fontFamily: fontId,
-          color: packColor ?? Colors.white,
+          frameHeight: frameHeight,
         ),
       );
-      // Box bottom ~8% above the frame bottom (normalised offset from centre).
-      final dy = (0.84 - fitted.boxHeight / frameH).clamp(0.0, 0.9);
-      overlays.add(fitted.copyWith(offset: Offset(0, dy)));
     }
     if (overlays.isEmpty) return (count: 0, lane: null);
     _mutate((p) {
@@ -6316,6 +6439,12 @@ class _EditorScreenState extends State<EditorScreen>
         TransitionCatalogService.instance.refresh(awaitRemote: true),
         TextTemplatePackService.instance.refresh(),
         pro.refreshEntitlementFromServer(),
+        // The dashboard's current ad limit (kept from launch if this fails).
+        if (PlatformHelper.supportsAds)
+          AdService.shared.loadSettings().timeout(
+            const Duration(seconds: 5),
+            onTimeout: () => false,
+          ),
       ]);
     } finally {
       if (mounted) setState(() => _premiumGateBusy = false);
@@ -6339,13 +6468,16 @@ class _EditorScreenState extends State<EditorScreen>
     );
     if (locked.isEmpty || !mounted) return project;
 
+    final maxAds = maxAdsPerExport(AdService.shared.settings);
+    // Have a valid ad ready by the time the user taps.
+    if (PlatformHelper.supportsAds) unawaited(AdService.shared.preloadAd());
     final analytics = AnalyticsService.instance;
     analytics.log('premium_sheet_shown', {
       'items': locked.map((u) => u.itemId).take(10).toList(),
       'tiers': locked.map((u) => u.accessTier.name).take(10).toList(),
       'plan': pro.tier.name,
       'count': locked.length,
-      'ads_needed': adRequiredUses(locked).length,
+      'ads_needed': adRequiredUses(locked, maxAds).length,
     });
     final dailyFree = DailyFreeExportService.instance;
     final freeToday = await dailyFree.isAvailable();
@@ -6353,6 +6485,7 @@ class _EditorScreenState extends State<EditorScreen>
     final choice = await showPremiumExportSheet(
       context,
       uses: locked,
+      maxAds: maxAds,
       freeTodayAvailable: freeToday,
     );
     if (!mounted || choice == null) return null;
@@ -6707,6 +6840,7 @@ class _EditorScreenState extends State<EditorScreen>
                                 fit: StackFit.expand,
                                 children: [
                                   Listener(
+                                    key: _previewSlotKey,
                                     behavior: HitTestBehavior.opaque,
                                     onPointerDown: (e) {
                                       OverlayEventLog.log(
@@ -6935,6 +7069,7 @@ class _EditorScreenState extends State<EditorScreen>
                                   // Sit on the preview slot (not the video frame) so
                                   // letterboxing never covers the control.
                                   if (!_canvasRatioOpen &&
+                                      !_captionSetupOpen &&
                                       !_speedBarOpen &&
                                       !_exporting)
                                     Positioned(

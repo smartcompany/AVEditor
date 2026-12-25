@@ -140,8 +140,10 @@ void main() {
     expect(encoded[0]['sourcePath'], endsWith('media/v1.mp4'));
     expect(encoded[0]['kind'], 'video');
     expect(encoded[0]['durationMs'], 5000);
+    expect(encoded[0]['sourceDurationMs'], 5000);
     expect(encoded[1]['sourcePath'], endsWith('media/i1.jpg'));
     expect(encoded[1]['kind'], 'image');
     expect(encoded[1]['durationMs'], 3000);
+    expect(encoded[1].containsKey('sourceDurationMs'), isFalse);
   });
 }

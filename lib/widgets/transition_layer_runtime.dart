@@ -88,6 +88,25 @@ class TransitionLayerEvaluation {
   final TransitionLayerPose b;
 }
 
+const _heldBeforeStart = {
+  TransitionProperty.scale,
+  TransitionProperty.rotation,
+  TransitionProperty.translateX,
+  TransitionProperty.translateY,
+  TransitionProperty.blur,
+};
+
+/// Only a side with no opacity layer at all mirrors the other (spec §4.4).
+/// One whose layer has not started keeps its own value.
+bool _authorsOpacity(
+  List<TransitionLayer> layers,
+  TransitionLayerTarget target,
+) => layers.any(
+  (l) =>
+      l.property == TransitionProperty.opacity &&
+      (l.target == target || l.target == TransitionLayerTarget.both),
+);
+
 /// Pure evaluation of catalog layers — no Flutter widgets.
 TransitionLayerEvaluation evaluateTransitionLayers({
   required List<TransitionLayer> layers,
@@ -109,6 +128,22 @@ TransitionLayerEvaluation evaluateTransitionLayers({
       frameLayers.any((l) => l.property == TransitionProperty.opacity);
   var aOpacitySet = false;
   var bOpacitySet = false;
+
+  // The incoming clip can already show before one of its moves starts; it
+  // waits at that move's first value instead of flashing full size.
+  final written = <TransitionProperty>{};
+  for (final layer in frameLayers) {
+    if (layer.target == TransitionLayerTarget.a) continue;
+    if (!written.add(layer.property)) continue;
+    final start = layer.start.clamp(0.0, 1.0);
+    if (layer.target != TransitionLayerTarget.b || progress >= start) continue;
+    if (!_heldBeforeStart.contains(layer.property)) continue;
+    b = _applyProperty(
+      b,
+      layer,
+      evaluateTransitionLayer(layer, start, parameters: parameters),
+    );
+  }
 
   for (final layer in frameLayers) {
     // Windowed layers must not apply their `from` before [start] — that would
@@ -157,9 +192,11 @@ TransitionLayerEvaluation evaluateTransitionLayers({
       a = a.copyWith(opacity: 1 - progress);
       b = b.copyWith(opacity: progress);
     }
-  } else if (aOpacitySet && !bOpacitySet) {
+  } else if (aOpacitySet &&
+      !_authorsOpacity(frameLayers, TransitionLayerTarget.b)) {
     b = b.copyWith(opacity: (1 - a.opacity).clamp(0.0, 1.0));
-  } else if (bOpacitySet && !aOpacitySet) {
+  } else if (bOpacitySet &&
+      !_authorsOpacity(frameLayers, TransitionLayerTarget.a)) {
     a = a.copyWith(opacity: (1 - b.opacity).clamp(0.0, 1.0));
   }
 
@@ -193,6 +230,13 @@ TransitionLayerEvaluation applyTransitionLayers({
     }
   }
   return TransitionLayerEvaluation(a: a, b: b);
+}
+
+/// How open the grid's gaps are: 0 at both ends of the transition, so the
+/// lattice does not pop in on its first frame and out on its last.
+double gridGapOpening(double t) {
+  final x = (math.min(t, 1 - t) / 0.2).clamp(0.0, 1.0);
+  return x * x * (3 - 2 * x);
 }
 
 /// Cell-local progress. [stagger] is the share of the timeline used as delay.
@@ -1323,7 +1367,7 @@ class _RenderGridLayer extends RenderBox
     final layout = gridLayers.isEmpty ? null : gridLayers.first.grid;
     final columns = layout?.columns ?? 1;
     final rows = layout?.rows ?? 1;
-    final gap = layout?.gap ?? 0;
+    final gap = (layout?.gap ?? 0) * gridGapOpening(progress);
     final base = baseLayers.isEmpty
         ? const TransitionLayerEvaluation(
             a: TransitionLayerPose(),
