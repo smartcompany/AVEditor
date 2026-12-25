@@ -3723,7 +3723,7 @@ abstract class AppLocalizations {
   /// No description provided for @sceneCaptionsPrivacy.
   ///
   /// In en, this message translates to:
-  /// **'When you start, small pictures of your video (1 every 2 seconds, no sound or location data) are sent through our server to Google Gemini AI. They are not stored.'**
+  /// **'Your video\'s pictures are sent to Google AI and are not stored.'**
   String get sceneCaptionsPrivacy;
 
   /// No description provided for @sceneCaptionsTone.
@@ -4566,18 +4566,6 @@ abstract class AppLocalizations {
   /// **'The upload keeps going in the background. Follow it with the circle on screen.'**
   String get backgroundUploadContinues;
 
-  /// No description provided for @backgroundExportCanLeave.
-  ///
-  /// In en, this message translates to:
-  /// **'You can leave this page. The export will keep going.'**
-  String get backgroundExportCanLeave;
-
-  /// No description provided for @backgroundUploadCanLeave.
-  ///
-  /// In en, this message translates to:
-  /// **'You can leave this page. The upload will keep going.'**
-  String get backgroundUploadCanLeave;
-
   /// No description provided for @backgroundTaskBusy.
   ///
   /// In en, this message translates to:
@@ -4653,14 +4641,146 @@ abstract class AppLocalizations {
   /// No description provided for @backgroundWorkSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Keeps going if you leave the app'**
+  /// **'Keeps going while you use other apps'**
   String get backgroundWorkSubtitle;
+
+  /// No description provided for @backgroundWorkHintAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps going while you use other apps.'**
+  String get backgroundWorkHintAlways;
+
+  /// No description provided for @backgroundWorkHintUnlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps going while you use other apps.\nLocking the screen may pause it.'**
+  String get backgroundWorkHintUnlocked;
+
+  /// No description provided for @backgroundWorkHintInApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Using other apps or locking the screen may pause it.'**
+  String get backgroundWorkHintInApp;
+
+  /// No description provided for @backgroundWorkPausedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get backgroundWorkPausedTitle;
+
+  /// No description provided for @backgroundWorkPausedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the app to continue'**
+  String get backgroundWorkPausedSubtitle;
 
   /// No description provided for @textBatchLayoutApplied.
   ///
   /// In en, this message translates to:
   /// **'Applied the same position, size and style to {count} captions'**
   String textBatchLayoutApplied(int count);
+
+  /// No description provided for @autoCut.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto cut'**
+  String get autoCut;
+
+  /// No description provided for @autoCutHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick clips and get a finished video'**
+  String get autoCutHint;
+
+  /// No description provided for @autoCutStyleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a style'**
+  String get autoCutStyleTitle;
+
+  /// No description provided for @autoCutStyleTravel.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel'**
+  String get autoCutStyleTravel;
+
+  /// No description provided for @autoCutStyleTravelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Bright music, smooth scene changes'**
+  String get autoCutStyleTravelHint;
+
+  /// No description provided for @autoCutStyleDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get autoCutStyleDaily;
+
+  /// No description provided for @autoCutStyleDailyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Calm music, longer scenes'**
+  String get autoCutStyleDailyHint;
+
+  /// No description provided for @autoCutStyleUpbeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Upbeat'**
+  String get autoCutStyleUpbeat;
+
+  /// No description provided for @autoCutStyleUpbeatHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast music, quick cuts'**
+  String get autoCutStyleUpbeatHint;
+
+  /// No description provided for @autoCutMaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Picking the best scenes'**
+  String get autoCutMaking;
+
+  /// No description provided for @autoCutOtherStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Other style'**
+  String get autoCutOtherStyle;
+
+  /// No description provided for @autoCutAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Make again'**
+  String get autoCutAgain;
+
+  /// No description provided for @autoCutReplaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Make it again?'**
+  String get autoCutReplaceTitle;
+
+  /// No description provided for @autoCutReplaceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The changes you made will be lost. Your original videos stay as they are.'**
+  String get autoCutReplaceBody;
+
+  /// No description provided for @autoCutNoMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t get music, so this one was made without it.'**
+  String get autoCutNoMusic;
+
+  /// No description provided for @autoCutNoFootage.
+  ///
+  /// In en, this message translates to:
+  /// **'These videos are too short. Pick videos of at least 1 second.'**
+  String get autoCutNoFootage;
+
+  /// No description provided for @autoCutFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t make it again. Please try once more.'**
+  String get autoCutFailed;
 }
 
 class _AppLocalizationsDelegate

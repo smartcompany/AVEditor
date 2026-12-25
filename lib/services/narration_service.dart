@@ -483,7 +483,7 @@ class NarrationService {
     required String? token,
   }) async {
     _checkCancel();
-    final client = http.Client();
+    final client = AutoCaptionService.newClient();
     _clients.add(client);
     try {
       return await AutoCaptionService.instance.postJson(

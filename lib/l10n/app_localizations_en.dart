@@ -2082,7 +2082,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sceneCaptionsPrivacy =>
-      'When you start, small pictures of your video (1 every 2 seconds, no sound or location data) are sent through our server to Google Gemini AI. They are not stored.';
+      'Your video\'s pictures are sent to Google AI and are not stored.';
 
   @override
   String get sceneCaptionsTone => 'Tone';
@@ -2576,14 +2576,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The upload keeps going in the background. Follow it with the circle on screen.';
 
   @override
-  String get backgroundExportCanLeave =>
-      'You can leave this page. The export will keep going.';
-
-  @override
-  String get backgroundUploadCanLeave =>
-      'You can leave this page. The upload will keep going.';
-
-  @override
   String get backgroundTaskBusy =>
       'Try again when the current export or upload is done.';
 
@@ -2627,10 +2619,82 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backgroundWorkTikTokTitle => 'Posting to TikTok';
 
   @override
-  String get backgroundWorkSubtitle => 'Keeps going if you leave the app';
+  String get backgroundWorkSubtitle => 'Keeps going while you use other apps';
+
+  @override
+  String get backgroundWorkHintAlways =>
+      'Keeps going while you use other apps.';
+
+  @override
+  String get backgroundWorkHintUnlocked =>
+      'Keeps going while you use other apps.\nLocking the screen may pause it.';
+
+  @override
+  String get backgroundWorkHintInApp =>
+      'Using other apps or locking the screen may pause it.';
+
+  @override
+  String get backgroundWorkPausedTitle => 'Paused';
+
+  @override
+  String get backgroundWorkPausedSubtitle => 'Open the app to continue';
 
   @override
   String textBatchLayoutApplied(int count) {
     return 'Applied the same position, size and style to $count captions';
   }
+
+  @override
+  String get autoCut => 'Auto cut';
+
+  @override
+  String get autoCutHint => 'Pick clips and get a finished video';
+
+  @override
+  String get autoCutStyleTitle => 'Choose a style';
+
+  @override
+  String get autoCutStyleTravel => 'Travel';
+
+  @override
+  String get autoCutStyleTravelHint => 'Bright music, smooth scene changes';
+
+  @override
+  String get autoCutStyleDaily => 'Daily';
+
+  @override
+  String get autoCutStyleDailyHint => 'Calm music, longer scenes';
+
+  @override
+  String get autoCutStyleUpbeat => 'Upbeat';
+
+  @override
+  String get autoCutStyleUpbeatHint => 'Fast music, quick cuts';
+
+  @override
+  String get autoCutMaking => 'Picking the best scenes';
+
+  @override
+  String get autoCutOtherStyle => 'Other style';
+
+  @override
+  String get autoCutAgain => 'Make again';
+
+  @override
+  String get autoCutReplaceTitle => 'Make it again?';
+
+  @override
+  String get autoCutReplaceBody =>
+      'The changes you made will be lost. Your original videos stay as they are.';
+
+  @override
+  String get autoCutNoMusic =>
+      'Couldn\'t get music, so this one was made without it.';
+
+  @override
+  String get autoCutNoFootage =>
+      'These videos are too short. Pick videos of at least 1 second.';
+
+  @override
+  String get autoCutFailed => 'Couldn\'t make it again. Please try once more.';
 }

@@ -11,7 +11,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// Lets exports and uploads go on after the user leaves the app, and tells
-/// them with a notification when one ends while the app is away.
+/// them with a notification when one ends while the app is away. Until it
+/// ends the display stays on in the app, whether its own screen or the ring
+/// shows it: a locked iPhone pauses the work.
 ///
 /// iOS: a continued-processing task (system progress UI), else a short
 /// background grace period (ios/Runner/BackgroundWorkChannel.swift).
@@ -78,6 +80,9 @@ class BackgroundWorkBridge implements BackgroundTaskHost {
       _invoke('begin', {
         'title': _title(l10n, task.kind),
         'subtitle': l10n.backgroundWorkSubtitle,
+        // iOS: shown when the system pauses the work.
+        'pausedTitle': l10n.backgroundWorkPausedTitle,
+        'pausedSubtitle': l10n.backgroundWorkPausedSubtitle,
         // Android declares uploads and exports as different kinds of work.
         'upload': switch (task.kind) {
           BackgroundTaskKind.export => false,
@@ -85,7 +90,11 @@ class BackgroundWorkBridge implements BackgroundTaskHost {
         },
       }),
     );
+    _keepScreenOn(true);
   }
+
+  void _keepScreenOn(bool on) =>
+      unawaited(_invoke('keepScreenOn', {'on': on}));
 
   @override
   void progressed(BackgroundTask task) {
@@ -102,6 +111,7 @@ class BackgroundWorkBridge implements BackgroundTaskHost {
   void ended(BackgroundTask task) {
     final success = task.state == BackgroundTaskState.done;
     unawaited(_invoke('end', {'success': success}));
+    _keepScreenOn(false);
     // On screen the app says it itself (screen, ring, snack bar).
     if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
       return;

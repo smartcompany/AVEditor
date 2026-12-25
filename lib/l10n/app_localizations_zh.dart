@@ -1975,8 +1975,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sceneCaptionsIntro => '没有人声也可以，AI 会看画面识别地点，写出合适的字幕。';
 
   @override
-  String get sceneCaptionsPrivacy =>
-      '开始制作时，会将缩小的画面（每 2 秒 1 张，不含声音和位置信息）通过服务器发送给 Google Gemini AI，不会保存。';
+  String get sceneCaptionsPrivacy => '视频画面会发送给 Google AI，不会保存。';
 
   @override
   String get sceneCaptionsTone => '语气';
@@ -2437,12 +2436,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backgroundUploadContinues => '上传会在后台继续进行。可通过屏幕上的圆圈查看进度。';
 
   @override
-  String get backgroundExportCanLeave => '离开此页面，导出也会继续进行。';
-
-  @override
-  String get backgroundUploadCanLeave => '离开此页面，上传也会继续进行。';
-
-  @override
   String get backgroundTaskBusy => '请在当前的导出或上传完成后再试。';
 
   @override
@@ -2483,10 +2476,76 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backgroundWorkTikTokTitle => '正在发布到 TikTok';
 
   @override
-  String get backgroundWorkSubtitle => '离开应用也会继续';
+  String get backgroundWorkSubtitle => '使用其他应用时也会继续';
+
+  @override
+  String get backgroundWorkHintAlways => '使用其他应用时也会继续。';
+
+  @override
+  String get backgroundWorkHintUnlocked => '使用其他应用时也会继续。\n锁定屏幕可能会暂停。';
+
+  @override
+  String get backgroundWorkHintInApp => '使用其他应用或锁定屏幕可能会暂停。';
+
+  @override
+  String get backgroundWorkPausedTitle => '已暂停';
+
+  @override
+  String get backgroundWorkPausedSubtitle => '打开应用即可继续';
 
   @override
   String textBatchLayoutApplied(int count) {
     return '已将相同的位置、大小和样式应用到 $count 条字幕';
   }
+
+  @override
+  String get autoCut => '自动剪辑';
+
+  @override
+  String get autoCutHint => '选好视频就能自动成片';
+
+  @override
+  String get autoCutStyleTitle => '想要什么风格？';
+
+  @override
+  String get autoCutStyleTravel => '旅行';
+
+  @override
+  String get autoCutStyleTravelHint => '明快的音乐，流畅的转场';
+
+  @override
+  String get autoCutStyleDaily => '日常';
+
+  @override
+  String get autoCutStyleDailyHint => '舒缓的音乐，悠长的画面';
+
+  @override
+  String get autoCutStyleUpbeat => '动感';
+
+  @override
+  String get autoCutStyleUpbeatHint => '快节奏音乐，短促的画面';
+
+  @override
+  String get autoCutMaking => '正在挑选精彩画面';
+
+  @override
+  String get autoCutOtherStyle => '换个风格';
+
+  @override
+  String get autoCutAgain => '重新生成';
+
+  @override
+  String get autoCutReplaceTitle => '要重新生成吗？';
+
+  @override
+  String get autoCutReplaceBody => '您所做的修改会丢失，原视频不受影响。';
+
+  @override
+  String get autoCutNoMusic => '无法获取音乐，已生成无配乐版本。';
+
+  @override
+  String get autoCutNoFootage => '视频太短，请选择1秒以上的视频。';
+
+  @override
+  String get autoCutFailed => '重新生成失败，请再试一次。';
 }

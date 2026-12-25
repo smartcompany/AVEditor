@@ -175,6 +175,7 @@ class TextStudioPanelState extends State<TextStudioPanel> {
         style: TextOverlayStyle.plain,
         fontFamily: null,
         color: Colors.white,
+        colorPicked: false,
         // Clear pack-driven entrance; static basic text has none.
         animationId: null,
         animationDurationMs: null,
@@ -183,16 +184,28 @@ class TextStudioPanelState extends State<TextStudioPanel> {
   }
 
   /// Catalog swatch color for a pack tile — independent of the live overlay.
-  static Color _catalogPreviewAccent(TextStyleTemplate style) {
-    if (!style.fillUseAccent) {
-      if (style.fillArgb != null) return Color(style.fillArgb!);
-      final gradient = style.fillGradient;
-      if (gradient != null && gradient.colorArgb.isNotEmpty) {
-        return Color(gradient.colorArgb[gradient.colorArgb.length ~/ 2]);
-      }
-    }
-    return Colors.white;
-  }
+  static Color _catalogPreviewAccent(TextStyleTemplate style) =>
+      style.defaultAccent ?? Colors.white;
+
+  /// [overlay] in [item]'s own look, as its tile shows it: nothing from the
+  /// previous template or the user's edits on it carries over. The color tray
+  /// and the A button restyle it from there.
+  @visibleForTesting
+  static TextOverlay withPackLook(
+    TextOverlay overlay,
+    TextTemplatePackItem item,
+  ) => overlay.copyWith(
+    packItemId: item.id,
+    templateId: null,
+    style: TextOverlayStyle.plain,
+    fontFamily: item.style.preferredFontId,
+    color: _catalogPreviewAccent(item.style),
+    colorPicked: false,
+    // Clear override so pack animation (templates) can apply;
+    // static effects ship with no animation.
+    animationId: null,
+    animationDurationMs: null,
+  );
 
   Future<void> _selectPack(TextTemplatePackItem item) async {
     // Tapping the applied tile again only replays its motion: the user's
@@ -216,25 +229,10 @@ class TextStudioPanelState extends State<TextStudioPanel> {
       }
     }
     if (!mounted) return;
-    final fontId = item.style.preferredFontId;
     // Load pack font before fitting so Hangul is not measured with a missing
     // face (zero-width → ultra-narrow box → vertical wrap).
-    if (fontId != null) {
-      await OverlayFonts.ensureLoaded(fontId);
-      if (!mounted) return;
-    }
-    // Seed user color from the pack default so the color tray can recolor it.
-    final style = item.style;
-    Color? seededColor;
-    if (!style.fillUseAccent) {
-      if (style.fillArgb != null) {
-        seededColor = Color(style.fillArgb!);
-      } else if (style.fillGradient != null &&
-          style.fillGradient!.colorArgb.isNotEmpty) {
-        final colors = style.fillGradient!.colorArgb;
-        seededColor = Color(colors[colors.length ~/ 2]);
-      }
-    }
+    await ensureOverlayFonts(withPackLook(widget.overlay, item));
+    if (!mounted) return;
     final current = widget.overlay;
     var nextEnd = current.end;
     if (item.animation.isContinuous) {
@@ -257,19 +255,10 @@ class TextStudioPanelState extends State<TextStudioPanel> {
       ],
     );
     _emitOverlay(
-      current.copyWith(
-        packItemId: item.id,
-        templateId: null,
-        style: TextOverlayStyle.plain,
-        fontFamily: fontId ?? current.fontFamily,
-        color: seededColor ?? current.color,
-        end: nextEnd,
-        text: seededText ?? current.text,
-        // Clear override so pack animation (templates) can apply;
-        // static effects ship with no animation.
-        animationId: null,
-        animationDurationMs: null,
-      ),
+      withPackLook(
+        current,
+        item,
+      ).copyWith(end: nextEnd, text: seededText ?? current.text),
     );
     widget.onPackPicked?.call(widget.overlay.id);
   }
@@ -584,10 +573,7 @@ class _PackAaPreviewState extends State<_PackAaPreview>
   /// Text FX tile: intro, a short rest, outro, then a beat of empty tile.
   int get _fxSpanMs {
     final fx = widget.fx!;
-    return (fx.intro?.durationMs ?? 0) +
-        _holdMs +
-        300 +
-        (fx.outro?.durationMs ?? 0);
+    return textFxMotionMs(fx, widget.text) + _holdMs + 300;
   }
 
   static const _fxGapMs = 400;

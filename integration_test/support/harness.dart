@@ -24,6 +24,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import 'fake_ai.dart';
+
 const storage = ProjectStorageService();
 
 /// Aspect comparisons allow for even-pixel rounding in native render sizes.
@@ -31,8 +33,10 @@ const aspectTolerance = 0.01;
 
 late IntegrationTestWidgetsFlutterBinding binding;
 
+/// Also cuts the app off from the real AI: tests never pay for a run.
 void initBinding() {
   binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  FakeAi.shared.install();
 }
 
 Future<void> ensureFirebase() async {

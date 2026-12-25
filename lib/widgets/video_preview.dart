@@ -1623,9 +1623,7 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
       widget.box.width,
     );
 
-    final packComposition = TextTemplatePackService.instance
-        .itemById(widget.overlay.packItemId)
-        ?.composition;
+    final packComposition = overlayComposition(widget.overlay);
 
     // Staged rise paints below the settled glyph box — pin top so ease-out
     // isn't vertically recentered (and clipped) each frame.

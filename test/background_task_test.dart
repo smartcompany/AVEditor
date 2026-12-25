@@ -11,12 +11,12 @@ void main() {
   setUp(tasks.debugReset);
 
   group('BackgroundTaskService', () {
-    test('host hears start, whole-percent progress and one end', () {
+    test('host hears start, fine progress and one end', () {
       final host = _RecordingHost();
       tasks.host = host;
       final id = tasks.start(BackgroundTaskKind.youtube);
       tasks.progress(id, 0.101);
-      tasks.progress(id, 0.104); // same percent: not passed on
+      tasks.progress(id, 0.1014); // same tenth of a percent: not passed on
       tasks.progress(id, 0.25);
       tasks.finish(id);
       tasks.fail(id); // already ended
@@ -36,6 +36,23 @@ void main() {
       tasks.fail(id);
       expect(host.events.last, 'end failed');
       expect(tasks.ringTask?.state, BackgroundTaskState.failed);
+    });
+
+    test('a detached ring rebuilds per percent, the host hears more', () {
+      final host = _RecordingHost();
+      tasks.host = host;
+      final id = tasks.start(BackgroundTaskKind.export);
+      tasks.detach(id);
+      var rebuilds = 0;
+      void count() => rebuilds++;
+      tasks.addListener(count);
+      addTearDown(() => tasks.removeListener(count));
+      host.events.clear();
+      for (final v in [0.1001, 0.1012, 0.1023, 0.1101]) {
+        tasks.progress(id, v);
+      }
+      expect(host.events, hasLength(4));
+      expect(rebuilds, 2);
     });
 
     test('a task finished on its own screen leaves nothing behind', () {
@@ -124,51 +141,6 @@ void main() {
     await tester.tap(find.byKey(const Key('background-task-ring')));
     await tester.pump();
     expect(find.text('내보내는 중 37%'), findsOneWidget);
-  });
-
-  const exportHint = '이 페이지를 나가도 내보내기는 계속 진행돼요.';
-  const uploadHint = '이 페이지를 나가도 업로드는 계속 진행돼요.';
-
-  testWidgets('watching a task for 20 s: told once that leaving is fine', (
-    tester,
-  ) async {
-    await pumpApp(tester);
-    for (final (kind, hint) in [
-      (BackgroundTaskKind.export, exportHint),
-      (BackgroundTaskKind.youtube, uploadHint),
-      (BackgroundTaskKind.tiktok, uploadHint),
-    ]) {
-      final id = tasks.start(kind);
-      await tester.pump(const Duration(seconds: 19));
-      expect(find.text(hint), findsNothing, reason: kind.name);
-      tasks.progress(id, 0.4);
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump();
-      expect(find.text(hint), findsOneWidget, reason: kind.name);
-      await tester.pumpAndSettle(const Duration(seconds: 1));
-      await tester.pump(const Duration(seconds: 7));
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 60));
-      expect(find.text(hint), findsNothing, reason: '${kind.name} again');
-      tasks.finish(id);
-    }
-  });
-
-  testWidgets('no leaving hint once the task ended or its screen closed', (
-    tester,
-  ) async {
-    await pumpApp(tester);
-    final ended = tasks.start(BackgroundTaskKind.export);
-    await tester.pump(const Duration(seconds: 10));
-    tasks.finish(ended);
-    await tester.pump(const Duration(seconds: 30));
-    expect(find.text(exportHint), findsNothing);
-
-    final left = tasks.start(BackgroundTaskKind.export);
-    await tester.pump(const Duration(seconds: 10));
-    tasks.detach(left);
-    await tester.pump(const Duration(seconds: 30));
-    expect(find.text(exportHint), findsNothing);
   });
 
   testWidgets('done: a snack offers to open; tapping the ring opens it', (

@@ -13,10 +13,26 @@ class TextFxTiming {
     required this.spanMs,
     required this.introMs,
     required this.outroMs,
+    this.lineMs = 0,
+    this.lineCount = 0,
   });
 
-  factory TextFxTiming.of(TextFx fx, int spanMs) {
+  factory TextFxTiming.of(TextFx fx, int spanMs, {required String text}) {
     final span = math.max(1, spanMs);
+    final lines = fx.lines;
+    if (lines != null) {
+      final count = fxLinesOf(text).length;
+      // The last line needs time on screen too, so it counts as a step.
+      final outro = math.min(fx.outro?.durationMs ?? 0, span ~/ 4);
+      final step = math.max(1, math.min(lines.stepMs, (span - outro) ~/ count));
+      return TextFxTiming(
+        spanMs: span,
+        introMs: step * (count - 1) + _enterMs(lines, step),
+        outroMs: outro,
+        lineMs: step,
+        lineCount: count,
+      );
+    }
     var intro = fx.intro?.durationMs ?? 0;
     var outro = fx.outro?.durationMs ?? 0;
     final budget = span * 0.9;
@@ -31,6 +47,10 @@ class TextFxTiming {
   final int spanMs;
   final int introMs;
   final int outroMs;
+
+  /// Time per line and how many, for [TextFx.lines]; 0 otherwise.
+  final int lineMs;
+  final int lineCount;
 
   int get outroStartMs => spanMs - outroMs;
 }
@@ -111,22 +131,75 @@ class FxImageSample {
   final double rotation;
 }
 
+/// The one line on screen with [TextFx.lines]. Painted in the middle of the
+/// block instead of the whole text.
+@immutable
+class TextFxLine {
+  const TextFxLine({
+    required this.text,
+    required this.size,
+    required this.dx,
+    required this.dy,
+    required this.scaleX,
+    required this.scaleY,
+    required this.rotation,
+    this.color,
+  });
+
+  final String text;
+
+  /// Size × the line's own, before the motion. Painters lower it to fit.
+  final double size;
+  final double dx;
+  final double dy;
+  final double scaleX;
+  final double scaleY;
+  final double rotation;
+
+  /// ARGB, or null for the overlay colour.
+  final int? color;
+}
+
 /// Everything the painters need for one frame.
 @immutable
 class TextFxFrame {
   const TextFxFrame({
     required this.entrance,
+    this.line,
     this.back = const [],
     this.front = const [],
     this.images = const [],
   });
 
   final TextEntranceState entrance;
+  final TextFxLine? line;
   final List<FxParticleSample> back;
   final List<FxParticleSample> front;
   final List<FxImageSample> images;
 
   bool get hasExtras => back.isNotEmpty || front.isNotEmpty || images.isNotEmpty;
+}
+
+/// Lines shown one by one: the blank ones are skipped.
+List<String> fxLinesOf(String text) {
+  final lines = [
+    for (final line in text.split('\n'))
+      if (line.trim().isNotEmpty) line.trim(),
+  ];
+  return lines.isEmpty ? const [''] : lines;
+}
+
+/// A line comes on within its first 60 % and leaves within its last 40 %.
+int _enterMs(FxLines lines, int step) =>
+    math.min(lines.enter.durationMs, step * 6 ~/ 10);
+
+/// How long [fx] moves on [text] without a rest: what previews add theirs to.
+int textFxMotionMs(TextFx fx, String text) {
+  final lines = fx.lines;
+  final intro = lines == null
+      ? fx.intro?.durationMs ?? 0
+      : lines.stepMs * fxLinesOf(text).length;
+  return intro + (fx.outro?.durationMs ?? 0);
 }
 
 const _mask = 0xFFFFFFFF;
@@ -380,7 +453,7 @@ TextFxFrame evaluateTextFx({
   required double fontSize,
   bool rest = false,
 }) {
-  final timing = TextFxTiming.of(fx, spanMs);
+  final timing = TextFxTiming.of(fx, spanMs, text: text);
   // Rest: the settled look (text editing, paused on the first frame).
   final elapsed = rest ? timing.introMs : elapsedMs.clamp(0, timing.spanMs);
   final graphemes = text.characters.toList(growable: false);
@@ -432,10 +505,45 @@ TextFxFrame evaluateTextFx({
     return pose;
   }
 
+  TextFxLine? line;
   final TextEntranceState entrance;
+  final lines = fx.lines;
   final layerUnit = unitKind == FxUnit.all &&
       (fx.hold == null || fx.hold!.unit == FxUnit.all);
-  if (layerUnit) {
+  if (lines != null) {
+    // Resting past the end shows the last line, before the start the first.
+    final last = timing.lineCount - 1;
+    final index = rest
+        ? (elapsedMs >= timing.spanMs ? last : 0)
+        : math.min(elapsed ~/ timing.lineMs, last);
+    final pose = rest
+        ? _Pose()
+        : _linePose(
+            fx: fx,
+            lines: lines,
+            timing: timing,
+            index: index,
+            elapsed: elapsed,
+            fontSize: fontSize,
+          );
+    line = TextFxLine(
+      text: fxLinesOf(text)[index],
+      size: index == last && last > 0 ? lines.lastScale : lines.scale,
+      dx: pose.dx,
+      dy: pose.dy,
+      scaleX: pose.scale * pose.sx,
+      scaleY: pose.scale * pose.sy,
+      rotation: pose.rotation,
+      color: index == last && last > 0 ? lines.lastColor : null,
+    );
+    entrance = TextEntranceState(
+      animationId: 'fx',
+      progress: 1,
+      glyphs: const [],
+      layerOpacity: pose.opacity.clamp(0.0, 1.0),
+      perGlyph: false,
+    );
+  } else if (layerUnit) {
     final pose = poseFor(0, 0);
     entrance = TextEntranceState(
       animationId: 'fx',
@@ -511,10 +619,58 @@ TextFxFrame evaluateTextFx({
 
   return TextFxFrame(
     entrance: entrance,
+    line: line,
     back: back,
     front: front,
     images: images,
   );
+}
+
+/// Motion of line [index]: on, then off again unless it is the last one,
+/// which rests and leaves with the outro.
+_Pose _linePose({
+  required TextFx fx,
+  required FxLines lines,
+  required TextFxTiming timing,
+  required int index,
+  required int elapsed,
+  required double fontSize,
+}) {
+  _Pose at(FxMotion motion, double t) => _motionPose(
+    motion: motion,
+    t: t.clamp(0.0, 1.0),
+    unit: 0,
+    rank: 0,
+    count: 1,
+    fontSize: fontSize,
+  );
+  final local = elapsed - index * timing.lineMs;
+  final enterMs = _enterMs(lines, timing.lineMs);
+  if (local < enterMs) return at(lines.enter, local / enterMs);
+  if (index < timing.lineCount - 1) {
+    final exit = lines.exit;
+    if (exit == null) return _Pose();
+    final exitMs = math.min(exit.durationMs, timing.lineMs * 4 ~/ 10);
+    final start = timing.lineMs - exitMs;
+    return local < start ? _Pose() : at(exit, (local - start) / exitMs);
+  }
+  final outro = fx.outro;
+  if (outro != null && elapsed >= timing.outroStartMs) {
+    return at(outro, (elapsed - timing.outroStartMs) / timing.outroMs);
+  }
+  final pose = _Pose();
+  final hold = fx.hold;
+  if (hold != null) {
+    _applyHold(
+      pose: pose,
+      hold: hold,
+      holdMs: local - enterMs,
+      unit: 0,
+      rank: 0,
+      fontSize: fontSize,
+    );
+  }
+  return pose;
 }
 
 void _sampleEmitter({
@@ -526,20 +682,26 @@ void _sampleEmitter({
   required List<FxParticleSample> out,
 }) {
   final windowStart = switch (emitter.trigger) {
-    FxTrigger.intro => 0,
+    FxTrigger.intro || FxTrigger.line => 0,
     FxTrigger.hold => timing.introMs,
     FxTrigger.outro => timing.outroStartMs,
   };
   final windowEnd = switch (emitter.trigger) {
     FxTrigger.intro => timing.spanMs,
+    FxTrigger.line => timing.lineMs * (timing.lineCount - 1),
     FxTrigger.hold => timing.outroStartMs,
     FxTrigger.outro => timing.spanMs,
   };
   final local = elapsed - windowStart - emitter.atMs;
   if (local < 0) return;
+  if (emitter.trigger == FxTrigger.line && timing.lineCount < 2) return;
 
   final tail = emitter.emitMs + emitter.lifeMs.max;
-  final repeat = emitter.trigger == FxTrigger.hold ? emitter.repeatMs : 0;
+  final repeat = switch (emitter.trigger) {
+    FxTrigger.hold => emitter.repeatMs,
+    FxTrigger.line => timing.lineMs,
+    _ => 0,
+  };
   var firstCycle = 0;
   var lastCycle = 0;
   if (repeat > 0) {

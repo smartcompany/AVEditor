@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:aveditor/l10n/app_localizations.dart';
@@ -6,7 +5,6 @@ import 'package:aveditor/services/background_task_service.dart';
 import 'package:aveditor/services/background_work_bridge.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/export_eta.dart';
-import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:flutter/material.dart';
 
 /// Floating ring over every screen for an export or upload whose screen
@@ -18,9 +16,6 @@ class BackgroundTaskRing extends StatefulWidget {
 
   static const size = 56.0;
 
-  /// Someone still watching a task after this long is told they can leave.
-  static const canLeaveAfter = Duration(seconds: 20);
-
   @override
   State<BackgroundTaskRing> createState() => _BackgroundTaskRingState();
 }
@@ -31,11 +26,6 @@ class _BackgroundTaskRingState extends State<BackgroundTaskRing> {
   /// Distance of the ring's bottom from the screen bottom (dragged).
   double _bottom = 150;
 
-  Timer? _canLeaveTimer;
-
-  /// Task [_canLeaveTimer] was started for: the hint comes once per task.
-  int? _canLeaveTaskId;
-
   @override
   void initState() {
     super.initState();
@@ -45,53 +35,13 @@ class _BackgroundTaskRingState extends State<BackgroundTaskRing> {
 
   @override
   void dispose() {
-    _canLeaveTimer?.cancel();
     _tasks.removeListener(_changed);
     if (_tasks.onDetachedEnd == _announceEnd) _tasks.onDetachedEnd = null;
     super.dispose();
   }
 
   void _changed() {
-    _watchForCanLeave();
     if (mounted) setState(() {});
-  }
-
-  static bool _isWatched(BackgroundTask? task) =>
-      task != null &&
-      task.state == BackgroundTaskState.running &&
-      !task.detached;
-
-  /// Times the task whose own screen is open; stops when it ends or its
-  /// screen closes (closing says by itself that the task goes on).
-  void _watchForCanLeave() {
-    final task = _tasks.task;
-    if (task == null || !_isWatched(task)) {
-      _canLeaveTimer?.cancel();
-      return;
-    }
-    if (task.id == _canLeaveTaskId) return;
-    _canLeaveTaskId = task.id;
-    _canLeaveTimer?.cancel();
-    _canLeaveTimer = Timer(
-      BackgroundTaskRing.canLeaveAfter,
-      () => _sayCanLeave(task.id),
-    );
-  }
-
-  void _sayCanLeave(int id) {
-    final task = _tasks.task;
-    if (!mounted || task == null || task.id != id || !_isWatched(task)) return;
-    final l10n = AppLocalizations.of(context);
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        buildAppSnackBar(
-          task.kind == BackgroundTaskKind.export
-              ? l10n.backgroundExportCanLeave
-              : l10n.backgroundUploadCanLeave,
-          duration: const Duration(seconds: 6),
-        ),
-      );
   }
 
   String _endText(AppLocalizations l10n, BackgroundTask task) =>

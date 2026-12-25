@@ -11,7 +11,6 @@ import 'package:aveditor/services/text_pack_image_cache.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/utils/text_fx_eval.dart';
 import 'package:aveditor/widgets/overlay_ink_metrics.dart';
-import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:aveditor/widgets/overlay_geometry.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/widgets/text_entrance.dart';
@@ -87,12 +86,10 @@ class OverlayRasterService {
     void Function(double done)? onProgress,
   }) async {
     // Warm faces (incl. Basic → Noto KR fallback) before measuring / painting.
-    final fontIds = <String>{};
-    for (final o in overlays) {
-      if (o.isSticker || o.text.trim().isEmpty) continue;
-      fontIds.add(o.fontFamily ?? OverlayFonts.defaultId);
-    }
-    await Future.wait(fontIds.map(OverlayFonts.ensureLoaded));
+    await Future.wait([
+      for (final o in overlays)
+        if (!o.isSticker && o.text.trim().isNotEmpty) ensureOverlayFonts(o),
+    ]);
 
     final rendered = <OverlayRaster>[];
     final canvasSize = ui.Size(width.toDouble(), height.toDouble());
@@ -193,7 +190,7 @@ class OverlayRasterService {
     await Future.wait(fx.imageUrls.map((u) => images.ensure(images.fxKey(u))));
 
     final spanMs = (overlay.end - overlay.start).inMilliseconds;
-    final timing = TextFxTiming.of(fx, spanMs);
+    final timing = TextFxTiming.of(fx, spanMs, text: overlay.text);
     final fontSize = overlayBoxForFrame(
       overlay,
       frameWidth: width.toDouble(),

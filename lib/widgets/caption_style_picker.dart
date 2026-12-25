@@ -194,7 +194,7 @@ class TextStyleButton extends StatelessWidget {
                     maxWidth: 64,
                     template: resolveOverlayTemplate(overlay),
                     fontFamily: overlay.fontFamily,
-                    composition: pack?.composition,
+                    composition: overlayComposition(overlay),
                   ),
                 ),
               ),
@@ -277,7 +277,7 @@ class _CaptionPreviewState extends State<_CaptionPreview>
   }
 
   int get _fxSpanMs =>
-      (_fx!.intro?.durationMs ?? 0) + _fxRestMs + (_fx!.outro?.durationMs ?? 0);
+      textFxMotionMs(_fx!, _text) + _fxRestMs;
 
   int get _entranceMs => _animation.isContinuous
       ? _continuousMs
@@ -341,9 +341,7 @@ class _CaptionPreviewState extends State<_CaptionPreview>
       fontFamily: overlay.fontFamily,
       textAlign: overlay.textAlign,
       // Multi-slot text templates, drawn the way the captions will be.
-      composition: TextTemplatePackService.instance
-          .itemById(overlay.packItemId)
-          ?.composition,
+      composition: overlayComposition(overlay),
       entrance: entrance,
       fx: fx,
     );

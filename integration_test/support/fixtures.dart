@@ -46,6 +46,7 @@ class Fixtures {
     required String color,
     required int width,
     required int height,
+    int seconds = 3,
   }) async {
     final out = p.join(_dir.path, name);
     if (File(out).existsSync()) return out;
@@ -54,11 +55,11 @@ class Fixtures {
       '-f',
       'lavfi',
       '-i',
-      'color=c=$color:s=${width}x$height:r=30:d=3',
+      'color=c=$color:s=${width}x$height:r=30:d=$seconds',
       '-f',
       'lavfi',
       '-i',
-      'sine=f=440:d=3',
+      'sine=f=440:d=$seconds',
       '-c:v',
       'libx264',
       '-pix_fmt',

@@ -57,7 +57,7 @@ class BackgroundTask {
 abstract class BackgroundTaskHost {
   void started(BackgroundTask task);
 
-  /// Called once per whole percent and when the time left changes.
+  /// Called about every tenth of a percent and when the time left changes.
   void progressed(BackgroundTask task);
 
   /// Done or failed; [BackgroundTask.state] says which.
@@ -114,13 +114,13 @@ class BackgroundTaskService extends ChangeNotifier {
     final task = _current(id);
     if (task == null || task.state != BackgroundTaskState.running) return;
     final next = value.clamp(0.0, 1.0);
-    // The ring moves in whole percents; fewer rebuilds.
-    if ((next * 100).floor() == (task.progress * 100).floor() &&
-        (minutesLeft == null || minutesLeft == task.minutesLeft)) {
-      return;
-    }
+    bool moved(int steps) =>
+        (next * steps).floor() != (task.progress * steps).floor();
+    final newTime = minutesLeft != null && minutesLeft != task.minutesLeft;
+    if (!moved(1000) && !newTime) return;
     _task = task.copyWith(progress: next, minutesLeft: minutesLeft);
-    if (task.detached) notifyListeners();
+    // The ring moves in whole percents; fewer rebuilds.
+    if (task.detached && (moved(100) || newTime)) notifyListeners();
     host?.progressed(_task!);
   }
 

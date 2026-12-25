@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart';
 ///
 /// The catalog sends `fx` only to clients that ask with `fx=<engine>`; a
 /// template needing a newer [TextFx.engine] than [kTextFxEngine] is ignored.
-const int kTextFxEngine = 1;
+/// 2: [TextFx.lines], one line at a time (countdown).
+const int kTextFxEngine = 2;
 
 double _d(Object? v, double fallback) => (v as num?)?.toDouble() ?? fallback;
 
@@ -215,6 +216,48 @@ class FxMotion {
   }
 }
 
+/// One line of the text at a time, big in the middle of the block. The last
+/// line stays until the end.
+@immutable
+class FxLines {
+  const FxLines({
+    required this.stepMs,
+    required this.scale,
+    required this.lastScale,
+    required this.enter,
+    this.exit,
+    this.lastColor,
+  });
+
+  /// Time per line; shorter when the title is too short for all of them.
+  final int stepMs;
+
+  /// Size of a line × its size in the block.
+  final double scale;
+  final double lastScale;
+  final FxMotion enter;
+  final FxMotion? exit;
+
+  /// ARGB of the last line; null = the text colour.
+  final int? lastColor;
+
+  static FxLines? fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final enter = FxMotion.fromJson(raw['enter']);
+    final stepMs = (raw['stepMs'] as num?)?.toInt();
+    if (enter == null || stepMs == null || stepMs <= 0) return null;
+    final scale = _d(raw['scale'], 1);
+    return FxLines(
+      stepMs: stepMs,
+      scale: scale,
+      lastScale: _d(raw['lastScale'], scale),
+      enter: enter,
+      exit: FxMotion.fromJson(raw['exit']),
+      lastColor: parseFxColor(raw['lastColor']),
+    );
+  }
+}
+
 /// Looping motion while the text rests between intro and outro.
 @immutable
 class FxHold {
@@ -270,11 +313,15 @@ class FxHold {
 enum FxTrigger {
   intro,
   hold,
-  outro;
+  outro,
+
+  /// Each line of [TextFx.lines] as it comes on, except the last.
+  line;
 
   static FxTrigger parse(Object? raw) => switch (raw) {
         'hold' => FxTrigger.hold,
         'outro' => FxTrigger.outro,
+        'line' => FxTrigger.line,
         _ => FxTrigger.intro,
       };
 }
@@ -554,6 +601,7 @@ class FxImageLayer {
 class TextFx {
   const TextFx({
     this.engine = kTextFxEngine,
+    this.lines,
     this.intro,
     this.outro,
     this.hold,
@@ -562,6 +610,9 @@ class TextFx {
   });
 
   final int engine;
+
+  /// Shows the lines of the text one after another; replaces [intro].
+  final FxLines? lines;
   final FxMotion? intro;
   final FxMotion? outro;
   final FxHold? hold;
@@ -572,6 +623,7 @@ class TextFx {
 
   /// Something keeps moving between intro and outro.
   bool get animatesWhileHolding =>
+      lines != null ||
       hold != null ||
       particles.any((e) => e.trigger == FxTrigger.hold) ||
       images.any((l) => l.hold != null);
@@ -590,6 +642,7 @@ class TextFx {
     if (raw is! Map<String, dynamic>) return null;
     final fx = TextFx(
       engine: _i(raw['engine'], kTextFxEngine),
+      lines: FxLines.fromJson(raw['lines']),
       intro: FxMotion.fromJson(raw['intro']),
       outro: FxMotion.fromJson(raw['outro']),
       hold: FxHold.fromJson(raw['hold']),
@@ -603,7 +656,8 @@ class TextFx {
       ],
     );
     if (!fx.isSupported) return null;
-    if (fx.intro == null &&
+    if (fx.lines == null &&
+        fx.intro == null &&
         fx.outro == null &&
         fx.hold == null &&
         fx.particles.isEmpty &&

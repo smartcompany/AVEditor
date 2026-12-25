@@ -2,6 +2,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+/// Whether a style part follows the text color. A part that names its own
+/// color without saying keeps that color, as the dashboard shows it.
+bool _useAccentFromJson(Map<String, dynamic> json) =>
+    json['useAccent'] as bool? ?? json['color'] == null;
+
 /// One outline pass around the glyphs. Width scales with font size.
 @immutable
 class TextStyleStroke {
@@ -30,7 +35,7 @@ class TextStyleStroke {
   factory TextStyleStroke.fromJson(Map<String, dynamic> json) {
     return TextStyleStroke(
       widthFactor: (json['widthFactor'] as num).toDouble(),
-      useAccent: json['useAccent'] as bool? ?? true,
+      useAccent: _useAccentFromJson(json),
       colorArgb: (json['color'] as num?)?.toInt(),
     );
   }
@@ -70,7 +75,7 @@ class TextStyleGlow {
     return TextStyleGlow(
       blurFactor: (json['blurFactor'] as num).toDouble(),
       widthFactor: (json['widthFactor'] as num?)?.toDouble() ?? 0.12,
-      useAccent: json['useAccent'] as bool? ?? true,
+      useAccent: _useAccentFromJson(json),
       colorArgb: (json['color'] as num?)?.toInt(),
       opacity: (json['opacity'] as num?)?.toDouble() ?? 0.85,
     );
@@ -234,7 +239,7 @@ class TextStyleLineBackground {
     final variantsRaw = json['underlayVariants'] as List<dynamic>?;
     final nineRaw = json['nineSlice'] as Map<String, dynamic>?;
     return TextStyleLineBackground(
-      useAccent: json['useAccent'] as bool? ?? true,
+      useAccent: _useAccentFromJson(json),
       colorArgb: (json['color'] as num?)?.toInt(),
       opacity: (json['opacity'] as num?)?.toDouble() ?? 1,
       padHFactor: (json['padHFactor'] as num?)?.toDouble() ?? 0.22,
@@ -270,10 +275,21 @@ class TextStyleFillGradient {
     for (final c in colorArgb) Color(c),
   ];
 
-  Shader? createShader(Rect bounds, {Color? accent}) {
+  /// [defaultAccent] is the template's own text color: with it still in place
+  /// the stops paint exactly as designed.
+  Shader? createShader(Rect bounds, {Color? accent, Color? defaultAccent}) {
     var painted = colors;
     if (painted.length < 2) return null;
-    if (accent != null) {
+    if (accent != null &&
+        defaultAccent != null &&
+        accent.withValues(alpha: 1) == defaultAccent.withValues(alpha: 1)) {
+      // Only the fade in / out still applies.
+      final fade = defaultAccent.a == 0 ? 0.0 : accent.a / defaultAccent.a;
+      painted = [
+        for (final c in painted)
+          c.withValues(alpha: (c.a * fade).clamp(0.0, 1.0)),
+      ];
+    } else if (accent != null) {
       // Anchor the baked stops on the user color so the color tray recolors
       // pastel-style gradients instead of leaving a fixed palette.
       if (painted.length == 2) {
@@ -323,6 +339,7 @@ class TextStyleTemplate {
     required this.label,
     this.fillUseAccent = true,
     this.fillArgb,
+    this.highlightArgb,
     this.fillContrastOnAccent = false,
     this.fillGradient,
     this.strokes = const [],
@@ -340,6 +357,9 @@ class TextStyleTemplate {
   final String label;
   final bool fillUseAccent;
   final int? fillArgb;
+
+  /// Karaoke: color of the words already sung (null = the text color).
+  final int? highlightArgb;
 
   /// When true, fill is black/white based on accent luminance.
   final bool fillContrastOnAccent;
@@ -361,6 +381,28 @@ class TextStyleTemplate {
   /// Gap between baseline and mirrored copy as × fontSize.
   final double mirrorGapFactor;
 
+  /// Text color a fresh overlay starts with; null when the look follows
+  /// whatever color the text already has.
+  Color? get defaultAccent {
+    if (fillUseAccent) return null;
+    final fill = fillArgb;
+    if (fill != null) return Color(fill);
+    final stops = fillGradient?.colorArgb ?? const [];
+    return stops.isEmpty ? null : Color(stops[stops.length ~/ 2]);
+  }
+
+  /// Karaoke: the words still to be sung.
+  Color unsungFill(Color accent) => highlightArgb != null && fillArgb != null
+      ? Color(fillArgb!)
+      : resolveFill(accent);
+
+  /// Karaoke: the sung part. The template's own highlight color, until the
+  /// user picks a text color.
+  Color sungFill(Color accent) => highlightArgb != null &&
+          accent.withValues(alpha: 1) == defaultAccent?.withValues(alpha: 1)
+      ? Color(highlightArgb!).withValues(alpha: accent.a)
+      : accent;
+
   Color resolveFill(Color accent) {
     if (fillContrastOnAccent) {
       return accent.computeLuminance() > 0.55 ? Colors.black : Colors.white;
@@ -376,6 +418,7 @@ class TextStyleTemplate {
     'fillUseAccent': fillUseAccent,
     'fillContrastOnAccent': fillContrastOnAccent,
     if (fillArgb != null) 'fillColor': fillArgb,
+    if (highlightArgb != null) 'highlightColor': highlightArgb,
     if (fillGradient != null) 'fillGradient': fillGradient!.toJson(),
     'strokes': strokes.map((s) => s.toJson()).toList(),
     if (glow != null) 'glow': glow!.toJson(),
@@ -393,6 +436,7 @@ class TextStyleTemplate {
       label: json['label'] as String? ?? json['id'] as String,
       fillUseAccent: json['fillUseAccent'] as bool? ?? true,
       fillArgb: (json['fillColor'] as num?)?.toInt(),
+      highlightArgb: (json['highlightColor'] as num?)?.toInt(),
       fillContrastOnAccent: json['fillContrastOnAccent'] as bool? ?? false,
       fillGradient: json['fillGradient'] == null
           ? null

@@ -162,7 +162,7 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
 
   void _pickColor(Color color) {
     BasicTextEditDismissGuard.arm();
-    _emit(_overlay.copyWith(color: color));
+    _emit(_overlay.copyWith(color: color, colorPicked: true));
     setState(_closeSubmenus);
   }
 
@@ -383,7 +383,7 @@ class _BasicTextEditToolbarState extends State<BasicTextEditToolbar> {
                       color: _overlay.color,
                       doneLabel: l10n.textColorDone,
                       onChanged: (color) =>
-                          _emit(_overlay.copyWith(color: color)),
+                          _emit(_overlay.copyWith(color: color, colorPicked: true)),
                       onDone: () => setState(_closeSubmenus),
                     ),
                   ),

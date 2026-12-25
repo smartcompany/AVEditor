@@ -8,6 +8,9 @@ import 'package:aveditor/services/daily_free_export_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/services/auto_cut/auto_cut_service.dart';
+import 'package:aveditor/services/auto_cut/auto_cut_style.dart';
+import 'package:aveditor/widgets/auto_cut_controls.dart';
 import 'package:aveditor/navigation/app_navigator.dart';
 import 'package:aveditor/services/background_task_service.dart';
 import 'package:aveditor/utils/export_eta.dart';
@@ -120,6 +123,7 @@ class EditorScreen extends StatefulWidget {
     required this.projectId,
     this.onReady,
     this.startWithCaptions = false,
+    this.autoCut,
     this.importService,
   });
 
@@ -136,6 +140,10 @@ class EditorScreen extends StatefulWidget {
   /// Opens the AI captions sheet once the editor is ready (the user came from
   /// the home card's "caption my video").
   final bool startWithCaptions;
+
+  /// The auto cut this project was just made by: plays it at once and offers
+  /// another style or another try above the preview.
+  final AutoCutResult? autoCut;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -565,6 +573,9 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   int _engineClaim = 0;
+
+  /// A new auto cut is being written for this project: stop saving this one.
+  bool _autoCutReplacing = false;
 
   /// Editing visit summary, sent as `editor_exit` (where people stop).
   final DateTime _visitStartedAt = DateTime.now();
@@ -1930,10 +1941,7 @@ class _EditorScreenState extends State<EditorScreen>
   }) async {
     if (changes.isEmpty) return;
     // Fit with each clip's real face loaded, or the box measures too narrow.
-    final fonts = {
-      for (final o in changes.values) o.fontFamily ?? OverlayFonts.defaultId,
-    };
-    await Future.wait(fonts.map(OverlayFonts.ensureLoaded));
+    await Future.wait(changes.values.map(ensureOverlayFonts));
     if (!mounted) return;
     var restyled = 0;
     _mutate((p) {
@@ -2307,6 +2315,7 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   Future<void> _persistProject() async {
+    if (_autoCutReplacing) return;
     final project = _project;
     if (project == null) return;
     await _projectStorage.save(project);
@@ -3917,7 +3926,8 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(_timelinePositionSub?.cancel());
     unawaited(_timelinePlayingSub?.cancel());
     final project = _project;
-    if (project != null) {
+    // A new auto cut is on disk already; this timeline must not undo it.
+    if (project != null && !_autoCutReplacing) {
       unawaited(_projectStorage.save(project));
     }
     _fadeSyncGen++;
@@ -6574,6 +6584,7 @@ class _EditorScreenState extends State<EditorScreen>
   /// Back out of the editor. An unnamed project asks for a name first;
   /// cancelling the dialog keeps the user in the editor.
   Future<void> _handleBack() async {
+    if (_autoCutReplacing) return;
     if (_exporting) {
       // Encoding: leave and let it finish in the background (the ring
       // follows it). Earlier steps (sheets, ads) still hold the editor.
@@ -6737,7 +6748,7 @@ class _EditorScreenState extends State<EditorScreen>
     final studioOverlay = _textStudioOverlay;
     final editingOverlay = _editingOverlay;
 
-    return PopScope(
+    final editor = PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_handleBack());
@@ -6814,6 +6825,12 @@ class _EditorScreenState extends State<EditorScreen>
                 // sheet only paints on top and never reflows this column.
                 Column(
                   children: [
+                    if (widget.autoCut != null)
+                      AutoCutBar(
+                        busy: _autoCutReplacing,
+                        onOtherStyle: _chooseAutoCutStyle,
+                        onAgain: () => _remakeAutoCut(widget.autoCut!.style),
+                      ),
                     Expanded(
                       child: ColoredBox(
                         color: _previewChromeColor,
@@ -7236,6 +7253,8 @@ class _EditorScreenState extends State<EditorScreen>
         ),
       ),
     );
+    // Edits made now would be lost: a new auto cut is replacing this one.
+    return AbsorbPointer(absorbing: _autoCutReplacing, child: editor);
   }
 
   /// Bottom dock: timeline chrome, text studio, or transition studio.
@@ -7727,11 +7746,77 @@ class _EditorScreenState extends State<EditorScreen>
   /// The captions sheet the user asked for goes first; the first-run tour
   /// waits until that is done, so the two never cover each other.
   Future<void> _startGuides() async {
+    final autoCut = widget.autoCut;
+    if (autoCut != null) {
+      _togglePlay(byUser: false);
+      if (!autoCut.hasMusic) _showSnack(context.l10n.autoCutNoMusic);
+      return;
+    }
     if (widget.startWithCaptions) {
       await _openAutoCaptions(AutoCaptionSource.video, preferScene: true);
       if (!mounted) return;
     }
     await _maybeStartOnboarding();
+  }
+
+  Future<void> _chooseAutoCutStyle() async {
+    final current = widget.autoCut;
+    if (current == null) return;
+    _pauseIfPlaying();
+    final style = await showAutoCutStyleSheet(context, current: current.style);
+    if (style == null || !mounted) return;
+    await _remakeAutoCut(style);
+  }
+
+  /// Makes the auto cut again and hands it to the caller, which reopens the
+  /// editor on it. Edits made since would be lost, so those are asked about.
+  Future<void> _remakeAutoCut(AutoCutStyle style) async {
+    final current = widget.autoCut;
+    if (current == null || _autoCutReplacing || _exporting) return;
+    _pauseIfPlaying();
+    if (_history.canUndo && !await _confirmAutoCutReplace()) return;
+    if (!mounted) return;
+    _saveDebounce?.cancel();
+    setState(() => _autoCutReplacing = true);
+    _track('auto_cut_remake', {'style': style.name});
+    try {
+      final next = await AutoCutService().remake(current, style: style);
+      if (!mounted) return;
+      Navigator.of(context).pop(next);
+    } catch (error, stack) {
+      if (!mounted) return;
+      setState(() => _autoCutReplacing = false);
+      showLoggedSnackBar(
+        context,
+        context.l10n.autoCutFailed,
+        error: error,
+        stackTrace: stack,
+      );
+    }
+  }
+
+  Future<bool> _confirmAutoCutReplace() async {
+    final replace = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          title: Text(l10n.autoCutReplaceTitle),
+          content: Text(l10n.autoCutReplaceBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.autoCutAgain),
+            ),
+          ],
+        );
+      },
+    );
+    return replace ?? false;
   }
 
   Future<void> _maybeStartOnboarding() async {

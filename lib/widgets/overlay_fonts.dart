@@ -195,18 +195,30 @@ class OverlayFonts {
   /// Never throws: offline (or a failed fetch) leaves the platform fallback
   /// face in place, and callers such as pack selection carry on applying the
   /// rest of the style instead of aborting.
-  static Future<void> ensureLoaded(String? id) async {
+  ///
+  /// [weights] are separate downloads: the ones about to be painted, or the
+  /// first frame comes out in another face.
+  static Future<void> ensureLoaded(
+    String? id, {
+    Iterable<FontWeight> weights = const [overlayTextWeight],
+  }) async {
     final option = byId(id);
     try {
       if (option.id == defaultId) {
         // Register Noto Sans KR so the CJK fallback chain resolves in export
         // when the OS face is missing (some Android / simulator images).
-        byId('notoSansKr').apply(const TextStyle(fontSize: 16));
+        for (final weight in weights) {
+          byId(
+            'notoSansKr',
+          ).apply(TextStyle(fontSize: 16, fontWeight: weight));
+        }
         await GoogleFonts.pendingFonts();
         return;
       }
       // Warm the Google Fonts registry so CustomPainter / export match preview.
-      option.apply(const TextStyle(fontSize: 16));
+      for (final weight in weights) {
+        option.apply(TextStyle(fontSize: 16, fontWeight: weight));
+      }
       await GoogleFonts.pendingFonts();
     } catch (error) {
       debugPrint('OverlayFonts.ensureLoaded($id) failed: $error');

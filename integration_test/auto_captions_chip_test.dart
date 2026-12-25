@@ -8,10 +8,9 @@ import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/widgets/editor_dock_chrome.dart';
 import 'package:aveditor/widgets/text_studio_panel.dart';
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_ai.dart';
 import 'support/fixtures.dart';
 import 'support/harness.dart';
 
@@ -24,18 +23,16 @@ import 'support/harness.dart';
 /// AC2: a photo-only timeline has the chip too (AI scene captions, SC2).
 /// AC6: the style button opens the editor's text panel (both tabs) over
 /// a caption preview; the picked look shows on the button.
-/// AC7: with enough credits the sheet offers "크레딧 N 사용"; paying with
-/// credits skips the ad and the server lowers the balance by the cost
-/// (skipped until the server with the credits tab is deployed).
+/// AC7: short on credits the button explains; with enough, paying with
+/// credits skips the ad and lowers the balance by the cost.
 /// AC8: a saved free run (an earlier ad gave no captions) shows only
 /// "광고 없이 자막 만들기"; a successful run uses it up.
 /// AC9: any audio track gets the chip, however quiet (no loudness floor).
 /// AC5: a video without sound keeps the chip (scene captions, SC1); a voice
 /// recording lane gets its own, speech only.
-/// AC3: real recognition — Korean speech becomes plain text clips at the
-/// bottom through the server (Gemini). Needs `--dart-define=IT_SPEECH_KO=`
-/// (host mp4 path or http URL), `IT_SKIP_CAPTION_AD=true` (a native ad can't
-/// be tapped through). Runs against the deployed server.
+/// AC3: what the AI hears becomes plain text clips at the bottom.
+///
+/// The AI's answers are made up ([FakeAi]): nothing here calls the real one.
 void main() {
   initBinding();
   late Fixtures fixtures;
@@ -46,6 +43,18 @@ void main() {
     // A saved free run would swap the sheet's buttons.
     await AutoCaptionPass.use();
   });
+
+  /// As long as [FakeAi.speechKo]; its sound is a tone.
+  Future<String> speechVideo() => fixtures.solidVideo(
+    'speech_14s.mp4',
+    color: 'teal',
+    width: 720,
+    height: 1280,
+    seconds: 14,
+  );
+
+  // Each test sees only its own AI requests.
+  setUp(FakeAi.shared.install);
 
   final chip = find.byKey(const Key('timeline-auto-captions'));
   final pinned = find.byKey(const Key('timeline-auto-captions-pinned'));
@@ -251,9 +260,7 @@ void main() {
     expect(
       tester.getRect(button).left,
       greaterThanOrEqualTo(
-        tester
-            .getRect(find.byKey(Key('text-batch-field-${first.id}')))
-            .right,
+        tester.getRect(find.byKey(Key('text-batch-field-${first.id}'))).right,
       ),
     );
     await tester.enterText(
@@ -332,9 +339,9 @@ void main() {
     // One undo step takes "apply to all" back.
     await undo(tester);
     await settle(tester, const Duration(seconds: 2));
-    final undone = (await loadSaved(id)).overlays.firstWhere(
-      (o) => o.id == second.id,
-    );
+    final undone = (await loadSaved(
+      id,
+    )).overlays.firstWhere((o) => o.id == second.id);
     expect(undone.hasSameLookAs(second), isTrue);
     expect(undone.offset, second.offset);
   });
@@ -501,20 +508,8 @@ void main() {
   });
 
   testWidgets('AC7 auto captions paid with credits', (tester) async {
-    const hostPath = String.fromEnvironment('IT_SPEECH_KO');
-    if (hostPath.isEmpty) {
-      markTestSkipped('IT_SPEECH_KO not set');
-      return;
-    }
-    final tmp = await getTemporaryDirectory();
-    final input = File(p.join(tmp.path, 'speech_ko_credits.mp4'));
-    if (hostPath.startsWith('http')) {
-      final req = await HttpClient().getUrl(Uri.parse(hostPath));
-      await (await req.close()).pipe(input.openWrite());
-    } else {
-      await File(hostPath).copy(input.path);
-    }
-    final id = await createProject([input.path]);
+    final input = await speechVideo();
+    final id = await createProject([input]);
     await openSavedProject(tester, id);
     await panPlayheadTo(tester, 0);
     await pumpUntil(
@@ -531,41 +526,34 @@ void main() {
     await settle(tester, const Duration(milliseconds: 600));
 
     final credits = CreditService.instance;
-    final cost = credits.featureCost('auto_captions');
-    // ignore: avoid_print
-    print('AC7 cost=$cost balance=${credits.balance}');
-    if (cost == 0) {
-      markTestSkipped('server has no auto captions cost yet (not deployed)');
-      return;
-    }
+    await pumpUntil(
+      tester,
+      () => !credits.isRefreshing,
+      reason: 'balance checked',
+    );
+    const cost = 30;
     final payButton = find.byKey(const Key('auto-captions-start-credits'));
+
+    // Short: tapping explains, nothing is sent.
+    credits.debugSet(balance: cost - 1, costs: {'auto_captions': cost});
+    await settle(tester, const Duration(milliseconds: 300));
+    await tester.tap(payButton);
+    final short = find.byKey(const Key('auto-captions-credits-short'));
+    await pumpUntil(
+      tester,
+      () => short.evaluate().isNotEmpty,
+      reason: 'short on credits dialog',
+    );
+    await screenshot(tester, 'ac7_short');
+    await tester.tap(find.byKey(const Key('auto-captions-short-close')));
+    await pumpUntil(tester, () => short.evaluate().isEmpty, reason: 'closed');
+    await settle(tester, const Duration(milliseconds: 400));
+    expect(FakeAi.shared.requests, isEmpty);
+
+    const before = 100;
+    credits.debugSet(balance: before, costs: {'auto_captions': cost});
+    await settle(tester, const Duration(milliseconds: 300));
     await screenshot(tester, 'ac7_sheet');
-    expect(payButton, findsOneWidget, reason: 'credits button always shown');
-    if (credits.balance < cost) {
-      // Short: tapping explains (plan offer or refill note), no charge.
-      await tester.tap(payButton);
-      await pumpUntil(
-        tester,
-        () => find
-            .byKey(const Key('auto-captions-credits-short'))
-            .evaluate()
-            .isNotEmpty,
-        reason: 'short on credits dialog',
-      );
-      await screenshot(tester, 'ac7_short');
-      expect(
-        find.byKey(const Key('auto-captions-short-close')),
-        findsOneWidget,
-      );
-      // Dismiss the dialog, then the sheet, without starting a run.
-      await tester.tapAt(const Offset(20, 120));
-      await settle(tester, const Duration(milliseconds: 600));
-      await tester.tapAt(const Offset(20, 120));
-      await settle(tester, const Duration(milliseconds: 600));
-      markTestSkipped('balance ${credits.balance} < cost $cost');
-      return;
-    }
-    final before = credits.balance;
     expect(
       find.byKey(const Key('auto-captions-start')),
       findsOneWidget,
@@ -587,6 +575,7 @@ void main() {
     await settle(tester, const Duration(seconds: 2));
     final saved = await loadSaved(id);
     expect(saved.overlays.where((o) => !o.isSticker), isNotEmpty);
+    expect(FakeAi.shared.requests.single.headers['x-pay'], 'credits');
     expect(credits.balance, before - cost, reason: 'charged once');
   });
 
@@ -598,25 +587,10 @@ void main() {
     expect(pinned, findsNothing);
   });
 
-  testWidgets('AC3 Korean speech becomes bottom captions', (tester) async {
-    // Simulator apps can read host paths: pass the clip with
-    // --dart-define=IT_SPEECH_KO=/abs/path/speech_ko.mp4 (or an http URL).
-    const hostPath = String.fromEnvironment('IT_SPEECH_KO');
-    if (hostPath.isEmpty) {
-      markTestSkipped('IT_SPEECH_KO not set');
-      return;
-    }
-    final tmp = await getTemporaryDirectory();
-    final input = File(p.join(tmp.path, 'speech_ko.mp4'));
-    if (hostPath.startsWith('http')) {
-      // Android: the host serves it (emulator reaches the Mac at 10.0.2.2).
-      final req = await HttpClient().getUrl(Uri.parse(hostPath));
-      final res = await req.close();
-      await res.pipe(input.openWrite());
-    } else {
-      await File(hostPath).copy(input.path);
-    }
-    final id = await createProject([input.path]);
+  testWidgets('AC3 recognized speech becomes bottom captions', (tester) async {
+    final input = await speechVideo();
+    final id = await createProject([input]);
+    await AutoCaptionPass.grant(); // no ad to sit through
     await openSavedProject(tester, id);
     await panPlayheadTo(tester, 0);
 
@@ -633,7 +607,7 @@ void main() {
     await tester.tap(find.text('한국어').last);
     await settle(tester, const Duration(milliseconds: 500));
     await screenshot(tester, 'ac3_options');
-    await tester.tap(find.byKey(const Key('auto-captions-start')));
+    await tester.tap(find.byKey(const Key('auto-captions-start-pass')));
     final progress = find.byKey(const Key('auto-captions-progress'));
     await pumpUntil(
       tester,
@@ -661,6 +635,7 @@ void main() {
       'segments=${saved.segments.map((s) => '${s.start.inMilliseconds}-${s.end.inMilliseconds}').join(',')}',
     );
     expect(all, contains('제주'));
+    expect(FakeAi.shared.requests.single.url.queryParameters['lang'], 'ko');
     for (final o in captions) {
       expect(o.offset.dy, greaterThan(0.4), reason: 'placed at the bottom');
       expect(o.end, greaterThan(o.start));
@@ -689,20 +664,8 @@ void main() {
   });
 
   testWidgets('AC8 saved free run skips the ad and is used up', (tester) async {
-    const hostPath = String.fromEnvironment('IT_SPEECH_KO');
-    if (hostPath.isEmpty) {
-      markTestSkipped('IT_SPEECH_KO not set');
-      return;
-    }
-    final tmp = await getTemporaryDirectory();
-    final input = File(p.join(tmp.path, 'speech_ko_pass.mp4'));
-    if (hostPath.startsWith('http')) {
-      final req = await HttpClient().getUrl(Uri.parse(hostPath));
-      await (await req.close()).pipe(input.openWrite());
-    } else {
-      await File(hostPath).copy(input.path);
-    }
-    final id = await createProject([input.path]);
+    final input = await speechVideo();
+    final id = await createProject([input]);
     await AutoCaptionPass.grant();
     await openSavedProject(tester, id);
     await panPlayheadTo(tester, 0);
@@ -745,22 +708,10 @@ void main() {
   testWidgets('AC10 clip split mid-speech: captions on both sides', (
     tester,
   ) async {
-    const hostPath = String.fromEnvironment('IT_SPEECH_KO');
-    if (hostPath.isEmpty) {
-      markTestSkipped('IT_SPEECH_KO not set');
-      return;
-    }
-    final tmp = await getTemporaryDirectory();
-    final input = File(p.join(tmp.path, 'speech_ko_split.mp4'));
-    if (hostPath.startsWith('http')) {
-      final req = await HttpClient().getUrl(Uri.parse(hostPath));
-      await (await req.close()).pipe(input.openWrite());
-    } else {
-      await File(hostPath).copy(input.path);
-    }
+    final input = await speechVideo();
     // One clip cut in two at 7 s (as the split button leaves it).
     final id = await createProject(
-      [input.path],
+      [input],
       edit: (proj) {
         final s = proj.segments.single;
         const cut = Duration(seconds: 7);
@@ -770,6 +721,7 @@ void main() {
           ..add(ClipSegment(mediaId: s.mediaId, start: cut, end: s.end));
       },
     );
+    await AutoCaptionPass.grant(); // no ad to sit through
     await openSavedProject(tester, id);
     await panPlayheadTo(tester, 0);
     await pumpUntil(
@@ -784,7 +736,7 @@ void main() {
       reason: 'confirm sheet',
     );
     await settle(tester, const Duration(milliseconds: 600));
-    await tester.tap(find.byKey(const Key('auto-captions-start')));
+    await tester.tap(find.byKey(const Key('auto-captions-start-pass')));
     final progress = find.byKey(const Key('auto-captions-progress'));
     await pumpUntil(
       tester,

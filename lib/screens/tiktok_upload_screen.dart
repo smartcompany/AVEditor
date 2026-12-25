@@ -21,6 +21,7 @@ import 'package:aveditor/services/youtube_upload_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/cross_post_privacy.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
+import 'package:aveditor/widgets/background_work_hint.dart';
 import 'package:aveditor/widgets/upload_form_chrome.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -981,6 +982,10 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
                 busyLabel: UploadBusyStatusLabel(_busyStatusText(l10n)),
               ),
             ),
+            if (_busy) ...[
+              const SizedBox(height: 10),
+              const BackgroundWorkHint(),
+            ],
             if (widget.onFinishInApp != null) ...[
               const SizedBox(height: 12),
               UploadOutlinedButton(

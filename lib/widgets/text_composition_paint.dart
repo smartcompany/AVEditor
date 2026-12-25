@@ -160,6 +160,26 @@ Size paintTextComposition({
     );
   }
 
+  final card = fallbackStyle.lineBackground;
+  if (card != null && laid.slots.isNotEmpty) {
+    final fade = laid.slots.first.opacity.clamp(0.0, 1.0);
+    final color = card.resolveColor(accent);
+    paintCapsuleBackgroundRect(
+      canvas: canvas,
+      rect: Rect.fromLTWH(
+        origin.dx,
+        stackTop - topInset + laid.slots.first.dy,
+        totalW,
+        totalH,
+      ),
+      background: color.withValues(alpha: (color.a * fade).clamp(0.0, 1.0)),
+      fontSize: fontSize,
+      radiusFactor: card.radiusFactor,
+      shadowOpacity: card.shadowOpacity * fade,
+      shadowBlurFactor: card.shadowBlurFactor,
+    );
+  }
+
   for (final d in composition.decorations) {
     _paintDecoration(
       canvas: canvas,
@@ -198,8 +218,8 @@ Size paintTextComposition({
           RRect.fromRectAndRadius(rect, const Radius.circular(2)),
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth =
-                (s.slotFontSize * s.slot.boxStrokeWidthFactor).clamp(1.0, 12.0)
+            ..strokeWidth = (s.slotFontSize * s.slot.boxStrokeWidthFactor)
+                .clamp(1.0, 12.0)
             ..color = Color(s.slot.boxStrokeArgb!),
         );
       }
@@ -224,6 +244,7 @@ class _CompositionLayout {
     required this.leftInset,
     required this.rightInset,
     required this.topInset,
+    required this.bottomInset,
   });
 
   final List<_SlotLayout> slots;
@@ -232,9 +253,10 @@ class _CompositionLayout {
   final double leftInset;
   final double rightInset;
   final double topInset;
+  final double bottomInset;
 
   double get totalW => contentW + leftInset + rightInset;
-  double get totalH => contentH + topInset;
+  double get totalH => contentH + topInset + bottomInset;
 }
 
 _CompositionLayout _layoutCompositionSlots({
@@ -260,8 +282,7 @@ _CompositionLayout _layoutCompositionSlots({
     final slot = entries[i].slot;
     final body = entries[i].text;
     final slotFs = (fontSize * slot.fontSizeFactor).clamp(6.0, 400.0);
-    final slotOp =
-        i < slotOpacity.length ? slotOpacity[i] : layerOpacity;
+    final slotOp = i < slotOpacity.length ? slotOpacity[i] : layerOpacity;
     final fillBase = slot.fillArgb != null
         ? Color(slot.fillArgb!)
         : (fallbackStyle.fillArgb != null
@@ -272,14 +293,14 @@ _CompositionLayout _layoutCompositionSlots({
     );
     final base = TextStyle(
       fontSize: slotFs,
-      fontWeight: _fontWeight(slot.fontWeight),
+      fontWeight: textCompFontWeight(slot.fontWeight),
       fontStyle: slot.italic ? FontStyle.italic : FontStyle.normal,
       letterSpacing: slot.letterSpacingEm * slotFs,
       color: fill,
       height: 1.05,
     );
     final styled = OverlayFonts.resolve(
-      slot.preferredFontId ?? fontFamily ?? fallbackStyle.preferredFontId,
+      textCompSlotFont(slot, fontFamily, fallbackStyle),
       base,
     );
     final painter = createOverlayTextPainter(
@@ -335,6 +356,18 @@ _CompositionLayout _layoutCompositionSlots({
     }
   }
 
+  // One card behind the whole stack.
+  var bottomInset = 0.0;
+  final card = fallbackStyle.lineBackground;
+  if (card != null) {
+    final padH = fontSize * card.padHFactor;
+    final padV = fontSize * card.padVFactor;
+    leftInset += padH;
+    rightInset += padH;
+    topInset += padV;
+    bottomInset += padV;
+  }
+
   if (disposePainters) {
     for (final s in laid) {
       s.painter.dispose();
@@ -348,10 +381,18 @@ _CompositionLayout _layoutCompositionSlots({
     leftInset: leftInset,
     rightInset: rightInset,
     topInset: topInset,
+    bottomInset: bottomInset,
   );
 }
 
-FontWeight _fontWeight(int w) {
+/// Font id a slot is painted in.
+String? textCompSlotFont(
+  TextCompSlot slot,
+  String? fontFamily,
+  TextStyleTemplate fallbackStyle,
+) => slot.preferredFontId ?? fontFamily ?? fallbackStyle.preferredFontId;
+
+FontWeight textCompFontWeight(int w) {
   final stepped = ((w / 100).round().clamp(1, 9)) * 100;
   for (final fw in FontWeight.values) {
     if (fw.value == stepped) return fw;
@@ -368,10 +409,10 @@ double _alignOffset(TextCompAlign align, double contentW, double itemW) {
 }
 
 TextAlign _toAlign(TextCompAlign a) => switch (a) {
-      TextCompAlign.start => TextAlign.left,
-      TextCompAlign.end => TextAlign.right,
-      TextCompAlign.center => TextAlign.center,
-    };
+  TextCompAlign.start => TextAlign.left,
+  TextCompAlign.end => TextAlign.right,
+  TextCompAlign.center => TextAlign.center,
+};
 
 void _paintDecoration({
   required Canvas canvas,
@@ -384,9 +425,9 @@ void _paintDecoration({
   required Map<String, _SlotLayout> slotById,
   required double opacity,
 }) {
-  final color = Color(decoration.colorArgb ?? 0xFFFFFFFF).withValues(
-    alpha: (decoration.opacity * opacity).clamp(0.0, 1.0),
-  );
+  final color = Color(
+    decoration.colorArgb ?? 0xFFFFFFFF,
+  ).withValues(alpha: (decoration.opacity * opacity).clamp(0.0, 1.0));
   final paint = Paint()
     ..color = color
     ..style = PaintingStyle.fill

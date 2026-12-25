@@ -20,6 +20,7 @@ import 'package:aveditor/services/youtube_upload_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/cross_post_privacy.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
+import 'package:aveditor/widgets/background_work_hint.dart';
 import 'package:aveditor/widgets/upload_form_chrome.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1037,6 +1038,10 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
             busyProgress: _busy ? _overallBusyProgress : null,
             busyLabel: UploadBusyStatusLabel(_busyStatusText(l10n)),
           ),
+          if (_busy) ...[
+            const SizedBox(height: 10),
+            const BackgroundWorkHint(),
+          ],
         ],
       ),
     );

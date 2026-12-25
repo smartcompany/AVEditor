@@ -1,5 +1,6 @@
 package com.smartcompany.aveditor
 
+import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,6 +11,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import io.flutter.embedding.engine.FlutterEngine
@@ -21,8 +24,8 @@ import io.flutter.plugin.common.MethodChannel
 object BackgroundWorkChannel {
   private const val CHANNEL = "aveditor/background_work"
 
-  fun register(engine: FlutterEngine, context: Context) {
-    val app = context.applicationContext
+  fun register(engine: FlutterEngine, activity: Activity) {
+    val app = activity.applicationContext
     MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
       when (call.method) {
         "begin" -> {
@@ -48,6 +51,16 @@ object BackgroundWorkChannel {
           BackgroundWorkService.stop(app)
           result.success(null)
         }
+        "keepScreenOn" -> {
+          val on = call.argument<Boolean>("on")
+          if (on == null) {
+            result.error("bad_args", "on", null)
+            return@setMethodCallHandler
+          }
+          val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+          if (on) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+          result.success(null)
+        }
         else -> result.notImplemented()
       }
     }
@@ -66,6 +79,8 @@ class BackgroundWorkService : Service() {
     private var title = ""
     private var subtitle = ""
     private var percent = 0
+    /// Android's own limit for these services; the lock never outlives it.
+    private const val WAKE_LOCK_MS = 6 * 60 * 60 * 1000L
     /// Between begin and end.
     private var running = false
     /// The service is up in the foreground.
@@ -93,7 +108,7 @@ class BackgroundWorkService : Service() {
     fun update(context: Context, fraction: Double, subtitle: String?) {
       if (!running) return
       val next = (fraction.coerceIn(0.0, 1.0) * 100).toInt()
-      if (next == percent && subtitle == null) return
+      if (next == percent && (subtitle == null || subtitle == this.subtitle)) return
       percent = next
       if (subtitle != null) this.subtitle = subtitle
       val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -142,6 +157,18 @@ class BackgroundWorkService : Service() {
     }
   }
 
+  /// A foreground service alone lets the processor sleep with the screen off.
+  private var wakeLock: PowerManager.WakeLock? = null
+
+  private fun holdAwake() {
+    if (wakeLock != null) return
+    val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+    wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "easycut:work").apply {
+      setReferenceCounted(false)
+      acquire(WAKE_LOCK_MS)
+    }
+  }
+
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -170,7 +197,7 @@ class BackgroundWorkService : Service() {
     }
     service = this
     // Ended before the service came up.
-    if (!running) stopSelf()
+    if (running) holdAwake() else stopSelf()
     // A killed process cannot resume the export; do not restart empty.
     return START_NOT_STICKY
   }
@@ -183,6 +210,8 @@ class BackgroundWorkService : Service() {
 
   override fun onDestroy() {
     running = false
+    wakeLock?.release()
+    wakeLock = null
     if (service === this) service = null
     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     super.onDestroy()

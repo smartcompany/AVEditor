@@ -15,16 +15,6 @@ TextOverlay captionSample({
   required TextTemplatePackItem? pack,
   required double frameHeight,
 }) {
-  Color? packColor;
-  if (pack != null && !pack.style.fillUseAccent) {
-    final style = pack.style;
-    final gradient = style.fillGradient?.colorArgb ?? const [];
-    if (style.fillArgb != null) {
-      packColor = Color(style.fillArgb!);
-    } else if (gradient.isNotEmpty) {
-      packColor = Color(gradient[gradient.length ~/ 2]);
-    }
-  }
   final fitted = fitOverlayBoxToText(
     TextOverlay(
       text: text,
@@ -33,7 +23,7 @@ TextOverlay captionSample({
       fontSize: 64,
       packItemId: pack?.id,
       fontFamily: pack?.style.preferredFontId,
-      color: packColor ?? Colors.white,
+      color: pack?.style.defaultAccent ?? Colors.white,
     ),
   );
   final dy = _defaultBottom - fitted.boxHeight / frameHeight;

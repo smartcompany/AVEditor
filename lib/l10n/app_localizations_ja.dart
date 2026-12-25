@@ -1999,8 +1999,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sceneCaptionsIntro => '話し声がなくても、AIが映像から場所を読み取り、ぴったりの字幕を書きます。';
 
   @override
-  String get sceneCaptionsPrivacy =>
-      '開始すると、縮小した画像（2秒に1枚、音声・位置情報なし）が、サーバーを経由してGoogle Gemini AIに送信されます。保存はしません。';
+  String get sceneCaptionsPrivacy => '映像の画面をGoogle AIに送信します。保存はしません。';
 
   @override
   String get sceneCaptionsTone => '口調';
@@ -2470,12 +2469,6 @@ class AppLocalizationsJa extends AppLocalizations {
       'アップロードはバックグラウンドで続きます。画面の丸で進み具合を確認できます。';
 
   @override
-  String get backgroundExportCanLeave => 'このページを離れても、書き出しは続きます。';
-
-  @override
-  String get backgroundUploadCanLeave => 'このページを離れても、アップロードは続きます。';
-
-  @override
   String get backgroundTaskBusy => '進行中の書き出しやアップロードが終わってからもう一度お試しください。';
 
   @override
@@ -2516,10 +2509,77 @@ class AppLocalizationsJa extends AppLocalizations {
   String get backgroundWorkTikTokTitle => 'TikTokに投稿中';
 
   @override
-  String get backgroundWorkSubtitle => 'アプリを閉じても続きます';
+  String get backgroundWorkSubtitle => '他のアプリを使っていても続きます';
+
+  @override
+  String get backgroundWorkHintAlways => '他のアプリを使っていても続きます。';
+
+  @override
+  String get backgroundWorkHintUnlocked =>
+      '他のアプリを使っていても続きます。\n画面をロックすると止まることがあります。';
+
+  @override
+  String get backgroundWorkHintInApp => '他のアプリを使ったり画面をロックしたりすると、止まることがあります。';
+
+  @override
+  String get backgroundWorkPausedTitle => '一時停止中です';
+
+  @override
+  String get backgroundWorkPausedSubtitle => 'アプリを開くと続きから進みます';
 
   @override
   String textBatchLayoutApplied(int count) {
     return '字幕$count個に同じ位置・サイズ・スタイルを適用しました';
   }
+
+  @override
+  String get autoCut => '自動カット';
+
+  @override
+  String get autoCutHint => '動画を選ぶだけで完成します';
+
+  @override
+  String get autoCutStyleTitle => 'どんな雰囲気にしますか？';
+
+  @override
+  String get autoCutStyleTravel => '旅行';
+
+  @override
+  String get autoCutStyleTravelHint => '明るい音楽となめらかな切り替え';
+
+  @override
+  String get autoCutStyleDaily => '日常';
+
+  @override
+  String get autoCutStyleDailyHint => '穏やかな音楽とゆったりした場面';
+
+  @override
+  String get autoCutStyleUpbeat => 'アップテンポ';
+
+  @override
+  String get autoCutStyleUpbeatHint => '速い音楽と短い場面';
+
+  @override
+  String get autoCutMaking => '良い場面を選んで作成中';
+
+  @override
+  String get autoCutOtherStyle => '別のスタイル';
+
+  @override
+  String get autoCutAgain => '作り直す';
+
+  @override
+  String get autoCutReplaceTitle => '作り直しますか？';
+
+  @override
+  String get autoCutReplaceBody => '編集した内容は失われます。元の動画はそのまま残ります。';
+
+  @override
+  String get autoCutNoMusic => '音楽を取得できなかったため、音楽なしで作成しました。';
+
+  @override
+  String get autoCutNoFootage => '動画が短すぎます。1秒以上の動画を選んでください。';
+
+  @override
+  String get autoCutFailed => '作り直せませんでした。もう一度お試しください。';
 }

@@ -11,6 +11,9 @@ import 'package:aveditor/screens/photo/photo_hub_screen.dart';
 import 'package:aveditor/screens/photo/photo_share_screen.dart';
 import 'package:aveditor/screens/settings_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/services/auto_cut/auto_cut_service.dart';
+import 'package:aveditor/services/auto_cut/auto_cut_style.dart';
+import 'package:aveditor/widgets/auto_cut_controls.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/pick_error_message.dart';
 import 'package:aveditor/services/export_share_service.dart';
@@ -25,6 +28,7 @@ import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/convert_progress_view.dart';
 import 'package:aveditor/widgets/home_showcase.dart';
 import 'package:aveditor/widgets/notification_preference_sheet.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart'
     show openAppSettings;
@@ -56,6 +60,9 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   final _projectStorage = const ProjectStorageService();
   final _share = ExportShareService();
   bool _loading = false;
+
+  /// [_loading] is for an auto cut: says so instead of "opening".
+  bool _autoCutting = false;
 
   /// A picker is open or still handing over its files.
   bool _picking = false;
@@ -119,14 +126,17 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   Future<void> _openEditor(
     String projectId, {
     bool startWithCaptions = false,
+    AutoCutResult? autoCut,
   }) async {
     if (!mounted || _openingProjectId != null) return;
     setState(() => _openingProjectId = projectId);
+    AutoCutResult? remade;
     try {
-      await Navigator.of(context).push(
+      remade = await Navigator.of(context).push(
         editorRoute(
           projectId,
           startWithCaptions: startWithCaptions,
+          autoCut: autoCut,
           onReady: () {
             if (!mounted) return;
             if (_openingProjectId == projectId) {
@@ -140,6 +150,9 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         setState(() => _openingProjectId = null);
       }
       await _loadProjects();
+    }
+    if (remade != null) {
+      return _openEditor(remade.projectId, autoCut: remade);
     }
     // Soft notification prefs: after first return from the editor to Home
     // (never before the soft popup — draft scheduling waits for this).
@@ -241,6 +254,71 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     await Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const PhotoHubScreen()));
+  }
+
+  /// Auto cut: pick files, pick a look, and the finished video opens in the
+  /// editor as a normal project, already playing.
+  Future<void> _startAutoCut() async {
+    if (!_beginPick()) return;
+    final analytics = AnalyticsService.instance;
+    analytics.log('media_pick_open', {'source': 'auto_cut'});
+    try {
+      final batch = await _import.pickFromGallery(
+        context,
+        onPicked: _showOpeningForSystemPicker,
+        onSystemPicker: _showOpeningForSystemPicker,
+      );
+      if (batch.isEmpty) {
+        analytics.log('media_pick_cancel', {'source': 'auto_cut'});
+        return;
+      }
+      analytics.log('media_pick_done', {
+        'source': 'auto_cut',
+        'count': batch.items.length,
+      });
+      if (!mounted) return;
+      setState(() => _loading = false);
+      final style = await showAutoCutStyleSheet(context);
+      if (style == null || !mounted) return;
+      await _makeAutoCut(batch, style);
+    } on AutoCutNoFootage {
+      if (mounted) {
+        showLoggedSnackBar(context, context.l10n.autoCutNoFootage);
+      }
+    } catch (e, st) {
+      analytics.log('auto_cut_failed', {...errorProps(e)});
+      if (mounted) _showPickError(e, st);
+    } finally {
+      _picking = false;
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _autoCutting = false;
+          _convertProgress = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _makeAutoCut(MediaPickBatch batch, AutoCutStyle style) async {
+    setState(() {
+      _loading = true;
+      _autoCutting = true;
+      _convertProgress = null;
+    });
+    final started = DateTime.now();
+    final result = await AutoCutService().create(
+      batch,
+      style,
+      onProgress: _onConvertProgress,
+    );
+    AnalyticsService.instance.log('auto_cut_created', {
+      'style': style.name,
+      'count': batch.items.length,
+      'music': result.hasMusic,
+      'make_ms': DateTime.now().difference(started).inMilliseconds,
+    });
+    await _openEditor(result.projectId, autoCut: result);
   }
 
   Future<void> _pickFiles() async {
@@ -566,7 +644,9 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.m),
         child: ConvertProgressView(
-          label: _convertProgress == null
+          label: _autoCutting
+              ? l10n.autoCutMaking
+              : _convertProgress == null
               ? l10n.openingVideo
               : l10n.convertingVideo,
           progress: _convertProgress,
@@ -574,6 +654,14 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       );
     }
     final tools = [
+      // Trial: test builds only until the picked scenes are good enough.
+      if (!kReleaseMode && PlatformHelper.supportsGallery)
+        _StartTool(
+          icon: Icons.auto_awesome_rounded,
+          label: l10n.autoCut,
+          tooltip: l10n.autoCutHint,
+          onPressed: _startAutoCut,
+        ),
       if (PlatformHelper.supportsFilePicker)
         _StartTool(
           icon: Icons.folder_open_rounded,

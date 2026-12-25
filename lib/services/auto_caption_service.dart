@@ -97,6 +97,13 @@ class AutoCaptionService {
   static const _sampleRate = 16000;
   static const _bytesPerSecond = _sampleRate * 2; // s16le mono
 
+  /// Tests: answers in place of the server, so no run calls the paid AI.
+  @visibleForTesting
+  static http.Client Function()? debugClient;
+
+  /// Client for one `/api/captions/…` request (captions, scenes, narration).
+  static http.Client newClient() => debugClient?.call() ?? http.Client();
+
   bool _cancelled = false;
   http.Client? _client;
 
@@ -445,7 +452,7 @@ class AutoCaptionService {
     required String paidWith,
     required VoidCallback onUploaded,
   }) async {
-    final client = http.Client();
+    final client = newClient();
     _client = client;
     try {
       // The audio is small (≤ ~1.2 MB): the wait is the server, which only
@@ -497,7 +504,7 @@ class AutoCaptionService {
     );
     _checkCancel();
     if (clip == null) throw const AutoCaptionException('scene_unreadable');
-    final client = http.Client();
+    final client = newClient();
     _client = client;
     try {
       onProgress(AutoCaptionPhase.transcribe, 0);

@@ -156,4 +156,72 @@ void main() {
     expect(changes, isEmpty);
     expect(replays, [styled.id]);
   });
+
+  test('another template or effect drops every edit of the last one', () {
+    final edited = withPack('pack_journal', TextOverlayStyle.box).copyWith(
+      fontFamily: 'gaegu',
+      color: const Color(0xFF123456),
+      colorPicked: true,
+      animationId: 'typewriter',
+    );
+    for (final item in catalog.allItems) {
+      final next = TextStudioPanelState.withPackLook(edited, item);
+      expect(next.packItemId, item.id);
+      expect(next.style, TextOverlayStyle.plain, reason: item.id);
+      expect(next.fontFamily, item.style.preferredFontId, reason: item.id);
+      expect(next.animationId, isNull, reason: item.id);
+      // Color Pop names no text color of its own: white, like its tile.
+      expect(
+        next.color,
+        item.style.defaultAccent ?? Colors.white,
+        reason: item.id,
+      );
+      expect(next.color, isNot(edited.color), reason: item.id);
+      expect(next.colorPicked, isFalse, reason: item.id);
+      expect(next.text, edited.text);
+    }
+  });
+
+  test('a picked color repaints only the title of a template with lines', () {
+    for (final item in catalog.allItems.where((i) => i.hasComposition)) {
+      final slots = item.composition!.slots;
+      final biggest = slots
+          .map((s) => s.fontSizeFactor)
+          .reduce((a, b) => a > b ? a : b);
+      final fresh = TextStudioPanelState.withPackLook(withPack('x'), item);
+      expect(overlayComposition(fresh), same(item.composition));
+
+      // White too, though it is the default color of many templates.
+      const picked = Colors.white;
+      final saved = TextOverlay.fromJson(
+        fresh.copyWith(color: picked, colorPicked: true).toJson(),
+      );
+      final painted = overlayComposition(saved)!.slots;
+      for (var i = 0; i < slots.length; i++) {
+        expect(
+          painted[i].fillArgb,
+          slots[i].fontSizeFactor == biggest
+              ? picked.toARGB32()
+              : slots[i].fillArgb,
+          reason: '${item.id} ${slots[i].id}',
+        );
+        expect(
+          {...painted[i].toJson()}..remove('fillColor'),
+          {...slots[i].toJson()}..remove('fillColor'),
+        );
+      }
+    }
+  });
+
+  testWidgets('the color tray marks the color as picked', (tester) async {
+    final overlay = await pumpToolbar(tester, withPack('tpl_chat_message'));
+    expect(overlay.value.colorPicked, isFalse);
+    await tester.tap(find.byKey(const ValueKey('basic-text-color-button')));
+    await tester.pumpAndSettle();
+    final list = find.byKey(const ValueKey('basic-text-color-list'));
+    await tester.tapAt(tester.getTopLeft(list) + const Offset(20, 20));
+    await tester.pump();
+    expect(overlay.value.colorPicked, isTrue);
+    expect(overlay.value.packItemId, 'tpl_chat_message');
+  });
 }

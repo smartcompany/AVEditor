@@ -21,7 +21,11 @@ Duration? textPreviewStop(TextOverlay overlay) {
   final fx = resolveOverlayFx(overlay);
   if (fx != null) {
     // Text FX: intro, rest and outro — the whole title.
-    final timing = TextFxTiming.of(fx, span.inMilliseconds);
+    final timing = TextFxTiming.of(
+      fx,
+      span.inMilliseconds,
+      text: overlay.text,
+    );
     return timing.outroMs > 0 ? overlay.end : lastFrame;
   }
 

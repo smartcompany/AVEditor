@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:aveditor/l10n/app_localizations.dart';
@@ -14,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'support/fake_ai.dart';
 import 'support/harness.dart';
 
 /// Not a test: walks the real app through the screens used for the store
@@ -22,15 +24,18 @@ import 'support/harness.dart';
 ///   flutter test integration_test/store_shots_test.dart -d SIM_ID \
 ///     --dart-define=SHOT_VIDEO=/abs/talking.mov \
 ///     --dart-define=SHOT_OUT=/abs/out \
-///     --dart-define=SHOT_LOCALE=en-US   # optional: UI language
+///     --dart-define=SHOT_LOCALE=en-US \  # optional: UI language
+///     --dart-define=SHOT_CUES=/abs/cues.json   # optional: captions to show
 ///
-/// Uses a saved free run, so auto captions call the deployed server once
-/// without an ad.
+/// SHOT_CUES is `[{"start": 0.5, "end": 3, "text": "…"}]` (seconds). The real
+/// AI is never called ([FakeAi]); without the file its made-up Korean
+/// captions appear. Uses a saved free run, so there is no ad.
 void main() {
   initBinding();
   const video = String.fromEnvironment('SHOT_VIDEO');
   const out = String.fromEnvironment('SHOT_OUT');
   const shotLocale = String.fromEnvironment('SHOT_LOCALE');
+  const cuesFile = String.fromEnvironment('SHOT_CUES');
 
   Future<void> shot(WidgetTester tester, String name) async {
     await settle(tester, const Duration(milliseconds: 600));
@@ -75,12 +80,21 @@ void main() {
       markTestSkipped('SHOT_VIDEO / SHOT_OUT not set');
       return;
     }
+    if (cuesFile.isNotEmpty) {
+      FakeAi.shared.cues = [
+        for (final c in jsonDecode(await File(cuesFile).readAsString()) as List)
+          (
+            start: (c['start'] as num).toDouble(),
+            end: (c['end'] as num).toDouble(),
+            text: c['text'] as String,
+          ),
+      ];
+    }
     await ensureFirebase();
     if (Platform.isMacOS) {
-      await const MethodChannel('aveditor/mac_files').invokeMethod(
-        'debugSetContentSize',
-        {'width': 600.0, 'height': 820.0},
-      );
+      await const MethodChannel(
+        'aveditor/mac_files',
+      ).invokeMethod('debugSetContentSize', {'width': 600.0, 'height': 820.0});
     }
     if (shotLocale.isNotEmpty) {
       final parts = shotLocale.split('-');

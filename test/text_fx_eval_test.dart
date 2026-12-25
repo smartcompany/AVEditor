@@ -107,7 +107,7 @@ void main() {
         ],
       },
     });
-    final timing = TextFxTiming.of(fx, 1000);
+    final timing = TextFxTiming.of(fx, 1000, text: 'x');
     expect(timing.introMs + timing.outroMs, lessThanOrEqualTo(900));
     expect(timing.introMs, timing.outroMs);
   });
@@ -241,7 +241,7 @@ void main() {
         },
       ],
     });
-    final timing = TextFxTiming.of(fx, 4000);
+    final timing = TextFxTiming.of(fx, 4000, text: 'x');
     expect(textFxIntroSpanMs(fx, timing), 1100);
     expect(textFxOutroSpanMs(fx, timing), 700);
     expect(fx.imageUrls, ['text_packs/fx/stamp.png']);

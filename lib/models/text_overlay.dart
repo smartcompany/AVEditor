@@ -34,6 +34,7 @@ class TextOverlay {
     this.kind = OverlayKind.text,
     this.fontSize = 120,
     this.color = Colors.white,
+    this.colorPicked = false,
     this.style = TextOverlayStyle.plain,
     this.templateId,
     this.packItemId,
@@ -62,6 +63,10 @@ class TextOverlay {
 
   double fontSize;
   Color color;
+
+  /// The user chose [color], rather than it coming with a template. Templates
+  /// with several lines, each in its own color, then paint their title in it.
+  final bool colorPicked;
   TextOverlayStyle style;
 
   /// Built-in Word Art preset id, or null for the basic [style] cycle.
@@ -112,6 +117,7 @@ class TextOverlay {
     OverlayKind? kind,
     double? fontSize,
     Color? color,
+    bool? colorPicked,
     TextOverlayStyle? style,
     Object? templateId = _unset,
     Object? packItemId = _unset,
@@ -137,6 +143,7 @@ class TextOverlay {
       kind: kind ?? this.kind,
       fontSize: fontSize ?? this.fontSize,
       color: color ?? this.color,
+      colorPicked: colorPicked ?? this.colorPicked,
       style: style ?? this.style,
       templateId: identical(templateId, _unset)
           ? this.templateId
@@ -176,6 +183,7 @@ class TextOverlay {
   /// entrance). Words, timing, size and position stay.
   TextOverlay withLookOf(TextOverlay other) => copyWith(
     color: other.color,
+    colorPicked: other.colorPicked,
     style: other.style,
     templateId: other.templateId,
     packItemId: other.packItemId,
@@ -187,6 +195,7 @@ class TextOverlay {
 
   bool hasSameLookAs(TextOverlay other) =>
       color == other.color &&
+      colorPicked == other.colorPicked &&
       style == other.style &&
       templateId == other.templateId &&
       packItemId == other.packItemId &&
@@ -204,6 +213,7 @@ class TextOverlay {
       kind: kind,
       fontSize: fontSize,
       color: color,
+      colorPicked: colorPicked,
       style: style,
       templateId: templateId,
       packItemId: packItemId,
@@ -237,6 +247,7 @@ class TextOverlay {
     if (kind != OverlayKind.text) 'kind': kind.name,
     'fontSize': fontSize,
     'color': color.toARGB32(),
+    if (colorPicked) 'colorPicked': true,
     'style': style.name,
     if (templateId != null) 'templateId': templateId,
     if (packItemId != null) 'packItemId': packItemId,
@@ -266,6 +277,7 @@ class TextOverlay {
       kind: _kindFromJson(json['kind'] as String?),
       fontSize: (json['fontSize'] as num?)?.toDouble() ?? 120,
       color: Color((json['color'] as int?) ?? Colors.white.toARGB32()),
+      colorPicked: json['colorPicked'] as bool? ?? false,
       style: TextOverlayStyle.fromJson(json['style'] as String?),
       templateId: json['templateId'] as String?,
       packItemId: json['packItemId'] as String?,

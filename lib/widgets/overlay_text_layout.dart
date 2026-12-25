@@ -36,6 +36,10 @@ const String kEmptyOverlayLayoutSample = '탭 해서 텍스트 입력';
 /// silently change line breaking.
 const String overlayFontFamily = 'OverlayText';
 
+/// Weight every overlay is painted in, except the lines of a multi-line
+/// template, which name their own.
+const FontWeight overlayTextWeight = FontWeight.w700;
+
 /// System emoji faces — pack fonts (Noto Sans KR, Gaegu, …) have no emoji
 /// glyphs, so without these Flutter often paints `?` (locale-independent).
 const List<String> overlayEmojiFontFallback = [
@@ -201,6 +205,17 @@ bool overlayPackAllowsStyleCycle(TextOverlay overlay) {
   return pack == null || pack.composition == null;
 }
 
+/// Layout that paints [overlay] when its template has several lines, with the
+/// title in the user's own color once they picked one.
+TextComposition? overlayComposition(TextOverlay overlay) {
+  final composition = TextTemplatePackService.instance
+      .itemById(overlay.packItemId)
+      ?.composition;
+  return overlay.colorPicked
+      ? composition?.withTitleFill(overlay.color.toARGB32())
+      : composition;
+}
+
 /// The A-button style that paints [overlay]'s glyphs. Over a text template,
 /// plain means the template's own look; the other styles repaint the glyphs
 /// while the template keeps its motion and effects.
@@ -255,7 +270,7 @@ bool overlayLineWidthsPreferBlock(Iterable<double> widths) {
   return (minW / maxW) >= kOverlayBlockBackgroundMinWidthRatio;
 }
 
-void _paintCapsuleBackgroundRect({
+void paintCapsuleBackgroundRect({
   required Canvas canvas,
   required Rect rect,
   required Color background,
@@ -353,7 +368,7 @@ void paintOverlayLineBackgrounds({
     for (var i = 1; i < indexes.length; i++) {
       union = union.expandToInclude(lineRect(indexes[i]));
     }
-    _paintCapsuleBackgroundRect(
+    paintCapsuleBackgroundRect(
       canvas: canvas,
       rect: union,
       background: background,
@@ -366,7 +381,7 @@ void paintOverlayLineBackgrounds({
   }
 
   for (final index in indexes) {
-    _paintCapsuleBackgroundRect(
+    paintCapsuleBackgroundRect(
       canvas: canvas,
       rect: lineRect(index),
       background: background,
@@ -583,7 +598,7 @@ TextStyle _baseTextStyle({
     fontFamily: overlayFontFamily,
     color: foreground == null ? color : null,
     fontSize: fontSize,
-    fontWeight: FontWeight.w700,
+    fontWeight: overlayTextWeight,
     foreground: foreground,
     shadows: shadows,
   );
@@ -961,6 +976,27 @@ Size measureFittedOverlayBox({
   return Size(width.toDouble(), height.toDouble());
 }
 
+/// Loads every face and weight [overlay] is painted in.
+Future<void> ensureOverlayFonts(TextOverlay overlay) {
+  final base = overlay.fontFamily ?? OverlayFonts.defaultId;
+  final faces = {
+    base: {overlayTextWeight},
+  };
+  final template = resolveOverlayTemplate(overlay);
+  for (final slot in overlayComposition(overlay)?.slots ?? const []) {
+    faces
+        .putIfAbsent(
+          textCompSlotFont(slot, overlay.fontFamily, template) ?? base,
+          () => {},
+        )
+        .add(textCompFontWeight(slot.fontWeight));
+  }
+  return Future.wait([
+    for (final MapEntry(key: id, value: weights) in faces.entries)
+      OverlayFonts.ensureLoaded(id, weights: weights),
+  ]);
+}
+
 /// Returns [overlay] with [TextOverlay.boxWidth]/[TextOverlay.boxHeight] fitted
 /// to the current text and font size (center / offset unchanged).
 TextOverlay fitOverlayBoxToText(
@@ -1253,13 +1289,18 @@ void paintTextStyleTemplate({
         fontSize: fontSize,
         maxWidth: maxWidth,
         origin: textOrigin,
-        color: fillColor,
+        color: template
+            .unsungFill(accent)
+            .withValues(
+              alpha: (template.unsungFill(accent).a * opacity).clamp(0.0, 1.0),
+            ),
         fontFamily: fontFamily,
         textAlign: textAlign,
       );
       if (karaokeProgress > 0.01) {
-        final highlight = accent.withValues(
-          alpha: (accent.a * opacity).clamp(0.0, 1.0),
+        final sung = template.sungFill(accent);
+        final highlight = sung.withValues(
+          alpha: (sung.a * opacity).clamp(0.0, 1.0),
         );
         canvas.save();
         canvas.clipRect(
@@ -1303,6 +1344,7 @@ void paintTextStyleTemplate({
               metricsPainter.height,
             ),
             accent: fillColor,
+            defaultAccent: template.defaultAccent,
           );
         }(),
       );
@@ -1313,7 +1355,9 @@ void paintTextStyleTemplate({
       final gap = fontSize * template.mirrorGapFactor;
       final mirrorTop = textOrigin.dy + metricsPainter.height + gap;
       canvas.save();
-      canvas.translate(0, mirrorTop);
+      // Flipped, the text's bottom edge meets [mirrorTop] and its top hangs
+      // below it.
+      canvas.translate(0, mirrorTop + mirrorH);
       canvas.scale(1.0, -1.0);
       final mirrorBounds = Rect.fromLTWH(
         textOrigin.dx - fontSize * 0.2,
@@ -1341,7 +1385,7 @@ void paintTextStyleTemplate({
           ..shader = ui.Gradient.linear(
             Offset(mirrorBounds.left, mirrorBounds.top),
             Offset(mirrorBounds.left, mirrorBounds.bottom),
-            [const Color(0x73000000), const Color(0x00000000)],
+            [const Color(0x00000000), const Color(0x73000000)],
           ),
       );
       canvas.restore();
@@ -1463,68 +1507,91 @@ void paintTextStyleTemplate({
           text: text,
         );
 
-  utf16 = 0;
-  for (var i = 0; i < graphemes.length; i++) {
-    final g = graphemes[i];
-    final glyph = i < state.glyphs.length
-        ? state.glyphs[i]
-        : const TextEntranceGlyph(opacity: 1);
-    final nextUtf = utf16 + g.length;
-    if (glyph.isVisible && g.trim().isNotEmpty) {
-      final caret = metricsPainter.getOffsetForCaret(
-        TextPosition(offset: utf16),
-        Rect.zero,
-      );
-      var charOrigin =
-          origin + caret + Offset(glyph.dx, glyph.dy - glyphNudgeY);
-      // Text FX: pivot at the glyph centre and push bursts outward.
-      var pivotX = charOrigin.dx;
-      if (state.glyphPivotCenter || glyph.radial != 0) {
-        final boxes = metricsPainter.getBoxesForSelection(
-          TextSelection(baseOffset: utf16, extentOffset: nextUtf),
-        );
-        final glyphW = boxes.isEmpty
-            ? fontSize * 0.55
-            : boxes.map((b) => b.right).reduce(math.max) -
-                  boxes.map((b) => b.left).reduce(math.min);
-        if (glyph.radial != 0) {
-          final cx = caret.dx + glyphW / 2 - metricsPainter.width / 2;
-          final cy = caret.dy + fontSize * 0.5 - metricsPainter.height / 2;
-          final len = math.sqrt(cx * cx + cy * cy);
-          final dir = len < 0.5
-              ? const Offset(0, -1)
-              : Offset(cx / len, cy / len);
-          charOrigin += dir * glyph.radial;
-        }
-        if (state.glyphPivotCenter) pivotX = charOrigin.dx + glyphW / 2;
-      }
-      final sx = glyph.scale * glyph.scaleX;
-      final sy = glyph.scale * glyph.scaleY;
-      final needsGlyphXform =
-          (sx - 1).abs() > 0.01 ||
-          (sy - 1).abs() > 0.01 ||
-          glyph.rotation.abs() > 0.01;
-      if (needsGlyphXform) {
-        canvas.save();
-        canvas.translate(pivotX, charOrigin.dy + fontSize * 0.5);
-        canvas.rotate(glyph.rotation);
-        canvas.scale(sx, sy);
-        canvas.translate(-pivotX, -(charOrigin.dy + fontSize * 0.5));
-      }
-      _paintStyledGrapheme(
-        canvas: canvas,
-        grapheme: g,
-        accent: accent,
-        fontSize: fontSize,
-        origin: charOrigin,
-        template: template,
-        fontFamily: fontFamily,
-        opacity: glyph.opacity,
-      );
-      if (needsGlyphXform) canvas.restore();
-    }
-    utf16 = nextUtf;
+  final blurred = state.layerBlur > 0.5;
+  if (blurred) {
+    canvas.saveLayer(
+      null,
+      Paint()
+        ..imageFilter = ui.ImageFilter.blur(
+          sigmaX: state.layerBlur,
+          sigmaY: state.layerBlur,
+        ),
+    );
   }
+
+  // Layer by layer over the whole text: glyph by glyph, the glow and outline
+  // of each letter covered the one before it.
+  for (final layer in _GlyphLayer.of(template)) {
+    utf16 = 0;
+    for (var i = 0; i < graphemes.length; i++) {
+      final g = graphemes[i];
+      final glyph = i < state.glyphs.length
+          ? state.glyphs[i]
+          : const TextEntranceGlyph(opacity: 1);
+      final nextUtf = utf16 + g.length;
+      if (glyph.isVisible && g.trim().isNotEmpty) {
+        final caret = metricsPainter.getOffsetForCaret(
+          TextPosition(offset: utf16),
+          Rect.zero,
+        );
+        var charOrigin =
+            origin + caret + Offset(glyph.dx, glyph.dy - glyphNudgeY);
+        // Text FX: pivot at the glyph centre and push bursts outward.
+        var pivotX = charOrigin.dx;
+        if (state.glyphPivotCenter || glyph.radial != 0) {
+          final boxes = metricsPainter.getBoxesForSelection(
+            TextSelection(baseOffset: utf16, extentOffset: nextUtf),
+          );
+          final glyphW = boxes.isEmpty
+              ? fontSize * 0.55
+              : boxes.map((b) => b.right).reduce(math.max) -
+                    boxes.map((b) => b.left).reduce(math.min);
+          if (glyph.radial != 0) {
+            final cx = caret.dx + glyphW / 2 - metricsPainter.width / 2;
+            final cy = caret.dy + fontSize * 0.5 - metricsPainter.height / 2;
+            final len = math.sqrt(cx * cx + cy * cy);
+            final dir = len < 0.5
+                ? const Offset(0, -1)
+                : Offset(cx / len, cy / len);
+            charOrigin += dir * glyph.radial;
+          }
+          if (state.glyphPivotCenter) pivotX = charOrigin.dx + glyphW / 2;
+        }
+        final sx = glyph.scale * glyph.scaleX;
+        final sy = glyph.scale * glyph.scaleY;
+        final needsGlyphXform =
+            (sx - 1).abs() > 0.01 ||
+            (sy - 1).abs() > 0.01 ||
+            glyph.rotation.abs() > 0.01;
+        if (needsGlyphXform) {
+          canvas.save();
+          canvas.translate(pivotX, charOrigin.dy + fontSize * 0.5);
+          canvas.rotate(glyph.rotation);
+          canvas.scale(sx, sy);
+          canvas.translate(-pivotX, -(charOrigin.dy + fontSize * 0.5));
+        }
+        _paintStyledGrapheme(
+          canvas: canvas,
+          layer: layer,
+          grapheme: g,
+          accent: accent,
+          fontSize: fontSize,
+          origin: charOrigin,
+          template: template,
+          fontFamily: fontFamily,
+          opacity: glyph.opacity,
+          // The gradient spans the whole text and travels with the glyph.
+          textRect:
+              (charOrigin - caret) &
+              Size(metricsPainter.width, metricsPainter.height),
+        );
+        if (needsGlyphXform) canvas.restore();
+      }
+      utf16 = nextUtf;
+    }
+  }
+
+  if (blurred) canvas.restore();
 
   if (state.cursorVisible) {
     // Caret after the last visible glyph.
@@ -1619,7 +1686,7 @@ void _paintGrowingLineBackgrounds({
       bottom = math.max(bottom, ink.bottom);
     }
     final width = (right - left).clamp(fontSize * 0.2, double.infinity);
-    _paintCapsuleBackgroundRect(
+    paintCapsuleBackgroundRect(
       canvas: canvas,
       rect: Rect.fromLTWH(
         origin.dx + left - padH,
@@ -1684,7 +1751,7 @@ void _paintGrowingLineBackgrounds({
       );
       if (clipped) canvas.restore();
     } else {
-      _paintCapsuleBackgroundRect(
+      paintCapsuleBackgroundRect(
         canvas: canvas,
         rect: rect,
         background: background,
@@ -1726,8 +1793,24 @@ Path _tornRevealClip({
   return path;
 }
 
+/// Back to front parts of a letter's look.
+enum _GlyphLayer {
+  glow,
+  shadow,
+  strokes,
+  fill;
+
+  static List<_GlyphLayer> of(TextStyleTemplate template) => [
+    if (template.glow != null) glow,
+    if (template.shadow != null) shadow,
+    if (template.strokes.isNotEmpty) strokes,
+    fill,
+  ];
+}
+
 void _paintStyledGrapheme({
   required Canvas canvas,
+  required _GlyphLayer layer,
   required String grapheme,
   required Color accent,
   required double fontSize,
@@ -1735,6 +1818,7 @@ void _paintStyledGrapheme({
   required TextStyleTemplate template,
   String? fontFamily,
   required double opacity,
+  required Rect textRect,
 }) {
   final fill = template
       .resolveFill(accent)
@@ -1743,7 +1827,7 @@ void _paintStyledGrapheme({
       );
 
   final glow = template.glow;
-  if (glow != null) {
+  if (layer == _GlyphLayer.glow && glow != null) {
     final glowColor = glow.resolveColor(accent);
     _paintStrokeLayer(
       canvas: canvas,
@@ -1762,8 +1846,12 @@ void _paintStyledGrapheme({
   }
 
   final shadow = template.shadow;
-  if (shadow != null) {
+  if (layer == _GlyphLayer.shadow && shadow != null) {
     final shadowColor = shadow.resolveColor(accent);
+    final color = shadowColor.withValues(
+      alpha: (shadowColor.a * opacity).clamp(0.0, 1.0),
+    );
+    final blur = (fontSize * shadow.blurFactor).clamp(0.0, 48.0);
     _paintFillLayer(
       canvas: canvas,
       text: grapheme,
@@ -1772,16 +1860,17 @@ void _paintStyledGrapheme({
       origin:
           origin +
           Offset(fontSize * shadow.dxFactor, fontSize * shadow.dyFactor),
-      color: shadowColor.withValues(
-        alpha: (shadowColor.a * opacity).clamp(0.0, 1.0),
-      ),
+      color: color,
       fontFamily: fontFamily,
       textAlign: TextAlign.left,
+      shadows: blur > 0 ? [Shadow(blurRadius: blur, color: color)] : null,
     );
   }
 
-  final strokes = [...template.strokes]
-    ..sort((a, b) => b.widthFactor.compareTo(a.widthFactor));
+  final strokes = layer == _GlyphLayer.strokes
+      ? ([...template.strokes]
+          ..sort((a, b) => b.widthFactor.compareTo(a.widthFactor)))
+      : const <TextStyleStroke>[];
   for (final stroke in strokes) {
     final strokeColor = stroke.resolveColor(accent);
     _paintStrokeLayer(
@@ -1799,6 +1888,7 @@ void _paintStyledGrapheme({
     );
   }
 
+  if (layer != _GlyphLayer.fill) return;
   _paintFillLayer(
     canvas: canvas,
     text: grapheme,
@@ -1808,7 +1898,77 @@ void _paintStyledGrapheme({
     color: fill,
     fontFamily: fontFamily,
     textAlign: TextAlign.left,
+    fillShader: template.fillGradient?.createShader(
+      textRect,
+      accent: fill,
+      defaultAccent: template.defaultAccent,
+    ),
   );
+}
+
+/// Text of one FX frame: the whole text, or the one line on screen big in the
+/// middle of [block].
+void _paintFxText({
+  required TextFxFrame fx,
+  required Rect block,
+  required Canvas canvas,
+  required String text,
+  required Color accent,
+  required double fontSize,
+  required double maxWidth,
+  required Offset origin,
+  required TextStyleTemplate template,
+  required String? fontFamily,
+  required TextAlign textAlign,
+}) {
+  final line = fx.line;
+  if (line == null) {
+    paintTextStyleTemplate(
+      canvas: canvas,
+      text: text,
+      accent: accent,
+      fontSize: fontSize,
+      maxWidth: maxWidth,
+      origin: origin,
+      template: template,
+      fontFamily: fontFamily,
+      textAlign: textAlign,
+      entrance: fx.entrance,
+    );
+    return;
+  }
+  final painter = createOverlayTextPainter(
+    text: line.text,
+    style: _baseTextStyle(fontSize: fontSize, fontFamily: fontFamily),
+    maxWidth: double.infinity,
+  );
+  final width = math.max(1.0, painter.width);
+  final height = math.max(1.0, painter.height);
+  painter.dispose();
+  // Bigger than in the block, but no taller than the block and, for a long
+  // line, not much wider than it already is there.
+  final fit = [
+    line.size,
+    math.max(1.0, block.height / height),
+    math.max(1.0, math.max(block.width, block.height * 1.2) / width),
+  ].reduce(math.min);
+  final color = line.color;
+  canvas.save();
+  canvas.translate(block.center.dx + line.dx, block.center.dy + line.dy);
+  canvas.rotate(line.rotation);
+  canvas.scale(fit * line.scaleX, fit * line.scaleY);
+  paintTextStyleTemplate(
+    canvas: canvas,
+    text: line.text,
+    accent: color == null ? accent : Color(color),
+    fontSize: fontSize,
+    maxWidth: width + 1,
+    origin: Offset(-(width + 1) / 2, -height / 2),
+    template: template,
+    fontFamily: fontFamily,
+    entrance: fx.entrance,
+  );
+  canvas.restore();
 }
 
 /// Paints the style background and text the same way in preview and export.
@@ -1823,7 +1983,6 @@ void paintOverlayTextLayer({
 }) {
   final template = resolveOverlayTemplate(overlay);
   final fillColor = template.resolveFill(overlay.color);
-  final pack = TextTemplatePackService.instance.itemById(overlay.packItemId);
   final metricsStyle = _baseTextStyle(
     fontSize: box.fontSize,
     fontFamily: overlay.fontFamily,
@@ -1852,10 +2011,11 @@ void paintOverlayTextLayer({
     frameWidth: frameWidth,
     frameHeight: frameHeight,
   );
+  final blockSize = Size(metricsPainter.width, metricsPainter.height);
   final fxBlock = fx == null || !fx.hasExtras
       ? null
       : TextFxBlock(
-          rect: origin & Size(metricsPainter.width, metricsPainter.height),
+          rect: origin & blockSize,
           fontSize: box.fontSize,
           accent: overlay.color,
           glyphCentersOf: () {
@@ -1877,7 +2037,9 @@ void paintOverlayTextLayer({
   metricsPainter.dispose();
   if (fx != null) {
     if (fxBlock != null) paintTextFxBack(canvas, fx, fxBlock);
-    paintTextStyleTemplate(
+    _paintFxText(
+      fx: fx,
+      block: origin & blockSize,
       canvas: canvas,
       text: overlay.text,
       accent: overlay.color,
@@ -1887,7 +2049,6 @@ void paintOverlayTextLayer({
       template: template,
       fontFamily: overlay.fontFamily,
       textAlign: overlay.textAlign,
-      entrance: fx.entrance,
     );
     if (fxBlock != null) paintTextFxFront(canvas, fx, fxBlock);
     return;
@@ -1910,16 +2071,33 @@ void paintOverlayTextLayer({
     );
   }
 
-  final composition = pack?.composition;
+  final composition = overlayComposition(overlay);
   if (composition != null && composition.slots.isNotEmpty) {
+    // Its slots have their own sizes, spacing and boxes, so the plain text's
+    // width and height say nothing about where it sits.
+    final maxWidth =
+        maxOverlayBoxWidth * math.max(1.0, frameWidth / kOverlayFrameWidth);
+    final size = measureTextCompositionSize(
+      composition: composition,
+      text: overlay.text,
+      fontSize: box.fontSize,
+      maxWidth: maxWidth,
+      fallbackStyle: template,
+      fontFamily: overlay.fontFamily,
+    );
+    final body = OverlayGeometry.bodyRect(
+      previewW: frameWidth,
+      previewH: frameHeight,
+      box: box,
+    );
     paintTextComposition(
       canvas: canvas,
       composition: composition,
       text: overlay.text,
       accent: overlay.color,
       fontSize: box.fontSize,
-      maxWidth: paintMaxWidth,
-      origin: origin,
+      maxWidth: maxWidth,
+      origin: body.center - Offset(size.width / 2, size.height / 2),
       fallbackStyle: template,
       fontFamily: overlay.fontFamily,
       entrance: resolvedEntrance,
@@ -2136,18 +2314,34 @@ class _OverlayTextDisplayPainter extends CustomPainter {
     if (fxFrame != null && fxBlock != null) {
       paintTextFxBack(canvas, fxFrame, fxBlock);
     }
-    paintTextStyleTemplate(
-      canvas: canvas,
-      text: text,
-      accent: color,
-      fontSize: fontSize,
-      maxWidth: maxWidth,
-      origin: Offset.zero,
-      template: template,
-      fontFamily: fontFamily,
-      textAlign: textAlign,
-      entrance: fxFrame?.entrance ?? entrance,
-    );
+    if (fxFrame != null) {
+      _paintFxText(
+        fx: fxFrame,
+        block: Offset.zero & size,
+        canvas: canvas,
+        text: text,
+        accent: color,
+        fontSize: fontSize,
+        maxWidth: maxWidth,
+        origin: Offset.zero,
+        template: template,
+        fontFamily: fontFamily,
+        textAlign: textAlign,
+      );
+    } else {
+      paintTextStyleTemplate(
+        canvas: canvas,
+        text: text,
+        accent: color,
+        fontSize: fontSize,
+        maxWidth: maxWidth,
+        origin: Offset.zero,
+        template: template,
+        fontFamily: fontFamily,
+        textAlign: textAlign,
+        entrance: entrance,
+      );
+    }
     if (fxFrame != null && fxBlock != null) {
       paintTextFxFront(canvas, fxFrame, fxBlock);
     }

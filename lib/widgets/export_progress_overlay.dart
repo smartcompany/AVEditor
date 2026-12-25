@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/export_eta.dart';
+import 'package:aveditor/widgets/background_work_hint.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -98,8 +99,8 @@ class ExportPreviewProgress extends StatelessWidget {
   }
 }
 
-/// Dimmed timeline dock while the editor exports: snipping scissors, label
-/// and a bar.
+/// Dimmed timeline dock while the editor exports: snipping scissors, label,
+/// a bar and what may stop the export.
 class ExportDockOverlay extends StatefulWidget {
   const ExportDockOverlay({super.key, required this.status});
 
@@ -133,36 +134,51 @@ class _ExportDockOverlayState extends State<ExportDockOverlay>
             // Full-video collapse leaves only a few pixels of dock.
             if (constraints.maxHeight < 24) return const SizedBox.expand();
             final showLabel = constraints.maxHeight >= 110;
-            final showMascot = constraints.maxHeight >= 170;
+            final showMascot = constraints.maxHeight >= 210;
+            final barWidth = math.min(220.0, constraints.maxWidth * 0.6);
             return Center(
-              child: SizedBox(
-                width: math.min(220, constraints.maxWidth * 0.6),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (showMascot) ...[
-                      RepaintBoundary(child: _mascot()),
-                      const SizedBox(height: AppSpace.s),
-                    ],
-                    if (showLabel) ...[
-                      Text(
-                        l10n.exporting,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.headline,
+              // Large text shrinks to the dock instead of overflowing it.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SizedBox(
+                  width: math.min(320, constraints.maxWidth - AppSpace.l * 2),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (showMascot) ...[
+                        RepaintBoundary(child: _mascot()),
+                        const SizedBox(height: AppSpace.s),
+                      ],
+                      if (showLabel) ...[
+                        Text(
+                          l10n.exporting,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.headline,
+                        ),
+                        const SizedBox(height: AppSpace.l),
+                      ],
+                      SizedBox(
+                        width: barWidth,
+                        child: ValueListenableBuilder(
+                          valueListenable: widget.status,
+                          builder: (context, value, _) =>
+                              LinearProgressIndicator(
+                                value: value.progress,
+                                minHeight: 4,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.pill,
+                                ),
+                              ),
+                        ),
                       ),
-                      const SizedBox(height: AppSpace.l),
+                      if (showLabel) ...[
+                        const SizedBox(height: AppSpace.m),
+                        const BackgroundWorkHint(),
+                      ],
                     ],
-                    ValueListenableBuilder(
-                      valueListenable: widget.status,
-                      builder: (context, value, _) => LinearProgressIndicator(
-                        value: value.progress,
-                        minHeight: 4,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             );

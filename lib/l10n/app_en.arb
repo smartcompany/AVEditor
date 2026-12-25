@@ -1227,7 +1227,7 @@
   "captionModeScene": "AI scenes",
   "sceneCaptionsNoAudio": "This video has no sound, so only AI scene captions are available.",
   "sceneCaptionsIntro": "No speech needed. AI looks at your video, recognizes well-known places and writes captions that fit.",
-  "sceneCaptionsPrivacy": "When you start, small pictures of your video (1 every 2 seconds, no sound or location data) are sent through our server to Google Gemini AI. They are not stored.",
+  "sceneCaptionsPrivacy": "Your video's pictures are sent to Google AI and are not stored.",
   "sceneCaptionsTone": "Tone",
   "sceneCaptionsToneInfo": "Informative",
   "sceneCaptionsToneMood": "Emotional",
@@ -1537,8 +1537,6 @@
   "exportShortsTrimHint": "The playhead is at 2:59. Trim what comes after it.",
   "backgroundExportContinues": "The export keeps going in the background. Follow it with the circle on screen.",
   "backgroundUploadContinues": "The upload keeps going in the background. Follow it with the circle on screen.",
-  "backgroundExportCanLeave": "You can leave this page. The export will keep going.",
-  "backgroundUploadCanLeave": "You can leave this page. The upload will keep going.",
   "backgroundTaskBusy": "Try again when the current export or upload is done.",
   "backgroundExportRunning": "Exporting {percent}%",
   "@backgroundExportRunning": {
@@ -1565,7 +1563,12 @@
   "backgroundWorkExportTitle": "Exporting your video",
   "backgroundWorkYouTubeTitle": "Posting to YouTube",
   "backgroundWorkTikTokTitle": "Posting to TikTok",
-  "backgroundWorkSubtitle": "Keeps going if you leave the app",
+  "backgroundWorkSubtitle": "Keeps going while you use other apps",
+  "backgroundWorkHintAlways": "Keeps going while you use other apps.",
+  "backgroundWorkHintUnlocked": "Keeps going while you use other apps.\nLocking the screen may pause it.",
+  "backgroundWorkHintInApp": "Using other apps or locking the screen may pause it.",
+  "backgroundWorkPausedTitle": "Paused",
+  "backgroundWorkPausedSubtitle": "Open the app to continue",
   "textBatchLayoutApplied": "Applied the same position, size and style to {count} captions",
   "@textBatchLayoutApplied": {
     "placeholders": {
@@ -1573,5 +1576,22 @@
         "type": "int"
       }
     }
-  }
+  },
+  "autoCut": "Auto cut",
+  "autoCutHint": "Pick clips and get a finished video",
+  "autoCutStyleTitle": "Choose a style",
+  "autoCutStyleTravel": "Travel",
+  "autoCutStyleTravelHint": "Bright music, smooth scene changes",
+  "autoCutStyleDaily": "Daily",
+  "autoCutStyleDailyHint": "Calm music, longer scenes",
+  "autoCutStyleUpbeat": "Upbeat",
+  "autoCutStyleUpbeatHint": "Fast music, quick cuts",
+  "autoCutMaking": "Picking the best scenes",
+  "autoCutOtherStyle": "Other style",
+  "autoCutAgain": "Make again",
+  "autoCutReplaceTitle": "Make it again?",
+  "autoCutReplaceBody": "The changes you made will be lost. Your original videos stay as they are.",
+  "autoCutNoMusic": "Couldn't get music, so this one was made without it.",
+  "autoCutNoFootage": "These videos are too short. Pick videos of at least 1 second.",
+  "autoCutFailed": "Couldn't make it again. Please try once more."
 }

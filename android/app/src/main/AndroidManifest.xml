@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Exports / uploads keep running after leaving the app (BackgroundWorkChannel.kt). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- An export goes on with the screen off (BackgroundWorkChannel.kt). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
 

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 /// Horizontal alignment inside a composition column.
@@ -41,6 +43,25 @@ class TextCompSlot {
   final double boxPadVFactor;
   final int? boxStrokeArgb;
   final double boxStrokeWidthFactor;
+
+  TextCompSlot withFill(int argb) => TextCompSlot(
+    id: id,
+    defaultText: defaultText,
+    role: role,
+    fontSizeFactor: fontSizeFactor,
+    fontWeight: fontWeight,
+    italic: italic,
+    letterSpacingEm: letterSpacingEm,
+    fillArgb: argb,
+    preferredFontId: preferredFontId,
+    align: align,
+    dxFactor: dxFactor,
+    boxFillArgb: boxFillArgb,
+    boxPadHFactor: boxPadHFactor,
+    boxPadVFactor: boxPadVFactor,
+    boxStrokeArgb: boxStrokeArgb,
+    boxStrokeWidthFactor: boxStrokeWidthFactor,
+  );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -174,6 +195,23 @@ class TextComposition {
   /// When true (e.g. Chat Message), each newline is a new bubble and styles
   /// cycle through [slots]. When false, extra lines fold into the last slot.
   final bool repeatSlots;
+
+  /// The same layout with its title, the biggest text, in [argb]. Lines that
+  /// share the biggest size (3, 2, 1 of a countdown) all count as the title.
+  TextComposition withTitleFill(int argb) {
+    if (slots.isEmpty) return this;
+    final biggest = slots.map((s) => s.fontSizeFactor).reduce(math.max);
+    return TextComposition(
+      align: align,
+      gapFactor: gapFactor,
+      decorations: decorations,
+      repeatSlots: repeatSlots,
+      slots: [
+        for (final s in slots)
+          s.fontSizeFactor == biggest ? s.withFill(argb) : s,
+      ],
+    );
+  }
 
   String get sampleText => slots.map((s) => s.defaultText).join('\n');
 
