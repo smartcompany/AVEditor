@@ -3,5 +3,5 @@
 // - Redirect URI must match TikTok Developer Portal + Associated Domains
 //   (https://easyclip.coinpang.org/tiktok/callback)
 // Empty = Share Kit disabled; iOS falls back to sharing the video file.
-TIKTOK_CLIENT_KEY = sbaweoqbj85n2ha94e
+TIKTOK_CLIENT_KEY = awlroq9gy84a32v2
 TIKTOK_REDIRECT_URI = https://easyclip.coinpang.org/tiktok/callback

@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'dart:convert';
 import 'package:aveditor/models/transition_item.dart';
 import 'package:aveditor/models/transition_role_effect.dart';
 import 'package:aveditor/widgets/transition_layer_runtime.dart';
@@ -520,5 +522,24 @@ void main() {
     final b = evaluateTransitionLayers(layers: layers, t: 0.45).b;
     expect(b.opacity, greaterThan(0));
     expect(b.scale, 0.05);
+  });
+
+  test('a clip that faded out is not kept under one that still spins', () {
+    final catalog = TransitionCatalog.fromJson(
+      jsonDecode(File('assets/transitions/catalog.json').readAsStringSync())
+          as Map<String, dynamic>,
+    );
+    final kept = {
+      for (final item in catalog.items)
+        if (item.layers.isNotEmpty) item.id: transitionLayersOverlap(item.layers),
+    };
+    expect(kept['spin360'], isFalse);
+    expect(kept['twirl'], isFalse);
+    expect(kept['spinblur'], isFalse);
+    expect(kept['roll'], isFalse);
+    // Plain cross-fades still never dip toward black.
+    expect(kept['dissolve'], isTrue);
+    expect(kept['rotate'], isTrue);
+    expect(kept['softzoom'], isTrue);
   });
 }

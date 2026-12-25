@@ -3007,14 +3007,28 @@ private func evaluateExportPoses(_ layers: [ExportMotion], t: CGFloat) -> (Expor
   return (outgoing, incoming, exportAOnTop(layers))
 }
 
-/// Last layer with target A or B paints on top (`both` ignored).
 /// Both clips stay stacked (no slide, wipe, flip, ripple or grid): the blend
 /// is a cross-fade. Same rule as Android and the Flutter preview.
 private func exportLayersOverlap(_ layers: [ExportMotion]) -> Bool {
-  !layers.contains {
+  let moves = layers.contains {
     $0.columns > 0 || ["translateX", "translateY", "wipe", "rotationY", "ripple"].contains($0.property)
   }
+  return !moves && !exportTopSpinsPastFade(layers)
 }
+
+/// The top clip still turns after the clip under it has faded out. It does
+/// not cover the frame then, so the faded clip must really be gone.
+private func exportTopSpinsPastFade(_ layers: [ExportMotion]) -> Bool {
+  let top = exportAOnTop(layers) ? "A" : "B"
+  guard let fadeEnd = layers.last(where: {
+    $0.property == "opacity" && $0.target != top && $0.target != "both" && $0.to <= 0
+  })?.end else { return false }
+  return layers.contains {
+    $0.property == "rotation" && $0.target == top && $0.from != $0.to && $0.end > fadeEnd
+  }
+}
+
+/// Last layer with target A or B paints on top (`both` ignored).
 
 private func exportAOnTop(_ layers: [ExportMotion]) -> Bool {
   var top: String?

@@ -514,6 +514,7 @@ class TransitionLayerCompositor extends StatelessWidget {
 /// min(1, bottom + top) opacity and the mix never dips toward black.
 /// Same rule as the iOS and Android native compositors (spec §4.4b).
 bool transitionLayersOverlap(List<TransitionLayer> layers) {
+  if (_topSpinsPastFade(layers)) return false;
   return !layers.any(
     (l) =>
         l.grid != null ||
@@ -522,6 +523,33 @@ bool transitionLayersOverlap(List<TransitionLayer> layers) {
         l.property == TransitionProperty.wipe ||
         l.property == TransitionProperty.rotationY ||
         l.property == TransitionProperty.ripple,
+  );
+}
+
+/// The top clip still turns after the clip under it has faded out. It does not
+/// cover the frame then, so the faded clip must really be gone.
+bool _topSpinsPastFade(List<TransitionLayer> layers) {
+  final top = layers
+      .where((l) => l.target != TransitionLayerTarget.both)
+      .lastOrNull
+      ?.target;
+  final fadeEnd = layers
+      .where(
+        (l) =>
+            l.property == TransitionProperty.opacity &&
+            l.target != top &&
+            l.target != TransitionLayerTarget.both &&
+            l.to <= 0,
+      )
+      .lastOrNull
+      ?.end;
+  if (top == null || fadeEnd == null) return false;
+  return layers.any(
+    (l) =>
+        l.property == TransitionProperty.rotation &&
+        l.target == top &&
+        l.from != l.to &&
+        l.end > fadeEnd,
   );
 }
 

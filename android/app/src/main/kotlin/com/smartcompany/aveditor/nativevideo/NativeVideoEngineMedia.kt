@@ -1278,9 +1278,23 @@ internal fun motionEase(t: Float, name: String): Float {
  * (spec §4.4b). Same rule as iOS and the Flutter preview.
  */
 internal fun motionLayersOverlap(layers: List<MotionLayer>): Boolean {
-  return layers.none {
+  return !topSpinsPastFade(layers) && layers.none {
     it.columns > 0 || it.property == "translateX" || it.property == "translateY" ||
       it.property == "wipe" || it.property == "rotationY" || it.property == "ripple"
+  }
+}
+
+/**
+ * The top clip still turns after the clip under it has faded out. It does not
+ * cover the frame then, so the faded clip must really be gone.
+ */
+private fun topSpinsPastFade(layers: List<MotionLayer>): Boolean {
+  val top = if (motionOutgoingOnTop(layers)) "A" else "B"
+  val fade = layers.lastOrNull {
+    it.property == "opacity" && it.target != top && it.target != "both" && it.to <= 0f
+  } ?: return false
+  return layers.any {
+    it.property == "rotation" && it.target == top && it.from != it.to && it.end > fade.end
   }
 }
 
