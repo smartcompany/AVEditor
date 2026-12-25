@@ -20,16 +20,13 @@ Bundle ID: com.smartcompany.aveditor
 • Removes server profile, credit-account link, and push registration for that account.
 • Does not auto-cancel App Store / Google Play subscriptions (manage in store settings).
 
-4) TIKTOK NOTE
-• If TikTok posting is still pending TikTok’s app review, posting may be limited (e.g. private / Only me). YouTube upload and local export still work without TikTok.
-
-5) PERMISSIONS
+4) PERMISSIONS
 • Photo Library: pick videos / save exports.
 • Camera & Microphone: record video / voiceovers.
 • Network: uploads, catalogs, stickers (Giphy), music search, push registration.
 • Notifications: optional (Settings can disable categories).
 
-6) DEVICES TESTED
+5) DEVICES TESTED
 • Current iPhone / iOS SDK used for this binary.
 
 Privacy: https://easyclip.coinpang.org/privacy
