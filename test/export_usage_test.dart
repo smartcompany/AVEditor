@@ -62,6 +62,7 @@ void main() {
     expect(props['music'], ['local', 'pixabay:123']);
     expect(props['ratio'], 'vertical');
     expect(props['speeds'], ['2.0x']);
+    expect(props['ending'], isFalse);
   });
 
   test('never logs a local music file name', () {
@@ -70,9 +71,7 @@ void main() {
       sourcePath: '/tmp/p/a.mp4',
       duration: const Duration(seconds: 2),
       segments: [_seg()],
-      musicTracks: [
-        ProjectMusic(title: 'Private', fileName: 'private.mp3'),
-      ],
+      musicTracks: [ProjectMusic(title: 'Private', fileName: 'private.mp3')],
     );
     final props = exportUsageProps(project);
     expect(props.toString().contains('rivate'), isFalse);

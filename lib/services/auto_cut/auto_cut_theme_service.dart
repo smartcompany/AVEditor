@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/models/auto_cut_theme.dart';
 import 'package:aveditor/models/video_effect.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
@@ -51,9 +53,21 @@ class AutoCutThemeService extends ChangeNotifier {
     final fetched = await _fetch();
     if (fetched == null) return;
     final before = _version;
-    if (_tryUse(fetched) && _version != before) {
+    if (!_tryUse(fetched)) {
+      _logFailed(const FormatException('unreadable themes'));
+      return;
+    }
+    if (_version != before) {
       await prefs.setString(_cacheKey, fetched);
     }
+  }
+
+  /// Without a kept list the auto cut button stays hidden: `themes` 0.
+  void _logFailed(Object error) {
+    AnalyticsService.instance.log('auto_cut_themes_failed', {
+      'themes': _themes.length,
+      ...errorProps(error),
+    });
   }
 
   Future<String?> _fetch() async {
@@ -72,6 +86,7 @@ class AutoCutThemeService extends ChangeNotifier {
       return utf8.decode(response.bodyBytes);
     } catch (error) {
       debugPrint('[AutoCut] themes not fetched: $error');
+      _logFailed(error);
       return null;
     }
   }

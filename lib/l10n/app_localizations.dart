@@ -1110,6 +1110,42 @@ abstract class AppLocalizations {
   /// **'Let you know when new transitions or text styles arrive.'**
   String get settingsNotificationsCatalogBody;
 
+  /// No description provided for @noticesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get noticesTitle;
+
+  /// No description provided for @noticesNewTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'New notifications'**
+  String get noticesNewTooltip;
+
+  /// No description provided for @noticesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No news yet.'**
+  String get noticesEmpty;
+
+  /// No description provided for @noticesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the news. Check your connection and try again.'**
+  String get noticesFailed;
+
+  /// No description provided for @settingsNotificationsNoticeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Announcements'**
+  String get settingsNotificationsNoticeTitle;
+
+  /// No description provided for @settingsNotificationsNoticeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'News about improvements and fixed problems.'**
+  String get settingsNotificationsNoticeBody;
+
   /// No description provided for @notificationPrefSheetTitle.
   ///
   /// In en, this message translates to:
@@ -3744,6 +3780,18 @@ abstract class AppLocalizations {
   /// **'You watched an ad last time but got no captions, so this one is free.'**
   String get autoCaptionsRetryFreeNote;
 
+  /// No description provided for @autoCaptionsFirstFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Make captions now, no ad'**
+  String get autoCaptionsFirstFree;
+
+  /// No description provided for @autoCaptionsFirstFreeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your first AI captions need no ad.'**
+  String get autoCaptionsFirstFreeNote;
+
   /// No description provided for @autoCaptionsNoSpeechSaved.
   ///
   /// In en, this message translates to:
@@ -4829,6 +4877,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t make it. Please try once more.'**
   String get autoCutFailed;
+
+  /// No description provided for @autoCutSuggestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Made from your recent videos'**
+  String get autoCutSuggestTitle;
+
+  /// No description provided for @autoCutSuggestBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch the theme or start editing right away.'**
+  String get autoCutSuggestBody;
+
+  /// No description provided for @autoCutSuggestOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this video'**
+  String get autoCutSuggestOpen;
+
+  /// No description provided for @autoCutSuggestMaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Making a video from your recent clips'**
+  String get autoCutSuggestMaking;
+
+  /// No description provided for @autoCutSuggestMakingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your clips stay on your phone. They aren\'t sent anywhere.'**
+  String get autoCutSuggestMakingNote;
+
+  /// No description provided for @autoCutSuggestHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get autoCutSuggestHide;
 
   /// No description provided for @editorToolEffect.
   ///

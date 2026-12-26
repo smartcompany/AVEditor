@@ -5,9 +5,9 @@ import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/text_template_pack.dart';
 import 'package:aveditor/screens/paywall_screen.dart';
 import 'package:aveditor/services/auto_caption_ad.dart';
-import 'package:aveditor/services/auto_caption_pass.dart';
 import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/services/credit_service.dart';
+import 'package:aveditor/services/first_free_captions.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
@@ -27,6 +27,9 @@ enum AutoCaptionPayment {
 
   /// Free retry after an ad run that produced no captions.
   pass,
+
+  /// The first captions on this phone.
+  free,
 }
 
 /// What the user picked on the auto captions sheet.
@@ -180,9 +183,9 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
   var language = 'auto';
   // Earlier builds remembered the language; drop that so auto is the start.
   await prefs.remove(_prefLegacyLanguage);
-  final hasPass = await AutoCaptionPass.has();
+  final freeRun = await FreeCaptionsRun.next();
   // Load the ad now so "광고 시청" shows it the moment it is tapped.
-  if (!hasPass && PlatformHelper.supportsAds) preloadAutoCaptionAd();
+  if (freeRun == null && PlatformHelper.supportsAds) preloadAutoCaptionAd();
   var pack = packs.itemById(
     sample == null ? prefs.getString(_prefPack) : sample.packItemId,
   );
@@ -399,7 +402,7 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                           payment: payment,
                         ),
                       ),
-                      hasPass: hasPass,
+                      freeRun: freeRun,
                       onCreditsChanged: () => setSheetState(() {}),
                     ),
                   ),
@@ -459,8 +462,8 @@ class AiPayLabels {
   final String subscribersOnly;
 }
 
-/// Start buttons of a paid AI feature (auto captions, AI narration): a saved
-/// free run alone when there is one. Otherwise the ad and "크레딧 N으로
+/// Start buttons of a paid AI feature (auto captions, AI narration): a
+/// [freeRun] alone when there is one. Otherwise the ad and "크레딧 N으로
 /// 시작" (whenever the server prices the feature): credits on top when
 /// affordable, the ad on top when short. Tapped while short, the credits
 /// button explains (plan offer / refill date). Button keys start with
@@ -475,7 +478,7 @@ List<Widget> aiPayButtons(
   required int units,
   required bool adAllowed,
   required void Function(AutoCaptionPayment payment) onStart,
-  required bool hasPass,
+  required FreeCaptionsRun? freeRun,
   required VoidCallback onCreditsChanged,
 }) {
   final l10n = context.l10n;
@@ -489,20 +492,35 @@ List<Widget> aiPayButtons(
     context,
   ).textTheme.bodySmall?.copyWith(color: AppTheme.muted);
 
-  // A saved free run (an earlier ad gave no captions): just that button.
-  if (hasPass) {
+  if (freeRun != null) {
+    final (key, icon, payment, label, note) = switch (freeRun) {
+      FreeCaptionsRun.retry => (
+        '$keyPrefix-start-pass',
+        Icons.replay,
+        AutoCaptionPayment.pass,
+        l10n.autoCaptionsRetryFree,
+        l10n.autoCaptionsRetryFreeNote,
+      ),
+      FreeCaptionsRun.first => (
+        '$keyPrefix-start-free',
+        Icons.auto_awesome_rounded,
+        AutoCaptionPayment.free,
+        l10n.autoCaptionsFirstFree,
+        l10n.autoCaptionsFirstFreeNote,
+      ),
+    };
     return [
       SizedBox(
         width: double.infinity,
         child: FilledButton.icon(
-          key: Key('$keyPrefix-start-pass'),
-          icon: const Icon(Icons.replay),
-          onPressed: () => onStart(AutoCaptionPayment.pass),
-          label: Text(l10n.autoCaptionsRetryFree),
+          key: Key(key),
+          icon: Icon(icon),
+          onPressed: () => onStart(payment),
+          label: Text(label),
         ),
       ),
       const SizedBox(height: 8),
-      Text(l10n.autoCaptionsRetryFreeNote, style: muted),
+      Text(note, style: muted),
     ];
   }
 

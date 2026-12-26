@@ -458,6 +458,7 @@ class _PaywallScreenState extends State<PaywallScreen> with AnalyticsScreen {
       case ProPurchaseResult.unavailable:
         analytics.log('purchase_failed', {
           'plan': plan.id,
+          'reason': result.name,
           if (_pro.lastCatalogError != null)
             'catalog_error': _pro.lastCatalogError,
         });
@@ -472,9 +473,13 @@ class _PaywallScreenState extends State<PaywallScreen> with AnalyticsScreen {
       return;
     }
     setState(() => _busy = true);
+    final analytics = AnalyticsService.instance;
+    final before = _pro.tier;
+    final started = DateTime.now();
     try {
       if (!await _ensureLoggedIn()) {
         _paywallLog('restore aborted — login required/cancelled');
+        analytics.log('restore_failed', {'reason': 'login'});
         return;
       }
       _paywallLog('restore() call…');
@@ -485,11 +490,21 @@ class _PaywallScreenState extends State<PaywallScreen> with AnalyticsScreen {
         'product=${_pro.activeProductId ?? '-'}',
       );
       if (active) {
-        AnalyticsService.instance.log('restore_success');
+        analytics.log('restore_success', {
+          'plan': _pro.tier.name,
+          // The plan shown before: paid already means the tap was only to
+          // make sure.
+          'before': before.name,
+          'answered': _pro.lastCheckAnswered,
+          'took_ms': DateTime.now().difference(started).inMilliseconds,
+        });
         final l10n = context.l10n;
         _snack(l10n.proRestoreDone(_tierLabel(context, l10n, _pro.tier)));
         _close();
       } else {
+        analytics.log('restore_failed', {
+          'reason': _pro.lastCheckAnswered ? 'none' : 'server',
+        });
         _snack(context.l10n.proRestoreNone);
       }
     } finally {

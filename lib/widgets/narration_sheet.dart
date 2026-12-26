@@ -522,7 +522,7 @@ class _NarrationSheetState extends State<_NarrationSheet> {
                     units: units,
                     adAllowed: units <= 1,
                     onStart: _start,
-                    hasPass: false,
+                    freeRun: null,
                     onCreditsChanged: () => setState(() {}),
                   ),
                 ],

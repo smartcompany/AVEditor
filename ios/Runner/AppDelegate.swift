@@ -6,6 +6,7 @@ import Photos
 import TikTokOpenSDKCore
 import TikTokOpenShareSDK
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -13,6 +14,9 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // Taps on our own reminders arrive here and go on to the plugins. Without
+    // it firebase_messaging takes the place and drops every local one.
+    UNUserNotificationCenter.current().delegate = self
     if MediaShareChannel.facebookConfigured {
       ApplicationDelegate.shared.application(
         application,

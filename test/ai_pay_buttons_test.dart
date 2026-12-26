@@ -59,7 +59,7 @@ void main() {
                 units: 1,
                 adAllowed: true,
                 onStart: (_) {},
-                hasPass: false,
+                freeRun: null,
                 onCreditsChanged: () {},
               ),
             ),

@@ -558,6 +558,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsNotificationsCatalogBody => '新しいトランジションやテキストスタイルを知らせます。';
 
   @override
+  String get noticesTitle => 'お知らせ';
+
+  @override
+  String get noticesNewTooltip => '新しいお知らせがあります';
+
+  @override
+  String get noticesEmpty => 'まだお知らせはありません。';
+
+  @override
+  String get noticesFailed => 'お知らせを読み込めませんでした。通信状況を確認してもう一度お試しください。';
+
+  @override
+  String get settingsNotificationsNoticeTitle => 'お知らせ';
+
+  @override
+  String get settingsNotificationsNoticeBody => 'アプリの改善や不具合の修正についてお知らせします。';
+
+  @override
   String get notificationPrefSheetTitle => 'リマインダーで編集を続けよう';
 
   @override
@@ -2010,6 +2028,12 @@ class AppLocalizationsJa extends AppLocalizations {
       '前回は広告を見ても字幕を受け取れなかったため、今回は広告なしで作成します。';
 
   @override
+  String get autoCaptionsFirstFree => '広告なしで今すぐ作成';
+
+  @override
+  String get autoCaptionsFirstFreeNote => 'はじめてのAI字幕は広告なしで作成できます。';
+
+  @override
   String get autoCaptionsNoSpeechSaved =>
       '音声が見つかりませんでした。広告視聴は保存されたので、次のAI自動字幕は広告なしで作成できます。';
 
@@ -2608,6 +2632,24 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get autoCutFailed => '作成できませんでした。もう一度お試しください。';
+
+  @override
+  String get autoCutSuggestTitle => '最近の動画で作ってみました';
+
+  @override
+  String get autoCutSuggestBody => 'テーマを変えたり、すぐに編集したりできます。';
+
+  @override
+  String get autoCutSuggestOpen => 'この動画を開く';
+
+  @override
+  String get autoCutSuggestMaking => '最近の動画で1本作成しています';
+
+  @override
+  String get autoCutSuggestMakingNote => 'スマホの中だけで作成し、どこにも送信しません。';
+
+  @override
+  String get autoCutSuggestHide => '非表示';
 
   @override
   String get editorToolEffect => 'エフェクト';

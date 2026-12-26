@@ -558,6 +558,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsNotificationsCatalogBody => '새 전환·텍스트 스타일이 추가되면 알려 줍니다.';
 
   @override
+  String get noticesTitle => '알림';
+
+  @override
+  String get noticesNewTooltip => '새 알림이 있어요';
+
+  @override
+  String get noticesEmpty => '아직 올라온 소식이 없어요.';
+
+  @override
+  String get noticesFailed => '소식을 불러오지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get settingsNotificationsNoticeTitle => '공지';
+
+  @override
+  String get settingsNotificationsNoticeBody => '앱 개선이나 문제 해결 소식을 알려 줍니다.';
+
+  @override
   String get notificationPrefSheetTitle => '알림으로 이어서 편집해요';
 
   @override
@@ -2017,6 +2035,12 @@ class AppLocalizationsKo extends AppLocalizations {
       '지난번에 광고를 보고도 자막을 받지 못해서 이번 한 번은 광고 없이 만들어요.';
 
   @override
+  String get autoCaptionsFirstFree => '광고 없이 바로 만들기';
+
+  @override
+  String get autoCaptionsFirstFreeNote => '첫 AI 자막은 광고 없이 만들어요.';
+
+  @override
   String get autoCaptionsNoSpeechSaved =>
       '말소리를 찾지 못했어요. 광고 시청은 저장돼서 다음 AI 자동 자막은 광고 없이 만들 수 있어요.';
 
@@ -2616,6 +2640,24 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get autoCutFailed => '만들지 못했어요. 한 번 더 시도해 주세요.';
+
+  @override
+  String get autoCutSuggestTitle => '최근 영상으로 만들어 봤어요';
+
+  @override
+  String get autoCutSuggestBody => '테마를 바꾸거나 바로 편집할 수 있어요.';
+
+  @override
+  String get autoCutSuggestOpen => '이 영상 열기';
+
+  @override
+  String get autoCutSuggestMaking => '최근 영상으로 한 편 만들고 있어요';
+
+  @override
+  String get autoCutSuggestMakingNote => '영상은 휴대폰 안에서만 쓰고 아무 데도 보내지 않아요.';
+
+  @override
+  String get autoCutSuggestHide => '숨기기';
 
   @override
   String get editorToolEffect => '효과';

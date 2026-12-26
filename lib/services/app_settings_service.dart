@@ -18,6 +18,7 @@ class AppSettingsService {
   static const _notificationDraftKey = 'notification_draft_enabled_v1';
   static const _notificationShareKey = 'notification_share_enabled_v1';
   static const _notificationCatalogKey = 'notification_catalog_enabled_v1';
+  static const _notificationNoticeKey = 'notification_notice_enabled_v1';
   static const _notificationPrefPromptKey = 'notification_pref_prompt_seen_v1';
 
   Future<ExportQualityProfile> getExportQualityProfile() async {
@@ -123,6 +124,19 @@ class AppSettingsService {
     await prefs.setBool(_notificationCatalogKey, enabled);
   }
 
+  /// Announcements from the team. Until chosen: as new content, the switch
+  /// that covered server pushes before this one.
+  Future<bool> getNotificationNoticeEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_notificationNoticeKey) ??
+        await getNotificationCatalogEnabled();
+  }
+
+  Future<void> setNotificationNoticeEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_notificationNoticeKey, enabled);
+  }
+
   /// True when master + [category] are both enabled.
   Future<bool> isNotificationCategoryEnabled(
     PushNotificationCategory category,
@@ -132,6 +146,7 @@ class AppSettingsService {
       PushNotificationCategory.draft => getNotificationDraftEnabled(),
       PushNotificationCategory.share => getNotificationShareEnabled(),
       PushNotificationCategory.catalog => getNotificationCatalogEnabled(),
+      PushNotificationCategory.notice => getNotificationNoticeEnabled(),
     };
   }
 
@@ -152,11 +167,13 @@ class AppSettingsService {
     required bool draft,
     required bool share,
     required bool catalog,
+    required bool notice,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_notificationMasterKey, master);
     await prefs.setBool(_notificationDraftKey, draft);
     await prefs.setBool(_notificationShareKey, share);
     await prefs.setBool(_notificationCatalogKey, catalog);
+    await prefs.setBool(_notificationNoticeKey, notice);
   }
 }

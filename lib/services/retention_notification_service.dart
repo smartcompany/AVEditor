@@ -4,11 +4,28 @@ import 'dart:io';
 import 'package:aveditor/models/push_notification_category.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/app_settings_service.dart';
+import 'package:aveditor/services/notification_access.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
+
+/// What to do about the reminder for an unfinished video.
+enum DraftReminderStep {
+  /// Turned off by the user, or the phone would not show it.
+  none,
+
+  /// Home asks about notifications first, then schedules it.
+  afterPrompt,
+
+  /// iPhone: get quiet delivery (no question to the user), then schedule.
+  askQuietly,
+
+  /// Ask with the system dialog, then schedule.
+  ask,
+  schedule,
+}
 
 /// Local retention pushes for CapCut-style loops (no FCM server required):
 /// 1. Draft abandon (24h / 72h)
@@ -50,6 +67,7 @@ class RetentionNotificationService {
 
   final _plugin = FlutterLocalNotificationsPlugin();
   final _settings = const AppSettingsService();
+  final _access = NotificationAccessService.shared;
   var _ready = false;
   void Function(String payload)? onNotificationTap;
 
@@ -87,6 +105,7 @@ class RetentionNotificationService {
     final launch = await _plugin.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp ?? false) {
       launchPayload = launch!.notificationResponse?.payload;
+      if (launchPayload case final payload?) _logTap(payload, coldStart: true);
     }
 
     _ready = true;
@@ -95,8 +114,15 @@ class RetentionNotificationService {
   void _onResponse(NotificationResponse response) {
     final payload = response.payload;
     if (payload == null || payload.isEmpty) return;
-    AnalyticsService.instance.log('retention_push_tap', {'payload': payload});
+    _logTap(payload, coldStart: false);
     onNotificationTap?.call(payload);
+  }
+
+  void _logTap(String payload, {required bool coldStart}) {
+    AnalyticsService.instance.log('retention_push_tap', {
+      'payload': payload,
+      'cold': coldStart,
+    });
   }
 
   Future<bool> _softPromptSeen() => _settings.hasSeenNotificationPrefPrompt();
@@ -104,6 +130,12 @@ class RetentionNotificationService {
   Future<bool> requestPermissionIfNeeded() async {
     // Soft pref popup on Home must run before the OS dialog.
     if (!await _softPromptSeen()) return false;
+    final granted = await _requestPermission();
+    await _access.report('prompt');
+    return granted;
+  }
+
+  Future<bool> _requestPermission({bool quiet = false}) async {
     if (!_ready) await ensureInitialized();
     if (kIsWeb) return false;
     if (Platform.isAndroid) {
@@ -123,6 +155,7 @@ class RetentionNotificationService {
         alert: true,
         badge: true,
         sound: true,
+        provisional: quiet,
       );
       return granted ?? false;
     }
@@ -144,7 +177,8 @@ class RetentionNotificationService {
     ),
   );
 
-  Future<void> _schedule({
+  /// Whether the phone took it.
+  Future<bool> _schedule({
     required int id,
     required Duration delay,
     required String title,
@@ -152,7 +186,7 @@ class RetentionNotificationService {
     required String payload,
   }) async {
     if (!_ready) await ensureInitialized();
-    if (kIsWeb || !(Platform.isIOS || Platform.isAndroid)) return;
+    if (kIsWeb || !(Platform.isIOS || Platform.isAndroid)) return false;
     final when = tz.TZDateTime.now(tz.local).add(delay);
     try {
       await _plugin.zonedSchedule(
@@ -164,8 +198,10 @@ class RetentionNotificationService {
         payload: payload,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );
+      return true;
     } catch (e, st) {
       debugPrint('[RetentionPush] schedule $id failed: $e\n$st');
+      return false;
     }
   }
 
@@ -208,6 +244,13 @@ class RetentionNotificationService {
     return _settings.isNotificationCategoryEnabled(category);
   }
 
+  /// Share and new-content notices need the user's own yes. Quiet delivery is
+  /// taken without asking, for the unfinished video only.
+  Future<bool> _mayInterrupt() async {
+    await requestPermissionIfNeeded();
+    return await _access.read() == NotificationAccess.allowed;
+  }
+
   /// Cancel pending notifications after a Settings preference change.
   ///
   /// Pass [category] to cancel one kind, or omit to cancel everything
@@ -229,35 +272,105 @@ class RetentionNotificationService {
         await cancelShareNudge();
       case PushNotificationCategory.catalog:
         await cancel(idCatalogDrop);
+      case PushNotificationCategory.notice:
+        // Sent by the server, which is told about the switch.
+        break;
     }
   }
 
-  /// Priority 1 — leaving the editor with an unfinished draft.
+  /// The next step for the reminder of an unfinished video. [away]: the app
+  /// itself is being left, so no dialog can be shown.
+  @visibleForTesting
+  static DraftReminderStep draftReminderStep({
+    required bool wanted,
+    required bool promptSeen,
+    required NotificationAccess? access,
+    required bool isIOS,
+    required bool away,
+  }) {
+    if (!wanted) return DraftReminderStep.none;
+    return switch (access) {
+      NotificationAccess.allowed ||
+      NotificationAccess.quiet => DraftReminderStep.schedule,
+      NotificationAccess.denied => DraftReminderStep.none,
+      NotificationAccess.undecided || null =>
+        isIOS
+            ? DraftReminderStep.askQuietly
+            : away
+            ? DraftReminderStep.none
+            : promptSeen
+            ? DraftReminderStep.ask
+            : DraftReminderStep.afterPrompt,
+    };
+  }
+
+  /// Leaving the app and coming straight back schedules and cancels at almost
+  /// the same time: one after the other, so the last one counts.
+  Future<void> _draftWork = Future<void>.value();
+
+  Future<void> _inDraftOrder(Future<void> Function() work) =>
+      _draftWork = _draftWork.then((_) => work()).catchError((Object e) {
+        debugPrint('[RetentionPush] draft reminder failed: $e');
+      });
+
+  /// Priority 1 — leaving an unfinished video: back to Home, or ([away]) the
+  /// whole app while the editor is open.
   Future<void> scheduleDraftAbandon({
     required String projectId,
     required String title,
     required String body24,
     required String body72,
-  }) async {
-    if (!await _categoryAllowed(PushNotificationCategory.draft)) {
-      await cancelDraftAbandon();
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_prefsPendingDraft);
-      return;
-    }
-    // Soft pref popup hasn't been shown yet — stash and let Home prompt first.
-    if (!await _softPromptSeen()) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefsPendingDraft, projectId);
-      return;
-    }
-    await _scheduleDraftAbandonNow(
-      projectId: projectId,
-      title: title,
-      body24: body24,
-      body72: body72,
+    bool away = false,
+  }) => _inDraftOrder(() async {
+    if (!_ready) await ensureInitialized();
+    final prefs = await SharedPreferences.getInstance();
+    final step = draftReminderStep(
+      wanted: await _categoryAllowed(PushNotificationCategory.draft),
+      promptSeen: await _softPromptSeen(),
+      access: await _access.read(),
+      isIOS: !kIsWeb && Platform.isIOS,
+      away: away,
     );
-  }
+    switch (step) {
+      case DraftReminderStep.none:
+        await _cancelDraft();
+        return;
+      case DraftReminderStep.afterPrompt:
+        await prefs.setString(_prefsPendingDraft, projectId);
+        return;
+      case DraftReminderStep.askQuietly:
+        final granted = await _requestPermission(quiet: true);
+        await _access.report('quiet');
+        if (!granted) return;
+      case DraftReminderStep.ask:
+        if (!await requestPermissionIfNeeded()) return;
+      case DraftReminderStep.schedule:
+        break;
+    }
+    await prefs.setString(_prefsDraftProject, projectId);
+    await cancel(idDraft24);
+    await cancel(idDraft72);
+    final payload = 'draft:$projectId';
+    final first = await _schedule(
+      id: idDraft24,
+      delay: draftDelay,
+      title: title,
+      body: body24,
+      payload: payload,
+    );
+    final second = await _schedule(
+      id: idDraft72,
+      delay: draftFollowUpDelay,
+      title: title,
+      body: body72,
+      payload: payload,
+    );
+    if (!first && !second) return;
+    AnalyticsService.instance.log('retention_draft_scheduled', {
+      'from': away ? 'app_left' : 'editor_exit',
+      'access': ?(await _access.read())?.name,
+    });
+  });
 
   /// After the Home soft-pref popup, schedule any draft left while prompting.
   Future<void> flushPendingDraftAbandon({
@@ -265,6 +378,8 @@ class RetentionNotificationService {
     required String body24,
     required String body72,
   }) async {
+    // The editor's exit may still be putting its project aside.
+    await _draftWork;
     final prefs = await SharedPreferences.getInstance();
     final projectId = prefs.getString(_prefsPendingDraft);
     if (projectId == null || projectId.isEmpty) return;
@@ -277,40 +392,14 @@ class RetentionNotificationService {
     );
   }
 
-  Future<void> _scheduleDraftAbandonNow({
-    required String projectId,
-    required String title,
-    required String body24,
-    required String body72,
-  }) async {
-    await requestPermissionIfNeeded();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsDraftProject, projectId);
-    await cancel(idDraft24);
-    await cancel(idDraft72);
-    final payload = 'draft:$projectId';
-    await _schedule(
-      id: idDraft24,
-      delay: draftDelay,
-      title: title,
-      body: body24,
-      payload: payload,
-    );
-    await _schedule(
-      id: idDraft72,
-      delay: draftFollowUpDelay,
-      title: title,
-      body: body72,
-      payload: payload,
-    );
-    AnalyticsService.instance.log('retention_draft_scheduled');
-  }
+  Future<void> cancelDraftAbandon() => _inDraftOrder(_cancelDraft);
 
-  Future<void> cancelDraftAbandon() async {
+  Future<void> _cancelDraft() async {
     await cancel(idDraft24);
     await cancel(idDraft72);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_prefsDraftProject);
+    await prefs.remove(_prefsPendingDraft);
   }
 
   /// Priority 2 — export finished but user has not shared yet.
@@ -323,18 +412,18 @@ class RetentionNotificationService {
       await cancelShareNudge();
       return;
     }
-    await requestPermissionIfNeeded();
+    if (!await _mayInterrupt()) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefsShareProject, projectId);
     await cancel(idShareNudge);
-    await _schedule(
+    final scheduled = await _schedule(
       id: idShareNudge,
       delay: shareNudgeDelay,
       title: title,
       body: body,
       payload: 'share:$projectId',
     );
-    AnalyticsService.instance.log('retention_share_scheduled');
+    if (scheduled) AnalyticsService.instance.log('retention_share_scheduled');
   }
 
   Future<void> cancelShareNudge() async {
@@ -372,16 +461,17 @@ class RetentionNotificationService {
       return;
     }
 
-    await requestPermissionIfNeeded();
+    if (!await _mayInterrupt()) return;
     await cancel(idCatalogDrop);
     // Slight delay so the user is not interrupted mid-session on cold start.
-    await _schedule(
+    final scheduled = await _schedule(
       id: idCatalogDrop,
       delay: const Duration(minutes: 30),
       title: title,
       body: body,
       payload: 'catalog',
     );
+    if (!scheduled) return;
     AnalyticsService.instance.log('retention_catalog_scheduled', {
       'transition': transitionVersion,
       'text': textPackVersion,

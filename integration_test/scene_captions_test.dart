@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:aveditor/services/auto_caption_pass.dart';
+import 'package:aveditor/services/first_free_captions.dart';
 import 'package:aveditor/services/scene_clip_service.dart';
 import 'package:aveditor/services/video_frame_grab.dart';
 import 'package:aveditor/widgets/app_ui.dart';
@@ -24,6 +25,7 @@ void main() {
     await ensureFirebase();
     fixtures = await Fixtures.create();
     await AutoCaptionPass.use();
+    await FirstFreeCaptions.shared.use();
   });
 
   final chip = find.byKey(const Key('timeline-auto-captions'));

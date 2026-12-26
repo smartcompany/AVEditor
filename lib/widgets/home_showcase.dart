@@ -1,8 +1,6 @@
-import 'dart:async';
-
 import 'package:aveditor/models/showcase_clip.dart';
-import 'package:aveditor/navigation/app_navigator.dart';
 import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/widgets/muted_loop_clip.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -33,70 +31,12 @@ class HomeShowcase extends StatefulWidget {
   State<HomeShowcase> createState() => _HomeShowcaseState();
 }
 
-class _HomeShowcaseState extends State<HomeShowcase> with RouteAware {
-  VideoPlayerController? _controller;
+class _HomeShowcaseState extends State<HomeShowcase> {
   String? _caption;
 
-  @override
-  void initState() {
-    super.initState();
-    final controller = VideoPlayerController.asset(
-      ShowcaseClip.assetPath,
-      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-    );
-    _controller = controller;
-    controller.addListener(_onTick);
-    controller.initialize().then((_) async {
-      if (!mounted) return;
-      await controller.setVolume(0);
-      await controller.setLooping(true);
-      await controller.play();
-      if (mounted) setState(() {});
-    }).catchError((Object _) {
-      // No clip (asset missing / decoder busy): the card still works.
-    });
-  }
-
-  void _onTick() {
-    final controller = _controller;
-    if (controller == null) return;
-    final next = ShowcaseClip.textAt(
-      widget.cues,
-      controller.value.position,
-    );
+  void _onPosition(Duration position) {
+    final next = ShowcaseClip.textAt(widget.cues, position);
     if (next != _caption && mounted) setState(() => _caption = next);
-  }
-
-  ModalRoute<void>? _route;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final route = ModalRoute.of(context);
-    if (route == _route) return;
-    if (_route != null) AppNavigator.routeObserver.unsubscribe(this);
-    _route = route;
-    if (route != null) AppNavigator.routeObserver.subscribe(this, route);
-  }
-
-  // Another screen on top (editor, settings…): stop decoding underneath.
-  @override
-  void didPushNext() => unawaited(_controller?.pause());
-
-  @override
-  void didPopNext() {
-    final controller = _controller;
-    if (controller != null && controller.value.isInitialized) {
-      unawaited(controller.play());
-    }
-  }
-
-  @override
-  void dispose() {
-    if (_route != null) AppNavigator.routeObserver.unsubscribe(this);
-    _controller?.removeListener(_onTick);
-    _controller?.dispose();
-    super.dispose();
   }
 
   @override
@@ -148,26 +88,14 @@ class _HomeShowcaseState extends State<HomeShowcase> with RouteAware {
   }
 
   Widget _buildClip() {
-    final controller = _controller;
-    final ready = controller != null && controller.value.isInitialized;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.m),
-      child: AspectRatio(
-        aspectRatio: ShowcaseClip.frameAspect,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const ColoredBox(color: Colors.black),
-            if (ready)
-              FittedBox(
-                fit: BoxFit.cover,
-                clipBehavior: Clip.hardEdge,
-                child: SizedBox(
-                  width: controller.value.size.width,
-                  height: controller.value.size.height,
-                  child: VideoPlayer(controller),
-                ),
-              ),
+    return MutedLoopClip(
+      aspectRatio: ShowcaseClip.frameAspect,
+      open: () => VideoPlayerController.asset(
+        ShowcaseClip.assetPath,
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+      ),
+      onPosition: _onPosition,
+      children: [
             Positioned(
               left: 6,
               top: 6,
@@ -222,9 +150,7 @@ class _HomeShowcaseState extends State<HomeShowcase> with RouteAware {
                   ),
                 ),
               ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }

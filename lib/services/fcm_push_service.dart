@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:aveditor/models/push_notification_category.dart';
+import 'package:aveditor/navigation/app_navigator.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/api_service.dart';
 import 'package:aveditor/services/app_settings_service.dart';
 import 'package:aveditor/services/credit_service.dart';
+import 'package:aveditor/services/notice_service.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -18,6 +20,9 @@ class FcmPushService {
   FcmPushService._();
 
   static final FcmPushService instance = FcmPushService._();
+
+  /// `type` of an announcement, and the payload that opens its page.
+  static const noticePayload = 'notice';
 
   final _settings = const AppSettingsService();
   final _local = FlutterLocalNotificationsPlugin();
@@ -74,7 +79,10 @@ class FcmPushService {
         return;
       }
       // Soft pre-permission sheet owns the first OS prompt.
-      if (settings.authorizationStatus == AuthorizationStatus.notDetermined) {
+      // Quiet delivery was taken without asking (unfinished-video reminder):
+      // the request below would bring up the system dialog out of nowhere.
+      if (settings.authorizationStatus == AuthorizationStatus.notDetermined ||
+          settings.authorizationStatus == AuthorizationStatus.provisional) {
         return;
       }
 
@@ -99,6 +107,7 @@ class FcmPushService {
       final deviceKey = await CreditService.instance.deviceKey();
       final master = await _settings.getNotificationMasterEnabled();
       final catalog = await _settings.getNotificationCatalogEnabled();
+      final notice = await _settings.getNotificationNoticeEnabled();
       final locale = _appLocale();
 
       await ApiService.shared.ensureAuthToken();
@@ -123,6 +132,7 @@ class FcmPushService {
           'locale': locale,
           'masterEnabled': master,
           'catalogEnabled': catalog,
+          'noticeEnabled': notice,
         }),
       );
       if (res.statusCode < 200 || res.statusCode >= 300) {
@@ -195,11 +205,18 @@ class FcmPushService {
 
   Future<void> _onForegroundMessage(RemoteMessage message) async {
     final type = message.data['type'];
-    if (type == 'catalog') {
-      final allowed = await _settings.isNotificationCategoryEnabled(
-        PushNotificationCategory.catalog,
-      );
-      if (!allowed) return;
+    final category = switch (type) {
+      'catalog' => PushNotificationCategory.catalog,
+      noticePayload => PushNotificationCategory.notice,
+      _ => null,
+    };
+    // The dot on the bell, whatever the switch says.
+    if (category == PushNotificationCategory.notice) {
+      unawaited(NoticeService.shared.refresh());
+    }
+    if (category != null &&
+        !await _settings.isNotificationCategoryEnabled(category)) {
+      return;
     }
 
     final title = message.notification?.title ?? message.data['title'];
@@ -229,14 +246,16 @@ class FcmPushService {
           presentSound: true,
         ),
       ),
-      payload: type == 'catalog' ? 'catalog' : null,
+      payload: category == null ? null : '$type',
     );
   }
 
   void _onOpened(RemoteMessage message) {
     final type = message.data['type'];
-    if (type == 'catalog') {
-      AnalyticsService.instance.log('remote_push_tap', {'type': 'catalog'});
+    if (type != 'catalog' && type != noticePayload) return;
+    AnalyticsService.instance.log('remote_push_tap', {'type': type});
+    if (type == noticePayload) {
+      unawaited(AppNavigator.handleRetentionPayload(noticePayload));
     }
   }
 }

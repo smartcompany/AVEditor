@@ -4,8 +4,10 @@ import 'dart:io' show Platform;
 
 import 'package:aveditor/app_auth_provider.dart';
 import 'package:aveditor/utils/platform_helper.dart';
+import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/api_service.dart';
 import 'package:aveditor/services/credit_service.dart';
+import 'package:aveditor/utils/error_props.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:in_app_purchase/in_app_purchase.dart';
@@ -138,6 +140,11 @@ class ProService extends ChangeNotifier {
     final token = ApiService.shared.token;
     return token == null || token.isEmpty ? null : token;
   };
+
+  /// Whether the server answered the last plan check. A restore that finds
+  /// nothing then means "no purchase" and not "could not ask".
+  bool get lastCheckAnswered => _lastCheckAnswered;
+  bool _lastCheckAnswered = false;
 
   /// True when editing unlock is active (Plus / Pro / Studio / debug).
   bool get isPro => tier != PlanTier.free;
@@ -378,6 +385,7 @@ class ProService extends ChangeNotifier {
   Future<void> _applyTier(
     PlanTier tier, {
     required bool allowDowngrade,
+    required String reason,
     String? productId,
     String? platform,
   }) async {
@@ -385,7 +393,12 @@ class ProService extends ChangeNotifier {
       _iapLog('ignore downgrade ${_storeTier.name} → ${tier.name}');
       return;
     }
-    await _setStoreTier(tier, productId: productId, platform: platform);
+    await _setStoreTier(
+      tier,
+      reason: reason,
+      productId: productId,
+      platform: platform,
+    );
   }
 
   /// The month's credits are granted as the server confirms a plan, and its
@@ -405,7 +418,7 @@ class ProService extends ChangeNotifier {
 
     // Account-based: without login, never surface a StoreKit-only paid plan.
     if (!isSignedIn()) {
-      await _setStoreTier(PlanTier.free);
+      await _setStoreTier(PlanTier.free, reason: 'signed_out');
       _iapLog('launch skip IAP sync — signed out → Free');
       return;
     }
@@ -460,8 +473,11 @@ class ProService extends ChangeNotifier {
     return t * 2 + (p.isAnnual ? 1 : 0);
   }
 
+  /// [reason]: who decided, for the logs (`server`, `receipt`, `store`,
+  /// `signed_out`, `sign_out`).
   Future<void> _setStoreTier(
     PlanTier next, {
+    required String reason,
     String? productId,
     String? platform,
   }) async {
@@ -477,6 +493,13 @@ class ProService extends ChangeNotifier {
     final productChanged = resolvedProduct != _activeProductId;
     final platformChanged = resolvedPlatform != _activePlatform;
     if (!tierChanged && !productChanged && !platformChanged) return;
+    if (tierChanged) {
+      AnalyticsService.instance.log('plan_changed', {
+        'from': _storeTier.name,
+        'to': next.name,
+        'reason': reason,
+      });
+    }
     _storeTier = next;
     _activeProductId = next == PlanTier.free ? null : resolvedProduct;
     _activePlatform = resolvedPlatform;
@@ -498,23 +521,38 @@ class ProService extends ChangeNotifier {
   /// Account-based entitlement: signed-out users are always Free locally.
   Future<void> clearAccountEntitlement() async {
     await ensureInitialized();
-    await _setStoreTier(PlanTier.free);
+    await _setStoreTier(PlanTier.free, reason: 'sign_out');
   }
 
   /// Returns true when the server answered (its tier is authoritative);
   /// false on network / server / token errors, where the local tier is kept.
-  Future<bool> refreshEntitlementFromServer() async {
+  Future<bool> refreshEntitlementFromServer() async =>
+      _lastCheckAnswered = await _askServerForPlan();
+
+  void _logCheckFailed(String reason, [Object? error]) {
+    AnalyticsService.instance.log('plan_check_failed', {
+      'reason': reason,
+      'plan': _storeTier.name,
+      if (error != null) ...errorProps(error),
+    });
+  }
+
+  /// Saving a video waits for the check: never forever on a bad connection.
+  static const _checkTimeout = Duration(seconds: 10);
+
+  Future<bool> _askServerForPlan() async {
     try {
       // Purchases are account-scoped; without login there is no paid plan.
       if (!isSignedIn()) {
-        await _setStoreTier(PlanTier.free);
+        await _setStoreTier(PlanTier.free, reason: 'signed_out');
         return true;
       }
       await CreditService.instance.ensureInitialized();
       final deviceKey = await CreditService.instance.deviceKey();
-      final token = await readAuthToken();
+      final token = await readAuthToken().timeout(_checkTimeout);
       if (token == null) {
         _iapLog('entitlement refresh: no token — keeping ${_storeTier.name}');
+        _logCheckFailed('no_token');
         return false;
       }
       final headers = <String, String>{
@@ -526,7 +564,7 @@ class ProService extends ChangeNotifier {
       final uri = Uri.parse(
         '${CreditService.baseUrl}/api/subscriptions/me',
       ).replace(queryParameters: {'deviceKey': deviceKey});
-      final res = await http.get(uri, headers: headers);
+      final res = await http.get(uri, headers: headers).timeout(_checkTimeout);
       if (res.statusCode >= 200 && res.statusCode < 300) {
         final map = jsonDecode(utf8.decode(res.bodyBytes));
         if (map is Map) {
@@ -536,6 +574,7 @@ class ProService extends ChangeNotifier {
           await _applyTier(
             tier,
             allowDowngrade: true,
+            reason: 'server',
             productId: productId,
             platform: platformOfResponse(map, productId),
           );
@@ -543,9 +582,11 @@ class ProService extends ChangeNotifier {
         }
       }
       _iapLog('entitlement refresh: server status ${res.statusCode}');
+      _logCheckFailed('http_${res.statusCode}');
       return false;
     } catch (e) {
       debugPrint('[ProService] entitlement refresh failed: $e');
+      _logCheckFailed('error', e);
       return false;
     }
   }
@@ -905,6 +946,7 @@ class ProService extends ChangeNotifier {
       _iapLog('server unreachable — using store tier ${best.name}');
       await _setStoreTier(
         best,
+        reason: 'store',
         productId: bestProduct,
         platform: devicePlatform,
       );
@@ -939,8 +981,14 @@ class ProService extends ChangeNotifier {
       }
       return;
     }
+    final before = _storeTier;
     await _verifyAndFinish(purchase, allowDowngrade: false);
     await refreshEntitlementFromServer();
+    AnalyticsService.instance.log('plan_late_receipt', {
+      'status': purchase.status.name,
+      'from': before.name,
+      'to': _storeTier.name,
+    });
   }
 
   Future<bool> _verifyAndFinish(
@@ -958,6 +1006,11 @@ class ProService extends ChangeNotifier {
       return verified;
     } catch (e) {
       debugPrint('[ProService] verify/finish failed: $e');
+      AnalyticsService.instance.log('plan_verify_failed', {
+        'reason': 'error',
+        'plan': _storeTier.name,
+        ...errorProps(e),
+      });
       if (purchase.pendingCompletePurchase) {
         await _iap.completePurchase(purchase);
       }
@@ -974,6 +1027,12 @@ class ProService extends ChangeNotifier {
     final token = await readAuthToken();
     if (token == null) {
       _iapLog('verify aborted — app account (Firebase) token required');
+      if (isSignedIn()) {
+        AnalyticsService.instance.log('plan_verify_failed', {
+          'reason': 'no_token',
+          'plan': _storeTier.name,
+        });
+      }
       return false;
     }
 
@@ -1039,6 +1098,7 @@ class ProService extends ChangeNotifier {
         await _applyTier(
           tier,
           allowDowngrade: allowDowngrade,
+          reason: 'receipt',
           productId: productId,
           platform: platformOfResponse(map, productId) ?? platform,
         );
@@ -1049,6 +1109,10 @@ class ProService extends ChangeNotifier {
         'verify failed — keeping current tier '
         '(status=${res.statusCode} local=${_storeTier.name})',
       );
+      AnalyticsService.instance.log('plan_verify_failed', {
+        'reason': 'http_${res.statusCode}',
+        'plan': _storeTier.name,
+      });
     }
     return _tierRank(_storeTier) > 0;
   }

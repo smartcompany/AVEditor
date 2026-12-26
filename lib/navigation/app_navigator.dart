@@ -1,4 +1,7 @@
 import 'package:aveditor/navigation/editor_route.dart';
+import 'package:aveditor/screens/editor_screen.dart';
+import 'package:aveditor/screens/notices_screen.dart';
+import 'package:aveditor/services/fcm_push_service.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
 import 'package:flutter/material.dart';
 
@@ -20,15 +23,23 @@ class AppNavigator {
     final nav = state;
     if (nav == null) return;
 
+    if (payload == FcmPushService.noticePayload) {
+      await NoticesScreen.open(nav, from: 'push');
+      return;
+    }
+
     if (payload == 'catalog') {
       // Home is enough — user can open gallery / transitions from there.
       nav.popUntil((route) => route.isFirst);
       return;
     }
 
-    final projectId =
-        RetentionNotificationService.projectIdFromPayload(payload);
+    final projectId = RetentionNotificationService.projectIdFromPayload(
+      payload,
+    );
     if (projectId == null || projectId.isEmpty) return;
+    // Already in front of the user, maybe with an export or a sheet open.
+    if (EditorScreen.openProjectId == projectId) return;
 
     nav.popUntil((route) => route.isFirst);
     await nav.push(editorRoute(projectId)); // deep link — no home progress tile

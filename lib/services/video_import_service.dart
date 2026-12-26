@@ -469,15 +469,20 @@ class VideoImportService {
   /// can point to Settings instead of showing a raw plugin error.
   Future<void> _requestCameraPermission() async {
     if (!Platform.isIOS && !Platform.isAndroid) return;
+    // Not refused before: the system asks now.
+    final asked = !await Permission.camera.isPermanentlyDenied;
     final status = await Permission.camera.request();
     if (status.isGranted || status.isLimited) return;
-    throw const CameraAccessDenied();
+    throw CameraAccessDenied(asked: asked);
   }
 }
 
 /// Camera use was refused (now or earlier); only Settings can turn it on.
 class CameraAccessDenied implements Exception {
-  const CameraAccessDenied();
+  const CameraAccessDenied({required this.asked});
+
+  /// Refused just now; false when an earlier refusal still holds.
+  final bool asked;
 
   /// image_picker reports a refusal it detected itself with this code.
   static const pickerCode = 'camera_access_denied';

@@ -1,5 +1,6 @@
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/push_notification_category.dart';
+import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/app_settings_service.dart';
 import 'package:aveditor/services/fcm_push_service.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
@@ -24,6 +25,7 @@ class NotificationPreferenceSheet extends StatefulWidget {
     await WidgetsBinding.instance.endOfFrame;
     if (!context.mounted) return;
 
+    AnalyticsService.instance.log('notification_prompt_shown');
     await showDialog<void>(
       context: context,
       barrierDismissible: true,
@@ -36,11 +38,17 @@ class NotificationPreferenceSheet extends StatefulWidget {
     );
     // Dismiss without a button → same as "Later".
     if (!await settings.hasSeenNotificationPrefPrompt()) {
+      _logAnswer('dismiss');
       await settings.setNotificationMasterEnabled(false);
       await settings.setSeenNotificationPrefPrompt(true);
       await RetentionNotificationService.instance.applyPreferenceChange();
     }
   }
+
+  static void _logAnswer(String answer) => AnalyticsService.instance.log(
+    'notification_prompt_answer',
+    {'answer': answer},
+  );
 
   @override
   State<NotificationPreferenceSheet> createState() =>
@@ -54,6 +62,7 @@ class _NotificationPreferenceSheetState
   var _draft = true;
   var _share = true;
   var _catalog = true;
+  var _notice = true;
   var _busy = false;
   var _loaded = false;
 
@@ -68,12 +77,14 @@ class _NotificationPreferenceSheetState
     final draft = await _settings.getNotificationDraftEnabled();
     final share = await _settings.getNotificationShareEnabled();
     final catalog = await _settings.getNotificationCatalogEnabled();
+    final notice = await _settings.getNotificationNoticeEnabled();
     if (!mounted) return;
     setState(() {
       _master = master;
       _draft = draft;
       _share = share;
       _catalog = catalog;
+      _notice = notice;
       _loaded = true;
     });
   }
@@ -81,6 +92,9 @@ class _NotificationPreferenceSheetState
   Future<void> _finish({required bool allow}) async {
     if (_busy) return;
     setState(() => _busy = true);
+    NotificationPreferenceSheet._logAnswer(
+      allow && _master ? 'allow' : 'later',
+    );
     try {
       if (allow) {
         await _settings.setNotificationPreferences(
@@ -88,6 +102,7 @@ class _NotificationPreferenceSheetState
           draft: _draft,
           share: _share,
           catalog: _catalog,
+          notice: _notice,
         );
         await _settings.setSeenNotificationPrefPrompt(true);
         if (_master) {
@@ -105,6 +120,7 @@ class _NotificationPreferenceSheetState
           draft: _draft,
           share: _share,
           catalog: _catalog,
+          notice: _notice,
         );
         await _settings.setSeenNotificationPrefPrompt(true);
         await RetentionNotificationService.instance.applyPreferenceChange();
@@ -187,6 +203,14 @@ class _NotificationPreferenceSheetState
                       value: _catalog,
                       enabled: _master,
                       onChanged: (v) => setState(() => _catalog = v),
+                    ),
+                    _PrefTile(
+                      icon: Icons.campaign_outlined,
+                      title: l10n.settingsNotificationsNoticeTitle,
+                      body: l10n.settingsNotificationsNoticeBody,
+                      value: _notice,
+                      enabled: _master,
+                      onChanged: (v) => setState(() => _notice = v),
                     ),
                     const SizedBox(height: 16),
                     FilledButton(

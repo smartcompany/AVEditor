@@ -82,6 +82,13 @@ class AnalyticsService {
   int _sessionCount = 0;
   DateTime? _installedAt;
 
+  /// First start of this install; null before the first [init] is through.
+  static Future<DateTime?> installedAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ms = prefs.getInt(_installedAtKey);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
   /// Screens on top of each other (see [AnalyticsScreen]); the top one is
   /// sent as `scr` so every event says where it happened.
   final List<String> _screens = [];
@@ -146,9 +153,10 @@ class AnalyticsService {
     if (stored != null) {
       try {
         final decoded = jsonDecode(stored) as List<dynamic>;
-        _queue.addAll(decoded.cast<Map<String, dynamic>>());
+        _queue.insertAll(0, decoded.cast<Map<String, dynamic>>());
       } catch (_) {}
     }
+    _queueLoaded = true;
     // The dashboard counts real store installs by this.
     final source = {'installer': _installer};
     if (firstRun) {
@@ -319,7 +327,12 @@ class AnalyticsService {
     }
   }
 
+  /// Whether [_queue] holds what the last run could not send. The first screen
+  /// logs before that: saving then would wipe those events.
+  bool _queueLoaded = false;
+
   Future<void> _persist() async {
+    if (!_queueLoaded) return;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_queueKey, jsonEncode(_queue));

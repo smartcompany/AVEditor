@@ -1,5 +1,6 @@
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/services/auto_caption_pass.dart';
+import 'package:aveditor/services/first_free_captions.dart';
 import 'package:aveditor/widgets/editor_dock_chrome.dart';
 import 'package:aveditor/widgets/trim_range_frame.dart';
 import 'package:aveditor/widgets/video_preview.dart';
@@ -19,6 +20,7 @@ void main() {
     await ensureFirebase();
     fixtures = await Fixtures.create();
     await AutoCaptionPass.use();
+    await FirstFreeCaptions.shared.use();
   });
 
   testWidgets('AC10 pick the part to caption over the video', (tester) async {

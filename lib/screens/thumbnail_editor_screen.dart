@@ -349,6 +349,12 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
       final file = await _compose(frame.image);
       frame.image.dispose();
       if (!mounted) return;
+      AnalyticsService.instance.log('thumbnail_saved', {
+        'photo': _usePhoto,
+        'layout': _layout.name,
+        'filter': kPhotoFilters[_filterIndex].id,
+        'texts': _overlays.where((o) => o.text.trim().isNotEmpty).length,
+      });
       Navigator.of(context).pop(
         ThumbnailResult(
           path: file.path,

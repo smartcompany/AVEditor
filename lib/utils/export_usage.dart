@@ -23,6 +23,7 @@ Map<String, Object?> exportUsageProps(VideoProject project) {
     ),
     if (project.look case final look?) 'look': look.id,
     'music': sorted(project.musicTracks.map(_musicKey)),
+    'ending': project.endsWithEnding,
     'ratio': project.canvas.name,
     if (speeds.isNotEmpty) 'speeds': speeds,
   };

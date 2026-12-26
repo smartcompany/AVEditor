@@ -33,6 +33,7 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
   var _notifDraft = true;
   var _notifShare = true;
   var _notifCatalog = true;
+  var _notifNotice = true;
   bool _loading = true;
 
   @override
@@ -60,6 +61,7 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
     final draft = await _settings.getNotificationDraftEnabled();
     final share = await _settings.getNotificationShareEnabled();
     final catalog = await _settings.getNotificationCatalogEnabled();
+    final notice = await _settings.getNotificationNoticeEnabled();
     if (!mounted) return;
     setState(() {
       _selected = profile;
@@ -67,6 +69,7 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
       _notifDraft = draft;
       _notifShare = share;
       _notifCatalog = catalog;
+      _notifNotice = notice;
       _loading = false;
     });
   }
@@ -99,6 +102,8 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
         await _settings.setNotificationShareEnabled(enabled);
       case PushNotificationCategory.catalog:
         await _settings.setNotificationCatalogEnabled(enabled);
+      case PushNotificationCategory.notice:
+        await _settings.setNotificationNoticeEnabled(enabled);
     }
     await syncNotificationPreferenceFromSettings(
       enabling: enabled,
@@ -114,6 +119,8 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
           _notifShare = enabled;
         case PushNotificationCategory.catalog:
           _notifCatalog = enabled;
+        case PushNotificationCategory.notice:
+          _notifNotice = enabled;
       }
     });
   }
@@ -400,6 +407,13 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
           l10n.settingsNotificationsCatalogTitle,
           l10n.settingsNotificationsCatalogBody,
           _notifCatalog,
+        ),
+        category(
+          PushNotificationCategory.notice,
+          Icons.campaign_outlined,
+          l10n.settingsNotificationsNoticeTitle,
+          l10n.settingsNotificationsNoticeBody,
+          _notifNotice,
         ),
       ],
     );

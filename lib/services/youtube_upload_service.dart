@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/services/youtube_errors.dart';
 import 'package:flutter/foundation.dart';
@@ -265,6 +267,11 @@ class YouTubeUploadService {
           );
         } catch (error) {
           debugPrint('[YouTubeUpload] 쇼츠 썸네일 재전송 실패: $error');
+          AnalyticsService.instance.log('youtube_thumbnail_failed', {
+            'shorts': true,
+            'again': true,
+            ...errorProps(error),
+          });
         }
       }),
     );

@@ -670,6 +670,16 @@ class ProjectStorageService {
     }
   }
 
+  /// Moves a project made under [from] here, as the user's latest one.
+  Future<void> adopt(String id, {required ProjectStorageService from}) async {
+    final target = await _projectDir(id);
+    await target.parent.create(recursive: true);
+    await (await from._projectDir(id)).rename(target.path);
+    final project = await load(id);
+    if (project == null) throw StateError('project_not_found');
+    await save(project);
+  }
+
   Future<Directory> _rootDir() async {
     final override = rootOverride;
     if (override != null) {

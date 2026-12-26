@@ -76,7 +76,20 @@ void main() {
   Future<String?> savedTier() async =>
       (await SharedPreferences.getInstance()).getString('store_plan_tier');
 
+  // Test builds do not send events, but they print them.
+  final logs = <String>[];
+  final print = debugPrint;
+  debugPrint = (message, {wrapWidth}) {
+    if (message != null && message.startsWith('[analytics] plan_')) {
+      logs.add(message);
+    }
+    print(message, wrapWidth: wrapWidth);
+  };
+  Matcher logged(String event, String props) =>
+      contains(allOf(contains(event), contains(props)));
+
   setUp(() {
+    logs.clear();
     server = _FakeServer();
     pro.isSignedIn = () => true;
     pro.readAuthToken = () async => 'token';
@@ -109,6 +122,8 @@ void main() {
     test('no token: the plan stays', () async {
       pro.readAuthToken = () async => null;
       expect(await online(pro.refreshEntitlementFromServer), isFalse);
+      expect(pro.lastCheckAnswered, isFalse);
+      expect(logs, logged('plan_check_failed', 'reason: no_token, plan: plus'));
       expect(pro.tier, PlanTier.plus);
       expect(await savedTier(), 'plus');
     });
@@ -118,12 +133,18 @@ void main() {
         ..tier = 'free'
         ..status = 500;
       expect(await online(pro.refreshEntitlementFromServer), isFalse);
+      expect(logs, logged('plan_check_failed', 'reason: http_500, plan: plus'));
       expect(pro.tier, PlanTier.plus);
     });
 
     test('server says the plan ended: Free', () async {
       server.tier = 'free';
       expect(await online(pro.refreshEntitlementFromServer), isTrue);
+      expect(pro.lastCheckAnswered, isTrue);
+      expect(
+        logs,
+        logged('plan_changed', 'from: plus, to: free, reason: server'),
+      );
       expect(pro.tier, PlanTier.free);
       expect(await savedTier(), 'free');
     });
@@ -131,6 +152,10 @@ void main() {
     test('signed out: Free', () async {
       pro.isSignedIn = () => false;
       expect(await online(pro.refreshEntitlementFromServer), isTrue);
+      expect(
+        logs,
+        logged('plan_changed', 'from: plus, to: free, reason: signed_out'),
+      );
       expect(pro.tier, PlanTier.free);
       expect(await savedTier(), 'free');
     });
@@ -164,6 +189,7 @@ void main() {
       await sendReceipt();
       expect(server.verified, 1);
       expect(pro.tier, PlanTier.plus);
+      expect(logs, logged('plan_late_receipt', 'from: free, to: plus'));
     });
 
     test('of an ended plan: stays Free', () async {

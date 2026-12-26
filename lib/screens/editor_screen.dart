@@ -54,6 +54,7 @@ import 'package:aveditor/services/editor_history.dart';
 import 'package:aveditor/services/audio_waveform_service.dart';
 import 'package:aveditor/services/auto_caption_pass.dart';
 import 'package:aveditor/services/export_service.dart';
+import 'package:aveditor/services/first_free_captions.dart';
 import 'package:aveditor/services/media_concat_service.dart';
 import 'package:aveditor/services/ending_clip_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
@@ -132,6 +133,10 @@ class EditorScreen extends StatefulWidget {
   });
 
   final String projectId;
+
+  /// The project being edited right now, if any.
+  static String? get openProjectId => _openProjectId;
+  static String? _openProjectId;
 
   /// Media picker for the timeline + button. Integration tests inject one
   /// that returns fixture files instead of opening the photo library.
@@ -605,6 +610,15 @@ class _EditorScreenState extends State<EditorScreen>
   int _visitExports = 0;
   int _visitPlays = 0;
 
+  /// The theme this video was made with, when it came from auto cut.
+  /// `edited`: gone on to the timeline from there.
+  Map<String, Object?> get _autoCutProps => {
+    if (_autoCutThemeId case final theme?) ...{
+      'auto_cut': theme,
+      'edited': !_autoCutChoosing,
+    },
+  };
+
   /// Logs an editing action and counts it toward the visit summary.
   void _track(String event, [Map<String, Object?> props = const {}]) {
     _visitActions++;
@@ -615,6 +629,7 @@ class _EditorScreenState extends State<EditorScreen>
   @override
   void initState() {
     super.initState();
+    EditorScreen._openProjectId = widget.projectId;
     WidgetsBinding.instance.addObserver(this);
     _engineClaim = NativeVideoEngine.instance.claim();
     AnalyticsService.instance.log('editor_open');
@@ -622,6 +637,45 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(RetentionNotificationService.instance.cancelDraftAbandon());
     FocusManager.instance.addListener(_pauseWhenTyping);
     _initVideo();
+  }
+
+  bool _appLeft = false;
+
+  /// Most people who stop do it by leaving the app from here, not with the
+  /// back button.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.hidden:
+        // Passed again on the way back.
+        if (_appLeft) return;
+        _appLeft = true;
+        // An export goes on in the background and ends the draft itself.
+        if (!_exporting) _remindOfDraft(away: true);
+      case AppLifecycleState.resumed:
+        _appLeft = false;
+        unawaited(RetentionNotificationService.instance.cancelDraftAbandon());
+      case AppLifecycleState.inactive ||
+          AppLifecycleState.paused ||
+          AppLifecycleState.detached:
+        break;
+    }
+  }
+
+  /// 24 h / 72 h reminder for a video that was never exported.
+  void _remindOfDraft({required bool away}) {
+    final project = _project;
+    if (project == null || project.lastExportedAt != null) return;
+    final l10n = context.l10n;
+    unawaited(
+      RetentionNotificationService.instance.scheduleDraftAbandon(
+        projectId: project.id,
+        title: l10n.pushDraftTitle,
+        body24: l10n.pushDraftBody24,
+        body72: l10n.pushDraftBody72,
+        away: away,
+      ),
+    );
   }
 
   /// Typing into text while playing: the playhead runs past the text's span,
@@ -1579,8 +1633,8 @@ class _EditorScreenState extends State<EditorScreen>
       'rangeSeconds': range.length.inSeconds,
       'wholeTimeline': range == CaptionRange(Duration.zero, total),
     });
-    // Credits (any plan) or a saved free run skip the ad; otherwise one ad
-    // plays meanwhile.
+    // Credits (any plan) or a free run skip the ad; otherwise one ad plays
+    // meanwhile.
     final payWithCredits = options.payment == AutoCaptionPayment.credits;
     final usePass = options.payment == AutoCaptionPayment.pass;
     final withAd = options.payment == AutoCaptionPayment.ad;
@@ -1721,6 +1775,11 @@ class _EditorScreenState extends State<EditorScreen>
     // same clip be re-sent forever at our API cost. Credits are refunded by
     // the server only when recognition itself failed.
     Future<bool> keepFreeRun({bool recognized = false}) async {
+      if (options.payment == AutoCaptionPayment.free) {
+        // Nothing was given for it, so there is nothing to say is kept.
+        await FirstFreeCaptions.shared.failed();
+        return false;
+      }
       if (usePass) {
         if (recognized) {
           await AutoCaptionPass.use();
@@ -1810,6 +1869,7 @@ class _EditorScreenState extends State<EditorScreen>
         'pack': options.pack?.id ?? 'basic',
       });
       if (usePass) await AutoCaptionPass.use();
+      await FirstFreeCaptions.shared.use();
       // Shown once the ad is gone so it isn't missed behind it.
       await adDone.future;
       if (mounted) {
@@ -3953,6 +4013,10 @@ class _EditorScreenState extends State<EditorScreen>
 
   @override
   void dispose() {
+    // Another editor may have come up before this one was gone.
+    if (EditorScreen._openProjectId == widget.projectId) {
+      EditorScreen._openProjectId = null;
+    }
     _textPreviewTimer?.cancel();
     AnalyticsService.instance.log('editor_exit', {
       'dur_s': DateTime.now().difference(_visitStartedAt).inSeconds,
@@ -5899,7 +5963,10 @@ class _EditorScreenState extends State<EditorScreen>
     if (project == null) return;
     final current = _panelEffect;
     if (effect?.id == current?.effect?.id) return;
-    _track('effect_picked', {'id': ?effect?.id});
+    _track('effect_picked', {
+      'id': ?effect?.id,
+      'premium': effect?.accessTier.isPaid ?? false,
+    });
     if (effect == null) {
       if (current != null) _deleteOverlay(current.id);
       return;
@@ -6356,7 +6423,7 @@ class _EditorScreenState extends State<EditorScreen>
       _exporting = true;
       _exportStatus = null;
     });
-    _track('export_tap');
+    _track('export_tap', _autoCutProps);
     try {
       if (_inTextStudio) {
         _closeTextStudio('export');
@@ -6390,6 +6457,8 @@ class _EditorScreenState extends State<EditorScreen>
       final started = DateTime.now();
       AnalyticsService.instance.log('export_started', {
         'quality': quality.name,
+        'plan': ProService.instance.tier.name,
+        ..._autoCutProps,
       });
       final path = await _exportService.exportToFile(
         exportProject,
@@ -6408,11 +6477,14 @@ class _EditorScreenState extends State<EditorScreen>
         await DailyFreeExportService.instance.markUsed();
       }
       _visitExports++;
+      // Kept with the project: saving it again must not make it a draft.
+      project.lastExportedAt = DateTime.now();
       AnalyticsService.instance.log('export_completed', {
         'seconds': DateTime.now().difference(started).inSeconds,
         'video_s': exportProject.duration.inSeconds,
         'segments': exportProject.segments.length,
         ...exportUsageProps(exportProject),
+        ..._autoCutProps,
       });
       // Left the editor meanwhile: the ring opens the share page.
       tasks.finish(
@@ -6441,7 +6513,10 @@ class _EditorScreenState extends State<EditorScreen>
     } catch (e, st) {
       avEditorLog('inline export failed: $e');
       debugPrint('$st');
-      AnalyticsService.instance.log('export_failed', {...errorProps(e)});
+      AnalyticsService.instance.log('export_failed', {
+        ...errorProps(e),
+        ..._autoCutProps,
+      });
       final taskId = _exportTaskId;
       if (taskId != null) BackgroundTaskService.instance.fail(taskId);
       if (mounted) {
@@ -6638,6 +6713,7 @@ class _EditorScreenState extends State<EditorScreen>
       'plan': pro.tier.name,
       'count': locked.length,
       'ads_needed': adRequiredUses(locked, maxAds).length,
+      ..._autoCutProps,
     });
     final dailyFree = DailyFreeExportService.instance;
     final freeToday = await dailyFree.isAvailable();
@@ -6648,6 +6724,7 @@ class _EditorScreenState extends State<EditorScreen>
       maxAds: maxAds,
       freeTodayAvailable: freeToday,
     );
+    if (choice == null) analytics.log('premium_choice_close');
     if (!mounted || choice == null) return null;
     switch (choice) {
       case PremiumExportChoice.freeToday:
@@ -6801,20 +6878,9 @@ class _EditorScreenState extends State<EditorScreen>
         _namingProject = false;
       }
     }
-    // Priority 1: unfinished draft → 24h/72h (soft pref prompt is on Home).
-    final leaving = _project;
-    if (leaving != null && leaving.isDraft && mounted) {
-      final l10n = context.l10n;
-      unawaited(
-        RetentionNotificationService.instance.scheduleDraftAbandon(
-          projectId: leaving.id,
-          title: l10n.pushDraftTitle,
-          body24: l10n.pushDraftBody24,
-          body72: l10n.pushDraftBody72,
-        ),
-      );
-    }
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    _remindOfDraft(away: false);
+    Navigator.of(context).pop();
   }
 
   Future<bool> _confirmExit() async {
@@ -7982,6 +8048,7 @@ class _EditorScreenState extends State<EditorScreen>
       return;
     }
     setState(() => _autoCutLoadingId = theme.id);
+    final started = DateTime.now();
     try {
       final next = await _autoCutService.cut(
         project,
@@ -7991,6 +8058,12 @@ class _EditorScreenState extends State<EditorScreen>
         heard: {for (final cut in _allAutoCuts) ?cut.music?.externalId},
       );
       _allAutoCuts.add(next);
+      AnalyticsService.instance.log('auto_cut_made', {
+        'theme': theme.id,
+        'again': again,
+        'music': next.music != null,
+        'make_ms': DateTime.now().difference(started).inMilliseconds,
+      });
       if (!mounted) {
         // Too late for the clean-up in [dispose].
         await AutoCutService.deleteUnusedMusic(project, [next]);
@@ -7999,6 +8072,10 @@ class _EditorScreenState extends State<EditorScreen>
       _autoCuts[theme.id] = next;
       if (gen == _autoCutGen) await _showAutoCut(next, gen);
     } catch (error, stack) {
+      AnalyticsService.instance.log('auto_cut_failed', {
+        'theme': theme.id,
+        ...errorProps(error),
+      });
       if (!mounted || gen != _autoCutGen) return;
       showLoggedSnackBar(
         context,

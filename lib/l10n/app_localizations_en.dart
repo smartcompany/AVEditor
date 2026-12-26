@@ -570,6 +570,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Let you know when new transitions or text styles arrive.';
 
   @override
+  String get noticesTitle => 'Notifications';
+
+  @override
+  String get noticesNewTooltip => 'New notifications';
+
+  @override
+  String get noticesEmpty => 'No news yet.';
+
+  @override
+  String get noticesFailed =>
+      'Couldn\'t load the news. Check your connection and try again.';
+
+  @override
+  String get settingsNotificationsNoticeTitle => 'Announcements';
+
+  @override
+  String get settingsNotificationsNoticeBody =>
+      'News about improvements and fixed problems.';
+
+  @override
   String get notificationPrefSheetTitle => 'Stay on track with reminders';
 
   @override
@@ -2089,6 +2109,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'You watched an ad last time but got no captions, so this one is free.';
 
   @override
+  String get autoCaptionsFirstFree => 'Make captions now, no ad';
+
+  @override
+  String get autoCaptionsFirstFreeNote => 'Your first AI captions need no ad.';
+
+  @override
   String get autoCaptionsNoSpeechSaved =>
       'No speech was found. Your ad view is saved, so your next AI auto captions need no ad.';
 
@@ -2722,6 +2748,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoCutFailed => 'Couldn\'t make it. Please try once more.';
+
+  @override
+  String get autoCutSuggestTitle => 'Made from your recent videos';
+
+  @override
+  String get autoCutSuggestBody =>
+      'Switch the theme or start editing right away.';
+
+  @override
+  String get autoCutSuggestOpen => 'Open this video';
+
+  @override
+  String get autoCutSuggestMaking => 'Making a video from your recent clips';
+
+  @override
+  String get autoCutSuggestMakingNote =>
+      'Your clips stay on your phone. They aren\'t sent anywhere.';
+
+  @override
+  String get autoCutSuggestHide => 'Hide';
 
   @override
   String get editorToolEffect => 'Effects';

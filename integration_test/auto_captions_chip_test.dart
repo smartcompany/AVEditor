@@ -5,6 +5,7 @@ import 'package:aveditor/models/project_music.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/services/auto_caption_pass.dart';
 import 'package:aveditor/services/credit_service.dart';
+import 'package:aveditor/services/first_free_captions.dart';
 import 'package:aveditor/widgets/editor_dock_chrome.dart';
 import 'package:aveditor/widgets/text_studio_panel.dart';
 import 'package:flutter/material.dart';
@@ -42,6 +43,7 @@ void main() {
     fixtures = await Fixtures.create();
     // A saved free run would swap the sheet's buttons.
     await AutoCaptionPass.use();
+    await FirstFreeCaptions.shared.use();
   });
 
   /// As long as [FakeAi.speechKo]; its sound is a tone.

@@ -621,6 +621,9 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
     AnalyticsService.instance.log('youtube_upload_started', {
       'privacy': _privacy,
       'also_tiktok': _alsoTikTok,
+      'shorts': _isShort,
+      'video_s': _videoDuration.inSeconds,
+      'thumbnail': _thumbnailPath != null,
     });
     try {
       final signedIn = await _auth.isSignedIn;
@@ -678,6 +681,8 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
       debugPrint('[YouTubeUpload] 업로드 완료 videoId=$videoId');
       AnalyticsService.instance.log('youtube_upload_completed', {
         'seconds': DateTime.now().difference(uploadStarted).inSeconds,
+        'shorts': _isShort,
+        'video_s': _videoDuration.inSeconds,
       });
       _setBusyProgress(_UploadBusyPhase.finishingYouTube);
       final followUp = await _applyDetails(token: token, videoId: videoId);
@@ -785,6 +790,14 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
     };
   }
 
+  /// Upright or square and short enough: YouTube posts it as a Short.
+  bool get _isShort {
+    final aspect = _videoAspect;
+    return aspect != null &&
+        aspect <= 1 &&
+        _videoDuration <= widget.project.preset.maxDuration;
+  }
+
   /// Applies post-upload settings that still work with `youtube.upload`
   /// (custom thumbnail). Returns failed step names, or null on success.
   Future<String?> _applyDetails({
@@ -795,15 +808,15 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
     final thumbnail = _thumbnailPath;
     if (thumbnail == null) return null;
     try {
-      final aspect = _videoAspect;
-      if (aspect != null &&
-          aspect <= 1 &&
-          _videoDuration <= widget.project.preset.maxDuration) {
+      if (_isShort) {
         await _upload.setShortsThumbnail(
           accessToken: _auth.accessToken,
           videoId: videoId,
           imagePath: thumbnail,
         );
+        AnalyticsService.instance.log('youtube_thumbnail_set', {
+          'shorts': true,
+        });
         return null;
       }
       await _upload.setThumbnail(
@@ -811,9 +824,14 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
         videoId: videoId,
         imagePath: thumbnail,
       );
+      AnalyticsService.instance.log('youtube_thumbnail_set', {'shorts': false});
       return null;
     } catch (error) {
       debugPrint('[YouTubeUpload] 후속 단계 실패: $error');
+      AnalyticsService.instance.log('youtube_thumbnail_failed', {
+        'shorts': _isShort,
+        ...errorProps(error),
+      });
       return l10n.uploadStepThumbnail;
     }
   }

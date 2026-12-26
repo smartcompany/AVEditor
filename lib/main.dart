@@ -16,6 +16,8 @@ import 'package:aveditor/services/background_work_bridge.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/services/fcm_push_service.dart';
+import 'package:aveditor/services/notice_service.dart';
+import 'package:aveditor/services/notification_access.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
@@ -112,6 +114,7 @@ Future<void> main() async {
     unawaited(TransitionCatalogService.instance.ensureInitialized());
     unawaited(BackgroundCatalogService.instance.ensureInitialized());
     unawaited(AutoCutThemeService.shared.load());
+    unawaited(NoticeService.shared.start());
     unawaited(_initRetentionPush());
     unawaited(_initMonetization());
   });
@@ -138,6 +141,7 @@ Future<void> _initCrashReporting() async {
 Future<void> _initRetentionPush() async {
   final push = RetentionNotificationService.instance;
   await push.ensureInitialized();
+  unawaited(NotificationAccessService.shared.report('app_open'));
   push.onNotificationTap = (payload) {
     if (payload == BackgroundWorkBridge.notificationPayload) {
       BackgroundWorkBridge.instance.openFromNotification();

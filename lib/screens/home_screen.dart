@@ -9,9 +9,11 @@ import 'package:aveditor/navigation/editor_route.dart';
 import 'package:aveditor/screens/export_share_screen.dart';
 import 'package:aveditor/screens/photo/photo_hub_screen.dart';
 import 'package:aveditor/screens/photo/photo_share_screen.dart';
+import 'package:aveditor/screens/notices_screen.dart';
 import 'package:aveditor/screens/settings_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_service.dart';
+import 'package:aveditor/services/auto_cut/auto_cut_suggestion_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_theme_service.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/pick_error_message.dart';
@@ -25,6 +27,7 @@ import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/convert_progress_view.dart';
+import 'package:aveditor/widgets/auto_cut_suggestion_card.dart';
 import 'package:aveditor/widgets/home_showcase.dart';
 import 'package:aveditor/widgets/notification_preference_sheet.dart';
 import 'package:flutter/material.dart';
@@ -87,16 +90,53 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   void initState() {
     super.initState();
     AutoCutThemeService.shared.addListener(_onAutoCutThemes);
+    _suggestion.addListener(_onSuggestion);
     _loadProjects();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _suggestCut());
   }
 
   @override
   void dispose() {
     AutoCutThemeService.shared.removeListener(_onAutoCutThemes);
+    _suggestion.removeListener(_onSuggestion);
     super.dispose();
   }
 
-  void _onAutoCutThemes() => setState(() {});
+  void _onAutoCutThemes() {
+    setState(() {});
+    _suggestCut();
+  }
+
+  final _suggestion = AutoCutSuggestionService.shared;
+
+  void _onSuggestion() => setState(() {});
+
+  /// A cut of the user's latest videos, while they are on this page only.
+  void _suggestCut() {
+    if (!mounted || _loading) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    unawaited(_suggestion.refresh());
+  }
+
+  Future<void> _openSuggestion() async {
+    if (_loading || _openingProjectId != null) return;
+    try {
+      final cut = await _suggestion.take(_projectStorage);
+      if (cut == null) return;
+      await _openEditor(cut.projectId, autoCut: cut);
+    } catch (e, st) {
+      AnalyticsService.instance.log('auto_cut_suggest_failed', {
+        ...errorProps(e),
+      });
+      if (!mounted) return;
+      showLoggedSnackBar(
+        context,
+        context.l10n.autoCutFailed,
+        error: e,
+        stackTrace: st,
+      );
+    }
+  }
 
   Future<void> _loadProjects() async {
     setState(() => _projectsLoading = true);
@@ -136,6 +176,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     AutoCutResult? autoCut,
   }) async {
     if (!mounted || _openingProjectId != null) return;
+    _suggestion.stop();
     setState(() => _openingProjectId = projectId);
     try {
       await Navigator.of(context).push(
@@ -160,6 +201,8 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     // Soft notification prefs: after first return from the editor to Home
     // (never before the soft popup — draft scheduling waits for this).
     if (!mounted) return;
+    // A tapped reminder went on to another video: nobody is on Home.
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
     await NotificationPreferenceSheet.ensurePrompted(context);
     if (!mounted) return;
     final l10n = context.l10n;
@@ -168,6 +211,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       body24: l10n.pushDraftBody24,
       body72: l10n.pushDraftBody72,
     );
+    _suggestCut();
   }
 
   bool _showcaseLogged = false;
@@ -216,6 +260,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   /// page (photo page for a photo, the video share page for a video).
   Future<void> _openShareMyContent() async {
     if (!mounted || _loading) return;
+    _suggestion.stop();
     final analytics = AnalyticsService.instance;
     analytics.log('media_pick_open', {'source': 'share'});
     final ({String path, String? libraryAssetId, bool isVideo})? picked;
@@ -254,6 +299,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
 
   Future<void> _openPhotoTools() async {
     if (!mounted || _loading) return;
+    _suggestion.stop();
     await Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const PhotoHubScreen()));
@@ -279,9 +325,11 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         'source': 'auto_cut',
         'count': batch.items.length,
       });
+      unawaited(_suggestion.skipCurrentClips());
       if (!mounted) return;
       await _makeAutoCut(batch);
     } on AutoCutNoFootage {
+      analytics.log('auto_cut_failed', {'reason': 'no_footage'});
       if (mounted) {
         showLoggedSnackBar(context, context.l10n.autoCutNoFootage);
       }
@@ -296,11 +344,13 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           _autoCutting = false;
           _convertProgress = null;
         });
+        _suggestCut();
       }
     }
   }
 
   Future<void> _makeAutoCut(MediaPickBatch batch) async {
+    _suggestion.stop();
     setState(() {
       _loading = true;
       _autoCutting = true;
@@ -358,6 +408,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         'source': source,
         'count': batch.items.length,
       });
+      unawaited(_suggestion.skipCurrentClips());
       await _createProjectFromBatch(
         batch,
         startWithCaptions: startWithCaptions,
@@ -375,6 +426,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           _convertProgress = null;
         });
       }
+      _suggestCut();
     }
   }
 
@@ -397,6 +449,10 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       });
       await _createProjectFromBatch(MediaPickBatch.paths(paths));
     } catch (e, st) {
+      if (CameraAccessDenied.matches(e)) {
+        _onCameraDenied(e);
+        return;
+      }
       analytics.log('media_pick_failed', {'source': source, ...errorProps(e)});
       if (!mounted) return;
       _showPickError(e, st);
@@ -424,27 +480,34 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     });
   }
 
+  /// The user's choice, not a failure: kept out of the error logs.
+  void _onCameraDenied(Object error) {
+    final analytics = AnalyticsService.instance;
+    analytics.log('permission_denied', {
+      'permission': 'camera',
+      if (error is CameraAccessDenied) 'asked': error.asked,
+    });
+    if (!mounted) return;
+    showLoggedSnackBar(
+      context,
+      context.l10n.cameraAccessDenied,
+      duration: const Duration(seconds: 6),
+      action: (
+        label: context.l10n.openSettings,
+        onPressed: () {
+          analytics.log('permission_settings_open', {'permission': 'camera'});
+          unawaited(openAppSettings());
+        },
+      ),
+    );
+  }
+
   /// Plain-language reason for a failed pick or import; the raw error goes to
   /// the logs and analytics only.
   void _showPickError(Object error, StackTrace stackTrace) {
-    final l10n = context.l10n;
-    if (CameraAccessDenied.matches(error)) {
-      showLoggedSnackBar(
-        context,
-        l10n.cameraAccessDenied,
-        error: error,
-        stackTrace: stackTrace,
-        duration: const Duration(seconds: 6),
-        action: (
-          label: l10n.openSettings,
-          onPressed: () => unawaited(openAppSettings()),
-        ),
-      );
-      return;
-    }
     showLoggedSnackBar(
       context,
-      pickErrorMessage(l10n, error),
+      pickErrorMessage(context.l10n, error),
       error: error,
       stackTrace: stackTrace,
     );
@@ -466,6 +529,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         _loading = true;
         _convertProgress = null;
       });
+      _suggestion.stop();
       final importStarted = DateTime.now();
       final projectId = await _projectStorage.createFromImports(
         batch,
@@ -584,6 +648,13 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
             icon: const Icon(Icons.ios_share_rounded),
             tooltip: l10n.share,
           ),
+          NoticesButton(
+            onPressed: _loading
+                ? null
+                : () => unawaited(
+                    NoticesScreen.open(Navigator.of(context), from: 'home'),
+                  ),
+          ),
           IconButton(
             onPressed: _loading
                 ? null
@@ -615,6 +686,8 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
                     ),
                     sliver: SliverToBoxAdapter(child: _buildStart(l10n)),
                   ),
+                  if (_suggestion.making || _suggestion.ready != null)
+                    _buildSuggestion(),
                   if (showProjectsHeader)
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(
@@ -713,6 +786,28 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildSuggestion() {
+    final cut = _suggestion.ready;
+    if (cut != null && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      _suggestion.shown();
+    }
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.page,
+        AppSpace.xxl,
+        AppSpace.page,
+        0,
+      ),
+      sliver: SliverToBoxAdapter(
+        child: AutoCutSuggestionCard(
+          cut: cut,
+          onOpen: _loading ? null : () => unawaited(_openSuggestion()),
+          onHide: () => unawaited(_suggestion.hide()),
+        ),
+      ),
     );
   }
 

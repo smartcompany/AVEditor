@@ -552,6 +552,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsNotificationsCatalogBody => '有新转场或文字样式时通知你。';
 
   @override
+  String get noticesTitle => '通知';
+
+  @override
+  String get noticesNewTooltip => '有新通知';
+
+  @override
+  String get noticesEmpty => '暂无消息。';
+
+  @override
+  String get noticesFailed => '无法加载消息。请检查网络后重试。';
+
+  @override
+  String get settingsNotificationsNoticeTitle => '公告';
+
+  @override
+  String get settingsNotificationsNoticeBody => '告知应用改进和问题修复的消息。';
+
+  @override
   String get notificationPrefSheetTitle => '用提醒继续创作';
 
   @override
@@ -1989,6 +2007,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCaptionsRetryFreeNote => '上次看了广告却没有得到字幕，这次免广告生成。';
 
   @override
+  String get autoCaptionsFirstFree => '免广告立即生成';
+
+  @override
+  String get autoCaptionsFirstFreeNote => '首次 AI 字幕无需看广告。';
+
+  @override
   String get autoCaptionsNoSpeechSaved => '未找到语音。已保存本次广告观看，下次AI 自动字幕无需看广告。';
 
   @override
@@ -2574,6 +2598,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get autoCutFailed => '生成失败，请再试一次。';
+
+  @override
+  String get autoCutSuggestTitle => '用你最近的视频做了一条';
+
+  @override
+  String get autoCutSuggestBody => '可以更换主题，或直接开始编辑。';
+
+  @override
+  String get autoCutSuggestOpen => '打开这个视频';
+
+  @override
+  String get autoCutSuggestMaking => '正在用最近的视频制作';
+
+  @override
+  String get autoCutSuggestMakingNote => '仅在手机上制作，不会发送到任何地方。';
+
+  @override
+  String get autoCutSuggestHide => '隐藏';
 
   @override
   String get editorToolEffect => '特效';
