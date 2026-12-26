@@ -467,105 +467,114 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
           return Stack(
             fit: StackFit.expand,
             children: [
-              Positioned(
-                left: (width - frameWidth) / 2,
-                top: frameTop,
-                child: Transform.translate(
-                  offset: Offset(
-                    0,
-                    -_typingLift(height, frameTop, fittedHeight),
-                  ),
-                  child: SizedBox(
-                    width: frameWidth,
-                    height: fittedHeight,
-                    child: Listener(
-                      behavior: HitTestBehavior.opaque,
-                      onPointerDown: (event) =>
-                          _previewKey.currentState?.handlePointerDown(event),
-                      onPointerMove: (event) =>
-                          _previewKey.currentState?.handlePointerMove(event),
-                      onPointerUp: (event) => _previewKey.currentState
-                          ?.handlePointerUp(event.pointer),
-                      onPointerCancel: (event) => _previewKey.currentState
-                          ?.handlePointerCancel(event.pointer),
-                      child: ready
-                          ? VideoPreviewWithOverlays(
-                              key: _previewKey,
-                              videoChild: still == null
-                                  ? const ColoredBox(color: Colors.black)
-                                  : _picture(still),
-                              videoAspectRatio: aspect,
-                              overlays: _overlays,
-                              position: Duration.zero,
-                              selectedOverlayId: _selectedOverlayId,
-                              editingOverlayId: _editingOverlayId,
-                              selectAllOnEdit: true,
-                              textHint: l10n.textOverlayHint,
-                              onOverlaySelected: (overlay) {
-                                setState(() => _selectedOverlayId = overlay.id);
-                              },
-                              onRequestEdit: (overlay) {
-                                setState(() {
-                                  _selectedOverlayId = overlay.id;
-                                  _editingOverlayId = overlay.id;
-                                });
-                              },
-                              onEditingComplete: (_) {
-                                setState(() => _editingOverlayId = null);
-                              },
-                              onBackgroundTap: () {
-                                setState(() {
-                                  _selectedOverlayId = null;
-                                  _editingOverlayId = null;
-                                });
-                              },
-                              onOverlayTextChanged: (overlay, text) {
-                                _patch(
-                                  overlay.id,
-                                  (current) => current.copyWith(text: text),
-                                );
-                              },
-                              onOverlayOffsetChanged: (overlay, offset) {
-                                _patch(
-                                  overlay.id,
-                                  (current) => current.copyWith(offset: offset),
-                                );
-                              },
-                              onOverlayBoxChanged: (overlay, transform) {
-                                _patch(
-                                  overlay.id,
-                                  (current) => current.copyWith(
-                                    boxWidth: transform.width,
-                                    boxHeight: transform.height,
-                                    fontSize: transform.fontSize,
-                                    offset: transform.offset,
-                                    rotation: transform.rotation,
+              // The whole screen: a text may lie outside a low thumbnail and
+              // must still be picked up there.
+              Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (event) =>
+                    _previewKey.currentState?.handlePointerDown(event),
+                onPointerMove: (event) =>
+                    _previewKey.currentState?.handlePointerMove(event),
+                onPointerUp: (event) =>
+                    _previewKey.currentState?.handlePointerUp(event.pointer),
+                onPointerCancel: (event) => _previewKey.currentState
+                    ?.handlePointerCancel(event.pointer),
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: (width - frameWidth) / 2,
+                      top: frameTop,
+                      child: Transform.translate(
+                        offset: Offset(
+                          0,
+                          -_typingLift(height, frameTop, fittedHeight),
+                        ),
+                        child: SizedBox(
+                          width: frameWidth,
+                          height: fittedHeight,
+                          child: ready
+                              ? VideoPreviewWithOverlays(
+                                  key: _previewKey,
+                                  videoChild: still == null
+                                      ? const ColoredBox(color: Colors.black)
+                                      : _picture(still),
+                                  videoAspectRatio: aspect,
+                                  overlays: _overlays,
+                                  position: Duration.zero,
+                                  selectedOverlayId: _selectedOverlayId,
+                                  editingOverlayId: _editingOverlayId,
+                                  selectAllOnEdit: true,
+                                  textHint: l10n.textOverlayHint,
+                                  onOverlaySelected: (overlay) {
+                                    setState(
+                                      () => _selectedOverlayId = overlay.id,
+                                    );
+                                  },
+                                  onRequestEdit: (overlay) {
+                                    setState(() {
+                                      _selectedOverlayId = overlay.id;
+                                      _editingOverlayId = overlay.id;
+                                    });
+                                  },
+                                  onEditingComplete: (_) {
+                                    setState(() => _editingOverlayId = null);
+                                  },
+                                  onBackgroundTap: () {
+                                    setState(() {
+                                      _selectedOverlayId = null;
+                                      _editingOverlayId = null;
+                                    });
+                                  },
+                                  onOverlayTextChanged: (overlay, text) {
+                                    _patch(
+                                      overlay.id,
+                                      (current) => current.copyWith(text: text),
+                                    );
+                                  },
+                                  onOverlayOffsetChanged: (overlay, offset) {
+                                    _patch(
+                                      overlay.id,
+                                      (current) =>
+                                          current.copyWith(offset: offset),
+                                    );
+                                  },
+                                  onOverlayBoxChanged: (overlay, transform) {
+                                    _patch(
+                                      overlay.id,
+                                      (current) => current.copyWith(
+                                        boxWidth: transform.width,
+                                        boxHeight: transform.height,
+                                        fontSize: transform.fontSize,
+                                        offset: transform.offset,
+                                        rotation: transform.rotation,
+                                      ),
+                                    );
+                                  },
+                                  onOverlayDeleted: (overlay) {
+                                    setState(() {
+                                      _overlays = [
+                                        for (final item in _overlays)
+                                          if (item.id != overlay.id) item,
+                                      ];
+                                      if (_selectedOverlayId == overlay.id) {
+                                        _selectedOverlayId = null;
+                                        _editingOverlayId = null;
+                                      }
+                                    });
+                                  },
+                                )
+                              : const ColoredBox(
+                                  color: Colors.black,
+                                  child: Center(
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                    ),
                                   ),
-                                );
-                              },
-                              onOverlayDeleted: (overlay) {
-                                setState(() {
-                                  _overlays = [
-                                    for (final item in _overlays)
-                                      if (item.id != overlay.id) item,
-                                  ];
-                                  if (_selectedOverlayId == overlay.id) {
-                                    _selectedOverlayId = null;
-                                    _editingOverlayId = null;
-                                  }
-                                });
-                              },
-                            )
-                          : const ColoredBox(
-                              color: Colors.black,
-                              child: Center(
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
                                 ),
-                              ),
-                            ),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
               SafeArea(

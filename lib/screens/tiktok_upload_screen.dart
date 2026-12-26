@@ -23,6 +23,7 @@ import 'package:aveditor/utils/cross_post_privacy.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/widgets/background_work_hint.dart';
 import 'package:aveditor/widgets/upload_form_chrome.dart';
+import 'package:aveditor/widgets/upload_video_card.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -156,6 +157,9 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
   var _coverTimestampMs = 0;
   Uint8List? _coverBytes;
 
+  /// Width / height of the video, as its cover shows it.
+  double? _coverAspect;
+
   // --- Optional YouTube cross-post ---
   var _alsoYouTube = false;
   final _youtubeAuth = YouTubeAuthService();
@@ -201,15 +205,23 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
   }
 
   Future<void> _refreshCoverStill() async {
+    // As in the cover picker, so the chosen one is at hand.
     final bytes = await VideoFilmstripCache.instance.getBytes(
       video: widget.videoPath,
       timeMs: _coverTimestampMs,
-      maxHeight: VideoFilmstripCache.stripMaxHeight,
-      maxWidth: VideoFilmstripCache.stripMaxHeight,
-      quality: VideoFilmstripCache.stripQuality,
+      maxHeight: 720,
+      maxWidth: 720,
+      quality: 82,
     );
     if (!mounted || bytes == null) return;
-    setState(() => _coverBytes = bytes);
+    final image = await decodeImageFromList(bytes);
+    final aspect = image.width / image.height;
+    image.dispose();
+    if (!mounted) return;
+    setState(() {
+      _coverBytes = bytes;
+      _coverAspect = aspect;
+    });
   }
 
   Future<void> _editCover() async {
@@ -1214,132 +1226,67 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
 
   Widget _buildPreview(AppLocalizations l10n) {
     final preview = _preview;
-    final cover = _coverBytes;
-    final ready =
-        cover != null || (preview != null && preview.value.isInitialized);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 78,
-          height: 138,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: ColoredBox(
-              color: AppTheme.surfaceElevated,
-              child: ready
-                  ? Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (cover != null || preview == null)
-                          Image.memory(
-                            cover!,
-                            key: ValueKey(_coverTimestampMs),
-                            fit: BoxFit.cover,
-                            gaplessPlayback: true,
-                          )
-                        else
-                          FittedBox(
-                            fit: BoxFit.cover,
-                            child: SizedBox(
-                              width: preview.value.size.width,
-                              height: preview.value.size.height,
-                              child: VideoPlayer(preview),
-                            ),
-                          ),
-                        Positioned(
-                          left: 6,
-                          top: 6,
-                          child: Material(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            shape: const CircleBorder(),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: _busy ? null : _editCover,
-                              child: const SizedBox(
-                                width: 26,
-                                height: 26,
-                                child: Icon(
-                                  Icons.edit,
-                                  size: 15,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 6,
-                          child: Center(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.72),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    l10n.uploadThumbnail,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    )
-                  : const Center(
-                      child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-            ),
-          ),
+    final playerAspect = preview != null && preview.value.isInitialized
+        ? preview.value.aspectRatio
+        : null;
+    return UploadVideoCard(
+      aspect: _coverAspect ?? playerAspect ?? 9 / 16,
+      picture: _coverPicture(),
+      duration: _durationLabel,
+      onEdit: _busy ? null : _editCover,
+      editLabel: l10n.uploadThumbnailSelect,
+      description: TextField(
+        key: const Key('tiktok-caption'),
+        controller: _captionController,
+        enabled: !_busy,
+        minLines: 3,
+        maxLines: 6,
+        maxLength: 2200,
+        textInputAction: TextInputAction.newline,
+        style: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: AppTheme.ink,
+          height: 1.25,
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: TextField(
-            key: const Key('tiktok-caption'),
-            controller: _captionController,
-            enabled: !_busy,
-            minLines: 3,
-            maxLines: 6,
-            maxLength: 2200,
-            textInputAction: TextInputAction.newline,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.ink,
-              height: 1.25,
-            ),
-            decoration: InputDecoration(
-              hintText: l10n.tiktokCaptionHint,
-              hintStyle: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w500,
-                color: AppTheme.muted.withValues(alpha: 0.7),
-              ),
-              border: InputBorder.none,
-              isCollapsed: true,
-              counterStyle: TextStyle(fontSize: 11, color: AppTheme.muted),
-            ),
+        decoration: InputDecoration(
+          hintText: l10n.tiktokCaptionHint,
+          hintStyle: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w500,
+            color: AppTheme.muted.withValues(alpha: 0.7),
           ),
+          border: InputBorder.none,
+          isCollapsed: true,
+          counterStyle: TextStyle(fontSize: 11, color: AppTheme.muted),
         ),
-      ],
+      ),
+    );
+  }
+
+  String get _durationLabel {
+    final seconds = _duration.inSeconds.remainder(60).toString();
+    return '${_duration.inMinutes}:${seconds.padLeft(2, '0')}';
+  }
+
+  Widget _coverPicture() {
+    if (_coverBytes case final cover?) {
+      return Image.memory(
+        cover,
+        key: ValueKey(_coverTimestampMs),
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+      );
+    }
+    final preview = _preview;
+    if (preview != null && preview.value.isInitialized) {
+      return VideoPlayer(preview);
+    }
+    return const Center(
+      child: SizedBox.square(
+        dimension: 16,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
     );
   }
 

@@ -195,8 +195,9 @@ class _TikTokCoverPickerScreenState extends State<TikTokCoverPickerScreen>
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                     child: Center(
+                      // The shape of the video: it is posted as it is, not cut.
                       child: AspectRatio(
-                        aspectRatio: 9 / 16,
+                        aspectRatio: _player!.value.aspectRatio,
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(14),
                           child: ColoredBox(

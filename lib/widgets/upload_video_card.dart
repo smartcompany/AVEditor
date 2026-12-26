@@ -12,6 +12,7 @@ class UploadVideoCard extends StatelessWidget {
     required this.picture,
     required this.duration,
     required this.onEdit,
+    this.editLabel,
     required this.description,
   });
 
@@ -22,6 +23,9 @@ class UploadVideoCard extends StatelessWidget {
 
   /// Null while the thumbnail cannot be changed.
   final VoidCallback? onEdit;
+
+  /// Instead of "Edit thumbnail", where one can only be chosen.
+  final String? editLabel;
   final Widget description;
 
   static const _besideHeight = 138.0;
@@ -88,6 +92,7 @@ class UploadVideoCard extends StatelessWidget {
   }
 
   Widget _editButton(AppLocalizations l10n, {required bool wide}) {
+    final label = editLabel ?? l10n.uploadThumbnailEdit;
     return Material(
       color: Colors.black.withValues(alpha: 0.6),
       shape: const StadiumBorder(),
@@ -105,12 +110,12 @@ class UploadVideoCard extends StatelessWidget {
                 Icons.edit,
                 size: 15,
                 color: Colors.white,
-                semanticLabel: wide ? null : l10n.uploadThumbnailEdit,
+                semanticLabel: wide ? null : label,
               ),
               if (wide) ...[
                 const SizedBox(width: 6),
                 Text(
-                  l10n.uploadThumbnailEdit,
+                  label,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 13,
