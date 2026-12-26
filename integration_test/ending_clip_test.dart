@@ -71,7 +71,7 @@ void main() {
     final ending = after.assetById(after.segments.last.mediaId)!;
     expect(ending.isEnding, isTrue);
     expect(after.endsWithEnding, isTrue);
-    expect(after.segments.last.duration.inMilliseconds, closeTo(2000, 100));
+    expect(after.segments.last.duration.inMilliseconds, closeTo(3000, 100));
 
     // Preview shows the ending (logo + wordmark settle by ~1.5 s in).
     await panPlayheadTo(tester, clipMs + 1600);

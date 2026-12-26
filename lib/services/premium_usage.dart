@@ -1,5 +1,10 @@
+import 'dart:ui';
+
 import 'package:aveditor/models/effect_access_tier.dart';
+import 'package:aveditor/models/text_overlay.dart';
+import 'package:aveditor/models/video_effect.dart';
 import 'package:aveditor/models/video_project.dart';
+import 'package:aveditor/services/auto_cut/auto_cut_theme_service.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
@@ -19,16 +24,23 @@ class PremiumUse {
   final EffectAccessTier accessTier;
 }
 
-enum PremiumUseKind { transition, text }
+enum PremiumUseKind { transition, text, effect, look }
+
+/// Name and tier of a paid item.
+typedef PaidAccess = ({String title, EffectAccessTier tier});
 
 /// Looks up catalog access tiers. Injected so tests do not need live catalogs.
 class PremiumCatalog {
   const PremiumCatalog({
     required this.transitionAccess,
     required this.textAccess,
+    required this.effectAccess,
+    required this.lookAccess,
   });
 
   factory PremiumCatalog.live() {
+    final server = AutoCutThemeService.shared;
+    final language = PlatformDispatcher.instance.locale.languageCode;
     return PremiumCatalog(
       transitionAccess: (id) {
         final item = TransitionCatalogService.instance.itemById(id);
@@ -40,50 +52,76 @@ class PremiumCatalog {
         if (item == null || !item.accessTier.isPaid) return null;
         return (title: item.title, tier: item.accessTier);
       },
+      effectAccess: (effect) => _keptAccess(
+        effect.title(language) ?? effect.id,
+        effect.accessTier,
+        server.effectById(effect.id)?.accessTier,
+      ),
+      lookAccess: (look) => _keptAccess(
+        look.title(language) ?? look.id,
+        look.accessTier,
+        server.lookById(look.id)?.accessTier,
+      ),
     );
   }
 
+  /// Projects keep their own copy of effects and looks. One picked while it
+  /// was free stays free; one the server has made free since is free as well.
+  static PaidAccess? _keptAccess(
+    String title,
+    EffectAccessTier kept,
+    EffectAccessTier? now,
+  ) => kept.isPaid && (now ?? kept).isPaid ? (title: title, tier: kept) : null;
+
   /// Paid transition metadata, or null when free / unknown.
-  final ({String title, EffectAccessTier tier})? Function(String id)
-  transitionAccess;
+  final PaidAccess? Function(String id) transitionAccess;
 
   /// Paid text-look metadata, or null when free / unknown.
-  final ({String title, EffectAccessTier tier})? Function(String id) textAccess;
+  final PaidAccess? Function(String id) textAccess;
+
+  /// Paid video effect metadata, or null when free.
+  final PaidAccess? Function(VideoEffect effect) effectAccess;
+
+  /// Paid colour look metadata, or null when free.
+  final PaidAccess? Function(VideoLook look) lookAccess;
 }
 
 /// Every distinct paid item the project uses (one entry per catalog id).
 List<PremiumUse> premiumUsesIn(VideoProject project, PremiumCatalog catalog) {
   final uses = <String, PremiumUse>{};
+  void add(PremiumUseKind kind, String id, PaidAccess? access) {
+    if (access == null) return;
+    uses.putIfAbsent(
+      '${kind.name}:$id',
+      () => PremiumUse(
+        kind: kind,
+        itemId: id,
+        title: access.title,
+        accessTier: access.tier,
+      ),
+    );
+  }
+
   for (final segment in project.segments) {
     final transition = segment.transition;
     if (transition == null || transition.isNone) continue;
-    final hit = catalog.transitionAccess(transition.id);
-    if (hit == null) continue;
-    uses.putIfAbsent(
-      'transition:${transition.id}',
-      () => PremiumUse(
-        kind: PremiumUseKind.transition,
-        itemId: transition.id,
-        title: hit.title,
-        accessTier: hit.tier,
-      ),
+    add(
+      PremiumUseKind.transition,
+      transition.id,
+      catalog.transitionAccess(transition.id),
     );
   }
   for (final overlay in project.overlays) {
     for (final id in [overlay.packItemId, overlay.templateId]) {
       if (id == null) continue;
-      final hit = catalog.textAccess(id);
-      if (hit == null) continue;
-      uses.putIfAbsent(
-        'text:$id',
-        () => PremiumUse(
-          kind: PremiumUseKind.text,
-          itemId: id,
-          title: hit.title,
-          accessTier: hit.tier,
-        ),
-      );
+      add(PremiumUseKind.text, id, catalog.textAccess(id));
     }
+    if (overlay.effect case final effect?) {
+      add(PremiumUseKind.effect, effect.id, catalog.effectAccess(effect));
+    }
+  }
+  if (project.look case final look?) {
+    add(PremiumUseKind.look, look.id, catalog.lookAccess(look));
   }
   return uses.values.toList();
 }
@@ -122,7 +160,8 @@ List<PremiumUse> adRequiredUses(List<PremiumUse> locked, int maxAds) =>
     locked.take(maxAds).toList();
 
 /// Removes items above [userTier] that are not ad-unlocked: Plus/Pro
-/// transitions become cuts; paid text looks fall back to the basic style.
+/// transitions become cuts; paid text looks fall back to the basic style; paid
+/// video effects and colour looks go.
 /// Content and timing stay.
 VideoProject withoutLocked(
   VideoProject project,
@@ -130,50 +169,37 @@ VideoProject withoutLocked(
   PlanTier userTier, {
   bool Function(PremiumUse use)? isAdUnlocked,
 }) {
-  bool lockedText(String? id) {
-    if (id == null) return false;
-    final hit = catalog.textAccess(id);
-    if (hit == null) return false;
-    if (planCoversEffect(userTier, hit.tier)) return false;
-    final use = PremiumUse(
-      kind: PremiumUseKind.text,
-      itemId: id,
-      title: hit.title,
-      accessTier: hit.tier,
-    );
-    return !(isAdUnlocked?.call(use) ?? false);
-  }
-
-  bool lockedTransition(String id) {
-    final hit = catalog.transitionAccess(id);
-    if (hit == null) return false;
-    if (planCoversEffect(userTier, hit.tier)) return false;
-    final use = PremiumUse(
-      kind: PremiumUseKind.transition,
-      itemId: id,
-      title: hit.title,
-      accessTier: hit.tier,
-    );
-    return !(isAdUnlocked?.call(use) ?? false);
-  }
+  final locked = {
+    for (final use in lockedUsesIn(
+      project,
+      catalog,
+      userTier,
+      isAdUnlocked: isAdUnlocked,
+    ))
+      (use.kind, use.itemId),
+  };
+  bool isLocked(PremiumUseKind kind, String? id) => locked.contains((kind, id));
 
   final segments = [
     for (final segment in project.segments)
-      if (segment.transition != null &&
-          !segment.transition!.isNone &&
-          lockedTransition(segment.transition!.id))
+      if (isLocked(PremiumUseKind.transition, segment.transition?.id))
         segment.copyWith(clearTransition: true)
       else
         segment.copyWith(),
   ];
   final overlays = [
     for (final overlay in project.overlays)
-      if (lockedText(overlay.packItemId) || lockedText(overlay.templateId))
+      if (isLocked(PremiumUseKind.effect, overlay.effect?.id))
+        ...const <TextOverlay>[]
+      else if (isLocked(PremiumUseKind.text, overlay.packItemId) ||
+          isLocked(PremiumUseKind.text, overlay.templateId))
         overlay.copyWith(templateId: null, packItemId: null, animationId: null)
       else
         overlay,
   ];
-  return project.copyWith(segments: segments, overlays: overlays);
+  final stripped = project.copyWith(segments: segments, overlays: overlays);
+  if (isLocked(PremiumUseKind.look, project.look?.id)) stripped.look = null;
+  return stripped;
 }
 
 /// @Deprecated Prefer [withoutLocked] with the user's plan.

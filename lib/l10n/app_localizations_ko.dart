@@ -773,9 +773,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get transitionDuration => '길이';
 
   @override
-  String get deleteSegment => '구간 삭제';
-
-  @override
   String get splitOutOfRange => '재생 위치를 클립 안으로 옮긴 뒤 분할하세요.';
 
   @override
@@ -895,10 +892,49 @@ class AppLocalizationsKo extends AppLocalizations {
   String get uploadThumbnailSelect => '썸네일 선택';
 
   @override
+  String get uploadThumbnailEdit => '썸네일 편집';
+
+  @override
   String get uploadThumbnailAuto => '자동';
 
   @override
   String get uploadThumbnailFromPhoto => '사진에서 선택';
+
+  @override
+  String get thumbnailText => '글자';
+
+  @override
+  String get thumbnailLayout => '배치';
+
+  @override
+  String get thumbnailFilter => '필터';
+
+  @override
+  String get thumbnailMyPhoto => '내 사진';
+
+  @override
+  String get thumbnailPhotoFailed => '사진을 불러오지 못했어요.';
+
+  @override
+  String get thumbnailTextTitle => '제목';
+
+  @override
+  String get thumbnailTextAccent => '강조';
+
+  @override
+  String get thumbnailTextCaption => '자막';
+
+  @override
+  String get thumbnailTextBox => '상자';
+
+  @override
+  String get thumbnailLayoutFill => '꽉 채우기';
+
+  @override
+  String get thumbnailLayoutWhole => '사진 전체';
+
+  @override
+  String get thumbnailLayoutTitleBand => '위에 제목 칸';
 
   @override
   String get uploadPlaylist => '재생목록';
@@ -1232,6 +1268,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get proRestoreNone => '복원할 구매 내역이 없어요.';
+
+  @override
+  String proRestoreDone(String plan) {
+    return '구독이 복원됐어요. 지금 $plan 이용 중이에요.';
+  }
 
   @override
   String get proSection => '구독';
@@ -2063,6 +2104,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get editorToolDelete => '삭제';
 
   @override
+  String get editorToolDuplicate => '복제';
+
+  @override
   String get homeNewVideo => '새 영상 만들기';
 
   @override
@@ -2453,15 +2497,15 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get exportShortsTooLongTitle => '유튜브 쇼츠는 3분까지예요';
+  String get exportShortsTooLongTitle => '유튜브에 일반 동영상으로 올라가요';
 
   @override
   String exportShortsTooLongBody(String length) {
-    return '이 영상은 $length 길이라 유튜브에 올리면 쇼츠가 아닌 일반 동영상이 돼요. 일반 동영상은 홈 화면에서 위아래가 잘려 보일 수 있어요. 쇼츠로 올리려면 2분 59초 이하로 줄여 주세요.';
+    return '이 영상은 $length 길이라 쇼츠(3분 이하)가 아닌 일반 동영상으로 올라가요. 세로 영상은 양옆에 여백이 생기고, 홈 화면 미리보기에서는 위아래가 잘려 보일 수 있어요. 쇼츠로 올리려면 2분 59초 이하로 줄여 주세요.';
   }
 
   @override
-  String get exportShortsTrim => '편집으로 돌아가 줄이기';
+  String get exportShortsTrim => '쇼츠로 줄이기';
 
   @override
   String get exportShortsKeep => '그대로 내보내기';
@@ -2547,40 +2591,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCutHint => '영상만 고르면 완성본을 만들어 줘요';
 
   @override
-  String get autoCutStyleTitle => '어떤 느낌으로 만들까요?';
+  String get autoCutThemeTitle => '어떤 느낌으로 만들까요?';
 
   @override
-  String get autoCutStyleTravel => '여행';
-
-  @override
-  String get autoCutStyleTravelHint => '밝은 음악과 부드러운 장면 전환';
-
-  @override
-  String get autoCutStyleDaily => '일상';
-
-  @override
-  String get autoCutStyleDailyHint => '잔잔한 음악과 여유 있는 장면';
-
-  @override
-  String get autoCutStyleUpbeat => '신나는';
-
-  @override
-  String get autoCutStyleUpbeatHint => '빠른 음악과 짧은 장면';
+  String get autoCutEdit => '편집하기';
 
   @override
   String get autoCutMaking => '좋은 장면을 골라 만드는 중';
 
   @override
-  String get autoCutOtherStyle => '다른 스타일';
-
-  @override
   String get autoCutAgain => '다시 만들기';
 
   @override
-  String get autoCutReplaceTitle => '다시 만들까요?';
+  String get autoCutPlay => '재생';
 
   @override
-  String get autoCutReplaceBody => '직접 고친 내용은 사라져요. 원본 영상은 그대로 있어요.';
+  String get autoCutPause => '일시정지';
 
   @override
   String get autoCutNoMusic => '음악을 가져오지 못해서 음악 없이 만들었어요.';
@@ -2589,5 +2615,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCutNoFootage => '영상이 너무 짧아요. 1초가 넘는 영상을 골라 주세요.';
 
   @override
-  String get autoCutFailed => '다시 만들지 못했어요. 한 번 더 시도해 주세요.';
+  String get autoCutFailed => '만들지 못했어요. 한 번 더 시도해 주세요.';
+
+  @override
+  String get editorToolEffect => '효과';
+
+  @override
+  String get effectTabLooks => '색감';
+
+  @override
+  String get effectNone => '없음';
+
+  @override
+  String autoCutSeconds(int seconds) {
+    return '$seconds초';
+  }
+
+  @override
+  String autoCutAboutSeconds(int seconds) {
+    return '약 $seconds초';
+  }
 }

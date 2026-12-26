@@ -1,44 +1,105 @@
 import 'dart:io';
 
 import 'package:aveditor/models/applied_transition.dart';
+import 'package:aveditor/models/auto_cut_theme.dart';
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/project_music.dart';
 import 'package:aveditor/models/royalty_free_track.dart';
+import 'package:aveditor/models/text_overlay.dart';
+import 'package:aveditor/models/video_effect.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/services/audio_waveform_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_analyzer.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_plan.dart';
-import 'package:aveditor/services/auto_cut/auto_cut_style.dart';
+import 'package:aveditor/services/auto_cut/auto_cut_theme_service.dart';
 import 'package:aveditor/services/auto_cut/beat_grid.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/services/music_storage_service.dart';
 import 'package:aveditor/services/native_video_engine.dart';
 import 'package:aveditor/services/project_storage_service.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
+import 'package:aveditor/services/video_frame_grab.dart';
 import 'package:aveditor/utils/clip_segment_ops.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 
-/// A finished auto cut, with what is needed to make another one from the same
-/// files without reading them again.
-class AutoCutResult {
-  const AutoCutResult({
-    required this.projectId,
-    required this.style,
+/// The timeline one theme makes of the picked files. The project itself is
+/// left alone, so several of these can be tried on it.
+class AutoCut {
+  const AutoCut({
+    required this.themeId,
     required this.seed,
-    required this.footage,
-    required this.hasMusic,
+    required this.segments,
+    required this.music,
+    required this.look,
+    required this.effect,
   });
 
-  final String projectId;
-  final AutoCutStyle style;
+  final String themeId;
 
   /// 0 = best-scoring parts; each "make again" uses the next one.
   final int seed;
-  final List<AutoCutFootage> footage;
+  final List<ClipSegment> segments;
 
-  /// False when no music could be fetched (offline): the clips keep their own
+  /// Null when no music could be fetched (offline): the clips keep their own
   /// sound and the cuts follow no beat.
-  final bool hasMusic;
+  final ProjectMusic? music;
+
+  final VideoLook? look;
+  final VideoEffect? effect;
+
+  Duration get length => exportTimelineDuration(segments);
+
+  /// Puts this cut on [project]'s timeline in place of what is there.
+  void applyTo(VideoProject project) {
+    project.segments
+      ..clear()
+      ..addAll(segments.map((segment) => segment.copyWith()));
+    project.look = look;
+    project.overlays
+      ..clear()
+      ..addAll([
+        if (effect case final effect?)
+          TextOverlay(
+            text: '',
+            kind: OverlayKind.effect,
+            effect: effect,
+            start: Duration.zero,
+            end: length,
+          ),
+      ]);
+    project.musicTracks
+      ..clear()
+      ..addAll([?music?.copyWith()]);
+    project.duration = length;
+    project.touch();
+  }
+}
+
+/// A new project with the first theme on it, and what is needed to try the
+/// other [themes] without reading the files again.
+class AutoCutResult {
+  const AutoCutResult({
+    required this.projectId,
+    required this.themes,
+    required this.footage,
+    required this.first,
+    required this.lengths,
+    required this.pictures,
+  });
+
+  final String projectId;
+  final List<AutoCutTheme> themes;
+  final List<AutoCutFootage> footage;
+  final AutoCut first;
+
+  /// About how long each theme's video gets, by theme id. The music's beat
+  /// moves it a little once the cut is made.
+  final Map<String, Duration> lengths;
+
+  /// A moment of the picked files to show each theme on, by theme id. A theme
+  /// is missing when its file gave no picture.
+  final Map<String, ImageProvider> pictures;
 }
 
 /// None of the picked files has a second of usable picture.
@@ -55,15 +116,18 @@ class AutoCutService {
     MusicStorageService? music,
     AutoCutAnalyzer analyzer = const AutoCutAnalyzer(),
     TransitionCatalogService? transitions,
+    AutoCutThemeService? catalog,
   }) : _storage = storage,
        _music = music ?? MusicStorageService(),
        _analyzer = analyzer,
-       _transitions = transitions ?? TransitionCatalogService.instance;
+       _transitions = transitions ?? TransitionCatalogService.instance,
+       _catalog = catalog ?? AutoCutThemeService.shared;
 
   final ProjectStorageService _storage;
   final MusicStorageService _music;
   final AutoCutAnalyzer _analyzer;
   final TransitionCatalogService _transitions;
+  final AutoCutThemeService _catalog;
 
   /// Moments looked at over all videos together, so many picks do not take
   /// many times longer.
@@ -71,12 +135,13 @@ class AutoCutService {
   static const _minSamplesPerVideo = 4;
   static const _maxSamplesPerVideo = 24;
 
-  static const _tracksPerStyle = 8;
+  static const _tracksPerTheme = 8;
   static const _musicFadeOut = Duration(milliseconds: 1500);
 
+  /// Imports [batch] as a project cut in the first of [themes].
   Future<AutoCutResult> create(
     MediaPickBatch batch,
-    AutoCutStyle style, {
+    List<AutoCutTheme> themes, {
     void Function(double progress)? onProgress,
   }) async {
     final id = await _storage.createFromImports(
@@ -89,9 +154,22 @@ class AutoCutService {
         project,
         onProgress: (p) => onProgress?.call(0.3 + p * 0.5),
       );
-      final result = await _build(project, style, footage, seed: 0);
+      final first = await cut(project, footage, themes.first);
+      first.applyTo(project);
+      project.canvasMediaId =
+          await _canvasMedia(project) ?? project.canvasMediaId;
+      await _storage.save(project);
       onProgress?.call(1);
-      return result;
+      return AutoCutResult(
+        projectId: id,
+        themes: themes,
+        footage: footage,
+        first: first,
+        lengths: {
+          for (final theme in themes) theme.id: expectedLength(footage, theme),
+        },
+        pictures: await _pictures(project, footage, themes),
+      );
     } catch (_) {
       // Never leave the uncut import behind as a project of its own.
       await _storage.delete(id);
@@ -99,17 +177,68 @@ class AutoCutService {
     }
   }
 
-  /// Replaces the timeline of [previous] with a new cut: another [style], or
-  /// other parts and music when the style stays.
-  Future<AutoCutResult> remake(
-    AutoCutResult previous, {
-    required AutoCutStyle style,
-  }) async {
-    final project = await _load(previous.projectId);
-    return _build(project, style, [
-      for (final file in previous.footage)
-        if (project.assetById(file.mediaId) != null) file,
-    ], seed: style == previous.style ? previous.seed + 1 : previous.seed);
+  /// Length of a cut of [footage] in [theme] before its music is known.
+  static Duration expectedLength(
+    List<AutoCutFootage> footage,
+    AutoCutTheme theme,
+  ) => planAutoCut(
+    footage: footage,
+    clipLength: theme.clipLength,
+    beat: null,
+    repeatTo: theme.repeatTo,
+  ).fold(Duration.zero, (total, clip) => total + clip.length);
+
+  static const _pictureWidth = 240;
+
+  /// Goes round the files, and further into each video every round, so
+  /// neighbouring themes show different moments.
+  Future<Map<String, ImageProvider>> _pictures(
+    VideoProject project,
+    List<AutoCutFootage> footage,
+    List<AutoCutTheme> themes,
+  ) async {
+    final rounds = (themes.length / footage.length).ceil();
+    final perFile = await Future.wait([
+      for (final (index, file) in footage.indexed)
+        if (index < themes.length) _picturesOf(project, file, rounds),
+    ]);
+    return {
+      for (final (index, theme) in themes.indexed)
+        if (perFile[index % footage.length][index ~/ footage.length]
+            case final picture?)
+          theme.id: picture,
+    };
+  }
+
+  /// [count] moments of [file], evenly spread and away from both ends.
+  Future<List<ImageProvider?>> _picturesOf(
+    VideoProject project,
+    AutoCutFootage file,
+    int count,
+  ) async {
+    final asset = project.assetById(file.mediaId);
+    if (asset == null) return List.filled(count, null);
+    final path = project.absoluteMediaPath(asset);
+    if (file.isImage) {
+      return List.filled(
+        count,
+        ResizeImage(FileImage(File(path)), width: _pictureWidth),
+      );
+    }
+    final frames = await const VideoFrameGrab().nativeBatch(
+      video: path,
+      timesMs: [
+        for (var i = 0; i < count; i++)
+          (file.start + file.length * ((i + 0.5) / count)).inMilliseconds,
+      ],
+      maxWidth: _pictureWidth,
+      // Key frames can be seconds apart: neighbours would look the same.
+      exact: true,
+    );
+    return [
+      for (var i = 0; i < count; i++)
+        if (frames?[i] case final bytes?) MemoryImage(bytes) else null,
+    ];
   }
 
   Future<VideoProject> _load(String id) async {
@@ -156,22 +285,27 @@ class AutoCutService {
     return footage;
   }
 
-  Future<AutoCutResult> _build(
+  /// Makes a cut of [footage] in [theme]. Only downloads music into the
+  /// project folder. [heard] are catalog tracks to avoid while the theme has
+  /// others: the user has just listened to them.
+  Future<AutoCut> cut(
     VideoProject project,
-    AutoCutStyle style,
-    List<AutoCutFootage> footage, {
-    required int seed,
+    List<AutoCutFootage> footage,
+    AutoCutTheme theme, {
+    int seed = 0,
+    Set<String> heard = const {},
   }) async {
-    final music = await _findMusic(project, style);
+    final music = await _findMusic(project.projectDir, theme, heard);
     final clips = planAutoCut(
       footage: footage,
-      clipLength: style.clipLength,
+      clipLength: theme.clipLength,
       beat: music?.beats?.period,
       seed: seed,
+      repeatTo: theme.repeatTo,
     );
     if (clips.isEmpty) throw const AutoCutNoFootage();
 
-    final transitions = await _freeTransitions(style);
+    final transitions = await _freeTransitions(theme);
     final segments = [
       for (var i = 0; i < clips.length; i++)
         ClipSegment(
@@ -184,28 +318,21 @@ class AutoCutService {
           transition:
               i < clips.length - 1 &&
                   transitions.isNotEmpty &&
-                  (i + 1) % style.transitionEvery == 0
-              ? transitions[(i ~/ style.transitionEvery + seed) %
+                  (i + 1) % theme.transitionEvery == 0
+              ? transitions[(i ~/ theme.transitionEvery + seed) %
                     transitions.length]
               : null,
         ),
     ];
-    final length = exportTimelineDuration(segments);
-    final cut = project.copyWith(
-      duration: length,
-      segments: segments,
-      overlays: [],
-      musicTracks: [if (music != null) _fit(music, length)],
-    );
-    cut.canvasMediaId = await _canvasMedia(project) ?? cut.canvasMediaId;
-    await _storage.save(cut);
-    await _deleteUnusedMusic(project, keep: cut);
-    return AutoCutResult(
-      projectId: project.id,
-      style: style,
+    return AutoCut(
+      themeId: theme.id,
       seed: seed,
-      footage: footage,
-      hasMusic: music != null,
+      segments: segments,
+      music: music == null
+          ? null
+          : _fit(music, exportTimelineDuration(segments)),
+      look: _catalog.lookOf(theme),
+      effect: _catalog.effectOf(theme),
     );
   }
 
@@ -220,24 +347,25 @@ class AutoCutService {
     );
   }
 
-  /// A random track of the style's genre and its beat, never the one the
-  /// project already has (genres share tracks). Null when offline.
+  /// A random track of the theme's genre and its beat. Tracks in [heard]
+  /// (genres share some) come last. Null when offline.
   Future<_CutMusic?> _findMusic(
-    VideoProject project,
-    AutoCutStyle style,
+    String projectDir,
+    AutoCutTheme theme,
+    Set<String> heard,
   ) async {
-    final playing = {for (final m in project.musicTracks) m.externalId};
     final List<RoyaltyFreeTrack> tracks;
     try {
       final page = await _music.catalog.search(
         query: '',
-        genre: style.musicGenre,
-        limit: _tracksPerStyle,
+        genre: theme.musicGenre,
+        limit: _tracksPerTheme,
       );
+      final shuffled = [...page.tracks]..shuffle();
       tracks = [
-        for (final track in page.tracks)
-          if (!playing.contains(track.id)) track,
-      ]..shuffle();
+        ...shuffled.where((track) => !heard.contains(track.id)),
+        ...shuffled.where((track) => heard.contains(track.id)),
+      ];
     } catch (error) {
       debugPrint('[AutoCut] music list failed: $error');
       return null;
@@ -246,10 +374,10 @@ class AutoCutService {
     for (final candidate in tracks.take(2)) {
       try {
         final track = await _music.importCatalogTrack(
-          projectDir: project.projectDir,
+          projectDir: projectDir,
           track: candidate,
         );
-        final path = MusicStorageService.musicPath(project.projectDir, track);
+        final path = MusicStorageService.musicPath(projectDir, track);
         return _CutMusic(track, await _beatsOf(path));
       } catch (error) {
         debugPrint('[AutoCut] music download failed: $error');
@@ -274,15 +402,15 @@ class AutoCutService {
     return compute(BeatGrid.detect, envelope.peaks);
   }
 
-  Future<List<AppliedTransition>> _freeTransitions(AutoCutStyle style) async {
+  Future<List<AppliedTransition>> _freeTransitions(AutoCutTheme theme) async {
     await _transitions.ensureInitialized();
     return [
-      for (final id in style.transitionIds)
+      for (final id in theme.transitionIds)
         if (_transitions.itemById(id) case final item?
             when !item.accessTier.isPaid)
           AppliedTransition.fromDefinition(
             item,
-            duration: style.transitionLength,
+            duration: theme.transitionLength,
           ),
     ];
   }
@@ -307,18 +435,19 @@ class AutoCutService {
     return most.isEmpty ? null : most.first;
   }
 
-  Future<void> _deleteUnusedMusic(
-    VideoProject before, {
-    required VideoProject keep,
-  }) async {
-    final used = {for (final track in keep.musicTracks) track.fileName};
-    for (final track in before.musicTracks) {
-      if (used.contains(track.fileName)) continue;
-      // Only what the catalog can give back; never the user's own recording.
-      if (track.externalId == null) continue;
-      final file = File(
-        MusicStorageService.musicPath(before.projectDir, track),
-      );
+  /// Deletes the music of [cuts] that [project] did not end up with.
+  static Future<void> deleteUnusedMusic(
+    VideoProject project,
+    Iterable<AutoCut> cuts,
+  ) async {
+    final used = {for (final track in project.musicTracks) track.fileName};
+    final unused = {
+      for (final cut in cuts)
+        if (cut.music case final music? when !used.contains(music.fileName))
+          MusicStorageService.musicPath(project.projectDir, music),
+    };
+    for (final path in unused) {
+      final file = File(path);
       if (await file.exists()) await file.delete();
     }
   }

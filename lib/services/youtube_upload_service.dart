@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/services/youtube_errors.dart';
@@ -9,10 +10,16 @@ import 'package:http/http.dart' as http;
 
 /// Uploads an exported MP4 with YouTube Data API `videos.insert` (resumable).
 class YouTubeUploadService {
-  YouTubeUploadService({http.Client? client})
-    : _client = client ?? http.Client();
+  YouTubeUploadService({
+    http.Client? client,
+    @visibleForTesting Future<void> Function(Duration)? pause,
+  }) : _client = client ?? http.Client(),
+       _pause = pause ?? Future<void>.delayed;
 
   final http.Client _client;
+
+  /// Waits between tries.
+  final Future<void> Function(Duration) _pause;
 
   Future<String> uploadShort({
     required String filePath,
@@ -79,44 +86,13 @@ class YouTubeUploadService {
     }
     debugPrint('[YouTubeUpload] 업로드 세션 준비됨');
 
-    final request = http.StreamedRequest('PUT', Uri.parse(location));
-    request.headers.addAll({
-      'Authorization': 'Bearer $accessToken',
-      'Content-Type': 'video/*',
-    });
-    request.contentLength = length;
-    final responseFuture = _client.send(request);
-    var sent = 0;
-    var lastUiPercent = -1;
-    var lastLogBucket = -1;
-    onProgress?.call(0);
-    await for (final chunk in file.openRead()) {
-      request.sink.add(chunk);
-      sent += chunk.length;
-      final ratio = length == 0 ? 1.0 : (sent / length).clamp(0.0, 1.0);
-      final percent = (ratio * 100).round();
-      if (percent != lastUiPercent) {
-        lastUiPercent = percent;
-        onProgress?.call(ratio);
-      }
-      final bucket = percent ~/ 10;
-      if (bucket != lastLogBucket) {
-        lastLogBucket = bucket;
-        debugPrint('[YouTubeUpload] 전송 $percent% ($sent/$length)');
-      }
-    }
-    onProgress?.call(1);
-    unawaited(request.sink.close());
-    final put = await responseFuture;
-    final body = await put.stream.bytesToString();
-    if (put.statusCode != 200 && put.statusCode != 201) {
-      debugPrint('[YouTubeUpload] 전송 실패 ${put.statusCode} $body');
-      throw YouTubeApiException.fromResponse(
-        step: 'upload',
-        statusCode: put.statusCode,
-        body: body,
-      );
-    }
+    final body = await _sendInParts(
+      file,
+      length: length,
+      session: Uri.parse(location),
+      accessToken: accessToken,
+      onProgress: onProgress,
+    );
     final decoded = jsonDecode(body);
     if (decoded is! Map<String, dynamic>) {
       throw StateError('YouTube upload response was not an object');
@@ -126,6 +102,119 @@ class YouTubeUploadService {
       throw StateError('YouTube video id missing');
     }
     return id;
+  }
+
+  /// One request per part: handing the socket a whole long video at once
+  /// breaks the connection, and a lost one would start again from zero.
+  /// YouTube wants a multiple of 256 KiB.
+  static const _partBytes = 8 * 1024 * 1024;
+
+  /// Failures in a row before giving up; any progress starts the count over.
+  static const _maxFailures = 6;
+
+  static const _partTimeout = Duration(minutes: 5);
+
+  /// Sends [file] to the upload [session] and returns YouTube's final answer.
+  /// After a dropped connection it goes on from what YouTube already has.
+  Future<String> _sendInParts(
+    File file, {
+    required int length,
+    required Uri session,
+    required String accessToken,
+    void Function(double progress)? onProgress,
+  }) async {
+    final auth = {'Authorization': 'Bearer $accessToken'};
+    var sent = 0;
+    var failures = 0;
+    var askWhereToGoOn = false;
+    onProgress?.call(0);
+    while (true) {
+      http.Response? answer;
+      Object? problem;
+      try {
+        if (askWhereToGoOn) {
+          answer = await _client
+              .put(
+                session,
+                headers: {...auth, 'Content-Range': 'bytes */$length'},
+              )
+              .timeout(_partTimeout);
+        } else {
+          final end = math.min(sent + _partBytes, length);
+          final part = await _read(file, sent, end);
+          answer = await _client
+              .put(
+                session,
+                headers: {
+                  ...auth,
+                  'Content-Type': 'video/*',
+                  'Content-Range': 'bytes $sent-${end - 1}/$length',
+                },
+                body: part,
+              )
+              .timeout(_partTimeout);
+        }
+      } on http.ClientException catch (error) {
+        problem = error;
+      } on SocketException catch (error) {
+        problem = error;
+      } on TimeoutException catch (error) {
+        problem = error;
+      }
+
+      if (answer != null) {
+        final status = answer.statusCode;
+        if (status == 200 || status == 201) {
+          onProgress?.call(1);
+          return answer.body;
+        }
+        if (status == 308) {
+          final has = _receivedBytes(answer.headers['range']);
+          if (has > sent) {
+            failures = 0;
+          } else if (!askWhereToGoOn) {
+            problem = const HttpException('upload part not accepted');
+          }
+          sent = has;
+          askWhereToGoOn = false;
+          onProgress?.call(sent / length);
+          debugPrint('[YouTubeUpload] 전송 $sent/$length');
+        } else {
+          debugPrint('[YouTubeUpload] 전송 실패 $status ${answer.body}');
+          problem = YouTubeApiException.fromResponse(
+            step: 'upload',
+            statusCode: status,
+            body: answer.body,
+          );
+          // Only YouTube's own hiccups are worth another try.
+          if (status < 500) throw problem;
+        }
+      }
+
+      if (problem != null) {
+        failures++;
+        debugPrint('[YouTubeUpload] 전송 끊김 $failures: $problem');
+        if (failures >= _maxFailures) throw problem;
+        askWhereToGoOn = true;
+        await _pause(Duration(seconds: 1 << (failures - 1)));
+      }
+    }
+  }
+
+  static Future<Uint8List> _read(File file, int start, int end) async {
+    final handle = await file.open();
+    try {
+      await handle.setPosition(start);
+      return await handle.read(end - start);
+    } finally {
+      await handle.close();
+    }
+  }
+
+  /// `bytes=0-524287` means 524288 arrived; no header means none did.
+  static int _receivedBytes(String? range) {
+    final last = RegExp(r'-(\d+)$').firstMatch(range ?? '')?.group(1);
+    return last == null ? 0 : int.parse(last) + 1;
   }
 
   Future<String> uploadProject({
@@ -152,6 +241,37 @@ class YouTubeUploadService {
       containsSyntheticMedia: containsSyntheticMedia,
       paidPromotion: paidPromotion,
       onProgress: onProgress,
+    );
+  }
+
+  /// Long enough for YouTube to process most Shorts.
+  static const _shortsProcessing = Duration(minutes: 3);
+
+  /// [setThumbnail] for a Short. YouTube only keeps a Short's thumbnail once
+  /// the video is processed, and the app's upload-only permission cannot ask
+  /// when that is. So it is sent now and, unnoticed, once more later.
+  Future<void> setShortsThumbnail({
+    required Future<String> Function() accessToken,
+    required String videoId,
+    required String imagePath,
+  }) async {
+    unawaited(
+      Future<void>.delayed(_shortsProcessing, () async {
+        try {
+          await setThumbnail(
+            accessToken: await accessToken(),
+            videoId: videoId,
+            imagePath: imagePath,
+          );
+        } catch (error) {
+          debugPrint('[YouTubeUpload] 쇼츠 썸네일 재전송 실패: $error');
+        }
+      }),
+    );
+    await setThumbnail(
+      accessToken: await accessToken(),
+      videoId: videoId,
+      imagePath: imagePath,
     );
   }
 

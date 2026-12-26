@@ -486,6 +486,8 @@ class _PaywallScreenState extends State<PaywallScreen> with AnalyticsScreen {
       );
       if (active) {
         AnalyticsService.instance.log('restore_success');
+        final l10n = context.l10n;
+        _snack(l10n.proRestoreDone(_tierLabel(context, l10n, _pro.tier)));
         _close();
       } else {
         _snack(context.l10n.proRestoreNone);

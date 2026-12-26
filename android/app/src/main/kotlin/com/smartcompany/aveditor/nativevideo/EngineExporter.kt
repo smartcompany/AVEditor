@@ -105,6 +105,10 @@ internal object EngineExporter {
           try {
             val comp = EngineCompositor()
             comp.exportMode = true
+            comp.colorMatrix = (args["colorMatrix"] as? List<*>)
+              ?.mapNotNull { (it as? Number)?.toFloat() }
+              ?.takeIf { it.size == 20 }
+              ?.toFloatArray()
             comp.init(recorder!!.inputSurface, width, height)
             comp.overlays = EngineOverlayLayer(overlays).takeIf { !it.isEmpty }
             compositor = comp

@@ -337,7 +337,7 @@ class TextEntranceAnimation {
 /// The pack's text FX for [overlay], or null when the pack has none or the
 /// user picked another animation (including none) for this title.
 TextFx? resolveOverlayFx(TextOverlay overlay) {
-  if (overlay.isSticker || overlay.animationId != null) return null;
+  if (!overlay.isText || overlay.animationId != null) return null;
   return TextTemplatePackService.instance.itemById(overlay.packItemId)?.fx;
 }
 

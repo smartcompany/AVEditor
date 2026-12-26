@@ -103,9 +103,15 @@ class ExportService {
     );
     await workDir.create(recursive: true);
 
-    final visibleOverlays = project.overlays
-        .where((overlay) => overlay.isSticker || overlay.text.trim().isNotEmpty)
-        .toList(growable: false);
+    // Burned in this order: effects lie under all texts and stickers.
+    final visibleOverlays = [
+      ...project.overlays.where((overlay) => overlay.isEffect),
+      ...project.overlays.where(
+        (overlay) =>
+            overlay.isSticker ||
+            (overlay.isText && overlay.text.trim().isNotEmpty),
+      ),
+    ];
     final rasters = await rasterService.renderAll(
       visibleOverlays,
       width: frame.width,
@@ -301,6 +307,8 @@ class ExportService {
       'streamCopy': streamCopy,
       'hasVideoAudio': hasVideoAudio,
       'quality': quality.name,
+      // 4×5 colour matrix for the picture, under the overlays.
+      'colorMatrix': ?project.look?.matrix,
       'fps': quality.fps,
       'videoBitrate': ?videoBitrate,
       'segments': segments,
@@ -365,6 +373,7 @@ class ExportService {
     if (sourceFps != null && sourceFps > quality.fps + 1) return false;
     if (project.canvas != CanvasRatio.original) return false;
     if (project.rotation != 0) return false;
+    if (project.look != null) return false;
     if (rasters.isNotEmpty) return false;
     if (musicPath != null) return false;
     if (project.segments.length != 1) return false;

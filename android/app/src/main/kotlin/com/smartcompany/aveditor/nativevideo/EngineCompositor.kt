@@ -75,6 +75,12 @@ internal class EngineCompositor {
   /** Export only: text / stickers drawn over each frame (preview uses Flutter). */
   var overlays: EngineOverlayLayer? = null
 
+  /**
+   * Export only: 4x5 colour matrix for the picture (offsets 0-255), under the
+   * overlays; null = unchanged. The preview's colours are changed by Flutter.
+   */
+  var colorMatrix: FloatArray? = null
+
   fun init(output: Surface, width: Int, height: Int) {
     eglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
     val ver = IntArray(2)
@@ -269,6 +275,15 @@ internal class EngineCompositor {
     u1f("uScaleTo", d.scaleTo)
     u2f("uOffA", d.offAx, d.offAy)
     u2f("uOffB", d.offBx, d.offBy)
+
+    val grade = colorMatrix
+    u1f("uGraded", if (grade != null) 1f else 0f)
+    if (grade != null) {
+      GLES20.glUniform3f(loc("uGradeR"), grade[0], grade[1], grade[2])
+      GLES20.glUniform3f(loc("uGradeG"), grade[5], grade[6], grade[7])
+      GLES20.glUniform3f(loc("uGradeB"), grade[10], grade[11], grade[12])
+      GLES20.glUniform3f(loc("uGradeBias"), grade[4] / 255f, grade[9] / 255f, grade[14] / 255f)
+    }
 
     quad.position(0)
     GLES20.glEnableVertexAttribArray(aPos)
@@ -542,7 +557,27 @@ internal class EngineCompositor {
       }
 
 """
-    private const val FRAGMENT = TransitionBlendGlsl.HEAD_OES + TransitionBlendGlsl.UNIFORMS +
-      SAMPLE_ENGINE + TransitionBlendGlsl.BODY
+    // Runs after the shared transition shader, whose main() returns early in
+    // several places. Same arithmetic as Flutter's ColorFilter.matrix.
+    private const val GRADE = """
+      uniform float uGraded;
+      uniform vec3 uGradeR;
+      uniform vec3 uGradeG;
+      uniform vec3 uGradeB;
+      uniform vec3 uGradeBias;
+
+      void main() {
+        blendMain();
+        if (uGraded < 0.5) return;
+        vec3 c = gl_FragColor.rgb;
+        gl_FragColor.rgb = clamp(
+          vec3(dot(uGradeR, c), dot(uGradeG, c), dot(uGradeB, c)) + uGradeBias,
+          0.0,
+          1.0
+        );
+      }
+"""
+    private val FRAGMENT = TransitionBlendGlsl.HEAD_OES + TransitionBlendGlsl.UNIFORMS +
+      SAMPLE_ENGINE + TransitionBlendGlsl.BODY.replace("void main()", "void blendMain()") + GRADE
   }
 }

@@ -12,7 +12,7 @@ import 'package:path_provider/path_provider.dart';
 class EndingClipService {
   const EndingClipService();
 
-  static const duration = Duration(seconds: 2);
+  static const duration = Duration(seconds: 3);
 
   /// Asset for a frame [aspect] (width / height).
   static String assetFor(double aspect) {

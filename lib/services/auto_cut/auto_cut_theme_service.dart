@@ -1,0 +1,113 @@
+import 'dart:convert';
+
+import 'package:aveditor/models/auto_cut_theme.dart';
+import 'package:aveditor/models/video_effect.dart';
+import 'package:aveditor/services/text_template_pack_service.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Auto-cut themes from the server, and the colour looks and video effects
+/// they and the editor use. The app has none of its own: it uses the lists
+/// fetched at launch, else the ones kept from an earlier launch. With neither,
+/// all are empty and the app does not offer them.
+class AutoCutThemeService extends ChangeNotifier {
+  AutoCutThemeService({http.Client? httpClient})
+    : _http = httpClient ?? http.Client();
+
+  static final AutoCutThemeService shared = AutoCutThemeService();
+
+  static const _cacheKey = 'auto_cut_themes';
+
+  final http.Client _http;
+  int? _version;
+  List<AutoCutTheme> _themes = const [];
+
+  List<VideoLook> _looks = const [];
+  List<VideoEffect> _effects = const [];
+
+  List<VideoLook> get looks => _looks;
+  List<VideoEffect> get effects => _effects;
+
+  VideoLook? lookById(String? id) =>
+      _looks.where((look) => look.id == id).firstOrNull;
+  VideoEffect? effectById(String? id) =>
+      _effects.where((effect) => effect.id == id).firstOrNull;
+
+  /// What [theme] puts on a cut. One that needs a plan is shown like any
+  /// other; saving the video asks for the plan or an ad.
+  VideoLook? lookOf(AutoCutTheme theme) => lookById(theme.lookId);
+  VideoEffect? effectOf(AutoCutTheme theme) => effectById(theme.effectId);
+
+  /// In the order the server lists them.
+  List<AutoCutTheme> get themes => _themes;
+
+  /// The kept list first, so auto cut is there at once, then the server's.
+  Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final kept = prefs.getString(_cacheKey);
+    if (kept != null) _tryUse(kept);
+
+    final fetched = await _fetch();
+    if (fetched == null) return;
+    final before = _version;
+    if (_tryUse(fetched) && _version != before) {
+      await prefs.setString(_cacheKey, fetched);
+    }
+  }
+
+  Future<String?> _fetch() async {
+    final service = TextTemplatePackService.instance;
+    final remote = service.remoteBaseUrl.trim();
+    final base = Uri.parse(
+      remote.isEmpty ? TextTemplatePackService.defaultRemoteBaseUrl : remote,
+    );
+    try {
+      final response = await _http
+          .get(base.resolve('/api/auto-cut/themes'))
+          .timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) {
+        throw StateError('HTTP ${response.statusCode}');
+      }
+      return utf8.decode(response.bodyBytes);
+    } catch (error) {
+      debugPrint('[AutoCut] themes not fetched: $error');
+      return null;
+    }
+  }
+
+  /// Uses [body] as if the server had sent it.
+  @visibleForTesting
+  void useForTest(String body) => _tryUse(body);
+
+  /// False when [body] is not a theme list; what is shown then stays.
+  bool _tryUse(String body) {
+    final Object? json;
+    try {
+      json = jsonDecode(body);
+    } on FormatException catch (error) {
+      debugPrint('[AutoCut] themes unreadable: $error');
+      return false;
+    }
+    if (json is! Map) return false;
+    final version = json['version'];
+    final items = json['items'];
+    if (version is! int || items is! List) return false;
+    if (version == _version) return true;
+    _version = version;
+    _themes = _parse(items, AutoCutTheme.tryParse);
+    _looks = _parse(json['looks'], VideoLook.tryParse);
+    _effects = _parse(json['effects'], VideoEffect.tryParse);
+    notifyListeners();
+    return true;
+  }
+
+  /// Entries this app version understands; a server without the list has none.
+  static List<T> _parse<T extends Object>(
+    Object? items,
+    T? Function(Object? json) tryParse,
+  ) => List.unmodifiable([
+    if (items is List)
+      for (final item in items) ?tryParse(item),
+  ]);
+}

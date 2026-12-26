@@ -80,13 +80,18 @@ const kAutoCutMinClip = Duration(seconds: 1);
 /// Picks which part of each file is used and for how long.
 ///
 /// Files stay in pick order and each one is used at least once. With a [beat],
-/// every cut falls on a multiple of it. [seed] 0 gives the best-scoring parts;
+/// every cut falls on a multiple of it, but the whole stays about as long as
+/// without: the user was told that length before the music was known. [seed] 0 gives the best-scoring parts;
 /// other seeds trade a little quality for a different selection.
+///
+/// A cut shorter than [repeatTo] shows its clips again until it is that long;
+/// null leaves it short.
 List<AutoCutClip> planAutoCut({
   required List<AutoCutFootage> footage,
   required Duration clipLength,
   required Duration? beat,
   int seed = 0,
+  Duration? repeatTo,
 }) {
   final usable = [
     for (final f in footage)
@@ -94,14 +99,17 @@ List<AutoCutClip> planAutoCut({
   ];
   if (usable.isEmpty) return const [];
 
-  final slot = _slotLength(clipLength, beat, usable.length).inMicroseconds;
+  final slot = _slotLength(clipLength, usable.length).inMicroseconds;
+  final grid = beat == null ? null : _cutGrid(clipLength, beat).inMicroseconds;
   final starts = _pickStarts(
     usable,
     slot,
+    atLeast: repeatTo,
     noise: seed == 0 ? null : math.Random(seed),
   );
   final clips = <AutoCutClip>[];
   var cursor = 0; // timeline position in µs
+  var ideal = 0; // the same if no cut had to wait for a beat
 
   for (var i = 0; i < usable.length; i++) {
     final file = usable[i];
@@ -110,11 +118,13 @@ List<AutoCutClip> planAutoCut({
       final limit = part + 1 < starts[i].length
           ? starts[i][part + 1]
           : file.end.inMicroseconds;
+      final available = file.isImage ? slot * 2 : limit - free;
+      ideal += math.min(slot, available);
       final length = _lengthOnBeat(
         cursor: cursor,
-        wanted: slot,
-        available: file.isImage ? slot * 2 : limit - free,
-        beat: beat?.inMicroseconds,
+        end: ideal,
+        available: available,
+        beat: grid,
       );
       // A clip that had to grow to reach the beat starts a little earlier.
       final start = file.isImage
@@ -131,41 +141,89 @@ List<AutoCutClip> planAutoCut({
       cursor += length;
     }
   }
+  if (repeatTo != null) {
+    _repeatClips(
+      clips,
+      until: math.min(
+        repeatTo.inMicroseconds,
+        kAutoCutMaxLength.inMicroseconds,
+      ),
+      beat: grid,
+      order: math.Random(seed),
+    );
+  }
   return _toMilliseconds(clips);
 }
 
-/// Whole number of beats (1, 2, 4, 8) closest to [wanted], shortened when
-/// [files] of them would run past [kAutoCutMaxLength].
-Duration _slotLength(Duration wanted, Duration? beat, int files) {
+/// More showings of one moment than this look stuck, not lively.
+const _mostShowings = 6;
+
+/// Adds rounds of [clips] in a new order each time, never the same moment
+/// twice in a row while there is another one.
+void _repeatClips(
+  List<AutoCutClip> clips, {
+  required int until,
+  required int? beat,
+  required math.Random order,
+}) {
+  final once = [...clips];
+  var cursor = clips.fold(0, (sum, clip) => sum + clip.length.inMicroseconds);
+  for (var showing = 1; showing < _mostShowings; showing++) {
+    final round = [...once]..shuffle(order);
+    if (round.length > 1 && round.first == clips.last) {
+      round.add(round.removeAt(0));
+    }
+    for (final clip in round) {
+      if (cursor >= until) return;
+      final length = _lengthOnBeat(
+        cursor: cursor,
+        end: cursor + clip.length.inMicroseconds,
+        available: clip.length.inMicroseconds,
+        beat: beat,
+      );
+      // The same object while unchanged, so the check above can tell.
+      clips.add(
+        length == clip.length.inMicroseconds
+            ? clip
+            : AutoCutClip(
+                mediaId: clip.mediaId,
+                start: clip.start,
+                end: clip.start + Duration(microseconds: length),
+              ),
+      );
+      cursor += length;
+    }
+  }
+}
+
+/// [wanted], shortened when [files] of them would run past
+/// [kAutoCutMaxLength].
+Duration _slotLength(Duration wanted, int files) {
   final perFile = kAutoCutMaxLength ~/ files;
   final limit = perFile < kAutoCutMinClip ? kAutoCutMinClip : perFile;
-  if (beat == null) return wanted < limit ? wanted : limit;
-
-  Duration? best;
-  var bestDistance = double.infinity;
-  for (final beats in const [1, 2, 4, 8]) {
-    final length = beat * beats;
-    if (length < kAutoCutMinClip) continue;
-    if (best != null && length > limit) break;
-    final distance = (math.log(
-      length.inMicroseconds / wanted.inMicroseconds,
-    )).abs();
-    if (distance >= bestDistance) continue;
-    best = length;
-    bestDistance = distance;
-  }
-  return best!;
+  return wanted < limit ? wanted : limit;
 }
+
+/// Cuts fall on every second beat, so they keep to one side of the bar. Above
+/// 120 bpm two beats are under [kAutoCutMinClip]; short clips then use every
+/// beat, which keeps a fast theme fast.
+Duration _cutGrid(Duration wanted, Duration beat) =>
+    beat * 2 < kAutoCutMinClip && wanted < beat * 4 ? beat : beat * 2;
 
 /// Extra parts of a video must look nearly as good as its best one. Filling
 /// the target length with blurred or black footage is worse than stopping.
 const _extraPartTolerance = 0.45;
+
+/// While a cut is still shorter than it has to be, another so-so moment beats
+/// showing the same good one over and over.
+const _fillPartTolerance = 1.0;
 
 /// Start times of the parts to use, per file and in time order: the best part
 /// of every file, then further good parts until the target length.
 List<List<int>> _pickStarts(
   List<AutoCutFootage> files,
   int slot, {
+  required Duration? atLeast,
   required math.Random? noise,
 }) {
   final picked = <List<int>>[];
@@ -183,13 +241,15 @@ List<List<int>> _pickStarts(
 
   final wanted = kAutoCutTargetLength.inMicroseconds ~/ slot;
   for (var total = files.length; total < wanted; total++) {
+    final short = atLeast != null && total * slot < atLeast.inMicroseconds;
+    final tolerance = short ? _fillPartTolerance : _extraPartTolerance;
     var bestFile = -1;
     var bestStart = 0;
     var bestScore = double.negativeInfinity;
     for (var i = 0; i < files.length; i++) {
       final roomy = files[i].length.inMicroseconds / (wanted + 1);
       for (final option in candidates[i]) {
-        if (option.score < bestScores[i] - _extraPartTolerance) continue;
+        if (option.score < bestScores[i] - tolerance) continue;
         var nearest = double.infinity;
         for (final start in picked[i]) {
           nearest = math.min(nearest, (option.start - start).abs() - slot + .0);
@@ -216,24 +276,27 @@ List<List<int>> _pickStarts(
   return picked;
 }
 
-/// Length from [cursor] to the beat nearest the [wanted] end that the file
-/// can still fill. A file too short to reach any beat plays whole, and the
-/// next clip lands back on the grid.
+/// Length from [cursor] to the beat nearest [end] that the file can still
+/// fill. A file too short to reach any beat plays whole, and the next clip
+/// lands back on the grid.
 int _lengthOnBeat({
   required int cursor,
-  required int wanted,
+  required int end,
   required int available,
   required int? beat,
 }) {
-  final most = math.min(wanted, available);
-  if (beat == null) return most;
   final minimum = kAutoCutMinClip.inMicroseconds;
-  var end = ((cursor + wanted) / beat).round() * beat;
-  while (end - cursor > available) {
-    end -= beat;
+  if (available < minimum) return available;
+  final exact = (end - cursor).clamp(minimum, available);
+  if (beat == null) return exact;
+  var cut = (end / beat).round() * beat;
+  while (cut - cursor < minimum) {
+    cut += beat;
   }
-  if (end - cursor >= minimum) return end - cursor;
-  return available < minimum ? available : math.max(minimum, most);
+  while (cut - cursor > available) {
+    cut -= beat;
+  }
+  return cut - cursor >= minimum ? cut - cursor : exact;
 }
 
 /// Every place in [file] a part of [slot] could start, with how good it looks.

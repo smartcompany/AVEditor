@@ -61,7 +61,7 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
   @override
   void initState() {
     super.initState();
-    _items = [...widget.overlays]
+    _items = [...widget.overlays.where((o) => !o.isEffect)]
       ..sort((a, b) {
         final byStart = a.start.compareTo(b.start);
         return byStart != 0 ? byStart : a.lane.compareTo(b.lane);

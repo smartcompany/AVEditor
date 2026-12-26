@@ -8,7 +8,7 @@ String clipSpeedLabel(double speed) {
   return '${whole ? speed.toStringAsFixed(0) : speed}x';
 }
 
-/// Speed choices for the selected clip, drawn over the top of the video.
+/// Speed choices for the selected clip, drawn over the bottom of the video.
 /// A tap applies immediately.
 class ClipSpeedBar extends StatelessWidget {
   const ClipSpeedBar({

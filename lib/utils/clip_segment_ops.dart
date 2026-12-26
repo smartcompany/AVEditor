@@ -4,6 +4,7 @@ import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/services/transition_engine.dart';
 import 'package:aveditor/utils/duration_format.dart';
 import 'package:aveditor/utils/timeline_math.dart';
+import 'package:uuid/uuid.dart';
 
 List<ClipSegment> segmentsFromTrim({
   required Duration start,
@@ -128,6 +129,40 @@ bool canPlayAtSpeed(ClipSegment segment, double speed) =>
     overlays: [
       for (final o in overlays) o.copyWith(start: moved(o.start), end: moved(o.end)),
     ],
+  );
+}
+
+/// Puts a copy of the clip [segmentId] right behind it, at the same speed and
+/// volume. The transition stays on the cut to the clip that followed, so it
+/// moves to the copy. Overlays behind the clip move on with their picture, and
+/// one that runs past the clip runs over the copy too; music stays put.
+({List<ClipSegment> segments, List<TextOverlay> overlays, ClipSegment copy})?
+duplicateClip(
+  List<ClipSegment> segments,
+  List<TextOverlay> overlays, {
+  required String segmentId,
+}) {
+  final index = segments.indexWhere((s) => s.id == segmentId);
+  if (index < 0) return null;
+  final original = segments[index];
+  final copy = original.copyWith(id: const Uuid().v4());
+  final added = copy.duration;
+  final clipEnd = clipStartOnTimeline(segments, index) + original.duration;
+  return (
+    segments: [
+      ...segments.take(index),
+      original.copyWith(clearTransition: true),
+      copy,
+      ...segments.skip(index + 1),
+    ],
+    overlays: [
+      for (final o in overlays)
+        o.copyWith(
+          start: o.start >= clipEnd ? o.start + added : o.start,
+          end: o.end > clipEnd ? o.end + added : o.end,
+        ),
+    ],
+    copy: copy,
   );
 }
 

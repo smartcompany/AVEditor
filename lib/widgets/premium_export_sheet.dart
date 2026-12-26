@@ -293,9 +293,12 @@ class _EffectUnlockRow extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            use.kind == PremiumUseKind.transition
-                ? Icons.auto_awesome_motion
-                : Icons.text_fields,
+            switch (use.kind) {
+              PremiumUseKind.transition => Icons.auto_awesome_motion,
+              PremiumUseKind.text => Icons.text_fields,
+              PremiumUseKind.effect => Icons.auto_awesome,
+              PremiumUseKind.look => Icons.palette_outlined,
+            },
             size: 20,
             color: AppTheme.ink,
           ),

@@ -18,6 +18,7 @@ import 'package:aveditor/widgets/text_composition_paint.dart';
 import 'package:aveditor/widgets/text_entrance.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/widgets/text_template_pack_browser.dart';
+import 'package:aveditor/widgets/video_effect_paint.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -235,7 +236,8 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
   TextOverlay? _overlayById(String? id) {
     if (id == null) return null;
     for (final overlay in widget.overlays) {
-      if (overlay.id == id) return overlay;
+      // Effects cover the frame: nothing to grab, drag or edit on it.
+      if (overlay.id == id && !overlay.isEffect) return overlay;
     }
     return null;
   }
@@ -244,14 +246,18 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
 
   TextOverlay? get _editingOverlay => _overlayById(widget.editingOverlayId);
 
+  bool _isOnScreen(TextOverlay overlay) => widget.segments.isEmpty
+      ? overlay.isVisibleAt(widget.position)
+      : isOverlayVisibleAt(overlay, widget.segments, widget.position);
+
+  /// Texts and stickers.
   List<TextOverlay> get _visibleOverlays => widget.overlays
-      .where((overlay) {
-        if (widget.segments.isEmpty) {
-          return overlay.isVisibleAt(widget.position);
-        }
-        return isOverlayVisibleAt(overlay, widget.segments, widget.position);
-      })
+      .where((overlay) => !overlay.isEffect && _isOnScreen(overlay))
       .toList(growable: false);
+
+  Iterable<TextOverlay> get _visibleEffects => widget.overlays.where(
+    (overlay) => overlay.isEffect && _isOnScreen(overlay),
+  );
 
   /// Preview-canvas pixels per frame pixel.
   double get _frameScale => _previewW / kOverlayFrameWidth;
@@ -1110,6 +1116,13 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
                       rotation: _clipRotation,
                     ),
                   ),
+                for (final overlay in _visibleEffects)
+                  if (overlay.effect case final effect?)
+                    VideoEffectView(
+                      key: ValueKey(overlay.id),
+                      effect: effect,
+                      elapsed: widget.position - overlay.start,
+                    ),
                 ...visible.map(
                   (overlay) => _DraggableOverlayLabel(
                     key: ValueKey(overlay.id),

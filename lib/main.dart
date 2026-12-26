@@ -10,6 +10,7 @@ import 'package:aveditor/navigation/app_navigator.dart';
 import 'package:aveditor/screens/home_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/install_attribution_service.dart';
+import 'package:aveditor/services/auto_cut/auto_cut_theme_service.dart';
 import 'package:aveditor/services/background_catalog_service.dart';
 import 'package:aveditor/services/background_work_bridge.dart';
 import 'package:aveditor/services/credit_service.dart';
@@ -110,6 +111,7 @@ Future<void> main() async {
     unawaited(TextTemplatePackService.instance.ensureInitialized());
     unawaited(TransitionCatalogService.instance.ensureInitialized());
     unawaited(BackgroundCatalogService.instance.ensureInitialized());
+    unawaited(AutoCutThemeService.shared.load());
     unawaited(_initRetentionPush());
     unawaited(_initMonetization());
   });

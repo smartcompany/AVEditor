@@ -9,7 +9,6 @@ import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_service.dart';
-import 'package:aveditor/services/auto_cut/auto_cut_style.dart';
 import 'package:aveditor/widgets/auto_cut_controls.dart';
 import 'package:aveditor/navigation/app_navigator.dart';
 import 'package:aveditor/services/background_task_service.dart';
@@ -26,6 +25,7 @@ import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/applied_transition.dart';
+import 'package:aveditor/models/auto_cut_theme.dart';
 import 'package:aveditor/models/canvas_ratio.dart';
 import 'package:aveditor/models/export_preset.dart';
 import 'package:aveditor/models/clip_segment.dart';
@@ -33,6 +33,9 @@ import 'package:aveditor/models/clip_trim.dart';
 import 'package:aveditor/models/project_music.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/timeline_filmstrip.dart';
+import 'package:aveditor/models/video_effect.dart';
+import 'package:aveditor/services/auto_cut/auto_cut_theme_service.dart';
+import 'package:aveditor/widgets/effect_panel.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/utils/export_usage.dart';
 import 'package:aveditor/screens/text_batch_edit_screen.dart';
@@ -42,6 +45,7 @@ import 'package:aveditor/services/effect_ad_unlock_service.dart';
 import 'package:aveditor/services/premium_usage.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/widgets/premium_export_sheet.dart';
+import 'package:aveditor/widgets/selection_action_bar.dart';
 import 'package:aveditor/screens/export_share_screen.dart';
 import 'package:aveditor/screens/music_picker_screen.dart';
 import 'package:aveditor/services/app_settings_service.dart';
@@ -141,8 +145,8 @@ class EditorScreen extends StatefulWidget {
   /// the home card's "caption my video").
   final bool startWithCaptions;
 
-  /// The auto cut this project was just made by: plays it at once and offers
-  /// another style or another try above the preview.
+  /// The auto cut this project was just made by: plays it at once with the
+  /// themes to choose from. The timeline comes when the user asks for it.
   final AutoCutResult? autoCut;
 
   @override
@@ -329,6 +333,9 @@ class _EditorScreenState extends State<EditorScreen>
   DateTime? _voiceStartedAt;
   var _voiceBusy = false;
   var _canvasRatioOpen = false;
+
+  /// Effects and looks in place of the timeline (see [EffectPanel]).
+  var _effectPanelOpen = false;
 
   /// Clip whose speed bar is open; it shows only while that clip is selected.
   String? _speedBarSegmentId;
@@ -574,8 +581,22 @@ class _EditorScreenState extends State<EditorScreen>
 
   int _engineClaim = 0;
 
-  /// A new auto cut is being written for this project: stop saving this one.
-  bool _autoCutReplacing = false;
+  /// The themes are under the preview instead of the timeline.
+  late bool _autoCutChoosing = widget.autoCut != null;
+  final _autoCutService = AutoCutService();
+
+  /// Latest cut made in each theme, so going back to one is instant.
+  late final Map<String, AutoCut> _autoCuts = {
+    if (widget.autoCut?.first case final cut?) cut.themeId: cut,
+  };
+
+  /// Also the ones "make again" replaced: their music is still on disk.
+  late final List<AutoCut> _allAutoCuts = [?widget.autoCut?.first];
+  late String? _autoCutThemeId = widget.autoCut?.first.themeId;
+  String? _autoCutLoadingId;
+
+  /// Bumped by every tap on a theme; an older one no longer shows.
+  int _autoCutGen = 0;
 
   /// Editing visit summary, sent as `editor_exit` (where people stop).
   final DateTime _visitStartedAt = DateTime.now();
@@ -1464,11 +1485,9 @@ class _EditorScreenState extends State<EditorScreen>
     var here = sourceClock
         ? sourceTimeToExportTime(project.segments, _playhead) ?? Duration.zero
         : _playhead;
-    void showAt(Duration at) => _seek(
-      sourceClock ? exportTimeToSourceTime(project.segments, at) : at,
-    );
-    bool fits(CaptionMode mode, CaptionRange range) =>
-        mode == CaptionMode.scene
+    void showAt(Duration at) =>
+        _seek(sourceClock ? exportTimeToSourceTime(project.segments, at) : at);
+    bool fits(CaptionMode mode, CaptionRange range) => mode == CaptionMode.scene
         ? range.length <= SceneClipService.maxDuration
         : AutoCaptionService.speechDuration(project, source, range) <=
               AutoCaptionService.maxAudio;
@@ -1908,7 +1927,7 @@ class _EditorScreenState extends State<EditorScreen>
       for (final o in project.overlays)
         if (o.lane == lane) o,
     ];
-    if (laneOverlays.every((o) => o.isSticker)) return;
+    if (!laneOverlays.any((o) => o.isText)) return;
     if (_transportPlaying) {
       if (NativeVideoEngine.instance.isTimelineActive) {
         unawaited(NativeVideoEngine.instance.pause());
@@ -1926,12 +1945,13 @@ class _EditorScreenState extends State<EditorScreen>
     );
     if (result == null || !mounted) return;
     final editId = result.editId;
-    await _applyTextBatchChanges(lane, result.changes, announce: editId == null);
-    if (editId == null || !mounted) return;
-    _editTextOnVideo(
-      editId,
-      listIds: {for (final o in laneOverlays) o.id},
+    await _applyTextBatchChanges(
+      lane,
+      result.changes,
+      announce: editId == null,
     );
+    if (editId == null || !mounted) return;
+    _editTextOnVideo(editId, listIds: {for (final o in laneOverlays) o.id});
   }
 
   Future<void> _applyTextBatchChanges(
@@ -1983,8 +2003,7 @@ class _EditorScreenState extends State<EditorScreen>
     if (ids == null || project == null) return 0;
     return project.overlays
         .where(
-          (o) =>
-              ids.contains(o.id) && o.id != _textStudioOverlayId && !o.isSticker,
+          (o) => ids.contains(o.id) && o.id != _textStudioOverlayId && o.isText,
         )
         .length;
   }
@@ -2013,7 +2032,7 @@ class _EditorScreenState extends State<EditorScreen>
     _mutate((p) {
       for (var i = 0; i < p.overlays.length; i++) {
         final o = p.overlays[i];
-        if (o.id == source.id || o.isSticker || !ids.contains(o.id)) continue;
+        if (o.id == source.id || !o.isText || !ids.contains(o.id)) continue;
         p.overlays[i] = fitOverlayBoxToText(
           o
               .withLookOf(source)
@@ -2315,7 +2334,6 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   Future<void> _persistProject() async {
-    if (_autoCutReplacing) return;
     final project = _project;
     if (project == null) return;
     await _projectStorage.save(project);
@@ -2621,6 +2639,37 @@ class _EditorScreenState extends State<EditorScreen>
         stackTrace: unexpected ? st : null,
       );
     }
+  }
+
+  void _duplicateSelectedSegment() {
+    final project = _project;
+    final segmentId = _selectedSegmentId;
+    if (project == null || segmentId == null || _exporting) return;
+    final result = duplicateClip(
+      project.segments,
+      project.overlays,
+      segmentId: segmentId,
+    );
+    if (result == null) return;
+    _pauseIfPlaying();
+    _track('segment_duplicated', {'count': result.segments.length});
+    _mutate((p) {
+      p.segments
+        ..clear()
+        ..addAll(result.segments);
+      p.overlays
+        ..clear()
+        ..addAll(result.overlays);
+      _syncPackedDuration(p);
+      _selectedSegmentId = result.copy.id;
+    });
+    // Onto the copy, so it is clear where it went.
+    final index = project.segments.indexWhere((s) => s.id == result.copy.id);
+    final land = _usesPackedPlayhead
+        ? clipStartOnTimeline(project.segments, index)
+        : result.copy.start;
+    setState(() => _scrubPlayhead = land);
+    unawaited(_attachTimelineCompositor(resume: false, seekTo: land));
   }
 
   void _deleteSelectedSegment() {
@@ -3926,9 +3975,11 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(_timelinePositionSub?.cancel());
     unawaited(_timelinePlayingSub?.cancel());
     final project = _project;
-    // A new auto cut is on disk already; this timeline must not undo it.
-    if (project != null && !_autoCutReplacing) {
+    if (project != null) {
       unawaited(_projectStorage.save(project));
+      if (widget.autoCut != null) {
+        unawaited(AutoCutService.deleteUnusedMusic(project, _allAutoCuts));
+      }
     }
     _fadeSyncGen++;
     _disposeFilmstrip();
@@ -4369,6 +4420,10 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Empty canvas tap: clear overlay chrome first; only then toggle playback.
   void _onPreviewBackgroundTap() {
+    if (_effectPanelOpen) {
+      _togglePlay();
+      return;
+    }
     if (_editingOverlayId != null) {
       // Keep the text studio open; only end on-canvas editing / dismiss IME.
       _finishInlineEditing(
@@ -5797,6 +5852,98 @@ class _EditorScreenState extends State<EditorScreen>
     );
   }
 
+  /// [child] in the project's colour look, as the export will have it.
+  Widget _graded(Widget child) {
+    final look = _project?.look;
+    if (look == null) return child;
+    return ColorFiltered(
+      colorFilter: ColorFilter.matrix(look.matrix),
+      child: child,
+    );
+  }
+
+  /// The effect the panel changes: the selected one, else the one on screen.
+  TextOverlay? get _panelEffect {
+    final selected = _selectedOverlay;
+    if (selected != null && selected.isEffect) return selected;
+    return _project?.overlays
+        .where((o) => o.isEffect && o.isVisibleAt(_playhead))
+        .firstOrNull;
+  }
+
+  void _openEffectPanel() {
+    final project = _project;
+    if (project == null || project.segments.isEmpty || _exporting) return;
+    _pauseIfPlaying();
+    setState(() {
+      // Playing on must not change which effect the panel is about.
+      _selectedOverlayId = _panelEffect?.id;
+      _effectPanelOpen = true;
+      _canvasRatioOpen = false;
+      _speedBarSegmentId = null;
+      _selectedSegmentId = null;
+      _selectedMusicId = null;
+      _selectedTransitionAfterIndex = null;
+    });
+  }
+
+  void _closeEffectPanel() {
+    _pauseIfPlaying();
+    setState(() => _effectPanelOpen = false);
+  }
+
+  /// Puts [effect] on the whole video, or in place of the one there. Null
+  /// takes that one off.
+  void _pickEffect(VideoEffect? effect) {
+    final project = _project;
+    if (project == null) return;
+    final current = _panelEffect;
+    if (effect?.id == current?.effect?.id) return;
+    _track('effect_picked', {'id': ?effect?.id});
+    if (effect == null) {
+      if (current != null) _deleteOverlay(current.id);
+      return;
+    }
+    _mutate((p) {
+      if (current != null) {
+        final index = p.overlays.indexWhere((o) => o.id == current.id);
+        p.overlays[index] = current.copyWith(effect: effect);
+        _selectedOverlayId = current.id;
+        return;
+      }
+      final added = placeOnNewOverlayLanes(p.overlays, [
+        TextOverlay(
+          text: '',
+          kind: OverlayKind.effect,
+          effect: effect,
+          start: Duration.zero,
+          end: exportTimelineDuration(p.segments),
+        ),
+      ]).single;
+      p.overlays.add(added);
+      _selectedOverlayId = added.id;
+    });
+    // Effects are about movement: a still frame does not show them.
+    if (!_transportPlaying) _togglePlay(byUser: false);
+  }
+
+  void _pickLook(VideoLook? look) {
+    final project = _project;
+    if (project == null || look?.id == project.look?.id) return;
+    _track('look_picked', {'id': ?look?.id});
+    _mutate((p) => p.look = look);
+  }
+
+  Widget _buildEffectPanel(VideoProject project) => EffectPanel(
+    effects: AutoCutThemeService.shared.effects,
+    looks: AutoCutThemeService.shared.looks,
+    effectId: _panelEffect?.effect?.id,
+    lookId: project.look?.id,
+    onEffect: _pickEffect,
+    onLook: _pickLook,
+    onClose: _closeEffectPanel,
+  );
+
   void _openCanvasRatioMenu() {
     if (_exporting) return;
     setState(() {
@@ -5929,7 +6076,7 @@ class _EditorScreenState extends State<EditorScreen>
 
     // Stickers keep their own box aspect; text-fit would squash them to the
     // Giphy title string (e.g. timeline trim → 1:1 becomes ~2:1).
-    final next = updated.isSticker ? updated : fitOverlayBoxToText(updated);
+    final next = updated.isText ? fitOverlayBoxToText(updated) : updated;
     setState(() {
       final placed = assignOverlayLane(
         project.overlays,
@@ -6098,7 +6245,7 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   void _startInlineEditing(TextOverlay overlay) {
-    if (overlay.isSticker) return;
+    if (!overlay.isText) return;
     // Native engine included: it drives the timeline, not _controller.
     _pauseIfPlaying();
     FocusManager.instance.primaryFocus?.unfocus();
@@ -6171,6 +6318,10 @@ class _EditorScreenState extends State<EditorScreen>
   void _editSelectedOverlay() {
     final overlay = _selectedOverlay;
     if (overlay == null) return;
+    if (overlay.isEffect) {
+      _openEffectPanel();
+      return;
+    }
     if (overlay.isSticker) {
       _openStickerStudio(replace: overlay);
       return;
@@ -6249,10 +6400,7 @@ class _EditorScreenState extends State<EditorScreen>
           final minutesLeft = eta.minutesLeft(clock.elapsed);
           tasks.progress(taskId, value, minutesLeft: minutesLeft);
           if (!mounted) return;
-          status.value = ExportStatus(
-            progress: next,
-            minutesLeft: minutesLeft,
-          );
+          status.value = ExportStatus(progress: next, minutesLeft: minutesLeft);
         },
       );
       if (_dailyFreeExportPending) {
@@ -6317,8 +6465,8 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   /// A vertical or square video longer than YouTube Shorts allow: says so
-  /// before the export (YouTube would post it as a regular video, cropped
-  /// on the home feed). "줄이기" stops here with the playhead at 2:59. True
+  /// before the export (YouTube posts it as a regular video, which is fine
+  /// unless a Short was wanted). "줄이기" stops here with the playhead at 2:59. True
   /// to go on with the export.
   Future<bool> _confirmShortsLength(VideoProject project) async {
     final preset = project.preset;
@@ -6343,14 +6491,14 @@ class _EditorScreenState extends State<EditorScreen>
           ),
           actions: [
             TextButton(
-              key: const Key('export-shorts-keep'),
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.exportShortsKeep),
-            ),
-            FilledButton(
               key: const Key('export-shorts-trim'),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: Text(l10n.exportShortsTrim),
+            ),
+            FilledButton(
+              key: const Key('export-shorts-keep'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.exportShortsKeep),
             ),
           ],
         );
@@ -6360,6 +6508,8 @@ class _EditorScreenState extends State<EditorScreen>
     if (trim == null || !mounted) return false;
     _track('export_shorts_choice', {'trim': trim});
     if (!trim) return true;
+    // Trimming needs the timeline.
+    if (_autoCutChoosing) _editAutoCut();
     _seek(preset.safeDuration);
     _showSnack(context.l10n.exportShortsTrimHint);
     return false;
@@ -6584,7 +6734,6 @@ class _EditorScreenState extends State<EditorScreen>
   /// Back out of the editor. An unnamed project asks for a name first;
   /// cancelling the dialog keeps the user in the editor.
   Future<void> _handleBack() async {
-    if (_autoCutReplacing) return;
     if (_exporting) {
       // Encoding: leave and let it finish in the background (the ring
       // follows it). Earlier steps (sheets, ads) still hold the editor.
@@ -6596,9 +6745,41 @@ class _EditorScreenState extends State<EditorScreen>
       return;
     }
     if (_namingProject) return;
+    if (_effectPanelOpen) {
+      _closeEffectPanel();
+      return;
+    }
+    if (_canChooseAutoCutAgain) {
+      _pauseIfPlaying();
+      if (_inStickerStudio) _closeStickerStudio('auto_cut_themes');
+      if (_transitionStudioCutIndex != null) {
+        await _closeTransitionStudio('auto_cut_themes');
+        if (!mounted) return;
+      }
+      setState(() {
+        _autoCutChoosing = true;
+        _canvasRatioOpen = false;
+        _speedBarSegmentId = null;
+        _selectedSegmentId = null;
+        _selectedMusicId = null;
+        _selectedTransitionAfterIndex = null;
+      });
+      return;
+    }
     final project = _project;
     final named = !(project?.name?.trim().isEmpty ?? true);
-    if (project != null && named) {
+    if (_autoCutChoosing) {
+      // Just looking at themes: no questions. The cut stays in the projects.
+      if (project != null && !named) {
+        _namingProject = true;
+        try {
+          await _setProjectName(await _nextDefaultProjectName());
+        } finally {
+          _namingProject = false;
+        }
+        if (!mounted) return;
+      }
+    } else if (project != null && named) {
       // A named project leaves on purpose only: the exit sits where a stray
       // tap lands, so confirm first.
       _namingProject = true;
@@ -6761,15 +6942,25 @@ class _EditorScreenState extends State<EditorScreen>
           titleSpacing: 0,
           // An exit icon, not a back chevron: "<" was tapped by mistake.
           leading: IconButton(
-            icon: const Icon(Icons.logout_rounded),
-            tooltip: l10n.editorExit,
+            icon: Icon(
+              _canChooseAutoCutAgain
+                  ? Icons.arrow_back_rounded
+                  : Icons.logout_rounded,
+            ),
+            tooltip: _canChooseAutoCutAgain
+                ? l10n.autoCutThemeTitle
+                : l10n.editorExit,
             onPressed: _exporting && _exportTaskId == null
                 ? null
                 : () => unawaited(_handleBack()),
           ),
-          title: _buildEditorTitle(l10n, project),
+          title: _autoCutChoosing
+              ? Text(l10n.autoCut)
+              : _buildEditorTitle(l10n, project),
           actions: [
-            if (inTextStudio)
+            if (_autoCutChoosing)
+              const SizedBox.shrink()
+            else if (inTextStudio)
               TextButton(
                 onPressed: _exporting
                     ? null
@@ -6825,12 +7016,6 @@ class _EditorScreenState extends State<EditorScreen>
                 // sheet only paints on top and never reflows this column.
                 Column(
                   children: [
-                    if (widget.autoCut != null)
-                      AutoCutBar(
-                        busy: _autoCutReplacing,
-                        onOtherStyle: _chooseAutoCutStyle,
-                        onAgain: () => _remakeAutoCut(widget.autoCut!.style),
-                      ),
                     Expanded(
                       child: ColoredBox(
                         color: _previewChromeColor,
@@ -6917,8 +7102,10 @@ class _EditorScreenState extends State<EditorScreen>
                                                       videoChild: Stack(
                                                         fit: StackFit.expand,
                                                         children: [
-                                                          _buildPreviewVideoChild(
-                                                            controller,
+                                                          _graded(
+                                                            _buildPreviewVideoChild(
+                                                              controller,
+                                                            ),
                                                           ),
                                                           // Music/text past picture → solid black.
                                                           if (_playheadPastPicture)
@@ -7086,8 +7273,8 @@ class _EditorScreenState extends State<EditorScreen>
                                   // Sit on the preview slot (not the video frame) so
                                   // letterboxing never covers the control.
                                   if (!_canvasRatioOpen &&
+                                      !_autoCutChoosing &&
                                       !_captionSetupOpen &&
-                                      !_speedBarOpen &&
                                       !_exporting)
                                     Positioned(
                                       top: 8,
@@ -7116,7 +7303,26 @@ class _EditorScreenState extends State<EditorScreen>
                                         ),
                                       ),
                                     ),
-                                  if (editingOverlay == null)
+                                  if ((_autoCutChoosing || _effectPanelOpen) &&
+                                      !_exporting)
+                                    Positioned.fill(
+                                      child: AutoCutPlaybackMark(
+                                        playing: _transportPlaying,
+                                        progress:
+                                            _autoCutChoosing ||
+                                                _sequenceDuration <=
+                                                    Duration.zero
+                                            ? null
+                                            : (_timelinePlayhead
+                                                          .inMicroseconds /
+                                                      _sequenceDuration
+                                                          .inMicroseconds)
+                                                  .clamp(0.0, 1.0),
+                                      ),
+                                    ),
+                                  if (editingOverlay == null &&
+                                      !_autoCutChoosing &&
+                                      !_effectPanelOpen)
                                     _buildPreviewDockDragEdge(
                                       zoneHeight: constraints.maxHeight * 0.2,
                                     ),
@@ -7175,21 +7381,12 @@ class _EditorScreenState extends State<EditorScreen>
                                         ),
                                       ),
                                     ),
-                                  if (_speedBarOpen && !_exporting)
-                                    Positioned(
-                                      top: 0,
-                                      left: 0,
-                                      right: 0,
-                                      child: ClipSpeedBar(
-                                        selected: _selectedVideoSegment!.speed,
-                                        isAvailable: (speed) => canPlayAtSpeed(
-                                          _selectedVideoSegment!,
-                                          speed,
-                                        ),
-                                        onSelected: _selectClipSpeed,
-                                        onClose: _toggleSpeedBar,
-                                      ),
-                                    ),
+                                  Positioned(
+                                    left: 0,
+                                    right: 0,
+                                    bottom: 0,
+                                    child: _buildSelectionBar(l10n),
+                                  ),
                                   ?_buildVoiceRecordOverlay(l10n),
                                 ],
                               );
@@ -7198,18 +7395,25 @@ class _EditorScreenState extends State<EditorScreen>
                         ),
                       ),
                     ),
-                    _buildDockResizeHandle(enabled: editingOverlay == null),
-                    _buildBottomDock(
-                      l10n: l10n,
-                      project: project,
-                      controller: controller,
-                      inTextStudio: inTextStudio,
-                      studioOverlay: studioOverlay,
-                      bodyH: bodyH,
-                      maxH: maxH,
-                      entryH: entryH,
-                      editingOverlay: editingOverlay,
-                    ),
+                    if (widget.autoCut case final autoCut?
+                        when _autoCutChoosing)
+                      _buildAutoCutDock(autoCut)
+                    else if (_effectPanelOpen)
+                      _buildEffectPanel(project)
+                    else ...[
+                      _buildDockResizeHandle(enabled: editingOverlay == null),
+                      _buildBottomDock(
+                        l10n: l10n,
+                        project: project,
+                        controller: controller,
+                        inTextStudio: inTextStudio,
+                        studioOverlay: studioOverlay,
+                        bodyH: bodyH,
+                        maxH: maxH,
+                        entryH: entryH,
+                        editingOverlay: editingOverlay,
+                      ),
+                    ],
                   ],
                 ),
                 // Keyboard tray — same strip for basic text and effect/template edit.
@@ -7253,8 +7457,7 @@ class _EditorScreenState extends State<EditorScreen>
         ),
       ),
     );
-    // Edits made now would be lost: a new auto cut is replacing this one.
-    return AbsorbPointer(absorbing: _autoCutReplacing, child: editor);
+    return editor;
   }
 
   /// Bottom dock: timeline chrome, text studio, or transition studio.
@@ -7749,7 +7952,7 @@ class _EditorScreenState extends State<EditorScreen>
     final autoCut = widget.autoCut;
     if (autoCut != null) {
       _togglePlay(byUser: false);
-      if (!autoCut.hasMusic) _showSnack(context.l10n.autoCutNoMusic);
+      if (autoCut.first.music == null) _showSnack(context.l10n.autoCutNoMusic);
       return;
     }
     if (widget.startWithCaptions) {
@@ -7759,64 +7962,135 @@ class _EditorScreenState extends State<EditorScreen>
     await _maybeStartOnboarding();
   }
 
-  Future<void> _chooseAutoCutStyle() async {
-    final current = widget.autoCut;
-    if (current == null) return;
-    _pauseIfPlaying();
-    final style = await showAutoCutStyleSheet(context, current: current.style);
-    if (style == null || !mounted) return;
-    await _remakeAutoCut(style);
-  }
-
-  /// Makes the auto cut again and hands it to the caller, which reopens the
-  /// editor on it. Edits made since would be lost, so those are asked about.
-  Future<void> _remakeAutoCut(AutoCutStyle style) async {
-    final current = widget.autoCut;
-    if (current == null || _autoCutReplacing || _exporting) return;
-    _pauseIfPlaying();
-    if (_history.canUndo && !await _confirmAutoCutReplace()) return;
-    if (!mounted) return;
-    _saveDebounce?.cancel();
-    setState(() => _autoCutReplacing = true);
-    _track('auto_cut_remake', {'style': style.name});
+  /// Plays [theme] on the picked files: the cut already made in it, or a new
+  /// one with other scenes and music when [again]. The current cut stays until
+  /// the new one is ready, and only the last tapped theme is shown.
+  Future<void> _selectAutoCutTheme(
+    AutoCutTheme theme, {
+    bool again = false,
+  }) async {
+    final autoCut = widget.autoCut;
+    final project = _project;
+    if (autoCut == null || project == null) return;
+    if (!_autoCutChoosing || _exporting) return;
+    final gen = ++_autoCutGen;
+    final made = _autoCuts[theme.id];
+    _track('auto_cut_theme', {'theme': theme.id, 'again': again});
+    if (made != null && !again) {
+      setState(() => _autoCutLoadingId = null);
+      await _showAutoCut(made, gen);
+      return;
+    }
+    setState(() => _autoCutLoadingId = theme.id);
     try {
-      final next = await AutoCutService().remake(current, style: style);
-      if (!mounted) return;
-      Navigator.of(context).pop(next);
+      final next = await _autoCutService.cut(
+        project,
+        autoCut.footage,
+        theme,
+        seed: made == null ? 0 : made.seed + 1,
+        heard: {for (final cut in _allAutoCuts) ?cut.music?.externalId},
+      );
+      _allAutoCuts.add(next);
+      if (!mounted) {
+        // Too late for the clean-up in [dispose].
+        await AutoCutService.deleteUnusedMusic(project, [next]);
+        return;
+      }
+      _autoCuts[theme.id] = next;
+      if (gen == _autoCutGen) await _showAutoCut(next, gen);
     } catch (error, stack) {
-      if (!mounted) return;
-      setState(() => _autoCutReplacing = false);
+      if (!mounted || gen != _autoCutGen) return;
       showLoggedSnackBar(
         context,
         context.l10n.autoCutFailed,
         error: error,
         stackTrace: stack,
       );
+    } finally {
+      if (mounted && gen == _autoCutGen) {
+        setState(() => _autoCutLoadingId = null);
+      }
     }
   }
 
-  Future<bool> _confirmAutoCutReplace() async {
-    final replace = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        final l10n = dialogContext.l10n;
-        return AlertDialog(
-          title: Text(l10n.autoCutReplaceTitle),
-          content: Text(l10n.autoCutReplaceBody),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(l10n.autoCutAgain),
-            ),
-          ],
-        );
-      },
+  /// Puts [cut] on the timeline and plays it from the start.
+  Future<void> _showAutoCut(AutoCut cut, int gen) async {
+    final project = _project;
+    if (project == null) return;
+    _pauseIfPlaying();
+    cut.applyTo(project);
+    _history.clear();
+    _scrubPlayhead = null;
+    _pendingTimelineSeek = null;
+    _selectedSegmentId = null;
+    _selectedOverlayId = null;
+    _selectedMusicId = null;
+    _selectedTransitionAfterIndex = null;
+    setState(() => _autoCutThemeId = cut.themeId);
+    await _persistProject();
+    await _attachTimelineCompositor(resume: false, seekTo: Duration.zero);
+    if (!mounted) return;
+    unawaited(_loadFilmstrip(project));
+    unawaited(_loadMusicWaveforms(project));
+    // Gone on to the timeline or the export meanwhile: leave it still.
+    if (gen != _autoCutGen || _exporting) return;
+    if (cut.music == null) _showSnack(context.l10n.autoCutNoMusic);
+    if (!_transportPlaying) _togglePlay(byUser: false);
+  }
+
+  /// From the themes on to the timeline, with the cut that is playing.
+  void _editAutoCut() {
+    _pauseIfPlaying();
+    _autoCutGen++;
+    _track('auto_cut_edit', {'theme': _autoCutThemeId});
+    setState(() => _autoCutChoosing = false);
+  }
+
+  /// Nothing edited yet: leaving the timeline goes back to the themes.
+  bool get _canChooseAutoCutAgain =>
+      widget.autoCut != null &&
+      !_autoCutChoosing &&
+      !_history.canUndo &&
+      _voicePhase == _VoiceRecordPhase.idle;
+
+  Widget _buildAutoCutDock(AutoCutResult autoCut) {
+    return Stack(
+      children: [
+        IgnorePointer(
+          ignoring: _exporting,
+          child: AutoCutThemePanel(
+            themes: autoCut.themes,
+            selectedId: _autoCutThemeId,
+            loadingId: _autoCutLoadingId,
+            expected: autoCut.lengths,
+            made: {
+              for (final MapEntry(:key, :value) in _autoCuts.entries)
+                key: value.length,
+            },
+            pictures: autoCut.pictures,
+            lookOf: AutoCutThemeService.shared.lookOf,
+            effectOf: AutoCutThemeService.shared.effectOf,
+            playing: _transportPlaying,
+            position: _timelinePlayhead,
+            duration: _sequenceDuration,
+            onTogglePlay: _togglePlay,
+            onSelect: _selectAutoCutTheme,
+            onAgain: () {
+              for (final theme in autoCut.themes) {
+                if (theme.id != _autoCutThemeId) continue;
+                unawaited(_selectAutoCutTheme(theme, again: true));
+              }
+            },
+            onEdit: _editAutoCut,
+            onExport: _presentExport,
+          ),
+        ),
+        if (_premiumGateBusy)
+          const Positioned.fill(child: _ExportGateBusyOverlay()),
+        if (_exportStatus case final status?)
+          Positioned.fill(child: ExportDockOverlay(status: status)),
+      ],
     );
-    return replace ?? false;
   }
 
   Future<void> _maybeStartOnboarding() async {
@@ -7939,17 +8213,104 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
-  VoidCallback? get _deleteSelectionAction {
-    if (_exporting) return null;
-    if (_selectedMusicId != null) return _removeSelectedMusic;
-    final overlayId = _selectedOverlayId;
-    if (overlayId != null) return () => _deleteOverlay(overlayId);
-    if (_selectedSegmentId != null) return _deleteSelectedSegment;
-    return null;
+  /// What [SelectionActionBar] offers for the selected item; empty hides it.
+  List<SelectionAction> _selectionActions(AppLocalizations l10n) {
+    SelectionAction delete(VoidCallback onPressed) => SelectionAction(
+      key: const ValueKey('selection-delete'),
+      icon: Icons.delete_outline_rounded,
+      label: l10n.editorToolDelete,
+      onPressed: onPressed,
+    );
+    SelectionAction duplicate(VoidCallback onPressed) => SelectionAction(
+      key: const ValueKey('selection-duplicate'),
+      icon: Icons.copy_rounded,
+      label: l10n.editorToolDuplicate,
+      onPressed: onPressed,
+    );
+    if (_selectedMusicId != null) return [delete(_removeSelectedMusic)];
+    final overlay = _selectedOverlay;
+    if (overlay != null) {
+      if (overlay.isEffect) {
+        return [
+          SelectionAction(
+            key: const ValueKey('selection-edit'),
+            icon: Icons.auto_awesome_rounded,
+            label: l10n.editorToolEdit,
+            onPressed: _openEffectPanel,
+          ),
+          delete(() => _deleteOverlay(overlay.id)),
+        ];
+      }
+      // On screen it carries these buttons itself, and a bar would cover
+      // captions. While playing, the selection comes and goes by itself.
+      if (_transportPlaying || overlay.isVisibleAt(_playhead)) return const [];
+      return [
+        SelectionAction(
+          key: const ValueKey('selection-edit'),
+          icon: Icons.edit_outlined,
+          label: l10n.editorToolEdit,
+          onPressed: () {
+            // Its studio works on what the video shows.
+            _seek(overlay.start);
+            _editSelectedOverlay();
+          },
+        ),
+        duplicate(() => _duplicateOverlay(overlay)),
+        delete(() => _deleteOverlay(overlay.id)),
+      ];
+    }
+    if (_selectedSegmentId == null) return const [];
+    return [
+      duplicate(_duplicateSelectedSegment),
+      if (_selectedVideoSegment != null)
+        SelectionAction(
+          key: const ValueKey('editor-tool-speed'),
+          icon: Icons.speed_rounded,
+          label: l10n.editorToolSpeed,
+          onPressed: _toggleSpeedBar,
+        ),
+      delete(_deleteSelectedSegment),
+    ];
   }
 
-  /// Every tool on one line, icon over name: things to add first, then what
-  /// to do with the selection (dimmed until there is one).
+  /// Over the bottom of the video: the selected item's actions, or the speed
+  /// choices opened from them.
+  Widget _buildSelectionBar(AppLocalizations l10n) {
+    if (_exporting ||
+        _autoCutChoosing ||
+        _effectPanelOpen ||
+        _captionSetupOpen ||
+        _canvasRatioOpen ||
+        _editingOverlayId != null ||
+        _inTextStudio ||
+        _inStickerStudio ||
+        _transitionStudioCutIndex != null ||
+        _voicePhase != _VoiceRecordPhase.idle) {
+      return const SizedBox.shrink();
+    }
+    final actions = _selectionActions(l10n);
+    if (actions.isEmpty) return const SizedBox.shrink();
+    return ValueListenableBuilder<double?>(
+      valueListenable: _dockHeight,
+      builder: (context, _, _) {
+        // Full view: only the video and its player controls.
+        if (_inFullView) return const SizedBox.shrink();
+        final segment = _selectedVideoSegment;
+        if (!_speedBarOpen || segment == null) {
+          return SelectionActionBar(actions: actions);
+        }
+        return ClipSpeedBar(
+          selected: segment.speed,
+          isAvailable: (speed) => canPlayAtSpeed(segment, speed),
+          onSelected: _selectClipSpeed,
+          onClose: _toggleSpeedBar,
+        );
+      },
+    );
+  }
+
+  /// Things to add, and the split at the playhead. What works on a selected
+  /// item is in [_buildSelectionBar].
   Widget _buildBottomActions(AppLocalizations l10n) {
     final voiceIdle = _voicePhase == _VoiceRecordPhase.idle;
     final tools = <Widget>[
@@ -7967,6 +8328,15 @@ class _EditorScreenState extends State<EditorScreen>
         label: l10n.editorToolSticker,
         tooltip: l10n.addSticker,
         onPressed: _exporting ? null : _openStickerStudio,
+      ),
+      KeyedSubtree(
+        key: _onboardSplitKey,
+        child: AppToolButton(
+          icon: const Icon(Icons.content_cut_rounded),
+          label: l10n.editorToolSplit,
+          tooltip: l10n.splitVideo,
+          onPressed: _exporting ? null : _splitAtPlayhead,
+        ),
       ),
       AppToolButton(
         icon: const Icon(Icons.music_note_rounded),
@@ -7987,38 +8357,16 @@ class _EditorScreenState extends State<EditorScreen>
             ? null
             : () => unawaited(_onVoiceRecordPressed()),
       ),
-      KeyedSubtree(
-        key: _onboardSplitKey,
-        child: AppToolButton(
-          icon: const Icon(Icons.content_cut_rounded),
-          label: l10n.editorToolSplit,
-          tooltip: l10n.splitVideo,
-          onPressed: _exporting ? null : _splitAtPlayhead,
-        ),
-      ),
-      if (_selectedVideoSegment != null)
+      // From the server: without its lists there is nothing to choose.
+      if (AutoCutThemeService.shared.effects.isNotEmpty ||
+          AutoCutThemeService.shared.looks.isNotEmpty)
         AppToolButton(
-          key: const ValueKey('editor-tool-speed'),
-          icon: const Icon(Icons.speed_rounded),
-          label: l10n.editorToolSpeed,
-          active: _speedBarOpen,
-          onPressed: _exporting ? null : _toggleSpeedBar,
-        )
-      else
-        AppToolButton(
-          icon: const Icon(Icons.edit_outlined),
-          label: l10n.editorToolEdit,
-          tooltip: l10n.editText,
-          onPressed: _exporting || _selectedOverlay == null
-              ? null
-              : _editSelectedOverlay,
+          key: const ValueKey('editor-tool-effect'),
+          icon: const Icon(Icons.auto_awesome_rounded),
+          label: l10n.editorToolEffect,
+          tooltip: l10n.editorToolEffect,
+          onPressed: _exporting || !voiceIdle ? null : _openEffectPanel,
         ),
-      AppToolButton(
-        icon: const Icon(Icons.delete_outline_rounded),
-        label: l10n.editorToolDelete,
-        tooltip: l10n.deleteSegment,
-        onPressed: _deleteSelectionAction,
-      ),
     ];
     return Padding(
       // Dock already clears the home indicator; keep a small gap only.

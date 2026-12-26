@@ -33,6 +33,7 @@ const _textClipFill = AppTheme.laneText;
 
 /// Sticker clip fill on the shared overlay track — ochre vs text plum.
 const _stickerClipFill = AppTheme.laneSticker;
+const _effectClipFill = AppTheme.laneEffect;
 
 /// Corner of an unselected bar; a selected one is square under its caps.
 const _clipRadius = Radius.circular(5);
@@ -3473,7 +3474,7 @@ class TimelineWidgetState extends State<TimelineWidget>
   List<Widget> _buildLaneTextsChips() {
     final lanes = <int>{
       for (final o in widget.overlays)
-        if (!o.isSticker) o.lane,
+        if (o.isText) o.lane,
     }.toList()..sort();
     final selectedId = widget.selectedOverlayId;
     final chips = <Widget>[];
@@ -3803,6 +3804,9 @@ class TimelineWidgetState extends State<TimelineWidget>
                         lanesScrollY: _lanesScrollY,
                         lanesContentHeight: _lanesContentHeight,
                         musicContentHeight: _musicContentHeight,
+                        languageCode: Localizations.localeOf(
+                          context,
+                        ).languageCode,
                         laneLabelStyle: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -3901,6 +3905,7 @@ class _TimelinePainter extends CustomPainter {
     required this.lanesContentHeight,
     required this.musicContentHeight,
     required this.laneLabelStyle,
+    required this.languageCode,
     this.mediaAssets = const [],
     required this.filmstrip,
     this.selectedOverlayId,
@@ -3950,6 +3955,9 @@ class _TimelinePainter extends CustomPainter {
   final double lanesContentHeight;
   final double musicContentHeight;
   final TextStyle laneLabelStyle;
+
+  /// For the names of effects, which come from the server.
+  final String languageCode;
   final TimelineFilmstrip filmstrip;
   final String? selectedOverlayId;
   final String? selectedSegmentId;
@@ -5067,8 +5075,12 @@ class _TimelinePainter extends CustomPainter {
 
     final rect = Rect.fromLTRB(left, laneTop, right, laneTop + _laneHeight);
 
-    // Stickers share the text track but use a yellow fill for at-a-glance.
-    final fill = overlay.isSticker ? _stickerClipFill : _textClipFill;
+    // Stickers and effects share the text track, each with its own fill.
+    final fill = switch (overlay.kind) {
+      OverlayKind.text => _textClipFill,
+      OverlayKind.sticker => _stickerClipFill,
+      OverlayKind.effect => _effectClipFill,
+    };
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         // A hairline of lane between neighbours so each bar reads apart.
@@ -5080,9 +5092,12 @@ class _TimelinePainter extends CustomPainter {
     _paintLaneLabel(
       canvas,
       rect,
-      overlay.isSticker
-          ? (overlay.text.trim().isEmpty ? 'Sticker' : overlay.text)
-          : overlay.text,
+      switch (overlay.kind) {
+        OverlayKind.text => overlay.text,
+        OverlayKind.sticker =>
+          overlay.text.trim().isEmpty ? 'Sticker' : overlay.text,
+        OverlayKind.effect => overlay.effect?.title(languageCode) ?? '',
+      },
     );
 
     if (selected) {

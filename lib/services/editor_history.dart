@@ -2,6 +2,7 @@ import 'package:aveditor/models/canvas_ratio.dart';
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/project_music.dart';
 import 'package:aveditor/models/text_overlay.dart';
+import 'package:aveditor/models/video_effect.dart';
 import 'package:aveditor/models/video_project.dart';
 
 /// Immutable editor state used for undo/redo.
@@ -13,6 +14,7 @@ class EditorSnapshot {
     required this.canvas,
     required this.canvasMediaId,
     required this.musicTracks,
+    required this.look,
     this.selectedSegmentId,
     this.selectedOverlayId,
     this.selectedMusicId,
@@ -24,6 +26,7 @@ class EditorSnapshot {
   final CanvasRatio canvas;
   final String? canvasMediaId;
   final List<ProjectMusic> musicTracks;
+  final VideoLook? look;
   final String? selectedSegmentId;
   final String? selectedOverlayId;
   final String? selectedMusicId;
@@ -45,6 +48,7 @@ class EditorSnapshot {
       musicTracks: project.musicTracks
           .map((m) => m.copyWith())
           .toList(growable: false),
+      look: project.look,
       selectedSegmentId: selectedSegmentId,
       selectedOverlayId: selectedOverlayId,
       selectedMusicId: selectedMusicId,
@@ -64,6 +68,7 @@ class EditorSnapshot {
     project.rotation = rotation;
     project.canvas = canvas;
     project.canvasMediaId = canvasMediaId;
+    project.look = look;
     project.touch();
   }
 

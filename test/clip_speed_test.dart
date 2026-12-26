@@ -94,6 +94,45 @@ void main() {
     );
   });
 
+  test('a duplicate follows its clip and moves the later texts', () {
+    final segments = [
+      clip(0, 4000),
+      clip(1000, 7000, speed: 2).copyWith(
+        volume: 0.4,
+        transitionId: 'fade',
+        transitionDuration: ms(500),
+      ),
+      clip(0, 2000, media: 'b'),
+    ];
+    final result = duplicateClip(segments, [
+      text(1000, 3000), // before
+      text(4500, 7000), // on the clip, to its very end
+      text(7000, 8000), // on the next clip
+      text(0, 9000), // over everything
+    ], segmentId: segments[1].id)!;
+    expect(result.segments, hasLength(4));
+    expect(result.segments[2], result.copy);
+    expect({for (final s in result.segments) s.id}, hasLength(4));
+    expect(result.copy.id, isNot(segments[1].id));
+    expect(
+      (result.copy.start, result.copy.end, result.copy.speed),
+      (ms(1000), ms(7000), 2),
+    );
+    expect(result.copy.volume, 0.4);
+    // The transition still leads into clip b.
+    expect(result.segments[1].hasTransition, isFalse);
+    expect(result.copy.transitionId, 'fade');
+    expect(exportTimelineDuration(result.segments), ms(12000));
+    expect(
+      [
+        for (final o in result.overlays)
+          (o.start.inMilliseconds, o.end.inMilliseconds),
+      ],
+      [(1000, 3000), (4500, 7000), (10000, 11000), (0, 12000)],
+    );
+    expect(duplicateClip(segments, const [], segmentId: 'gone'), isNull);
+  });
+
   test('speeds that leave almost nothing are refused', () {
     expect(canPlayAtSpeed(clip(0, 250), 2), isTrue);
     expect(canPlayAtSpeed(clip(0, 250), 3), isFalse);

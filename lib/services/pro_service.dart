@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 
+import 'package:aveditor/app_auth_provider.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/services/api_service.dart';
 import 'package:aveditor/services/credit_service.dart';
@@ -124,6 +125,19 @@ class ProService extends ChangeNotifier {
   PlanTier _iapSyncBest = PlanTier.free;
   String? _iapSyncBestProductId;
   List<Future<bool>> _iapSyncVerifies = [];
+
+  /// Signed in to the app account. Only being signed out means "no plan": a
+  /// missing token can also be a bad connection.
+  @visibleForTesting
+  bool Function() isSignedIn = () => AppAuthProvider.shared.isLoggedIn();
+
+  /// Token for the server, null when it cannot be had right now.
+  @visibleForTesting
+  Future<String?> Function() readAuthToken = () async {
+    await ApiService.shared.ensureAuthToken();
+    final token = ApiService.shared.token;
+    return token == null || token.isEmpty ? null : token;
+  };
 
   /// True when editing unlock is active (Plus / Pro / Studio / debug).
   bool get isPro => tier != PlanTier.free;
@@ -389,10 +403,8 @@ class ProService extends ChangeNotifier {
       return;
     }
 
-    await ApiService.shared.ensureAuthToken();
-    final loggedInAtStart = ApiService.shared.token?.isNotEmpty == true;
     // Account-based: without login, never surface a StoreKit-only paid plan.
-    if (!loggedInAtStart) {
+    if (!isSignedIn()) {
       await _setStoreTier(PlanTier.free);
       _iapLog('launch skip IAP sync — signed out → Free');
       return;
@@ -490,19 +502,20 @@ class ProService extends ChangeNotifier {
   }
 
   /// Returns true when the server answered (its tier is authoritative);
-  /// false on network / server errors, where the local tier is kept.
+  /// false on network / server / token errors, where the local tier is kept.
   Future<bool> refreshEntitlementFromServer() async {
     try {
-      await CreditService.instance.ensureInitialized();
-      final deviceKey = await CreditService.instance.deviceKey();
-      final api = ApiService.shared;
-      await api.ensureAuthToken();
-      final token = api.token;
-      final loggedIn = token != null && token.isNotEmpty;
       // Purchases are account-scoped; without login there is no paid plan.
-      if (!loggedIn) {
+      if (!isSignedIn()) {
         await _setStoreTier(PlanTier.free);
         return true;
+      }
+      await CreditService.instance.ensureInitialized();
+      final deviceKey = await CreditService.instance.deviceKey();
+      final token = await readAuthToken();
+      if (token == null) {
+        _iapLog('entitlement refresh: no token — keeping ${_storeTier.name}');
+        return false;
       }
       final headers = <String, String>{
         'Content-Type': 'application/json; charset=utf-8',
@@ -766,15 +779,12 @@ class ProService extends ChangeNotifier {
           _iapSyncVerifies.add(verify);
           unawaited(verify);
         } else {
-          // Unsolicited redelivery — finish only; entitlement already from launch.
+          // A renewal, or a restore that came after the sync stopped waiting.
           _iapLog(
-            'complete-only unsolicited ${purchase.status.name} '
-            'product=${purchase.productID} '
+            'late ${purchase.status.name} product=${purchase.productID} '
             'waitingFor=${waiting ? _pendingProductId : '-'}',
           );
-          if (purchase.pendingCompletePurchase) {
-            unawaited(_iap.completePurchase(purchase));
-          }
+          unawaited(_verifyLate(purchase, purchaseWaiting: waiting));
         }
         continue;
       }
@@ -889,8 +899,7 @@ class ProService extends ChangeNotifier {
     final best = _iapSyncBest;
     final bestProduct = _iapSyncBestProductId;
     final serverAnswered = await refreshEntitlementFromServer();
-    final loggedIn = ApiService.shared.token?.isNotEmpty == true;
-    if (loggedIn &&
+    if (isSignedIn() &&
         !serverAnswered &&
         _tierRank(best) > _tierRank(_storeTier)) {
       _iapLog('server unreachable — using store tier ${best.name}');
@@ -915,6 +924,23 @@ class ProService extends ChangeNotifier {
     }
     await _reconcileStoreWithServer();
     return isPro;
+  }
+
+  /// Sends the receipt to the server, then shows the server's verdict: the
+  /// receipt may be an old or lower plan. While another purchase is running
+  /// that one decides, so this only finishes the store transaction.
+  Future<void> _verifyLate(
+    PurchaseDetails purchase, {
+    required bool purchaseWaiting,
+  }) async {
+    if (purchaseWaiting) {
+      if (purchase.pendingCompletePurchase) {
+        await _iap.completePurchase(purchase);
+      }
+      return;
+    }
+    await _verifyAndFinish(purchase, allowDowngrade: false);
+    await refreshEntitlementFromServer();
   }
 
   Future<bool> _verifyAndFinish(
@@ -945,10 +971,8 @@ class ProService extends ChangeNotifier {
   }) async {
     await CreditService.instance.ensureInitialized();
     final deviceKey = await CreditService.instance.deviceKey();
-    final api = ApiService.shared;
-    await api.ensureAuthToken();
-    final token = api.token;
-    if (token == null || token.isEmpty) {
+    final token = await readAuthToken();
+    if (token == null) {
       _iapLog('verify aborted — app account (Firebase) token required');
       return false;
     }

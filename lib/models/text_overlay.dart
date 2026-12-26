@@ -1,5 +1,6 @@
 import 'package:aveditor/models/text_overlay_style.dart';
 import 'package:aveditor/models/text_style_template.dart';
+import 'package:aveditor/models/video_effect.dart';
 import 'package:aveditor/utils/timeline_math.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -16,9 +17,9 @@ const double kDefaultStickerBox = 320;
 
 const Object _unset = Object();
 
-enum OverlayKind { text, sticker }
+enum OverlayKind { text, sticker, effect }
 
-/// Time-bounded text or sticker overlay on the video preview.
+/// Time-bounded text, sticker or full-frame effect over the video.
 ///
 /// [fontSize], [boxWidth] and [boxHeight] are measured in frame pixels — see
 /// [kOverlayFrameWidth]. The box and the font scale together, so the text keeps
@@ -51,6 +52,7 @@ class TextOverlay {
     this.stickerLocalPath,
     this.stickerGiphyId,
     this.stickerPreviewUrl,
+    this.effect,
   }) : id = id ?? const Uuid().v4();
 
   final String id;
@@ -58,7 +60,7 @@ class TextOverlay {
   Duration start;
   Duration end;
 
-  /// `text` (default) or Giphy/image `sticker`.
+  /// `text` (default), Giphy/image `sticker` or [effect].
   final OverlayKind kind;
 
   double fontSize;
@@ -106,7 +108,12 @@ class TextOverlay {
   String? stickerGiphyId;
   String? stickerPreviewUrl;
 
+  /// Covers the whole frame, under all texts and stickers.
+  final VideoEffect? effect;
+
+  bool get isText => kind == OverlayKind.text;
   bool get isSticker => kind == OverlayKind.sticker;
+  bool get isEffect => kind == OverlayKind.effect;
 
   TextStyleTemplate? get template => TextStyleTemplateCatalog.byId(templateId);
 
@@ -134,6 +141,7 @@ class TextOverlay {
     Object? stickerLocalPath = _unset,
     Object? stickerGiphyId = _unset,
     Object? stickerPreviewUrl = _unset,
+    VideoEffect? effect,
   }) {
     return TextOverlay(
       id: id,
@@ -176,6 +184,7 @@ class TextOverlay {
       stickerPreviewUrl: identical(stickerPreviewUrl, _unset)
           ? this.stickerPreviewUrl
           : stickerPreviewUrl as String?,
+      effect: effect ?? this.effect,
     );
   }
 
@@ -230,6 +239,7 @@ class TextOverlay {
       stickerLocalPath: stickerLocalPath,
       stickerGiphyId: stickerGiphyId,
       stickerPreviewUrl: stickerPreviewUrl,
+      effect: effect,
     );
   }
 
@@ -257,6 +267,7 @@ class TextOverlay {
     if (stickerLocalPath != null) 'stickerLocalPath': stickerLocalPath,
     if (stickerGiphyId != null) 'stickerGiphyId': stickerGiphyId,
     if (stickerPreviewUrl != null) 'stickerPreviewUrl': stickerPreviewUrl,
+    if (effect != null) 'effect': effect!.toJson(),
     'textAlign': textAlign.name,
     'alignmentX': alignment.x,
     'alignmentY': alignment.y,
@@ -287,6 +298,7 @@ class TextOverlay {
       stickerLocalPath: json['stickerLocalPath'] as String?,
       stickerGiphyId: json['stickerGiphyId'] as String?,
       stickerPreviewUrl: json['stickerPreviewUrl'] as String?,
+      effect: VideoEffect.tryParse(json['effect']),
       textAlign: _textAlignFromJson(json['textAlign'] as String?),
       alignment: Alignment(
         (json['alignmentX'] as num?)?.toDouble() ?? 0,
@@ -305,8 +317,7 @@ class TextOverlay {
 }
 
 OverlayKind _kindFromJson(String? value) {
-  if (value == 'sticker') return OverlayKind.sticker;
-  return OverlayKind.text;
+  return OverlayKind.values.asNameMap()[value] ?? OverlayKind.text;
 }
 
 TextAlign _textAlignFromJson(String? value) {

@@ -32,6 +32,7 @@ bool segmentsUseLocalMediaClocks(List<ClipSegment> segments) {
 }
 
 /// Packed timeline length: video plus any music/text that extends past EOF.
+/// Effects decorate the picture, so one that outlasts it adds nothing.
 Duration projectSequenceDuration({
   required List<ClipSegment> segments,
   required Duration sourceDuration,
@@ -46,6 +47,7 @@ Duration projectSequenceDuration({
     if (span != null && span.end > total) total = span.end;
   }
   for (final overlay in overlays) {
+    if (overlay.isEffect) continue;
     final span = overlayTimelineSpan(overlay, segments);
     if (span != null && span.end > total) total = span.end;
   }

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -6,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:aveditor/models/text_entrance_animation.dart';
 import 'package:aveditor/models/text_fx.dart';
 import 'package:aveditor/models/text_overlay.dart';
+import 'package:aveditor/models/video_effect.dart';
 import 'package:aveditor/services/sticker_storage_service.dart';
 import 'package:aveditor/services/text_pack_image_cache.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
@@ -14,6 +16,7 @@ import 'package:aveditor/widgets/overlay_ink_metrics.dart';
 import 'package:aveditor/widgets/overlay_geometry.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/widgets/text_entrance.dart';
+import 'package:aveditor/widgets/video_effect_paint.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
@@ -68,6 +71,15 @@ class OverlayRaster {
 
 const double exportEntranceFps = 24;
 const double exportStickerFps = 15;
+const double exportEffectFps = 24;
+
+/// Effects are drawn at most this large (short side) and scaled up by the
+/// exporter: soft little shapes lose nothing, and a full-size loop would take
+/// several times as long to draw.
+const int exportEffectShortSide = 720;
+
+/// The same when there are only wide soft glows, which make heavy PNGs.
+const int exportGlowShortSide = 270;
 
 /// Paints text overlays with Flutter's own text engine, then composites via
 /// the native OS exporter (AVFoundation / Media3).
@@ -88,14 +100,41 @@ class OverlayRasterService {
     // Warm faces (incl. Basic → Noto KR fallback) before measuring / painting.
     await Future.wait([
       for (final o in overlays)
-        if (!o.isSticker && o.text.trim().isNotEmpty) ensureOverlayFonts(o),
+        if (o.isText && o.text.trim().isNotEmpty) ensureOverlayFonts(o),
     ]);
 
     final rendered = <OverlayRaster>[];
+    // The same effect used twice is drawn once.
+    final effects = <String, OverlayRaster>{};
     final canvasSize = ui.Size(width.toDouble(), height.toDouble());
     for (var i = 0; i < overlays.length; i++) {
       if (i > 0) onProgress?.call(i / overlays.length);
       final overlay = overlays[i];
+      if (overlay.isEffect) {
+        final effect = overlay.effect;
+        if (effect == null) continue;
+        final key = jsonEncode(effect.toJson());
+        final drawn = effects[key] ??= await renderEffectLoop(
+          overlay,
+          effect: effect,
+          width: width,
+          height: height,
+          outputDir: Directory(p.join(outputDir.path, 'overlay_${i}_effect')),
+          onProgress: (done) => onProgress?.call((i + done) / overlays.length),
+        );
+        rendered.add(
+          OverlayRaster(
+            overlay: overlay,
+            sequenceDir: drawn.sequenceDir,
+            frameCount: drawn.frameCount,
+            frameRate: drawn.frameRate,
+            sequenceDurationMs: drawn.sequenceDurationMs,
+            loop: true,
+          ),
+        );
+        continue;
+      }
+
       if (overlay.isSticker) {
         final sticker = await renderStickerSequence(
           overlay,
@@ -153,11 +192,7 @@ class OverlayRasterService {
         continue;
       }
 
-      final cut = await renderCroppedPng(
-        overlay,
-        width: width,
-        height: height,
-      );
+      final cut = await renderCroppedPng(overlay, width: width, height: height);
       final file = File(p.join(outputDir.path, 'overlay_$i.png'));
       await file.writeAsBytes(cut.png, flush: true);
       rendered.add(
@@ -171,6 +206,65 @@ class OverlayRasterService {
     }
     onProgress?.call(1);
     return rendered;
+  }
+
+  /// One loop of [effect] as whole-frame PNGs; the exporter repeats them.
+  @visibleForTesting
+  Future<OverlayRaster> renderEffectLoop(
+    TextOverlay overlay, {
+    required VideoEffect effect,
+    required int width,
+    required int height,
+    required Directory outputDir,
+    void Function(double done)? onProgress,
+  }) async {
+    await VideoEffectSprites.shared.ensure();
+    await outputDir.create(recursive: true);
+    final scale = math.min(
+      1.0,
+      (effect.layers.every((layer) => layer.shape == EffectShape.glow)
+              ? exportGlowShortSide
+              : exportEffectShortSide) /
+          math.min(width, height),
+    );
+    final size = ui.Size(
+      (width * scale).roundToDouble(),
+      (height * scale).roundToDouble(),
+    );
+    final loopMs = effect.loop.inMilliseconds;
+    final count = (loopMs / 1000 * exportEffectFps).round();
+    for (var f = 0; f < count; f++) {
+      final recorder = ui.PictureRecorder();
+      paintVideoEffect(
+        Canvas(recorder),
+        size,
+        effect,
+        effect.loop * (f / count),
+      );
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(
+        size.width.round(),
+        size.height.round(),
+      );
+      picture.dispose();
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (data == null)
+        throw StateError('Failed to encode effect ${effect.id}');
+      final name = 'frame_${(f + 1).toString().padLeft(4, '0')}.png';
+      await File(
+        p.join(outputDir.path, name),
+      ).writeAsBytes(data.buffer.asUint8List());
+      onProgress?.call((f + 1) / count);
+    }
+    return OverlayRaster(
+      overlay: overlay,
+      sequenceDir: outputDir,
+      frameCount: count,
+      frameRate: exportEffectFps,
+      sequenceDurationMs: loopMs,
+      loop: true,
+    );
   }
 
   /// Text FX title as timed pieces: intro frames, one still while resting,
@@ -196,12 +290,12 @@ class OverlayRasterService {
       frameWidth: width.toDouble(),
     ).fontSize;
     TextFxFrame frameAt(int elapsedMs) => evaluateTextFx(
-          fx: fx,
-          text: overlay.text,
-          elapsedMs: elapsedMs,
-          spanMs: spanMs,
-          fontSize: fontSize,
-        );
+      fx: fx,
+      text: overlay.text,
+      elapsedMs: elapsedMs,
+      spanMs: spanMs,
+      fontSize: fontSize,
+    );
 
     Future<OverlayRaster> sequence(String name, int fromMs, int toMs) async {
       final dir = Directory(p.join(outputDir.path, 'overlay_${index}_$name'));
@@ -385,7 +479,9 @@ class OverlayRasterService {
         entrance: entrance,
       );
       final name = 'frame_${(f + 1).toString().padLeft(4, '0')}.png';
-      await File(p.join(outputDir.path, name)).writeAsBytes(cut.png, flush: true);
+      await File(
+        p.join(outputDir.path, name),
+      ).writeAsBytes(cut.png, flush: true);
       rects.add(cut.rect);
     }
     return rects;
@@ -567,9 +663,7 @@ class OverlayRasterService {
           cut.height.round(),
         );
         try {
-          final data = await cropped.toByteData(
-            format: ui.ImageByteFormat.png,
-          );
+          final data = await cropped.toByteData(format: ui.ImageByteFormat.png);
           if (data == null) {
             throw StateError('Failed to encode overlay ${overlay.id}');
           }
@@ -593,17 +687,35 @@ class OverlayRasterService {
     TextEntranceState? entrance,
     TextFxFrame? fx,
   }) async {
+    final recorder = ui.PictureRecorder();
+    await paintOn(
+      Canvas(
+        recorder,
+        Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+      ),
+      overlay,
+      width: width,
+      height: height,
+      entrance: entrance,
+      fx: fx,
+    );
+    return recorder.endRecording();
+  }
+
+  /// Draws [overlay] where the preview shows it on a [width] x [height] frame.
+  Future<void> paintOn(
+    Canvas canvas,
+    TextOverlay overlay, {
+    required int width,
+    required int height,
+    TextEntranceState? entrance,
+    TextFxFrame? fx,
+  }) async {
     // Same nudge on every frame: the face's ink must be measured first.
     await OverlayInkMetrics.ensure(
       overlayInkProbeStyle(overlay.fontFamily),
     ).timeout(const Duration(seconds: 2), onTimeout: () {});
     final box = overlayBoxForFrame(overlay, frameWidth: width.toDouble());
-
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(
-      recorder,
-      Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-    );
 
     // The preview rotates the whole chrome about the box centre; rotating the
     // canvas the same way keeps the text layout itself identical.
@@ -629,7 +741,6 @@ class OverlayRasterService {
       fx: fx,
     );
     if (box.rotation != 0) canvas.restore();
-    return recorder.endRecording();
   }
 }
 

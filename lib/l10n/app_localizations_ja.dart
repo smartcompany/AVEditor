@@ -771,9 +771,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get transitionDuration => '長さ';
 
   @override
-  String get deleteSegment => 'セグメントを削除';
-
-  @override
   String get splitOutOfRange => 'クリップ内に再生位置を移動してから分割してください。';
 
   @override
@@ -893,10 +890,49 @@ class AppLocalizationsJa extends AppLocalizations {
   String get uploadThumbnailSelect => 'サムネイルを選択';
 
   @override
+  String get uploadThumbnailEdit => 'サムネイルを編集';
+
+  @override
   String get uploadThumbnailAuto => '自動';
 
   @override
   String get uploadThumbnailFromPhoto => '写真から選択';
+
+  @override
+  String get thumbnailText => '文字';
+
+  @override
+  String get thumbnailLayout => '配置';
+
+  @override
+  String get thumbnailFilter => 'フィルタ';
+
+  @override
+  String get thumbnailMyPhoto => '写真';
+
+  @override
+  String get thumbnailPhotoFailed => '写真を読み込めませんでした。';
+
+  @override
+  String get thumbnailTextTitle => 'タイトル';
+
+  @override
+  String get thumbnailTextAccent => '強調';
+
+  @override
+  String get thumbnailTextCaption => '字幕';
+
+  @override
+  String get thumbnailTextBox => 'ボックス';
+
+  @override
+  String get thumbnailLayoutFill => '全面';
+
+  @override
+  String get thumbnailLayoutWhole => '全体を表示';
+
+  @override
+  String get thumbnailLayoutTitleBand => '上にタイトル欄';
 
   @override
   String get uploadPlaylist => '再生リスト';
@@ -1230,6 +1266,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get proRestoreNone => '復元できる購入はありません。';
+
+  @override
+  String proRestoreDone(String plan) {
+    return 'サブスクリプションを復元しました。現在$planをご利用中です。';
+  }
 
   @override
   String get proSection => 'サブスクリプション';
@@ -2055,6 +2096,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get editorToolDelete => '削除';
 
   @override
+  String get editorToolDuplicate => '複製';
+
+  @override
   String get homeNewVideo => '新しい動画を作成';
 
   @override
@@ -2444,15 +2488,15 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get exportShortsTooLongTitle => 'YouTubeショートは3分までです';
+  String get exportShortsTooLongTitle => 'YouTubeでは通常の動画になります';
 
   @override
   String exportShortsTooLongBody(String length) {
-    return 'この動画は$lengthあるため、YouTubeではショートではなく通常の動画として投稿されます。通常の動画はホーム画面で上下が切れて表示されることがあります。ショートにするには2分59秒以内にしてください。';
+    return 'この動画は$lengthあるため、ショート（3分以内）ではなく通常の動画として投稿されます。縦の動画は左右に余白が付き、ホーム画面のプレビューでは上下が切れて見えることがあります。ショートにするには2分59秒以内にしてください。';
   }
 
   @override
-  String get exportShortsTrim => '編集に戻って短くする';
+  String get exportShortsTrim => 'ショート用に短くする';
 
   @override
   String get exportShortsKeep => 'このまま書き出す';
@@ -2539,40 +2583,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoCutHint => '動画を選ぶだけで完成します';
 
   @override
-  String get autoCutStyleTitle => 'どんな雰囲気にしますか？';
+  String get autoCutThemeTitle => 'テーマを選んでください';
 
   @override
-  String get autoCutStyleTravel => '旅行';
-
-  @override
-  String get autoCutStyleTravelHint => '明るい音楽となめらかな切り替え';
-
-  @override
-  String get autoCutStyleDaily => '日常';
-
-  @override
-  String get autoCutStyleDailyHint => '穏やかな音楽とゆったりした場面';
-
-  @override
-  String get autoCutStyleUpbeat => 'アップテンポ';
-
-  @override
-  String get autoCutStyleUpbeatHint => '速い音楽と短い場面';
+  String get autoCutEdit => '編集する';
 
   @override
   String get autoCutMaking => '良い場面を選んで作成中';
 
   @override
-  String get autoCutOtherStyle => '別のスタイル';
-
-  @override
   String get autoCutAgain => '作り直す';
 
   @override
-  String get autoCutReplaceTitle => '作り直しますか？';
+  String get autoCutPlay => '再生';
 
   @override
-  String get autoCutReplaceBody => '編集した内容は失われます。元の動画はそのまま残ります。';
+  String get autoCutPause => '一時停止';
 
   @override
   String get autoCutNoMusic => '音楽を取得できなかったため、音楽なしで作成しました。';
@@ -2581,5 +2607,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoCutNoFootage => '動画が短すぎます。1秒以上の動画を選んでください。';
 
   @override
-  String get autoCutFailed => '作り直せませんでした。もう一度お試しください。';
+  String get autoCutFailed => '作成できませんでした。もう一度お試しください。';
+
+  @override
+  String get editorToolEffect => 'エフェクト';
+
+  @override
+  String get effectTabLooks => '色味';
+
+  @override
+  String get effectNone => 'なし';
+
+  @override
+  String autoCutSeconds(int seconds) {
+    return '$seconds秒';
+  }
+
+  @override
+  String autoCutAboutSeconds(int seconds) {
+    return '約$seconds秒';
+  }
 }

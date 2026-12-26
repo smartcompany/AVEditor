@@ -5,6 +5,7 @@ import 'package:aveditor/models/export_preset.dart';
 import 'package:aveditor/models/media_asset.dart';
 import 'package:aveditor/models/project_music.dart';
 import 'package:aveditor/models/text_overlay.dart';
+import 'package:aveditor/models/video_effect.dart';
 import 'package:aveditor/utils/clip_segment_ops.dart';
 import 'package:aveditor/utils/timeline_math.dart';
 import 'package:path/path.dart' as p;
@@ -51,6 +52,7 @@ class VideoProject {
     DateTime? updatedAt,
     this.lastExportedAt,
     this.canvasMediaId,
+    this.look,
   }) : mediaAssets = mediaAssets ?? [],
        segments =
            segments ??
@@ -95,6 +97,9 @@ class VideoProject {
   /// when the project is created, so reordering clips never changes the
   /// frame. Re-pinned only when that media leaves the timeline.
   String? canvasMediaId;
+
+  /// Colour grade of the whole video; null leaves the colours alone.
+  VideoLook? look;
 
   DateTime updatedAt;
 
@@ -267,6 +272,7 @@ class VideoProject {
       updatedAt: updatedAt,
       lastExportedAt: lastExportedAt,
       canvasMediaId: canvasMediaId,
+      look: look,
     );
   }
 
@@ -303,6 +309,7 @@ class VideoProject {
           ? null
           : (lastExportedAt ?? this.lastExportedAt),
       canvasMediaId: canvasMediaId,
+      look: look,
     );
   }
 
@@ -324,6 +331,7 @@ class VideoProject {
     'preset': preset.name,
     'canvas': canvas.name,
     if (canvasMediaId != null) 'canvasMediaId': canvasMediaId,
+    if (look != null) 'look': look!.toJson(),
     'overlays': overlays.map((overlay) => overlay.toJson()).toList(),
     'musicTracks': musicTracks.map((m) => m.toJson()).toList(),
   };
@@ -440,6 +448,7 @@ class VideoProject {
           ? null
           : DateTime.parse(json['lastExportedAt'] as String),
       canvasMediaId: json['canvasMediaId'] as String?,
+      look: VideoLook.tryParse(json['look']),
     );
   }
 }

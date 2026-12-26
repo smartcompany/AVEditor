@@ -1530,12 +1530,6 @@ abstract class AppLocalizations {
   /// **'Duration'**
   String get transitionDuration;
 
-  /// No description provided for @deleteSegment.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete segment'**
-  String get deleteSegment;
-
   /// No description provided for @splitOutOfRange.
   ///
   /// In en, this message translates to:
@@ -1758,6 +1752,12 @@ abstract class AppLocalizations {
   /// **'Select thumbnail'**
   String get uploadThumbnailSelect;
 
+  /// No description provided for @uploadThumbnailEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit thumbnail'**
+  String get uploadThumbnailEdit;
+
   /// No description provided for @uploadThumbnailAuto.
   ///
   /// In en, this message translates to:
@@ -1769,6 +1769,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose photo'**
   String get uploadThumbnailFromPhoto;
+
+  /// No description provided for @thumbnailText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get thumbnailText;
+
+  /// No description provided for @thumbnailLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout'**
+  String get thumbnailLayout;
+
+  /// No description provided for @thumbnailFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get thumbnailFilter;
+
+  /// No description provided for @thumbnailMyPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get thumbnailMyPhoto;
+
+  /// No description provided for @thumbnailPhotoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t open the photo.'**
+  String get thumbnailPhotoFailed;
+
+  /// No description provided for @thumbnailTextTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get thumbnailTextTitle;
+
+  /// No description provided for @thumbnailTextAccent.
+  ///
+  /// In en, this message translates to:
+  /// **'Accent'**
+  String get thumbnailTextAccent;
+
+  /// No description provided for @thumbnailTextCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Caption'**
+  String get thumbnailTextCaption;
+
+  /// No description provided for @thumbnailTextBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Box'**
+  String get thumbnailTextBox;
+
+  /// No description provided for @thumbnailLayoutFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill'**
+  String get thumbnailLayoutFill;
+
+  /// No description provided for @thumbnailLayoutWhole.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole picture'**
+  String get thumbnailLayoutWhole;
+
+  /// No description provided for @thumbnailLayoutTitleBand.
+  ///
+  /// In en, this message translates to:
+  /// **'Title on top'**
+  String get thumbnailLayoutTitleBand;
 
   /// No description provided for @uploadPlaylist.
   ///
@@ -2381,6 +2453,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No purchases to restore.'**
   String get proRestoreNone;
+
+  /// No description provided for @proRestoreDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription restored. You\'re on {plan}.'**
+  String proRestoreDone(String plan);
 
   /// No description provided for @proSection.
   ///
@@ -3828,6 +3906,12 @@ abstract class AppLocalizations {
   /// **'Delete'**
   String get editorToolDelete;
 
+  /// No description provided for @editorToolDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get editorToolDuplicate;
+
   /// No description provided for @homeNewVideo.
   ///
   /// In en, this message translates to:
@@ -4527,19 +4611,19 @@ abstract class AppLocalizations {
   /// No description provided for @exportShortsTooLongTitle.
   ///
   /// In en, this message translates to:
-  /// **'YouTube Shorts are up to 3 minutes'**
+  /// **'This will be a regular YouTube video'**
   String get exportShortsTooLongTitle;
 
   /// No description provided for @exportShortsTooLongBody.
   ///
   /// In en, this message translates to:
-  /// **'This video is {length} long, so YouTube will post it as a regular video, not a Short. Regular videos can show cropped at the top and bottom on the home feed. To post a Short, keep it to 2:59 or less.'**
+  /// **'At {length}, it goes up as a regular video, not a Short (3 minutes or less). A vertical video gets bars at the sides and can look cropped in the home feed preview. To post a Short, keep it to 2:59 or less.'**
   String exportShortsTooLongBody(String length);
 
   /// No description provided for @exportShortsTrim.
   ///
   /// In en, this message translates to:
-  /// **'Go back and shorten'**
+  /// **'Shorten to a Short'**
   String get exportShortsTrim;
 
   /// No description provided for @exportShortsKeep.
@@ -4692,47 +4776,17 @@ abstract class AppLocalizations {
   /// **'Pick clips and get a finished video'**
   String get autoCutHint;
 
-  /// No description provided for @autoCutStyleTitle.
+  /// No description provided for @autoCutThemeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Choose a style'**
-  String get autoCutStyleTitle;
+  /// **'Choose a theme'**
+  String get autoCutThemeTitle;
 
-  /// No description provided for @autoCutStyleTravel.
+  /// No description provided for @autoCutEdit.
   ///
   /// In en, this message translates to:
-  /// **'Travel'**
-  String get autoCutStyleTravel;
-
-  /// No description provided for @autoCutStyleTravelHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Bright music, smooth scene changes'**
-  String get autoCutStyleTravelHint;
-
-  /// No description provided for @autoCutStyleDaily.
-  ///
-  /// In en, this message translates to:
-  /// **'Daily'**
-  String get autoCutStyleDaily;
-
-  /// No description provided for @autoCutStyleDailyHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Calm music, longer scenes'**
-  String get autoCutStyleDailyHint;
-
-  /// No description provided for @autoCutStyleUpbeat.
-  ///
-  /// In en, this message translates to:
-  /// **'Upbeat'**
-  String get autoCutStyleUpbeat;
-
-  /// No description provided for @autoCutStyleUpbeatHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Fast music, quick cuts'**
-  String get autoCutStyleUpbeatHint;
+  /// **'Edit'**
+  String get autoCutEdit;
 
   /// No description provided for @autoCutMaking.
   ///
@@ -4740,29 +4794,23 @@ abstract class AppLocalizations {
   /// **'Picking the best scenes'**
   String get autoCutMaking;
 
-  /// No description provided for @autoCutOtherStyle.
-  ///
-  /// In en, this message translates to:
-  /// **'Other style'**
-  String get autoCutOtherStyle;
-
   /// No description provided for @autoCutAgain.
   ///
   /// In en, this message translates to:
   /// **'Make again'**
   String get autoCutAgain;
 
-  /// No description provided for @autoCutReplaceTitle.
+  /// No description provided for @autoCutPlay.
   ///
   /// In en, this message translates to:
-  /// **'Make it again?'**
-  String get autoCutReplaceTitle;
+  /// **'Play'**
+  String get autoCutPlay;
 
-  /// No description provided for @autoCutReplaceBody.
+  /// No description provided for @autoCutPause.
   ///
   /// In en, this message translates to:
-  /// **'The changes you made will be lost. Your original videos stay as they are.'**
-  String get autoCutReplaceBody;
+  /// **'Pause'**
+  String get autoCutPause;
 
   /// No description provided for @autoCutNoMusic.
   ///
@@ -4779,8 +4827,38 @@ abstract class AppLocalizations {
   /// No description provided for @autoCutFailed.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t make it again. Please try once more.'**
+  /// **'Couldn\'t make it. Please try once more.'**
   String get autoCutFailed;
+
+  /// No description provided for @editorToolEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects'**
+  String get editorToolEffect;
+
+  /// No description provided for @effectTabLooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Colors'**
+  String get effectTabLooks;
+
+  /// No description provided for @effectNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get effectNone;
+
+  /// No description provided for @autoCutSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}s'**
+  String autoCutSeconds(int seconds);
+
+  /// No description provided for @autoCutAboutSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'~{seconds}s'**
+  String autoCutAboutSeconds(int seconds);
 }
 
 class _AppLocalizationsDelegate

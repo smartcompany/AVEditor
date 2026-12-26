@@ -345,7 +345,6 @@
   "transitionApplied": "Transition applied.",
   "transitionNeedsCuts": "Split the clip first to add a transition.",
   "transitionDuration": "Duration",
-  "deleteSegment": "Delete segment",
   "splitOutOfRange": "Move the playhead inside the clip to split.",
   "splitTooShort": "Each part must be at least 1 second.",
   "splitFailed": "Could not split the clip.",
@@ -390,8 +389,21 @@
   "uploadVisibility": "Visibility",
   "uploadThumbnail": "Thumbnail",
   "uploadThumbnailSelect": "Select thumbnail",
+  "uploadThumbnailEdit": "Edit thumbnail",
   "uploadThumbnailAuto": "Automatic",
   "uploadThumbnailFromPhoto": "Choose photo",
+  "thumbnailText": "Text",
+  "thumbnailLayout": "Layout",
+  "thumbnailFilter": "Filter",
+  "thumbnailMyPhoto": "Photo",
+  "thumbnailPhotoFailed": "Couldn’t open the photo.",
+  "thumbnailTextTitle": "Title",
+  "thumbnailTextAccent": "Accent",
+  "thumbnailTextCaption": "Caption",
+  "thumbnailTextBox": "Box",
+  "thumbnailLayoutFill": "Fill",
+  "thumbnailLayoutWhole": "Whole picture",
+  "thumbnailLayoutTitleBand": "Title on top",
   "uploadPlaylist": "Playlist",
   "uploadPlaylistNone": "Don't add to a playlist",
   "uploadPlaylistLoad": "Load playlists",
@@ -589,6 +601,12 @@
   "proInactive": "Free plan",
   "proPurchaseFailed": "The purchase didn't go through. Please try again.",
   "proRestoreNone": "No purchases to restore.",
+  "proRestoreDone": "Subscription restored. You're on {plan}.",
+  "@proRestoreDone": {
+    "placeholders": {
+      "plan": { "type": "String" }
+    }
+  },
   "proSection": "Subscription",
   "premiumExportTitle": "Paid effects are in this video",
   "premiumExportBodySubscription": "Subscribe to save with these effects.",
@@ -1252,6 +1270,7 @@
   "editorToolEdit": "Edit",
   "editorToolSpeed": "Speed",
   "editorToolDelete": "Delete",
+  "editorToolDuplicate": "Duplicate",
   "homeNewVideo": "New video",
   "homeNewVideoHint": "Pick photos or videos to start",
   "homeEmptyTitle": "No videos yet",
@@ -1523,8 +1542,8 @@
       }
     }
   },
-  "exportShortsTooLongTitle": "YouTube Shorts are up to 3 minutes",
-  "exportShortsTooLongBody": "This video is {length} long, so YouTube will post it as a regular video, not a Short. Regular videos can show cropped at the top and bottom on the home feed. To post a Short, keep it to 2:59 or less.",
+  "exportShortsTooLongTitle": "This will be a regular YouTube video",
+  "exportShortsTooLongBody": "At {length}, it goes up as a regular video, not a Short (3 minutes or less). A vertical video gets bars at the sides and can look cropped in the home feed preview. To post a Short, keep it to 2:59 or less.",
   "@exportShortsTooLongBody": {
     "placeholders": {
       "length": {
@@ -1532,7 +1551,7 @@
       }
     }
   },
-  "exportShortsTrim": "Go back and shorten",
+  "exportShortsTrim": "Shorten to a Short",
   "exportShortsKeep": "Export anyway",
   "exportShortsTrimHint": "The playhead is at 2:59. Trim what comes after it.",
   "backgroundExportContinues": "The export keeps going in the background. Follow it with the circle on screen.",
@@ -1579,19 +1598,24 @@
   },
   "autoCut": "Auto cut",
   "autoCutHint": "Pick clips and get a finished video",
-  "autoCutStyleTitle": "Choose a style",
-  "autoCutStyleTravel": "Travel",
-  "autoCutStyleTravelHint": "Bright music, smooth scene changes",
-  "autoCutStyleDaily": "Daily",
-  "autoCutStyleDailyHint": "Calm music, longer scenes",
-  "autoCutStyleUpbeat": "Upbeat",
-  "autoCutStyleUpbeatHint": "Fast music, quick cuts",
+  "autoCutThemeTitle": "Choose a theme",
+  "autoCutEdit": "Edit",
   "autoCutMaking": "Picking the best scenes",
-  "autoCutOtherStyle": "Other style",
   "autoCutAgain": "Make again",
-  "autoCutReplaceTitle": "Make it again?",
-  "autoCutReplaceBody": "The changes you made will be lost. Your original videos stay as they are.",
+  "autoCutPlay": "Play",
+  "autoCutPause": "Pause",
   "autoCutNoMusic": "Couldn't get music, so this one was made without it.",
   "autoCutNoFootage": "These videos are too short. Pick videos of at least 1 second.",
-  "autoCutFailed": "Couldn't make it again. Please try once more."
+  "autoCutFailed": "Couldn't make it. Please try once more.",
+  "editorToolEffect": "Effects",
+  "effectTabLooks": "Colors",
+  "effectNone": "None",
+  "autoCutSeconds": "{seconds}s",
+  "autoCutAboutSeconds": "~{seconds}s",
+  "@autoCutSeconds": {
+    "placeholders": {"seconds": {"type": "int"}}
+  },
+  "@autoCutAboutSeconds": {
+    "placeholders": {"seconds": {"type": "int"}}
+  }
 }

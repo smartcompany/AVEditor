@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/background_task_service.dart';
@@ -7,6 +8,8 @@ import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/video_project.dart';
+import 'package:aveditor/models/export_preset.dart';
+import 'package:aveditor/models/thumbnail_draft.dart';
 import 'package:aveditor/screens/thumbnail_editor_screen.dart';
 import 'package:aveditor/screens/tiktok_cover_picker_screen.dart';
 import 'package:aveditor/services/app_settings_service.dart';
@@ -22,6 +25,7 @@ import 'package:aveditor/utils/cross_post_privacy.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/widgets/background_work_hint.dart';
 import 'package:aveditor/widgets/upload_form_chrome.dart';
+import 'package:aveditor/widgets/upload_video_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -75,6 +79,8 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
   double _busyProgress = 0;
   bool _moreOpen = false;
   String? _thumbnailPath;
+  ThumbnailDraft? _thumbnailDraft;
+
   GoogleSignInAccount? _account;
   bool _accountLoading = true;
 
@@ -92,6 +98,9 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
 
   VideoPlayerController? _preview;
   var _previewFailed = false;
+
+  /// Width / height of the video that goes up; null while unknown.
+  double? _videoAspect;
 
   final _export = ExportService();
   final _upload = YouTubeUploadService();
@@ -119,7 +128,11 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
   @override
   void initState() {
     super.initState();
-    if (_stillPreviewPath == null) _openPreview();
+    if (_stillPreviewPath case final still?) {
+      _readStill(still);
+    } else {
+      _openPreview();
+    }
     _restoreAccount();
   }
 
@@ -496,7 +509,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                 .firstOrNull;
       await controller.seekTo(firstClip?.start ?? Duration.zero);
       if (!mounted) return;
-      setState(() {});
+      setState(() => _videoAspect = controller.value.aspectRatio);
     } catch (error, stack) {
       debugPrint('[YouTubeUpload] 미리보기 실패: $error\n$stack');
       if (!mounted) return;
@@ -520,15 +533,40 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
     return line.substring(0, 100);
   }
 
+  Future<void> _readStill(String path) async {
+    try {
+      final buffer = await ui.ImmutableBuffer.fromFilePath(path);
+      final image = await ui.ImageDescriptor.encoded(buffer);
+      final aspect = image.width / image.height;
+      image.dispose();
+      buffer.dispose();
+      if (!mounted) return;
+      setState(() => _videoAspect = aspect);
+    } catch (error) {
+      debugPrint('[YouTubeUpload] 미리보기 그림 읽기 실패: $error');
+      if (!mounted) return;
+      setState(() => _previewFailed = true);
+    }
+  }
+
   Future<void> _editThumbnail() async {
-    final path = await Navigator.of(context).push<String>(
+    final aspect = _videoAspect;
+    if (aspect == null) return;
+    final result = await Navigator.of(context).push<ThumbnailResult>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => ThumbnailEditorScreen(project: widget.project),
+        builder: (_) => ThumbnailEditorScreen(
+          project: widget.project,
+          aspect: aspect,
+          draft: _thumbnailDraft,
+        ),
       ),
     );
-    if (!mounted || path == null) return;
-    setState(() => _thumbnailPath = path);
+    if (!mounted || result == null) return;
+    setState(() {
+      _thumbnailPath = result.path;
+      _thumbnailDraft = result.draft;
+    });
   }
 
   Future<void> _submit() async {
@@ -757,6 +795,17 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
     final thumbnail = _thumbnailPath;
     if (thumbnail == null) return null;
     try {
+      final aspect = _videoAspect;
+      if (aspect != null &&
+          aspect <= 1 &&
+          _videoDuration <= widget.project.preset.maxDuration) {
+        await _upload.setShortsThumbnail(
+          accessToken: _auth.accessToken,
+          videoId: videoId,
+          imagePath: thumbnail,
+        );
+        return null;
+      }
       await _upload.setThumbnail(
         accessToken: token,
         videoId: videoId,
@@ -772,7 +821,6 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final preview = _preview;
 
     final uploadedId = _uploadedId;
     if (uploadedId != null) return _buildDone(l10n, uploadedId);
@@ -780,15 +828,11 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope(
       onPopInvokedWithResult: _onPop,
-      child: _buildForm(l10n, preview, keyboardOpen),
+      child: _buildForm(l10n, keyboardOpen),
     );
   }
 
-  Widget _buildForm(
-    AppLocalizations l10n,
-    VideoPlayerController? preview,
-    bool keyboardOpen,
-  ) {
+  Widget _buildForm(AppLocalizations l10n, bool keyboardOpen) {
     return UploadScaffold(
       title: l10n.uploadShorts,
       bottom: keyboardOpen ? _buildKeyboardDismissBar(l10n) : null,
@@ -798,7 +842,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
         children: [
           _buildAccountCard(l10n),
           const SizedBox(height: 14),
-          UploadSurfaceCard(child: _buildPreview(l10n, preview)),
+          UploadSurfaceCard(child: _buildPreview(l10n)),
           const SizedBox(height: 14),
           UploadSurfaceCard(
             child: Column(
@@ -1122,12 +1166,9 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
   /// Result after a successful upload: stays on screen with the watch link
   /// instead of silently going back.
   Widget _buildDone(AppLocalizations l10n, String videoId) {
-    final theme = Theme.of(context);
     // Generic watch URL — YouTube routes Shorts itself when applicable.
     final link = 'https://youtube.com/watch?v=$videoId';
     final partial = _partialSteps;
-    final thumbnail = _thumbnailPath;
-    final preview = _preview;
     void close() => Navigator.of(context).pop();
 
     return UploadScaffold(
@@ -1185,30 +1226,15 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: SizedBox(
-                          width: 45,
-                          height: 80,
-                          child: (thumbnail ?? _stillPreviewPath) != null
-                              ? Image.file(
-                                  File((thumbnail ?? _stillPreviewPath)!),
-                                  fit: BoxFit.cover,
-                                )
-                              : preview != null && preview.value.isInitialized
-                              ? FittedBox(
-                                  fit: BoxFit.cover,
-                                  child: SizedBox(
-                                    width: preview.value.size.width,
-                                    height: preview.value.size.height,
-                                    child: VideoPlayer(preview),
-                                  ),
-                                )
-                              : ColoredBox(
-                                  color: Colors.black26,
-                                  child: Icon(
-                                    Icons.smart_display_outlined,
-                                    color: theme.hintColor,
-                                  ),
-                                ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: 96,
+                            maxHeight: 80,
+                          ),
+                          child: AspectRatio(
+                            aspectRatio: _thumbnailAspect,
+                            child: _thumbnailPicture(),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -1434,44 +1460,59 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
     );
   }
 
-  Widget _buildPreview(AppLocalizations l10n, VideoPlayerController? preview) {
-    final ready =
-        _stillPreviewPath != null ||
-        (preview != null && preview.value.isInitialized && !_previewFailed);
-    final showStill = _thumbnailPath != null || _stillPreviewPath != null;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        _thumbnailFrame(preview, ready, showStill),
-        const SizedBox(width: 16),
-        Expanded(
-          child: TextField(
-            controller: _descriptionController,
-            enabled: !_busy,
-            minLines: 1,
-            maxLines: 4,
-            textInputAction: TextInputAction.newline,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.ink,
-              height: 1.25,
-            ),
-            decoration: InputDecoration(
-              hintText: l10n.uploadShortsCaption,
-              hintStyle: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w500,
-                color: AppTheme.muted.withValues(alpha: 0.7),
-              ),
-              border: InputBorder.none,
-              isCollapsed: true,
-              contentPadding: EdgeInsets.zero,
-            ),
-          ),
+  /// Shape of the thumbnail box; upright until the video is known.
+  double get _thumbnailAspect => _videoAspect ?? 9 / 16;
+
+  Widget _buildPreview(AppLocalizations l10n) {
+    return UploadVideoCard(
+      aspect: _thumbnailAspect,
+      picture: _thumbnailPicture(),
+      duration: _thumbnailDurationLabel(),
+      onEdit: _videoAspect == null || _busy ? null : _editThumbnail,
+      description: TextField(
+        controller: _descriptionController,
+        enabled: !_busy,
+        minLines: 1,
+        maxLines: 4,
+        textInputAction: TextInputAction.newline,
+        style: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          color: AppTheme.ink,
+          height: 1.25,
         ),
-      ],
+        decoration: InputDecoration(
+          hintText: l10n.uploadShortsCaption,
+          hintStyle: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w500,
+            color: AppTheme.muted.withValues(alpha: 0.7),
+          ),
+          border: InputBorder.none,
+          isCollapsed: true,
+          contentPadding: EdgeInsets.zero,
+        ),
+      ),
     );
+  }
+
+  Widget _thumbnailPicture() {
+    if (_previewFailed && _thumbnailPath == null) {
+      return const Icon(Icons.broken_image_outlined, size: 20);
+    }
+    if (_thumbnailPath ?? _stillPreviewPath case final path?) {
+      return Image.file(File(path), key: ValueKey(path), fit: BoxFit.cover);
+    }
+    final preview = _preview;
+    if (preview == null || !preview.value.isInitialized) {
+      return const Center(
+        child: SizedBox.square(
+          dimension: 16,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+    return VideoPlayer(preview);
   }
 
   void _dismissKeyboard() {
@@ -1503,103 +1544,6 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
               const SizedBox(width: 8),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _thumbnailFrame(
-    VideoPlayerController? preview,
-    bool ready,
-    bool showStill,
-  ) {
-    return SizedBox(
-      width: 78,
-      height: 138,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: ColoredBox(
-          color: AppTheme.surface,
-          child: ready
-              ? Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (showStill || preview == null)
-                      Image.file(
-                        File((_thumbnailPath ?? _stillPreviewPath)!),
-                        key: ValueKey(_thumbnailPath ?? _stillPreviewPath),
-                        fit: BoxFit.cover,
-                        gaplessPlayback: false,
-                      )
-                    else
-                      FittedBox(
-                        fit: BoxFit.cover,
-                        child: SizedBox(
-                          width: preview.value.size.width,
-                          height: preview.value.size.height,
-                          child: VideoPlayer(preview),
-                        ),
-                      ),
-                    Positioned(
-                      left: 6,
-                      top: 6,
-                      child: _editThumbnailButton(ready),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 6,
-                      child: Center(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.72),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            child: Text(
-                              _thumbnailDurationLabel(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                height: 1.2,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              : Center(
-                  child: _previewFailed
-                      ? const Icon(Icons.broken_image_outlined, size: 20)
-                      : const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                ),
-        ),
-      ),
-    );
-  }
-
-  Widget _editThumbnailButton(bool ready) {
-    return Material(
-      color: Colors.black.withValues(alpha: 0.55),
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: !ready || _busy ? null : _editThumbnail,
-        child: const SizedBox(
-          width: 26,
-          height: 26,
-          child: Icon(Icons.edit, size: 15, color: Colors.white),
         ),
       ),
     );

@@ -202,6 +202,37 @@ void main() {
       }
     });
 
+    test('about as long as told before the music was known', () {
+      for (final files in [3, 6, 12]) {
+        for (final clip in [1900, 2400, 3200, 4000]) {
+          Duration total(Duration? beat) => planAutoCut(
+            footage: [
+              for (var i = 0; i < files; i++) _video('$i', _s * (6 + i % 3)),
+            ],
+            clipLength: _ms(clip),
+            beat: beat,
+          ).fold(Duration.zero, (t, c) => t + c.length);
+          for (var bpm = 70; bpm <= 170; bpm += 5) {
+            expect(
+              (total(_s * 60 ~/ bpm) - total(null)).inMilliseconds.abs(),
+              lessThan(1500),
+              reason: '$files files, $clip ms, $bpm bpm',
+            );
+          }
+        }
+      }
+    });
+
+    test('a fast theme stays fast with fast music', () {
+      final clips = planAutoCut(
+        footage: [_video('a', _s * 60)],
+        clipLength: _ms(1200),
+        beat: beat,
+      );
+      expectOnBeat(clips);
+      expect(clips.first.length, lessThan(_ms(1500)));
+    });
+
     test('many picks shorten the clips', () {
       final clips = planAutoCut(
         footage: [for (var i = 0; i < 40; i++) _video('$i', _s * 10)],
@@ -225,6 +256,59 @@ void main() {
       expect(starts(0), starts(0));
       expect(starts(1), isNot(starts(0)));
       expect(starts(2), isNot(starts(1)));
+    });
+
+    group('repeating short footage', () {
+      List<AutoCutClip> plan(
+        List<AutoCutFootage> footage, {
+        Duration? repeatTo,
+        Duration? beat = const Duration(microseconds: 483871),
+        int seed = 0,
+      }) => planAutoCut(
+        footage: footage,
+        clipLength: _ms(1400),
+        beat: beat,
+        seed: seed,
+        repeatTo: repeatTo,
+      );
+      Duration total(List<AutoCutClip> clips) =>
+          clips.fold(Duration.zero, (t, c) => t + c.length);
+      final short = [_video('a', _s * 3), _photo('b'), _video('c', _s * 2)];
+
+      test('fills up on the beat, no moment twice in a row', () {
+        for (var seed = 0; seed < 40; seed++) {
+          final once = plan(short, seed: seed);
+          final clips = plan(short, repeatTo: _s * 15, seed: seed);
+          expect(total(once), lessThan(_s * 9));
+          // Whole clips only, so it may run over by up to one.
+          expect(total(clips).inSeconds, inInclusiveRange(13, 17));
+          expectOnBeat(clips);
+          expect(
+            [for (final c in clips.take(once.length)) (c.mediaId, c.start)],
+            [for (final c in once) (c.mediaId, c.start)],
+          );
+          for (var i = 1; i < clips.length; i++) {
+            expect((
+              clips[i].mediaId,
+              clips[i].start,
+            ), isNot((clips[i - 1].mediaId, clips[i - 1].start)));
+          }
+        }
+      });
+
+      test('one moment is shown at most six times', () {
+        final clips = plan([_video('a', _ms(1500))], repeatTo: _s * 15);
+        expect(clips, hasLength(6));
+      });
+
+      test('long footage and no beat', () {
+        final long = [_video('a', _s * 120)];
+        expect(plan(long, repeatTo: _s * 15), hasLength(plan(long).length));
+        expect(
+          total(plan(short, repeatTo: _s * 15, beat: null)),
+          greaterThanOrEqualTo(_s * 13),
+        );
+      });
     });
 
     test('files under a second are left out', () {

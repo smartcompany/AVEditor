@@ -5,7 +5,7 @@ import 'package:aveditor/models/video_project.dart';
 /// user only tried in a panel don't count. Lists are unique and sorted.
 /// Local music is logged as `local` only — never the user's file name.
 Map<String, Object?> exportUsageProps(VideoProject project) {
-  final texts = project.overlays.where((o) => !o.isSticker).toList();
+  final texts = project.overlays.where((o) => o.isText).toList();
   List<String> sorted(Iterable<String> values) =>
       values.toSet().toList()..sort();
   final speeds = sorted(
@@ -17,7 +17,11 @@ Map<String, Object?> exportUsageProps(VideoProject project) {
     ),
     'text_looks': sorted(texts.map((o) => o.packItemId ?? 'basic')),
     'texts': texts.length,
-    'stickers': project.overlays.length - texts.length,
+    'stickers': project.overlays.where((o) => o.isSticker).length,
+    'effects': sorted(
+      project.overlays.map((o) => o.effect?.id).whereType<String>(),
+    ),
+    if (project.look case final look?) 'look': look.id,
     'music': sorted(project.musicTracks.map(_musicKey)),
     'ratio': project.canvas.name,
     if (speeds.isNotEmpty) 'speeds': speeds,

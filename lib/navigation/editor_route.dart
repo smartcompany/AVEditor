@@ -5,16 +5,13 @@ import 'package:flutter/material.dart';
 /// Opens the editor without covering the previous screen until it is ready.
 ///
 /// While [EditorScreen] loads, the route is transparent so Home stays visible.
-///
-/// Pops with an [AutoCutResult] when the user had an auto cut made again: the
-/// project on disk is a new one then, so the caller opens the editor afresh.
-Route<AutoCutResult> editorRoute(
+Route<void> editorRoute(
   String projectId, {
   VoidCallback? onReady,
   bool startWithCaptions = false,
   AutoCutResult? autoCut,
 }) {
-  return PageRouteBuilder<AutoCutResult>(
+  return PageRouteBuilder<void>(
     opaque: false,
     barrierDismissible: false,
     pageBuilder: (context, animation, secondaryAnimation) {

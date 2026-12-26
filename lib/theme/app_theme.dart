@@ -93,6 +93,7 @@ abstract final class AppTheme {
   /// Timeline lanes: calm, and different enough to tell the kinds apart.
   static const laneText = Color(0xFF6A3559);
   static const laneSticker = Color(0xFF7A6128);
+  static const laneEffect = Color(0xFF46408A);
   static const laneAudio = Color(0xFF14272B);
   static const laneAudioWave = Color(0xFF5FB0BA);
   static const laneAudioPeak = Color(0xFFB9E4E8);

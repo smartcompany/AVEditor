@@ -263,6 +263,7 @@ class CreditService extends ChangeNotifier {
       PremiumUseKind.transition =>
         _transitionCosts[use.itemId] ?? _defaultTransition,
       PremiumUseKind.text => _textCosts[use.itemId] ?? _defaultText,
+      PremiumUseKind.effect || PremiumUseKind.look => 0,
     };
   }
 
@@ -314,7 +315,7 @@ class CreditService extends ChangeNotifier {
     final items = [
       for (final use in uses)
         {
-          'kind': use.kind == PremiumUseKind.transition ? 'transition' : 'text',
+          'kind': use.kind.name,
           'id': use.itemId,
         },
     ];

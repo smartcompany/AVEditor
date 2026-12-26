@@ -842,7 +842,7 @@ OverlayBox overlayBoxForFrame(
   required double frameWidth,
 }) {
   final scale = frameWidth / kOverlayFrameWidth;
-  if (overlay.isSticker) {
+  if (!overlay.isText) {
     return OverlayBox(
       width: overlay.boxWidth * scale,
       height: overlay.boxHeight * scale,
@@ -1003,7 +1003,7 @@ TextOverlay fitOverlayBoxToText(
   TextOverlay overlay, {
   String? emptyPlaceholder,
 }) {
-  if (overlay.isSticker) return overlay;
+  if (!overlay.isText) return overlay;
   final size = measureFittedOverlayBox(
     text: overlay.text,
     fontSize: overlay.fontSize,

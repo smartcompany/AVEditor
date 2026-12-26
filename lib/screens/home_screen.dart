@@ -12,8 +12,7 @@ import 'package:aveditor/screens/photo/photo_share_screen.dart';
 import 'package:aveditor/screens/settings_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_service.dart';
-import 'package:aveditor/services/auto_cut/auto_cut_style.dart';
-import 'package:aveditor/widgets/auto_cut_controls.dart';
+import 'package:aveditor/services/auto_cut/auto_cut_theme_service.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/pick_error_message.dart';
 import 'package:aveditor/services/export_share_service.dart';
@@ -28,7 +27,6 @@ import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/convert_progress_view.dart';
 import 'package:aveditor/widgets/home_showcase.dart';
 import 'package:aveditor/widgets/notification_preference_sheet.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart'
     show openAppSettings;
@@ -88,8 +86,17 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   @override
   void initState() {
     super.initState();
+    AutoCutThemeService.shared.addListener(_onAutoCutThemes);
     _loadProjects();
   }
+
+  @override
+  void dispose() {
+    AutoCutThemeService.shared.removeListener(_onAutoCutThemes);
+    super.dispose();
+  }
+
+  void _onAutoCutThemes() => setState(() {});
 
   Future<void> _loadProjects() async {
     setState(() => _projectsLoading = true);
@@ -130,9 +137,8 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   }) async {
     if (!mounted || _openingProjectId != null) return;
     setState(() => _openingProjectId = projectId);
-    AutoCutResult? remade;
     try {
-      remade = await Navigator.of(context).push(
+      await Navigator.of(context).push(
         editorRoute(
           projectId,
           startWithCaptions: startWithCaptions,
@@ -150,9 +156,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         setState(() => _openingProjectId = null);
       }
       await _loadProjects();
-    }
-    if (remade != null) {
-      return _openEditor(remade.projectId, autoCut: remade);
     }
     // Soft notification prefs: after first return from the editor to Home
     // (never before the soft popup — draft scheduling waits for this).
@@ -256,8 +259,8 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     ).push(MaterialPageRoute<void>(builder: (_) => const PhotoHubScreen()));
   }
 
-  /// Auto cut: pick files, pick a look, and the finished video opens in the
-  /// editor as a normal project, already playing.
+  /// Auto cut: pick files and the finished video plays at once, with the
+  /// themes to choose from under it.
   Future<void> _startAutoCut() async {
     if (!_beginPick()) return;
     final analytics = AnalyticsService.instance;
@@ -277,10 +280,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         'count': batch.items.length,
       });
       if (!mounted) return;
-      setState(() => _loading = false);
-      final style = await showAutoCutStyleSheet(context);
-      if (style == null || !mounted) return;
-      await _makeAutoCut(batch, style);
+      await _makeAutoCut(batch);
     } on AutoCutNoFootage {
       if (mounted) {
         showLoggedSnackBar(context, context.l10n.autoCutNoFootage);
@@ -300,7 +300,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     }
   }
 
-  Future<void> _makeAutoCut(MediaPickBatch batch, AutoCutStyle style) async {
+  Future<void> _makeAutoCut(MediaPickBatch batch) async {
     setState(() {
       _loading = true;
       _autoCutting = true;
@@ -309,13 +309,13 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     final started = DateTime.now();
     final result = await AutoCutService().create(
       batch,
-      style,
+      AutoCutThemeService.shared.themes,
       onProgress: _onConvertProgress,
     );
     AnalyticsService.instance.log('auto_cut_created', {
-      'style': style.name,
+      'theme': result.first.themeId,
       'count': batch.items.length,
-      'music': result.hasMusic,
+      'music': result.first.music != null,
       'make_ms': DateTime.now().difference(started).inMilliseconds,
     });
     await _openEditor(result.projectId, autoCut: result);
@@ -654,8 +654,8 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       );
     }
     final tools = [
-      // Trial: test builds only until the picked scenes are good enough.
-      if (!kReleaseMode && PlatformHelper.supportsGallery)
+      if (PlatformHelper.supportsGallery &&
+          AutoCutThemeService.shared.themes.isNotEmpty)
         _StartTool(
           icon: Icons.auto_awesome_rounded,
           label: l10n.autoCut,

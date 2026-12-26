@@ -9,7 +9,7 @@ fills the canvas instead of being letterboxed:
   assets/ending/ending_square.mp4     1080x1080 (1:1)
   assets/ending/ending_landscape.mp4  1920x1080 (16:9)
 
-Each is 2 s at 30 fps: the logo glows in and settles, then the wordmark
+Each is 3 s at 30 fps: the logo glows in and settles, then the wordmark
 fades up. A silent AAC track keeps audio mixing uniform with other clips.
 
 Run from client/:  python3 tool/make_ending_clips.py
@@ -32,7 +32,7 @@ OUT_DIR = os.path.join(ROOT, "assets", "ending")
 
 BG = (10, 1, 20)  # splash_logo's edge colour, so the logo blends in
 GRADIENT = [(255, 79, 163), (176, 82, 230), (46, 156, 255)]  # icon pink→blue
-DURATION = 2.0
+DURATION = 3.0
 FPS = 30
 
 # name: (width, height, logo size, logo centre y, caption top y)

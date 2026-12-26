@@ -764,9 +764,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transitionDuration => '时长';
 
   @override
-  String get deleteSegment => '删除片段';
-
-  @override
   String get splitOutOfRange => '请将播放头移到片段内再分割。';
 
   @override
@@ -880,10 +877,49 @@ class AppLocalizationsZh extends AppLocalizations {
   String get uploadThumbnailSelect => '选择缩略图';
 
   @override
+  String get uploadThumbnailEdit => '编辑缩略图';
+
+  @override
   String get uploadThumbnailAuto => '自动';
 
   @override
   String get uploadThumbnailFromPhoto => '从照片选择';
+
+  @override
+  String get thumbnailText => '文字';
+
+  @override
+  String get thumbnailLayout => '布局';
+
+  @override
+  String get thumbnailFilter => '滤镜';
+
+  @override
+  String get thumbnailMyPhoto => '照片';
+
+  @override
+  String get thumbnailPhotoFailed => '无法打开照片。';
+
+  @override
+  String get thumbnailTextTitle => '标题';
+
+  @override
+  String get thumbnailTextAccent => '强调';
+
+  @override
+  String get thumbnailTextCaption => '字幕';
+
+  @override
+  String get thumbnailTextBox => '色块';
+
+  @override
+  String get thumbnailLayoutFill => '铺满';
+
+  @override
+  String get thumbnailLayoutWhole => '完整显示';
+
+  @override
+  String get thumbnailLayoutTitleBand => '顶部标题栏';
 
   @override
   String get uploadPlaylist => '播放列表';
@@ -1214,6 +1250,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get proRestoreNone => '没有可恢复的购买。';
+
+  @override
+  String proRestoreDone(String plan) {
+    return '订阅已恢复。您正在使用 $plan。';
+  }
 
   @override
   String get proSection => '订阅';
@@ -2031,6 +2072,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editorToolDelete => '删除';
 
   @override
+  String get editorToolDuplicate => '复制';
+
+  @override
   String get homeNewVideo => '新建视频';
 
   @override
@@ -2413,15 +2457,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get exportShortsTooLongTitle => 'YouTube Shorts 最长 3 分钟';
+  String get exportShortsTooLongTitle => '将作为 YouTube 普通视频发布';
 
   @override
   String exportShortsTooLongBody(String length) {
-    return '此视频时长 $length，上传到 YouTube 会成为普通视频而不是 Shorts。普通视频在首页可能会被裁掉上下部分。若要作为 Shorts 发布，请缩短到 2:59 以内。';
+    return '此视频时长 $length，会作为普通视频发布，而不是 Shorts（3 分钟以内）。竖屏视频两侧会有留边，首页预览可能会裁掉上下部分。若要作为 Shorts 发布，请缩短到 2:59 以内。';
   }
 
   @override
-  String get exportShortsTrim => '返回编辑缩短';
+  String get exportShortsTrim => '缩短为 Shorts';
 
   @override
   String get exportShortsKeep => '仍然导出';
@@ -2505,40 +2549,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCutHint => '选好视频就能自动成片';
 
   @override
-  String get autoCutStyleTitle => '想要什么风格？';
+  String get autoCutThemeTitle => '选择主题';
 
   @override
-  String get autoCutStyleTravel => '旅行';
-
-  @override
-  String get autoCutStyleTravelHint => '明快的音乐，流畅的转场';
-
-  @override
-  String get autoCutStyleDaily => '日常';
-
-  @override
-  String get autoCutStyleDailyHint => '舒缓的音乐，悠长的画面';
-
-  @override
-  String get autoCutStyleUpbeat => '动感';
-
-  @override
-  String get autoCutStyleUpbeatHint => '快节奏音乐，短促的画面';
+  String get autoCutEdit => '去编辑';
 
   @override
   String get autoCutMaking => '正在挑选精彩画面';
 
   @override
-  String get autoCutOtherStyle => '换个风格';
-
-  @override
   String get autoCutAgain => '重新生成';
 
   @override
-  String get autoCutReplaceTitle => '要重新生成吗？';
+  String get autoCutPlay => '播放';
 
   @override
-  String get autoCutReplaceBody => '您所做的修改会丢失，原视频不受影响。';
+  String get autoCutPause => '暂停';
 
   @override
   String get autoCutNoMusic => '无法获取音乐，已生成无配乐版本。';
@@ -2547,5 +2573,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCutNoFootage => '视频太短，请选择1秒以上的视频。';
 
   @override
-  String get autoCutFailed => '重新生成失败，请再试一次。';
+  String get autoCutFailed => '生成失败，请再试一次。';
+
+  @override
+  String get editorToolEffect => '特效';
+
+  @override
+  String get effectTabLooks => '滤镜';
+
+  @override
+  String get effectNone => '无';
+
+  @override
+  String autoCutSeconds(int seconds) {
+    return '$seconds秒';
+  }
+
+  @override
+  String autoCutAboutSeconds(int seconds) {
+    return '约$seconds秒';
+  }
 }

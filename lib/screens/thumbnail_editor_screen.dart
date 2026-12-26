@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/media_asset.dart';
 import 'package:aveditor/models/text_overlay.dart';
+import 'package:aveditor/models/thumbnail_draft.dart';
 import 'package:aveditor/models/video_project.dart';
+import 'package:aveditor/services/overlay_raster_service.dart';
+import 'package:aveditor/services/photo_tool_service.dart';
 import 'package:aveditor/services/video_filmstrip_cache.dart';
 import 'package:aveditor/services/video_frame_grab.dart';
 import 'package:aveditor/services/video_probe_service.dart';
@@ -20,11 +24,23 @@ import 'package:flutter/foundation.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:flutter/material.dart';
 
-/// Full-screen still picker. Returns the composed thumbnail file path.
+/// Makes a thumbnail from a moment of the video or the user's own picture,
+/// with texts on it. Pops with a [ThumbnailResult].
 class ThumbnailEditorScreen extends StatefulWidget {
-  const ThumbnailEditorScreen({super.key, required this.project});
+  const ThumbnailEditorScreen({
+    super.key,
+    required this.project,
+    required this.aspect,
+    this.draft,
+  });
 
   final VideoProject project;
+
+  /// Width / height of the video that goes up; the thumbnail gets the same.
+  final double aspect;
+
+  /// Where the user left off last time.
+  final ThumbnailDraft? draft;
 
   @override
   State<ThumbnailEditorScreen> createState() => _ThumbnailEditorScreenState();
@@ -35,17 +51,29 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
   @override
   String get analyticsScreen => 'thumbnail';
 
-  static const _outWidth = 1080.0;
-  static const _outHeight = 1920.0;
+  static const _longSide = 1920.0;
+
+  late final _outSize = widget.aspect > 1
+      ? Size(_longSide, (_longSide / widget.aspect).roundToDouble())
+      : Size((_longSide * widget.aspect).roundToDouble(), _longSide);
   static const _stripHeight = 58.0;
+  static const _topBar = 56.0;
+
+  /// Filmstrip, the row of choices above it and their gaps.
+  static const _bottomRows = _stripHeight + 44 + 30;
 
   final _previewKey = GlobalKey<VideoPreviewWithOverlaysState>();
 
   var _failed = false;
   var _saving = false;
-  var _filtersOpen = false;
-  var _filterIndex = 0;
-  var _scrub = 0.0;
+  _Tray? _tray;
+  late var _filterIndex = widget.draft?.filterIndex ?? 0;
+  late var _scrub = widget.draft?.scrub ?? 0.0;
+  late var _layout = widget.draft?.layout ?? ThumbnailLayout.fill;
+
+  /// The user's own picture; stays at hand while a video frame is used.
+  late var _photo = widget.draft?.photo;
+  late var _usePhoto = widget.draft?.usePhoto ?? false;
   var _dragging = false;
   var _heroRequest = 0;
 
@@ -55,7 +83,7 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
   Uint8List? _hero;
   List<Uint8List?> _frames = const [];
   List<int> _frameMs = const [];
-  List<TextOverlay> _overlays = const [];
+  late List<TextOverlay> _overlays = widget.draft?.overlays ?? const [];
   String? _selectedOverlayId;
   String? _editingOverlayId;
 
@@ -86,6 +114,7 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
   }
 
   Uint8List? get _selectedBytes {
+    if (_usePhoto) return _photo;
     if (!_dragging && _hero != null) return _hero;
     final index = _nearestFrame(_scrubMs);
     if (index >= 0 && index < _frames.length) {
@@ -227,19 +256,51 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
     return thumbnailSampleAt(widget.project, timelineMs);
   }
 
-  void _addText() {
-    final overlay = TextOverlay(
-      text: '',
-      start: Duration.zero,
-      end: const Duration(days: 1),
+  void _addText(ThumbnailTextKind kind) {
+    final overlay = fitOverlayBoxToText(
+      kind.create(_overlays, aspect: widget.aspect),
+      emptyPlaceholder: context.l10n.textOverlayHint,
     );
+    AnalyticsService.instance.log('thumbnail_text', {'kind': kind.name});
+    unawaited(ensureOverlayFonts(overlay));
     setState(() {
       _overlays = [..._overlays, overlay];
       _selectedOverlayId = overlay.id;
       _editingOverlayId = null;
-      _filtersOpen = false;
     });
   }
+
+  /// The photo tile: back to the picked photo, or pick (another) one.
+  Future<void> _onPhotoTile() async {
+    if (_photo != null && !_usePhoto) {
+      setState(() => _usePhoto = true);
+      return;
+    }
+    try {
+      final picked = await PhotoToolService.instance.pick(
+        context,
+        maxCount: 1,
+        source: 'thumbnail',
+      );
+      if (!mounted || picked.isEmpty) return;
+      AnalyticsService.instance.log('thumbnail_photo');
+      setState(() {
+        _photo = picked.first;
+        _usePhoto = true;
+      });
+    } catch (error, stack) {
+      if (!mounted) return;
+      showLoggedSnackBar(
+        context,
+        context.l10n.thumbnailPhotoFailed,
+        error: error,
+        stackTrace: stack,
+      );
+    }
+  }
+
+  void _toggleTray(_Tray tray) =>
+      setState(() => _tray = _tray == tray ? null : tray);
 
   TextOverlay? get _editingOverlay {
     final id = _editingOverlayId;
@@ -263,31 +324,44 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
     _patch(updated.id, (_) => fitOverlayBoxToText(updated));
   }
 
+  Future<Uint8List?> _fullPicture() {
+    if (_usePhoto) return Future.value(_photo);
+    final sample = _sampleAt(_scrubMs);
+    return const VideoFrameGrab().jpegBytes(
+      video: sample.path,
+      timeMs: sample.timeMs,
+      maxHeight: 1920,
+      maxWidth: 1920,
+      quality: 92,
+      accurate: true,
+    );
+  }
+
   Future<void> _confirm() async {
-    if (_saving || _frameMs.isEmpty) return;
+    if (_saving) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _saving = true);
     try {
-      final sample = _sampleAt(_scrubMs);
-      final bytes = await const VideoFrameGrab().jpegBytes(
-        video: sample.path,
-        timeMs: sample.timeMs,
-        maxHeight: 1920,
-        maxWidth: 1920,
-        quality: 92,
-        accurate: true,
-      );
+      final bytes = await _fullPicture();
       if (bytes == null) throw StateError('thumbnail_empty');
       final codec = await ui.instantiateImageCodec(bytes);
       final frame = await codec.getNextFrame();
-      final file = await _compose(
-        frame.image,
-        kPhotoFilters[_filterIndex].matrix,
-        _overlays,
-      );
+      final file = await _compose(frame.image);
       frame.image.dispose();
       if (!mounted) return;
-      Navigator.of(context).pop(file.path);
+      Navigator.of(context).pop(
+        ThumbnailResult(
+          path: file.path,
+          draft: ThumbnailDraft(
+            scrub: _scrub,
+            photo: _photo,
+            usePhoto: _usePhoto,
+            layout: _layout,
+            filterIndex: _filterIndex,
+            overlays: _overlays,
+          ),
+        ),
+      );
     } catch (error, stack) {
       if (!mounted) return;
       showLoggedSnackBar(
@@ -300,24 +374,40 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
     }
   }
 
-  Future<File> _compose(
-    ui.Image image,
-    List<double>? matrix,
-    List<TextOverlay> overlays,
-  ) async {
+  Future<File> _compose(ui.Image image) async {
+    final texts = [
+      for (final overlay in _overlays)
+        if (overlay.text.trim().isNotEmpty) overlay,
+    ];
+    await Future.wait(texts.map(ensureOverlayFonts));
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final dest = const Rect.fromLTWH(0, 0, _outWidth, _outHeight);
-    final paint = Paint();
-    if (matrix != null) paint.colorFilter = ColorFilter.matrix(matrix);
-    canvas.drawImageRect(image, _coverSource(image), dest, paint);
-    for (final overlay in overlays) {
-      _paintOverlay(canvas, overlay);
+    final canvas = Canvas(recorder)
+      ..drawRect(Offset.zero & _outSize, Paint()..color = Colors.black);
+    final paint = Paint()..filterQuality = FilterQuality.high;
+    if (kPhotoFilters[_filterIndex].matrix case final matrix?) {
+      paint.colorFilter = ColorFilter.matrix(matrix);
+    }
+    final area = _layout.pictureRect(_outSize);
+    final size = Size(image.width.toDouble(), image.height.toDouble());
+    final fitted = applyBoxFit(_layout.fit, size, area.size);
+    canvas.drawImageRect(
+      image,
+      Alignment.center.inscribe(fitted.source, Offset.zero & size),
+      Alignment.center.inscribe(fitted.destination, area),
+      paint,
+    );
+    for (final overlay in texts) {
+      await const OverlayRasterService().paintOn(
+        canvas,
+        overlay,
+        width: _outSize.width.round(),
+        height: _outSize.height.round(),
+      );
     }
     final picture = recorder.endRecording();
     final rendered = await picture.toImage(
-      _outWidth.round(),
-      _outHeight.round(),
+      _outSize.width.round(),
+      _outSize.height.round(),
     );
     final data = await rendered.toByteData(format: ui.ImageByteFormat.png);
     rendered.dispose();
@@ -330,52 +420,25 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
     return file;
   }
 
-  Rect _coverSource(ui.Image image) {
-    final imageAspect = image.width / image.height;
-    const frameAspect = _outWidth / _outHeight;
-    if (imageAspect > frameAspect) {
-      final width = image.height * frameAspect;
-      final left = (image.width - width) / 2;
-      return Rect.fromLTWH(left, 0, width, image.height.toDouble());
-    }
-    final height = image.width / frameAspect;
-    final top = (image.height - height) / 2;
-    return Rect.fromLTWH(0, top, image.width.toDouble(), height);
-  }
-
-  void _paintOverlay(Canvas canvas, TextOverlay overlay) {
-    final text = overlay.text.trim();
-    if (text.isEmpty) return;
-    final box = overlayBoxForFrame(overlay, frameWidth: _outWidth);
-    final painter = TextPainter(
-      text: TextSpan(
-        text: overlay.text,
-        style: overlayTextFillStyle(
-          color: overlay.color,
-          fontSize: box.fontSize,
-          style: overlay.style,
-          fontFamily: overlay.fontFamily,
-        ),
-      ),
-      textAlign: overlay.textAlign,
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: box.width);
-    final center = Offset(
-      _outWidth / 2 + overlay.offset.dx * _outWidth / 2,
-      _outHeight / 2 + overlay.offset.dy * _outHeight / 2,
-    );
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(overlay.rotation);
-    painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2));
-    canvas.restore();
+  /// How far up the frame goes so the text being typed stays above the
+  /// keyboard and its toolbar.
+  double _typingLift(double height, double frameTop, double frameHeight) {
+    final editing = _editingOverlay;
+    if (editing == null) return 0;
+    final keyboard = MediaQueryData.fromView(
+      View.of(context),
+    ).viewInsets.bottom;
+    final textY = frameTop + frameHeight * (1 + editing.offset.dy) / 2;
+    final room = height - keyboard - BasicTextEditToolbar.barHeight - 48;
+    return math.max(0, textY - room);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final still = _selectedBytes;
-    final ready = _frames.any((frame) => frame != null) && !_failed;
+    final ready =
+        _usePhoto || (_frames.any((frame) => frame != null) && !_failed);
 
     final editingOverlay = _editingOverlay;
 
@@ -386,102 +449,116 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
         builder: (context, constraints) {
           final width = constraints.maxWidth;
           final height = constraints.maxHeight;
-          final frameHeight = width * 16 / 9;
-          final frameWidth = frameHeight > height ? height * 9 / 16 : width;
-          final fittedHeight = frameWidth * 16 / 9;
+          final aspect = _outSize.aspectRatio;
+          // Between the buttons on top and the rows below, so nothing on the
+          // thumbnail hides behind them.
+          final safe = MediaQuery.paddingOf(context);
+          final top = safe.top + _topBar;
+          final room = height - top - safe.bottom - _bottomRows;
+          final frameWidth = math.min(width, room * aspect);
+          final fittedHeight = frameWidth / aspect;
+          final frameTop = top + (room - fittedHeight) / 2;
           return Stack(
             fit: StackFit.expand,
             children: [
-              Center(
-                child: SizedBox(
-                  width: frameWidth,
-                  height: fittedHeight,
-                  child: Listener(
-                    behavior: HitTestBehavior.opaque,
-                    onPointerDown: (event) =>
-                        _previewKey.currentState?.handlePointerDown(event),
-                    onPointerMove: (event) =>
-                        _previewKey.currentState?.handlePointerMove(event),
-                    onPointerUp: (event) => _previewKey.currentState
-                        ?.handlePointerUp(event.pointer),
-                    onPointerCancel: (event) => _previewKey.currentState
-                        ?.handlePointerCancel(event.pointer),
-                    child: ready
-                        ? VideoPreviewWithOverlays(
-                            key: _previewKey,
-                            videoChild: still == null
-                                ? const ColoredBox(color: Colors.black)
-                                : _filteredStill(still),
-                            videoAspectRatio: 9 / 16,
-                            overlays: _overlays,
-                            position: Duration.zero,
-                            selectedOverlayId: _selectedOverlayId,
-                            editingOverlayId: _editingOverlayId,
-                            selectAllOnEdit: true,
-                            textHint: l10n.textOverlayHint,
-                            onOverlaySelected: (overlay) {
-                              setState(() => _selectedOverlayId = overlay.id);
-                            },
-                            onRequestEdit: (overlay) {
-                              setState(() {
-                                _selectedOverlayId = overlay.id;
-                                _editingOverlayId = overlay.id;
-                              });
-                            },
-                            onEditingComplete: (_) {
-                              setState(() => _editingOverlayId = null);
-                            },
-                            onBackgroundTap: () {
-                              setState(() {
-                                _selectedOverlayId = null;
-                                _editingOverlayId = null;
-                              });
-                            },
-                            onOverlayTextChanged: (overlay, text) {
-                              _patch(
-                                overlay.id,
-                                (current) => current.copyWith(text: text),
-                              );
-                            },
-                            onOverlayOffsetChanged: (overlay, offset) {
-                              _patch(
-                                overlay.id,
-                                (current) => current.copyWith(offset: offset),
-                              );
-                            },
-                            onOverlayBoxChanged: (overlay, transform) {
-                              _patch(
-                                overlay.id,
-                                (current) => current.copyWith(
-                                  boxWidth: transform.width,
-                                  boxHeight: transform.height,
-                                  fontSize: transform.fontSize,
-                                  offset: transform.offset,
-                                  rotation: transform.rotation,
-                                ),
-                              );
-                            },
-                            onOverlayDeleted: (overlay) {
-                              setState(() {
-                                _overlays = [
-                                  for (final item in _overlays)
-                                    if (item.id != overlay.id) item,
-                                ];
-                                if (_selectedOverlayId == overlay.id) {
+              Positioned(
+                left: (width - frameWidth) / 2,
+                top: frameTop,
+                child: Transform.translate(
+                  offset: Offset(
+                    0,
+                    -_typingLift(height, frameTop, fittedHeight),
+                  ),
+                  child: SizedBox(
+                    width: frameWidth,
+                    height: fittedHeight,
+                    child: Listener(
+                      behavior: HitTestBehavior.opaque,
+                      onPointerDown: (event) =>
+                          _previewKey.currentState?.handlePointerDown(event),
+                      onPointerMove: (event) =>
+                          _previewKey.currentState?.handlePointerMove(event),
+                      onPointerUp: (event) => _previewKey.currentState
+                          ?.handlePointerUp(event.pointer),
+                      onPointerCancel: (event) => _previewKey.currentState
+                          ?.handlePointerCancel(event.pointer),
+                      child: ready
+                          ? VideoPreviewWithOverlays(
+                              key: _previewKey,
+                              videoChild: still == null
+                                  ? const ColoredBox(color: Colors.black)
+                                  : _picture(still),
+                              videoAspectRatio: aspect,
+                              overlays: _overlays,
+                              position: Duration.zero,
+                              selectedOverlayId: _selectedOverlayId,
+                              editingOverlayId: _editingOverlayId,
+                              selectAllOnEdit: true,
+                              textHint: l10n.textOverlayHint,
+                              onOverlaySelected: (overlay) {
+                                setState(() => _selectedOverlayId = overlay.id);
+                              },
+                              onRequestEdit: (overlay) {
+                                setState(() {
+                                  _selectedOverlayId = overlay.id;
+                                  _editingOverlayId = overlay.id;
+                                });
+                              },
+                              onEditingComplete: (_) {
+                                setState(() => _editingOverlayId = null);
+                              },
+                              onBackgroundTap: () {
+                                setState(() {
                                   _selectedOverlayId = null;
                                   _editingOverlayId = null;
-                                }
-                              });
-                            },
-                          )
-                        : const ColoredBox(
-                            color: Colors.black,
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
+                                });
+                              },
+                              onOverlayTextChanged: (overlay, text) {
+                                _patch(
+                                  overlay.id,
+                                  (current) => current.copyWith(text: text),
+                                );
+                              },
+                              onOverlayOffsetChanged: (overlay, offset) {
+                                _patch(
+                                  overlay.id,
+                                  (current) => current.copyWith(offset: offset),
+                                );
+                              },
+                              onOverlayBoxChanged: (overlay, transform) {
+                                _patch(
+                                  overlay.id,
+                                  (current) => current.copyWith(
+                                    boxWidth: transform.width,
+                                    boxHeight: transform.height,
+                                    fontSize: transform.fontSize,
+                                    offset: transform.offset,
+                                    rotation: transform.rotation,
+                                  ),
+                                );
+                              },
+                              onOverlayDeleted: (overlay) {
+                                setState(() {
+                                  _overlays = [
+                                    for (final item in _overlays)
+                                      if (item.id != overlay.id) item,
+                                  ];
+                                  if (_selectedOverlayId == overlay.id) {
+                                    _selectedOverlayId = null;
+                                    _editingOverlayId = null;
+                                  }
+                                });
+                              },
+                            )
+                          : const ColoredBox(
+                              color: Colors.black,
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
-                          ),
+                    ),
                   ),
                 ),
               ),
@@ -513,19 +590,31 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
                         top: height * 0.32,
                         child: Column(
                           children: [
-                            _toolButton(
-                              label: 'Aa',
-                              onPressed: !ready || _saving ? null : _addText,
-                            ),
-                            const SizedBox(height: 12),
-                            _toolButton(
-                              icon: Icons.blur_on,
-                              onPressed: !ready || _saving
-                                  ? null
-                                  : () => setState(
-                                      () => _filtersOpen = !_filtersOpen,
-                                    ),
-                            ),
+                            for (final (tray, icon, label) in [
+                              (_Tray.text, Icons.title, l10n.thumbnailText),
+                              (
+                                _Tray.layout,
+                                Icons.crop_portrait,
+                                l10n.thumbnailLayout,
+                              ),
+                              (
+                                _Tray.filter,
+                                Icons.blur_on,
+                                l10n.thumbnailFilter,
+                              ),
+                            ])
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: _toolButton(
+                                  key: Key('thumbnail-tool-${tray.name}'),
+                                  icon: icon,
+                                  label: label,
+                                  selected: _tray == tray,
+                                  onPressed: !ready || _saving
+                                      ? null
+                                      : () => _toggleTray(tray),
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -537,9 +626,26 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (_filtersOpen) _filterRow(),
+                            ?switch (_tray) {
+                              _Tray.text => _textRow(),
+                              _Tray.layout => _layoutRow(),
+                              _Tray.filter => _filterRow(),
+                              null => null,
+                            },
                             const SizedBox(height: 10),
-                            _filmstrip(),
+                            Row(
+                              children: [
+                                const SizedBox(width: 12),
+                                _photoTile(),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Opacity(
+                                    opacity: _usePhoto ? 0.45 : 1,
+                                    child: _filmstrip(),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -567,12 +673,168 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
     );
   }
 
-  Widget _filteredStill(Uint8List bytes) {
-    final image = Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true);
+  Widget _picture(Uint8List bytes) {
+    final image = Image.memory(bytes, fit: _layout.fit, gaplessPlayback: true);
     final matrix = kPhotoFilters[_filterIndex].matrix;
-    if (matrix == null) return image;
-    return ColorFiltered(colorFilter: ColorFilter.matrix(matrix), child: image);
+    return ColoredBox(
+      color: Colors.black,
+      // The preview lays this out on its own canvas, not at screen size.
+      child: LayoutBuilder(
+        builder: (context, canvas) => Stack(
+          children: [
+            Positioned.fromRect(
+              rect: _layout.pictureRect(canvas.biggest),
+              child: matrix == null
+                  ? image
+                  : ColorFiltered(
+                      colorFilter: ColorFilter.matrix(matrix),
+                      child: image,
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
+
+  Widget _photoTile() {
+    final l10n = context.l10n;
+    final photo = _photo;
+    return Semantics(
+      button: true,
+      selected: _usePhoto,
+      label: l10n.thumbnailMyPhoto,
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const Key('thumbnail-photo'),
+        onTap: _saving ? null : _onPhotoTile,
+        child: Container(
+          width: _stripHeight,
+          height: _stripHeight,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceElevated,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: _usePhoto ? Colors.white : Colors.white24,
+              width: _usePhoto ? 2.5 : 1,
+            ),
+          ),
+          child: photo != null
+              ? Image.memory(photo, fit: BoxFit.cover, cacheHeight: 200)
+              : Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.add_photo_alternate_outlined,
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.thumbnailMyPhoto,
+                      style: AppType.micro.copyWith(color: Colors.white),
+                      textScaler: TextScaler.noScaling,
+                      maxLines: 1,
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  /// Every tap adds one more text.
+  Widget _textRow() {
+    final l10n = context.l10n;
+    return _chipRow([
+      for (final kind in ThumbnailTextKind.values)
+        _chip(
+          key: Key('thumbnail-text-${kind.name}'),
+          selected: false,
+          onTap: () => _addText(kind),
+          child: _sample(kind, switch (kind) {
+            ThumbnailTextKind.title => l10n.thumbnailTextTitle,
+            ThumbnailTextKind.accent => l10n.thumbnailTextAccent,
+            ThumbnailTextKind.caption => l10n.thumbnailTextCaption,
+            ThumbnailTextKind.box => l10n.thumbnailTextBox,
+          }),
+        ),
+    ]);
+  }
+
+  /// The kind's name in its own look, painted as on the thumbnail.
+  Widget _sample(ThumbnailTextKind kind, String name) {
+    final overlay = fitOverlayBoxToText(
+      kind.create(const [], aspect: 9 / 16).copyWith(text: name),
+    );
+    final size = Size(overlay.boxWidth, overlay.boxHeight);
+    return SizedBox(
+      height: 32,
+      width: 32 * size.aspectRatio,
+      child: CustomPaint(painter: _TextSamplePainter(overlay, size)),
+    );
+  }
+
+  Widget _layoutRow() {
+    final l10n = context.l10n;
+    return _chipRow([
+      for (final layout in ThumbnailLayout.values)
+        _chip(
+          key: Key('thumbnail-layout-${layout.name}'),
+          selected: layout == _layout,
+          onTap: () => setState(() => _layout = layout),
+          child: Text(
+            switch (layout) {
+              ThumbnailLayout.fill => l10n.thumbnailLayoutFill,
+              ThumbnailLayout.whole => l10n.thumbnailLayoutWhole,
+              ThumbnailLayout.titleBand => l10n.thumbnailLayoutTitleBand,
+            },
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+    ]);
+  }
+
+  Widget _chipRow(List<Widget> chips) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: Row(spacing: 8, children: chips),
+  );
+
+  Widget _chip({
+    required Key key,
+    required bool selected,
+    required VoidCallback onTap,
+    required Widget child,
+  }) => Material(
+    key: key,
+    color: Colors.black.withValues(alpha: 0.7),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: BorderSide(
+        color: selected ? Colors.white : Colors.white24,
+        width: selected ? 2 : 1,
+      ),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: _saving ? null : onTap,
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: Alignment.center,
+        child: child,
+      ),
+    ),
+  );
 
   Widget _filmstrip() {
     return SizedBox(
@@ -591,6 +853,7 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
             if (_saving || travel <= 0) return;
             final next = ((localX - windowWidth / 2) / travel).clamp(0.0, 1.0);
             setState(() {
+              _usePhoto = false;
               _dragging = true;
               _scrub = next;
             });
@@ -713,36 +976,78 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
   }
 
   Widget _toolButton({
-    String? label,
-    IconData? icon,
+    required Key key,
+    required String label,
+    required IconData icon,
+    required bool selected,
     required VoidCallback? onPressed,
   }) {
     return Material(
-      color: Colors.black.withValues(alpha: 0.45),
+      key: key,
+      color: selected ? Colors.white : Colors.black.withValues(alpha: 0.6),
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onPressed,
         child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Center(
-            child: label != null
-                ? Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  )
-                : Icon(icon, color: Colors.white, size: 22),
+          width: 54,
+          height: 54,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                color: selected ? Colors.black : Colors.white,
+                size: 22,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: AppType.micro.copyWith(
+                  color: selected ? Colors.black : Colors.white,
+                ),
+                textScaler: TextScaler.noScaling,
+                maxLines: 1,
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 }
+
+class _TextSamplePainter extends CustomPainter {
+  const _TextSamplePainter(this.overlay, this.box);
+
+  final TextOverlay overlay;
+  final Size box;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.height / box.height);
+    paintOverlayTextLayer(
+      canvas: canvas,
+      overlay: overlay,
+      box: OverlayBox(
+        width: box.width,
+        height: box.height,
+        fontSize: overlay.fontSize,
+        offset: Offset.zero,
+        rotation: 0,
+      ),
+      frameWidth: box.width,
+      frameHeight: box.height,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TextSamplePainter old) =>
+      old.overlay.text != overlay.text;
+}
+
+/// What the row above the filmstrip offers.
+enum _Tray { text, layout, filter }
 
 /// Packed timeline ms → source file + local seek for thumbnail grabs.
 @visibleForTesting

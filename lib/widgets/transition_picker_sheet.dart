@@ -8,6 +8,7 @@ import 'package:aveditor/services/transition_asset_store.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
 import 'package:aveditor/services/transition_engine.dart';
 import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/widgets/access_badge.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/widgets/transition_preview_compositor.dart';
 import 'package:aveditor/widgets/studio_grid_delegate.dart';
@@ -647,9 +648,7 @@ class _TransitionTileState extends State<_TransitionTile>
                                 Positioned(
                                   left: 4,
                                   top: 4,
-                                  child: _AccessBadge(
-                                    label: widget.item.accessTier.badgeLabel,
-                                  ),
+                                  child: AccessBadge(widget.item.accessTier),
                                 ),
                               if (widget.downloading)
                                 const Positioned(
@@ -696,33 +695,6 @@ class _TransitionTileState extends State<_TransitionTile>
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _AccessBadge extends StatelessWidget {
-  const _AccessBadge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-      decoration: BoxDecoration(
-        color: const Color(0xB3000000),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
-          height: 1.2,
-          letterSpacing: 0,
-        ),
       ),
     );
   }

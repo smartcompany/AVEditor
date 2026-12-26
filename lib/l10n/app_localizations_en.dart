@@ -790,9 +790,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transitionDuration => 'Duration';
 
   @override
-  String get deleteSegment => 'Delete segment';
-
-  @override
   String get splitOutOfRange => 'Move the playhead inside the clip to split.';
 
   @override
@@ -919,10 +916,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get uploadThumbnailSelect => 'Select thumbnail';
 
   @override
+  String get uploadThumbnailEdit => 'Edit thumbnail';
+
+  @override
   String get uploadThumbnailAuto => 'Automatic';
 
   @override
   String get uploadThumbnailFromPhoto => 'Choose photo';
+
+  @override
+  String get thumbnailText => 'Text';
+
+  @override
+  String get thumbnailLayout => 'Layout';
+
+  @override
+  String get thumbnailFilter => 'Filter';
+
+  @override
+  String get thumbnailMyPhoto => 'Photo';
+
+  @override
+  String get thumbnailPhotoFailed => 'Couldn’t open the photo.';
+
+  @override
+  String get thumbnailTextTitle => 'Title';
+
+  @override
+  String get thumbnailTextAccent => 'Accent';
+
+  @override
+  String get thumbnailTextCaption => 'Caption';
+
+  @override
+  String get thumbnailTextBox => 'Box';
+
+  @override
+  String get thumbnailLayoutFill => 'Fill';
+
+  @override
+  String get thumbnailLayoutWhole => 'Whole picture';
+
+  @override
+  String get thumbnailLayoutTitleBand => 'Title on top';
 
   @override
   String get uploadPlaylist => 'Playlist';
@@ -1265,6 +1301,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get proRestoreNone => 'No purchases to restore.';
+
+  @override
+  String proRestoreDone(String plan) {
+    return 'Subscription restored. You\'re on $plan.';
+  }
 
   @override
   String get proSection => 'Subscription';
@@ -2138,6 +2179,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorToolDelete => 'Delete';
 
   @override
+  String get editorToolDuplicate => 'Duplicate';
+
+  @override
   String get homeNewVideo => 'New video';
 
   @override
@@ -2550,15 +2594,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get exportShortsTooLongTitle => 'YouTube Shorts are up to 3 minutes';
+  String get exportShortsTooLongTitle => 'This will be a regular YouTube video';
 
   @override
   String exportShortsTooLongBody(String length) {
-    return 'This video is $length long, so YouTube will post it as a regular video, not a Short. Regular videos can show cropped at the top and bottom on the home feed. To post a Short, keep it to 2:59 or less.';
+    return 'At $length, it goes up as a regular video, not a Short (3 minutes or less). A vertical video gets bars at the sides and can look cropped in the home feed preview. To post a Short, keep it to 2:59 or less.';
   }
 
   @override
-  String get exportShortsTrim => 'Go back and shorten';
+  String get exportShortsTrim => 'Shorten to a Short';
 
   @override
   String get exportShortsKeep => 'Export anyway';
@@ -2651,41 +2695,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoCutHint => 'Pick clips and get a finished video';
 
   @override
-  String get autoCutStyleTitle => 'Choose a style';
+  String get autoCutThemeTitle => 'Choose a theme';
 
   @override
-  String get autoCutStyleTravel => 'Travel';
-
-  @override
-  String get autoCutStyleTravelHint => 'Bright music, smooth scene changes';
-
-  @override
-  String get autoCutStyleDaily => 'Daily';
-
-  @override
-  String get autoCutStyleDailyHint => 'Calm music, longer scenes';
-
-  @override
-  String get autoCutStyleUpbeat => 'Upbeat';
-
-  @override
-  String get autoCutStyleUpbeatHint => 'Fast music, quick cuts';
+  String get autoCutEdit => 'Edit';
 
   @override
   String get autoCutMaking => 'Picking the best scenes';
 
   @override
-  String get autoCutOtherStyle => 'Other style';
-
-  @override
   String get autoCutAgain => 'Make again';
 
   @override
-  String get autoCutReplaceTitle => 'Make it again?';
+  String get autoCutPlay => 'Play';
 
   @override
-  String get autoCutReplaceBody =>
-      'The changes you made will be lost. Your original videos stay as they are.';
+  String get autoCutPause => 'Pause';
 
   @override
   String get autoCutNoMusic =>
@@ -2696,5 +2721,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'These videos are too short. Pick videos of at least 1 second.';
 
   @override
-  String get autoCutFailed => 'Couldn\'t make it again. Please try once more.';
+  String get autoCutFailed => 'Couldn\'t make it. Please try once more.';
+
+  @override
+  String get editorToolEffect => 'Effects';
+
+  @override
+  String get effectTabLooks => 'Colors';
+
+  @override
+  String get effectNone => 'None';
+
+  @override
+  String autoCutSeconds(int seconds) {
+    return '${seconds}s';
+  }
+
+  @override
+  String autoCutAboutSeconds(int seconds) {
+    return '~${seconds}s';
+  }
 }

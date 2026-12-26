@@ -1,112 +1,444 @@
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
-import 'package:aveditor/services/auto_cut/auto_cut_style.dart';
+import 'package:aveditor/models/auto_cut_theme.dart';
+import 'package:aveditor/models/effect_access_tier.dart';
+import 'package:aveditor/models/video_effect.dart';
 import 'package:aveditor/theme/app_theme.dart';
-import 'package:aveditor/widgets/sheet_body.dart';
+import 'package:aveditor/utils/duration_format.dart';
+import 'package:aveditor/widgets/access_badge.dart';
+import 'package:aveditor/widgets/video_effect_paint.dart';
 import 'package:flutter/material.dart';
 
-/// Asks for the look of an auto cut. Null when closed without a choice.
-Future<AutoCutStyle?> showAutoCutStyleSheet(
-  BuildContext context, {
-  AutoCutStyle? current,
-}) {
-  return showModalBottomSheet<AutoCutStyle>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (sheetContext) {
-      final l10n = sheetContext.l10n;
-      return SheetBody(
-        title: l10n.autoCutStyleTitle,
-        child: Column(
-          children: [
-            for (final style in AutoCutStyle.values)
-              ListTile(
-                key: Key('auto-cut-style-${style.name}'),
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(_icon(style), color: AppTheme.accent),
-                title: Text(_name(l10n, style), style: AppType.headline),
-                subtitle: Text(_hint(l10n, style), style: AppType.caption),
-                trailing: style == current
-                    ? const Icon(Icons.check_rounded, color: AppTheme.accent)
-                    : null,
-                onTap: () => Navigator.of(sheetContext).pop(style),
-              ),
-          ],
-        ),
-      );
-    },
-  );
-}
-
-IconData _icon(AutoCutStyle style) => switch (style) {
-  AutoCutStyle.travel => Icons.flight_takeoff_rounded,
-  AutoCutStyle.daily => Icons.local_cafe_outlined,
-  AutoCutStyle.upbeat => Icons.bolt_rounded,
-};
-
-String _name(AppLocalizations l10n, AutoCutStyle style) => switch (style) {
-  AutoCutStyle.travel => l10n.autoCutStyleTravel,
-  AutoCutStyle.daily => l10n.autoCutStyleDaily,
-  AutoCutStyle.upbeat => l10n.autoCutStyleUpbeat,
-};
-
-String _hint(AppLocalizations l10n, AutoCutStyle style) => switch (style) {
-  AutoCutStyle.travel => l10n.autoCutStyleTravelHint,
-  AutoCutStyle.daily => l10n.autoCutStyleDailyHint,
-  AutoCutStyle.upbeat => l10n.autoCutStyleUpbeatHint,
-};
-
-/// Strip above the preview of a fresh auto cut: change the style or try again.
-class AutoCutBar extends StatelessWidget {
-  const AutoCutBar({
+/// Under the preview of a fresh auto cut: the themes to try on it, then on to
+/// the timeline or straight to the export.
+class AutoCutThemePanel extends StatelessWidget {
+  const AutoCutThemePanel({
     super.key,
-    required this.busy,
-    required this.onOtherStyle,
+    required this.themes,
+    required this.selectedId,
+    required this.loadingId,
+    required this.expected,
+    required this.made,
+    required this.pictures,
+    required this.lookOf,
+    required this.effectOf,
+    required this.playing,
+    required this.position,
+    required this.duration,
+    required this.onTogglePlay,
+    required this.onSelect,
     required this.onAgain,
+    required this.onEdit,
+    required this.onExport,
   });
 
-  /// A new cut is being made.
-  final bool busy;
-  final VoidCallback onOtherStyle;
+  final List<AutoCutTheme> themes;
+
+  /// Theme of the cut that is playing.
+  final String? selectedId;
+
+  /// Theme being made; the previous cut plays on meanwhile.
+  final String? loadingId;
+
+  /// How long the video gets, by theme id: about, before a theme was tried,
+  /// and exactly, once its cut is [made].
+  final Map<String, Duration> expected;
+  final Map<String, Duration> made;
+
+  /// The user's own footage to show each theme on, by theme id.
+  final Map<String, ImageProvider> pictures;
+  final VideoLook? Function(AutoCutTheme theme) lookOf;
+  final VideoEffect? Function(AutoCutTheme theme) effectOf;
+
+  final bool playing;
+  final Duration position;
+  final Duration duration;
+  final VoidCallback onTogglePlay;
+
+  final ValueChanged<AutoCutTheme> onSelect;
+
+  /// Same theme, other scenes and music.
   final VoidCallback onAgain;
+  final VoidCallback onEdit;
+  final VoidCallback onExport;
+
+  String? _length(AppLocalizations l10n, String themeId) {
+    if (made[themeId] case final exact?) {
+      return l10n.autoCutSeconds((exact.inMilliseconds / 1000).round());
+    }
+    if (expected[themeId] case final about?) {
+      return l10n.autoCutAboutSeconds((about.inMilliseconds / 1000).round());
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    if (busy) {
-      return Padding(
-        padding: const EdgeInsets.all(AppSpace.m),
+    // What plays is not what was just picked: wait before going on with it.
+    final waiting = loadingId != null;
+    return ColoredBox(
+      color: AppTheme.background,
+      child: SafeArea(
+        top: false,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(l10n.autoCutMaking, style: AppType.caption),
-            const SizedBox(height: AppSpace.s),
-            const LinearProgressIndicator(),
+            LinearProgressIndicator(
+              minHeight: 3,
+              value: duration > Duration.zero
+                  ? (position.inMicroseconds / duration.inMicroseconds).clamp(
+                      0.0,
+                      1.0,
+                    )
+                  : 0,
+              backgroundColor: Colors.white24,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    key: const Key('auto-cut-play'),
+                    onPressed: onTogglePlay,
+                    icon: Icon(
+                      playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      size: 28,
+                    ),
+                    color: AppTheme.ink,
+                    tooltip: playing ? l10n.autoCutPause : l10n.autoCutPlay,
+                  ),
+                  Expanded(
+                    child: Text(
+                      waiting
+                          ? l10n.autoCutMaking
+                          : '${formatDuration(position)} / '
+                                '${formatDuration(duration)}',
+                      key: const Key('auto-cut-clock'),
+                      style: AppType.caption.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const Key('auto-cut-again'),
+                    onPressed: waiting ? null : onAgain,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(l10n.autoCutAgain),
+                  ),
+                ],
+              ),
+            ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.m),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final theme in themes)
+                    _ThemeTile(
+                      theme: theme,
+                      selected: theme.id == (loadingId ?? selectedId),
+                      loading: theme.id == loadingId,
+                      tried: made.containsKey(theme.id),
+                      length: _length(l10n, theme.id),
+                      picture: pictures[theme.id],
+                      look: lookOf(theme),
+                      effect: effectOf(theme),
+                      // The one that plays: tapped again, on to its timeline.
+                      onTap: !waiting && theme.id == selectedId
+                          ? onEdit
+                          : () => onSelect(theme),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpace.l),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const Key('auto-cut-edit'),
+                      onPressed: waiting ? null : onEdit,
+                      child: Text(l10n.autoCutEdit, maxLines: 1),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.m),
+                  Expanded(
+                    child: FilledButton(
+                      key: const Key('auto-cut-export'),
+                      onPressed: waiting ? null : onExport,
+                      child: Text(l10n.export, maxLines: 1),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.m),
-      child: Row(
+      ),
+    );
+  }
+}
+
+class _ThemeTile extends StatelessWidget {
+  const _ThemeTile({
+    required this.theme,
+    required this.selected,
+    required this.loading,
+    required this.tried,
+    required this.length,
+    required this.picture,
+    required this.look,
+    required this.effect,
+    required this.onTap,
+  });
+
+  final AutoCutTheme theme;
+  final bool selected;
+  final bool loading;
+  final bool tried;
+  final String? length;
+  final ImageProvider? picture;
+  final VideoLook? look;
+  final VideoEffect? effect;
+  final VoidCallback onTap;
+
+  static const _width = 72.0;
+  static const _height = 96.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final title = theme.title(Localizations.localeOf(context).languageCode);
+    final editable = selected && !loading;
+    final tier = effect?.accessTier ?? EffectAccessTier.free;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: [
+        ?title,
+        if (tier.isPaid) tier.badgeLabel,
+        ?length,
+        if (editable) l10n.editorToolEdit,
+      ].join(', '),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        key: Key('auto-cut-theme-${theme.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: _width + AppSpace.l,
+          child: Column(
+            children: [
+              Container(
+                width: _width + 8,
+                height: _height + 8,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.l),
+                  border: Border.all(
+                    color: selected ? AppTheme.ink : Colors.transparent,
+                    width: 2,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.m),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _scene(),
+                      if (effect case final effect?)
+                        VideoEffectThumbnail(effect),
+                      if (loading)
+                        const ColoredBox(
+                          color: Colors.black45,
+                          child: Center(
+                            child: SizedBox.square(
+                              dimension: 26,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 3,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        )
+                      else if (selected)
+                        _EditCover(label: l10n.editorToolEdit)
+                      else if (tried)
+                        const Positioned(
+                          top: 4,
+                          right: 4,
+                          child: Icon(
+                            Icons.check_circle_rounded,
+                            key: Key('auto-cut-tried'),
+                            size: 18,
+                            color: Colors.white,
+                            shadows: [Shadow(blurRadius: 4)],
+                          ),
+                        ),
+                      if (tier.isPaid)
+                        Positioned(left: 4, top: 4, child: AccessBadge(tier)),
+                      if (length case final length?)
+                        Positioned(
+                          right: 4,
+                          bottom: 4,
+                          child: _LengthPill(length),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpace.xs),
+              if (title != null)
+                Text(
+                  title,
+                  style: AppType.caption.copyWith(
+                    color: selected ? AppTheme.ink : AppTheme.muted,
+                  ),
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The user's picture in the theme's colours; the theme's own tile while
+  /// there is none.
+  Widget _scene() {
+    final sign = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: theme.colors,
+        ),
+      ),
+      child: Center(
+        child: Text(
+          theme.emoji,
+          // Without it iOS draws ✈️ as a plain black sign.
+          style: const TextStyle(
+            fontSize: 30,
+            fontFamilyFallback: ['Apple Color Emoji'],
+          ),
+          textScaler: TextScaler.noScaling,
+        ),
+      ),
+    );
+    final picture = this.picture;
+    if (picture == null) return sign;
+    final image = Image(
+      image: picture,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => sign,
+    );
+    final look = this.look;
+    if (look == null) return image;
+    return ColorFiltered(
+      colorFilter: ColorFilter.matrix(look.matrix),
+      child: image,
+    );
+  }
+}
+
+class _EditCover extends StatelessWidget {
+  const _EditCover({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Colors.black45,
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Icon(Icons.edit_rounded, size: 22, color: Colors.white),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+          textScaler: TextScaler.noScaling,
+        ),
+      ],
+    ),
+  );
+}
+
+class _LengthPill extends StatelessWidget {
+  const _LengthPill(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+    decoration: BoxDecoration(
+      color: Colors.black54,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+    ),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 10.5,
+        fontWeight: FontWeight.w600,
+        color: Colors.white,
+      ),
+      textScaler: TextScaler.noScaling,
+    ),
+  );
+}
+
+/// Over the picture while themes or effects are tried: a play mark when it
+/// stands still and, unless a clock is shown elsewhere, how far it has played.
+/// Taps go through to the preview.
+class AutoCutPlaybackMark extends StatelessWidget {
+  const AutoCutPlaybackMark({
+    super.key,
+    required this.playing,
+    required this.progress,
+  });
+
+  final bool playing;
+
+  /// 0–1; null shows no line.
+  final double? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Stack(
         children: [
-          Expanded(
-            child: TextButton.icon(
-              key: const Key('auto-cut-other-style'),
-              onPressed: onOtherStyle,
-              icon: const Icon(Icons.style_outlined, size: 18),
-              label: Text(l10n.autoCutOtherStyle, maxLines: 1),
+          if (!playing)
+            const Center(
+              child: Icon(
+                Icons.play_circle_fill_rounded,
+                size: 64,
+                color: Colors.white70,
+              ),
             ),
-          ),
-          Expanded(
-            child: TextButton.icon(
-              key: const Key('auto-cut-again'),
-              onPressed: onAgain,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: Text(l10n.autoCutAgain, maxLines: 1),
+          if (progress case final progress?)
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: LinearProgressIndicator(
+                minHeight: 3,
+                value: progress,
+                backgroundColor: Colors.white24,
+              ),
             ),
-          ),
         ],
       ),
     );

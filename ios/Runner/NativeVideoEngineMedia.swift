@@ -214,6 +214,8 @@ private struct ExportRequest {
   let segments: [[String: Any]]
   let overlays: [[String: Any]]
   let music: [[String: Any]]
+  /// 4x5 colour matrix for the picture (offsets 0-255); empty = unchanged.
+  let colorMatrix: [CGFloat]
 
   init(args: [String: Any]) throws {
     guard let sourcePath = args["sourcePath"] as? String,
@@ -235,6 +237,7 @@ private struct ExportRequest {
     segments = args["segments"] as? [[String: Any]] ?? []
     overlays = args["overlays"] as? [[String: Any]] ?? []
     music = args["music"] as? [[String: Any]] ?? []
+    colorMatrix = (args["colorMatrix"] as? [NSNumber] ?? []).map { CGFloat($0.doubleValue) }
   }
 }
 
@@ -482,6 +485,7 @@ private func exportReencode(
     }
     for case let instruction as ExportCompositionInstruction in instructions {
       instruction.rendered = rendered
+      instruction.colorMatrix = request.colorMatrix
     }
     videoComp.instructions = instructions
   }
@@ -1970,6 +1974,8 @@ final class ExportCompositionInstruction: NSObject, AVVideoCompositionInstructio
   let containsTweening = true
   /// Set for exports only; the preview draws with the same class.
   var rendered: ExportRenderedTime?
+  /// Exports only: the preview's colours are changed by Flutter.
+  var colorMatrix: [CGFloat] = []
   let requiredSourceTrackIDs: [NSValue]?
   let passthroughTrackID: CMPersistentTrackID = kCMPersistentTrackID_Invalid
   let outgoingTrackID: CMPersistentTrackID
@@ -2170,6 +2176,7 @@ private final class ExportFrameRenderer {
     } else {
       composed = outImage ?? inImage ?? CIImage(color: .black).cropped(to: canvas)
     }
+    composed = graded(composed, matrix: instruction.colorMatrix)
     composed = applyOverlays(composed, seconds: compositionSeconds, canvas: canvas)
     renderImage(composed, to: destination, canvas: canvas)
   }
@@ -2777,6 +2784,24 @@ private final class ExportFrameRenderer {
       .transformed(by: CGAffineTransform(translationX: tx, y: ty))
       .composited(over: CIImage(color: .black).cropped(to: canvas))
       .cropped(to: canvas)
+  }
+
+  /// Same arithmetic as Flutter's `ColorFilter.matrix` in the preview: on the
+  /// stored (gamma) values, which is what this context works in.
+  private func graded(_ image: CIImage, matrix m: [CGFloat]) -> CIImage {
+    guard m.count == 20 else { return image }
+    func row(_ i: Int) -> CIVector {
+      CIVector(x: m[i * 5], y: m[i * 5 + 1], z: m[i * 5 + 2], w: 0)
+    }
+    return image
+      .applyingFilter("CIColorMatrix", parameters: [
+        "inputRVector": row(0),
+        "inputGVector": row(1),
+        "inputBVector": row(2),
+        "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+        "inputBiasVector": CIVector(x: m[4] / 255, y: m[9] / 255, z: m[14] / 255, w: 0),
+      ])
+      .applyingFilter("CIColorClamp")
   }
 
   private func applyOverlays(_ image: CIImage, seconds: Double, canvas: CGRect) -> CIImage {
