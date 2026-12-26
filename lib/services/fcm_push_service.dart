@@ -21,8 +21,24 @@ class FcmPushService {
 
   static final FcmPushService instance = FcmPushService._();
 
-  /// `type` of an announcement, and the payload that opens its page.
+  /// `type` of an announcement. As a payload it opens the list of notices;
+  /// with `:` and an id after it, that notice.
   static const noticePayload = 'notice';
+
+  /// The notice a payload names, null when it is not one; `id` is null for
+  /// the list alone.
+  static ({String? id})? noticeFromPayload(String payload) {
+    if (payload == noticePayload) return (id: null);
+    const start = '$noticePayload:';
+    if (!payload.startsWith(start)) return null;
+    return (id: payload.substring(start.length));
+  }
+
+  static String _noticePayloadOf(RemoteMessage message) =>
+      switch (message.data['noticeId']) {
+        final String id when id.isNotEmpty => '$noticePayload:$id',
+        _ => noticePayload,
+      };
 
   final _settings = const AppSettingsService();
   final _local = FlutterLocalNotificationsPlugin();
@@ -210,9 +226,13 @@ class FcmPushService {
       noticePayload => PushNotificationCategory.notice,
       _ => null,
     };
-    // The dot on the bell, whatever the switch says.
+    // The dot on Home's notices button, whatever the switch says.
     if (category == PushNotificationCategory.notice) {
-      unawaited(NoticeService.shared.refresh());
+      unawaited(
+        NoticeService.shared.onPush(
+          noticeFromPayload(_noticePayloadOf(message))?.id,
+        ),
+      );
     }
     if (category != null &&
         !await _settings.isNotificationCategoryEnabled(category)) {
@@ -246,7 +266,11 @@ class FcmPushService {
           presentSound: true,
         ),
       ),
-      payload: category == null ? null : '$type',
+      payload: switch (category) {
+        null => null,
+        PushNotificationCategory.notice => _noticePayloadOf(message),
+        _ => '$type',
+      },
     );
   }
 
@@ -255,7 +279,7 @@ class FcmPushService {
     if (type != 'catalog' && type != noticePayload) return;
     AnalyticsService.instance.log('remote_push_tap', {'type': type});
     if (type == noticePayload) {
-      unawaited(AppNavigator.handleRetentionPayload(noticePayload));
+      unawaited(AppNavigator.handleRetentionPayload(_noticePayloadOf(message)));
     }
   }
 }

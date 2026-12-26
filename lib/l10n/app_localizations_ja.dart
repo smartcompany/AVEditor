@@ -1601,6 +1601,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get uploadDoneProcessing => 'YouTubeでの処理に数分かかるため、すぐには再生できない場合があります。';
 
   @override
+  String get uploadDoneShortsThumbnail =>
+      'ショートのサムネイルは、YouTubeの処理が終わってから反映されます。それまでは別の場面が表示されることがあります。最大15分ほどかかります。アプリを離れても大丈夫です。';
+
+  @override
   String uploadDoneVisibility(String visibility) {
     return '公開範囲: $visibility';
   }
@@ -2019,6 +2023,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get autoCaptionsCreditsShort => 'クレジットが足りません。広告を見て作成できます。';
+
+  @override
+  String get autoCaptionsFreeUsed =>
+      'この端末の無料字幕はすでに使用済みです。もう一度押して、ほかの方法で作成してください。';
 
   @override
   String get autoCaptionsRetryFree => '広告なしで字幕を作成';

@@ -100,6 +100,13 @@ class YouTubeAuthService {
     return token;
   }
 
+  /// [accessToken] without ever showing anything; null when it would have to.
+  Future<String?> silentAccessToken() async {
+    final account = await currentAccount();
+    final token = (await account?.authentication)?.accessToken;
+    return token == null || token.isEmpty ? null : token;
+  }
+
   /// The Google account uploads go to, restoring a previous session
   /// silently. Null when nobody is signed in.
   Future<GoogleSignInAccount?> currentAccount() async {

@@ -17,6 +17,7 @@ import 'package:aveditor/services/export_service.dart';
 import 'package:aveditor/services/export_share_service.dart';
 import 'package:aveditor/services/tiktok_auth_service.dart';
 import 'package:aveditor/services/tiktok_post_service.dart';
+import 'package:aveditor/services/shorts_thumbnail_service.dart';
 import 'package:aveditor/services/youtube_auth_service.dart';
 import 'package:aveditor/services/youtube_errors.dart';
 import 'package:aveditor/services/youtube_upload_service.dart';
@@ -809,22 +810,20 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
     if (thumbnail == null) return null;
     try {
       if (_isShort) {
-        await _upload.setShortsThumbnail(
-          accessToken: _auth.accessToken,
+        await ShortsThumbnailService.shared.schedule(
           videoId: videoId,
           imagePath: thumbnail,
+          accessToken: token,
         );
-        AnalyticsService.instance.log('youtube_thumbnail_set', {
-          'shorts': true,
-        });
-        return null;
       }
       await _upload.setThumbnail(
         accessToken: token,
         videoId: videoId,
         imagePath: thumbnail,
       );
-      AnalyticsService.instance.log('youtube_thumbnail_set', {'shorts': false});
+      AnalyticsService.instance.log('youtube_thumbnail_set', {
+        'shorts': _isShort,
+      });
       return null;
     } catch (error) {
       debugPrint('[YouTubeUpload] 후속 단계 실패: $error');
@@ -1299,6 +1298,13 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
             l10n.uploadDoneProcessing,
             style: TextStyle(color: AppTheme.muted, fontSize: 12),
           ),
+          if (_isShort && _thumbnailPath != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              l10n.uploadDoneShortsThumbnail,
+              style: TextStyle(color: AppTheme.muted, fontSize: 12),
+            ),
+          ],
           if (partial != null) ...[
             const SizedBox(height: 12),
             DecoratedBox(

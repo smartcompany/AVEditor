@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 
+import 'package:aveditor/services/device_store.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -12,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 /// Anonymous usage events for the dashboard (install → editing → export →
-/// Pro / ads). Identifies a device only by a random install id; no account,
+/// Pro / ads). Identifies a device only by an install id (see [DeviceStore]); no account,
 /// file names or text content are sent.
 ///
 /// Events are queued, persisted, and posted in batches to `/api/events`, so
@@ -44,7 +45,7 @@ class AnalyticsService {
   String _appVersion = '';
   String _installer = 'unknown';
 
-  /// Random install id / platform / version (null until [init]); also sent
+  /// Install id / platform / version (null until [init]); also sent
   /// with server calls whose cost the dashboard tracks (auto captions).
   String? get installId => _installId;
   String get platform => _platform;
@@ -118,10 +119,14 @@ class AnalyticsService {
     final prefs = await SharedPreferences.getInstance();
     var id = prefs.getString(_installIdKey);
     final firstRun = id == null;
+    // Kept by the iPhone when the app was deleted: credits hang on this id.
+    final kept = await DeviceStore.shared.read(DeviceStore.installId);
+    final reinstalled = firstRun && kept != null;
     if (id == null) {
-      id = const Uuid().v4();
+      id = kept ?? await DeviceStore.shared.phoneId() ?? const Uuid().v4();
       await prefs.setString(_installIdKey, id);
     }
+    if (id != kept) await DeviceStore.shared.write(DeviceStore.installId, id);
     _installId = id;
     if (!kIsWeb) {
       _platform = Platform.isIOS
@@ -160,7 +165,11 @@ class AnalyticsService {
     // The dashboard counts real store installs by this.
     final source = {'installer': _installer};
     if (firstRun) {
-      log('first_open', {...source, ..._deviceProps()});
+      log('first_open', {
+        ...source,
+        ..._deviceProps(),
+        if (reinstalled) 'reinstall': true,
+      });
     }
     // Cold start keeps the id events before init already carry.
     await _startSession(prefs, keepId: true);

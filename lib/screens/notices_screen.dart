@@ -8,7 +8,7 @@ import 'package:aveditor/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-/// Behind the bell on Home: messages from the team, newest first.
+/// The notice board opened from Home: the list of messages from the team, newest first.
 class NoticesScreen extends StatefulWidget {
   const NoticesScreen({super.key, this.service});
 
@@ -17,24 +17,40 @@ class NoticesScreen extends StatefulWidget {
 
   static const _routeName = 'notices';
 
-  /// Opens the page; a tapped push may come in while it is already open.
-  static Future<void> open(NavigatorState navigator, {required String from}) {
-    var isOpen = false;
+  /// Opens the list, and on top of it the notice [noticeId] of a tapped push.
+  static Future<void> open(
+    NavigatorState navigator, {
+    required String from,
+    String? noticeId,
+  }) async {
+    // A push may come in while the list, or a notice on it, is open.
+    navigator.popUntil((route) => route.settings.name != _NoticePage.routeName);
+    Route<dynamic>? list;
     navigator.popUntil((route) {
-      isOpen = route.settings.name == _routeName;
+      if (route.settings.name == _routeName) list = route;
       return true;
     });
-    if (isOpen) return NoticeService.shared.refresh();
-    AnalyticsService.instance.log('notices_open', {
-      'from': from,
-      'new': NoticeService.shared.hasNew,
-    });
-    return navigator.push(
-      MaterialPageRoute<void>(
+    final service = NoticeService.shared;
+    if (list == null) {
+      AnalyticsService.instance.log('notices_open', {
+        'from': from,
+        'new': service.hasNew,
+      });
+      final route = MaterialPageRoute<void>(
         settings: const RouteSettings(name: _routeName),
         builder: (_) => const NoticesScreen(),
-      ),
-    );
+      );
+      list = route;
+      unawaited(navigator.push(route));
+    } else {
+      await service.refresh();
+    }
+    if (noticeId == null) return;
+    if (service.byId(noticeId) == null) await service.refresh();
+    final notice = service.byId(noticeId);
+    // Gone meanwhile, or the user went on to something else.
+    if (notice == null || !list!.isCurrent) return;
+    unawaited(_NoticePage.open(navigator, notice, from: from));
   }
 
   @override
@@ -106,61 +122,156 @@ class _NoticesScreenState extends State<NoticesScreen> with AnalyticsScreen {
                 onRefresh: _service.refresh,
                 child: ListView.separated(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(AppSpace.page),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.s),
                   itemCount: notices.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpace.m),
-                  itemBuilder: (_, i) => _NoticeCard(
+                  separatorBuilder: (_, _) => const Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: AppSpace.page,
+                    endIndent: AppSpace.page,
+                    color: AppTheme.hairline,
+                  ),
+                  itemBuilder: (_, i) => _NoticeRow(
                     notice: notices[i],
                     isNew: _new.contains(notices[i].id),
+                    onTap: () => _read(notices[i]),
                   ),
                 ),
               ),
       ),
     );
   }
+
+  void _read(Notice notice) {
+    setState(() => _new.remove(notice.id));
+    unawaited(_NoticePage.open(Navigator.of(context), notice, from: 'list'));
+  }
 }
 
-class _NoticeCard extends StatelessWidget {
-  const _NoticeCard({required this.notice, required this.isNew});
+String _date(BuildContext context, Notice notice) => DateFormat.yMMMd(
+  Localizations.localeOf(context).toLanguageTag(),
+).format(notice.publishedAt);
+
+/// A line of the list: title and date; the text is on [_NoticePage].
+class _NoticeRow extends StatelessWidget {
+  const _NoticeRow({
+    required this.notice,
+    required this.isNew,
+    required this.onTap,
+  });
 
   final Notice notice;
   final bool isNew;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final locale = Localizations.localeOf(context);
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.l),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.l),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                DateFormat.yMMMd(
-                  locale.toLanguageTag(),
-                ).format(notice.publishedAt),
-                style: AppType.caption,
+    final language = Localizations.localeOf(context).languageCode;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.page,
+          vertical: AppSpace.l,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    notice.title(language),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.headline,
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  Row(
+                    children: [
+                      Text(_date(context, notice), style: AppType.caption),
+                      if (isNew) ...[
+                        const SizedBox(width: AppSpace.s),
+                        const NoticeDot(key: Key('notice-new')),
+                      ],
+                    ],
+                  ),
+                ],
               ),
-              if (isNew) ...[
-                const SizedBox(width: AppSpace.s),
-                const NoticeDot(key: Key('notice-new')),
-              ],
-            ],
+            ),
+            const SizedBox(width: AppSpace.m),
+            const Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One notice in full.
+class _NoticePage extends StatefulWidget {
+  const _NoticePage({required this.notice});
+
+  final Notice notice;
+
+  static const routeName = 'notice';
+
+  static Future<void> open(
+    NavigatorState navigator,
+    Notice notice, {
+    required String from,
+  }) {
+    AnalyticsService.instance.log('notice_read', {
+      'id': notice.id,
+      'from': from,
+    });
+    return navigator.push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: routeName),
+        builder: (_) => _NoticePage(notice: notice),
+      ),
+    );
+  }
+
+  @override
+  State<_NoticePage> createState() => _NoticePageState();
+}
+
+class _NoticePageState extends State<_NoticePage> with AnalyticsScreen {
+  @override
+  String get analyticsScreen => 'notice';
+
+  @override
+  Widget build(BuildContext context) {
+    final language = Localizations.localeOf(context).languageCode;
+    return Scaffold(
+      appBar: AppBar(),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.page,
+            AppSpace.s,
+            AppSpace.page,
+            AppSpace.xxl,
           ),
-          const SizedBox(height: AppSpace.xs),
-          Text(notice.title(locale.languageCode), style: AppType.headline),
-          const SizedBox(height: AppSpace.s),
-          SelectableText(
-            notice.body(locale.languageCode),
-            style: TextStyle(fontSize: 15, height: 1.5, color: AppTheme.ink),
-          ),
-        ],
+          children: [
+            Text(widget.notice.title(language), style: AppType.title),
+            const SizedBox(height: AppSpace.s),
+            Text(_date(context, widget.notice), style: AppType.caption),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpace.l),
+              child: Divider(height: 1, color: AppTheme.hairline),
+            ),
+            SelectableText(
+              widget.notice.body(language),
+              style: const TextStyle(
+                fontSize: 16,
+                height: 1.6,
+                color: AppTheme.ink,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -201,7 +312,7 @@ class NoticeDot extends StatelessWidget {
   );
 }
 
-/// The bell on Home, with a dot while there is a notice not seen yet.
+/// The notice board's button on Home, with a dot while there is a notice not seen yet.
 class NoticesButton extends StatelessWidget {
   const NoticesButton({super.key, required this.onPressed, this.service});
 
@@ -221,7 +332,7 @@ class NoticesButton extends StatelessWidget {
         icon: Stack(
           clipBehavior: Clip.none,
           children: [
-            const Icon(Icons.notifications_none_rounded),
+            const Icon(Icons.article_outlined),
             if (service.hasNew)
               const Positioned(
                 right: 1,

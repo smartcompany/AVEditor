@@ -570,10 +570,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Let you know when new transitions or text styles arrive.';
 
   @override
-  String get noticesTitle => 'Notifications';
+  String get noticesTitle => 'Announcements';
 
   @override
-  String get noticesNewTooltip => 'New notifications';
+  String get noticesNewTooltip => 'New announcements';
 
   @override
   String get noticesEmpty => 'No news yet.';
@@ -1660,6 +1660,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'YouTube may take a few minutes to process it, so it might not play right away.';
 
   @override
+  String get uploadDoneShortsThumbnail =>
+      'Your Shorts thumbnail appears once YouTube has processed the video, in up to about 15 minutes. Until then you may see a different frame. You can leave the app.';
+
+  @override
   String uploadDoneVisibility(String visibility) {
     return 'Visibility: $visibility';
   }
@@ -2100,6 +2104,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get autoCaptionsCreditsShort =>
       'Not enough credits. You can watch an ad instead.';
+
+  @override
+  String get autoCaptionsFreeUsed =>
+      'This phone\'s free captions were already used. Try again to choose another way.';
 
   @override
   String get autoCaptionsRetryFree => 'Make captions without an ad';

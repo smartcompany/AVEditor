@@ -23,8 +23,8 @@ class AppNavigator {
     final nav = state;
     if (nav == null) return;
 
-    if (payload == FcmPushService.noticePayload) {
-      await NoticesScreen.open(nav, from: 'push');
+    if (FcmPushService.noticeFromPayload(payload) case (:final id)) {
+      await NoticesScreen.open(nav, from: 'push', noticeId: id);
       return;
     }
 

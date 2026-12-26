@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
+import 'package:aveditor/models/export_preset.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/screens/tiktok_cover_picker_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
@@ -16,6 +17,7 @@ import 'package:aveditor/services/tiktok_post_service.dart';
 import 'package:aveditor/services/video_filmstrip_cache.dart';
 import 'package:aveditor/services/video_frame_grab.dart';
 import 'package:aveditor/services/video_probe_service.dart';
+import 'package:aveditor/services/shorts_thumbnail_service.dart';
 import 'package:aveditor/services/youtube_auth_service.dart';
 import 'package:aveditor/services/youtube_upload_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
@@ -483,7 +485,17 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
       quality: 90,
     );
     if (thumb != null) {
+      final aspect = _coverAspect;
       try {
+        if (aspect != null &&
+            aspect <= 1 &&
+            _duration <= project.preset.maxDuration) {
+          await ShortsThumbnailService.shared.schedule(
+            videoId: videoId,
+            imagePath: thumb,
+            accessToken: token,
+          );
+        }
         await _youtubeUpload.setThumbnail(
           accessToken: token,
           videoId: videoId,

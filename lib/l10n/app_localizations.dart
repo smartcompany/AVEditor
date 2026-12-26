@@ -1113,13 +1113,13 @@ abstract class AppLocalizations {
   /// No description provided for @noticesTitle.
   ///
   /// In en, this message translates to:
-  /// **'Notifications'**
+  /// **'Announcements'**
   String get noticesTitle;
 
   /// No description provided for @noticesNewTooltip.
   ///
   /// In en, this message translates to:
-  /// **'New notifications'**
+  /// **'New announcements'**
   String get noticesNewTooltip;
 
   /// No description provided for @noticesEmpty.
@@ -3030,6 +3030,12 @@ abstract class AppLocalizations {
   /// **'YouTube may take a few minutes to process it, so it might not play right away.'**
   String get uploadDoneProcessing;
 
+  /// No description provided for @uploadDoneShortsThumbnail.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Shorts thumbnail appears once YouTube has processed the video, in up to about 15 minutes. Until then you may see a different frame. You can leave the app.'**
+  String get uploadDoneShortsThumbnail;
+
   /// No description provided for @uploadDoneVisibility.
   ///
   /// In en, this message translates to:
@@ -3767,6 +3773,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not enough credits. You can watch an ad instead.'**
   String get autoCaptionsCreditsShort;
+
+  /// No description provided for @autoCaptionsFreeUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone\'s free captions were already used. Try again to choose another way.'**
+  String get autoCaptionsFreeUsed;
 
   /// No description provided for @autoCaptionsRetryFree.
   ///

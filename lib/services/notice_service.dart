@@ -9,7 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Notices from the dashboard, and whether there is one the user has not seen
-/// (the dot on the bell).
+/// (the dot on Home's notices button).
 class NoticeService extends ChangeNotifier {
   NoticeService({http.Client? httpClient})
     : _http = httpClient ?? http.Client();
@@ -22,16 +22,29 @@ class NoticeService extends ChangeNotifier {
   final http.Client _http;
   List<Notice> _notices = const [];
   DateTime? _seenUntil;
+
+  /// Pushed while the app was open: new again, also when seen before.
+  final Set<String> _pushed = {};
   bool _failed = false;
   AppLifecycleListener? _lifecycle;
 
   /// Newest first.
   List<Notice> get notices => _notices;
 
+  /// A push about [noticeId] came in while the app is open.
+  Future<void> onPush(String? noticeId) {
+    if (noticeId != null) _pushed.add(noticeId);
+    return refresh();
+  }
+
+  Notice? byId(String id) =>
+      _notices.where((notice) => notice.id == id).firstOrNull;
+
   /// The last fetch gave nothing; [notices] are the ones kept before.
   bool get failed => _failed;
 
   bool isNew(Notice notice) {
+    if (_pushed.contains(notice.id)) return true;
     final seen = _seenUntil;
     // Kept in milliseconds: a finer time would never count as seen.
     return seen != null &&
@@ -94,6 +107,7 @@ class NoticeService extends ChangeNotifier {
     if (!hasNew) return;
     final newest = _notices.first.publishedAt;
     _seenUntil = newest;
+    _pushed.clear();
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_seenKey, newest.millisecondsSinceEpoch);

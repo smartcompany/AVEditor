@@ -558,10 +558,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsNotificationsCatalogBody => '새 전환·텍스트 스타일이 추가되면 알려 줍니다.';
 
   @override
-  String get noticesTitle => '알림';
+  String get noticesTitle => '공지';
 
   @override
-  String get noticesNewTooltip => '새 알림이 있어요';
+  String get noticesNewTooltip => '새 공지가 있어요';
 
   @override
   String get noticesEmpty => '아직 올라온 소식이 없어요.';
@@ -1606,6 +1606,10 @@ class AppLocalizationsKo extends AppLocalizations {
       'YouTube에서 처리하는 데 몇 분 걸릴 수 있어서 바로 재생되지 않을 수 있어요.';
 
   @override
+  String get uploadDoneShortsThumbnail =>
+      '쇼츠 썸네일은 YouTube 처리가 끝난 뒤 적용돼요. 그 전에는 다른 장면이 보일 수 있어요. 길면 15분쯤 걸려요. 앱을 나가도 괜찮아요.';
+
+  @override
   String uploadDoneVisibility(String visibility) {
     return '공개 범위: $visibility';
   }
@@ -2026,6 +2030,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get autoCaptionsCreditsShort => '크레딧이 부족해요. 광고를 보고 만들 수 있어요.';
+
+  @override
+  String get autoCaptionsFreeUsed =>
+      '이 폰에서는 무료 자막을 이미 사용했어요. 다시 눌러 다른 방법으로 만들어 주세요.';
 
   @override
   String get autoCaptionsRetryFree => '광고 없이 자막 만들기';

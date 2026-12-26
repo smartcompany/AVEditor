@@ -1886,6 +1886,7 @@ class _EditorScreenState extends State<EditorScreen>
     } on AutoCaptionCancelled {
       closeDialog();
     } on AutoCaptionException catch (e) {
+      if (e.code == 'free_used') await FirstFreeCaptions.shared.use();
       _track('auto_captions_failed', {
         'reason': e.code,
         'paid': options.payment.name,
@@ -1907,6 +1908,7 @@ class _EditorScreenState extends State<EditorScreen>
           'no_speech' => l10n.autoCaptionsNoSpeech,
           'too_long' when !sceneMode => l10n.autoCaptionsTooLong(maxMinutes),
           'insufficient_credits' => l10n.autoCaptionsCreditsShort,
+          'free_used' => l10n.autoCaptionsFreeUsed,
           _ when saved => l10n.autoCaptionsFailedSaved,
           'network' => l10n.autoCaptionsFailed,
           _ => l10n.autoCaptionsFailedRecognize,

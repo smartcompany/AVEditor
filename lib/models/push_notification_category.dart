@@ -9,6 +9,6 @@ enum PushNotificationCategory {
   /// New transition / text-pack catalog drop.
   catalog,
 
-  /// Messages from the team (server push; the same as behind the bell).
+  /// Messages from the team (server push; the same as on the notice board).
   notice,
 }

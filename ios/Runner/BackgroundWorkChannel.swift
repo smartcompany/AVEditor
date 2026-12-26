@@ -229,3 +229,82 @@ enum BackgroundWorkChannel {
     graceTask = .invalid
   }
 }
+
+/// Small uploads at a later time, done by the system even while the app is
+/// suspended (lib/services/shorts_thumbnail_service.dart).
+final class LaterUploadChannel: NSObject, URLSessionDataDelegate {
+  static let shared = LaterUploadChannel()
+
+  private static let resultsKey = "later_upload_results"
+
+  private lazy var session: URLSession = {
+    let config = URLSessionConfiguration.background(
+      withIdentifier: "com.smartcompany.aveditor.later_upload"
+    )
+    config.isDiscretionary = false
+    // Nothing to do on success: no need to wake the app for it.
+    config.sessionSendsLaunchEvents = false
+    config.timeoutIntervalForResource = 24 * 60 * 60
+    return URLSession(configuration: config, delegate: self, delegateQueue: .main)
+  }()
+
+  func register(messenger: FlutterBinaryMessenger) {
+    // Also picks up what ended while the app was not running.
+    _ = session
+    let channel = FlutterMethodChannel(
+      name: "aveditor/later_upload",
+      binaryMessenger: messenger
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else { return }
+      switch call.method {
+      case "schedule":
+        guard let args = call.arguments as? [String: Any], self.schedule(args) else {
+          result(FlutterError(code: "bad_args", message: nil, details: nil))
+          return
+        }
+        result(nil)
+      case "results":
+        let defaults = UserDefaults.standard
+        result(defaults.array(forKey: Self.resultsKey) ?? [])
+        defaults.removeObject(forKey: Self.resultsKey)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private func schedule(_ args: [String: Any]) -> Bool {
+    guard let url = (args["url"] as? String).flatMap(URL.init(string:)),
+          let headers = args["headers"] as? [String: String],
+          let path = args["path"] as? String,
+          let id = args["id"] as? String,
+          let due = args["due"] as? [NSNumber]
+    else { return false }
+    var request = URLRequest(url: url)
+    request.httpMethod = "POST"
+    headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
+    for time in due {
+      let task = session.uploadTask(with: request, fromFile: URL(fileURLWithPath: path))
+      task.earliestBeginDate = Date(timeIntervalSince1970: time.doubleValue / 1000)
+      task.taskDescription = "\(time.int64Value)|\(id)"
+      task.resume()
+    }
+    return true
+  }
+
+  func urlSession(
+    _ session: URLSession,
+    task: URLSessionTask,
+    didCompleteWithError error: Error?
+  ) {
+    let parts = (task.taskDescription ?? "").split(separator: "|", maxSplits: 1)
+    guard parts.count == 2, let due = Int64(parts[0]) else { return }
+    let status = (task.response as? HTTPURLResponse)?.statusCode ?? 0
+    NSLog("[LaterUpload] %@ status=%d error=%@", String(parts[1]), status, "\(String(describing: error))")
+    let defaults = UserDefaults.standard
+    var results = defaults.array(forKey: Self.resultsKey) ?? []
+    results.append(["id": String(parts[1]), "due": due, "status": status])
+    defaults.set(results, forKey: Self.resultsKey)
+  }
+}

@@ -19,6 +19,7 @@ import 'package:aveditor/services/fcm_push_service.dart';
 import 'package:aveditor/services/notice_service.dart';
 import 'package:aveditor/services/notification_access.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
+import 'package:aveditor/services/shorts_thumbnail_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
 import 'package:aveditor/theme/app_scroll_behavior.dart';
@@ -115,6 +116,7 @@ Future<void> main() async {
     unawaited(BackgroundCatalogService.instance.ensureInitialized());
     unawaited(AutoCutThemeService.shared.load());
     unawaited(NoticeService.shared.start());
+    ShortsThumbnailService.shared.start();
     unawaited(_initRetentionPush());
     unawaited(_initMonetization());
   });

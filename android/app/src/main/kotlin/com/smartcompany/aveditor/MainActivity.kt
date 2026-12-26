@@ -16,5 +16,6 @@ class MainActivity : FlutterActivity() {
     MediaShareChannel.register(flutterEngine, this)
     SpeechSynthChannel.register(flutterEngine, this)
     BackgroundWorkChannel.register(flutterEngine, this)
+    DeviceIdChannel.register(flutterEngine, this)
   }
 }

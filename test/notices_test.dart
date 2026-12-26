@@ -6,6 +6,7 @@ import 'package:aveditor/models/push_notification_category.dart';
 import 'package:aveditor/screens/notices_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/app_settings_service.dart';
+import 'package:aveditor/services/fcm_push_service.dart';
 import 'package:aveditor/services/notice_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -139,9 +140,67 @@ void main() {
     expect(find.text('Title old'), findsOneWidget);
     // Still marked on the page itself.
     expect(find.byKey(const Key('notice-new')), findsOneWidget);
+
+    // Titles only; the text is a tap away.
+    expect(find.text('Body new'), findsNothing);
+    await tester.tap(find.text('새 소식'));
+    await tester.pumpAndSettle();
+    expect(find.text('Body new'), findsOneWidget);
+    expect(find.text('Title old'), findsNothing);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Title old'), findsOneWidget);
+    expect(find.byKey(const Key('notice-new')), findsNothing, reason: 'read');
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('home-notices-dot')), findsNothing);
+  });
+
+  test('payload of a push', () {
+    expect(FcmPushService.noticeFromPayload('notice'), (id: null));
+    expect(FcmPushService.noticeFromPayload('notice:ab'), (id: 'ab'));
+    expect(FcmPushService.noticeFromPayload('draft:ab'), isNull);
+  });
+
+  testWidgets('a tapped push opens its notice, with the list behind it', (
+    tester,
+  ) async {
+    items = [_notice('a', before), _notice('b', after)];
+    // The shared service has the list already.
+    await http.runWithClient(
+      NoticeService.shared.refresh,
+      () => MockClient((_) async => http.Response('', 503)),
+    );
+    SharedPreferences.setMockInitialValues({
+      'notices': jsonEncode({'items': items}),
+      'analytics_installed_at': now.millisecondsSinceEpoch,
+    });
+    await NoticeService.shared.start();
+    await tester.pumpWidget(app(const Scaffold(body: Text('home'))));
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    Future<void> tapped(String? id) async {
+      await tester.runAsync(
+        () => NoticesScreen.open(navigator, from: 'push', noticeId: id),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await tapped('a');
+    expect(find.text('Body a'), findsOneWidget);
+    // Another one while that is open takes its place.
+    await tapped('b');
+    expect(find.text('Body b'), findsOneWidget);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Title a'), findsOneWidget);
+    expect(find.text('Title b'), findsOneWidget);
+    // One that is gone, or no id from an older push: the list.
+    await tapped('gone');
+    await tapped(null);
+    expect(find.text('Title a'), findsOneWidget);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('home'), findsOneWidget);
   });
 
   for (final locale in AppLocalizations.supportedLocales) {

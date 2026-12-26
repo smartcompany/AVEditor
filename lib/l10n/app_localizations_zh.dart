@@ -552,10 +552,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsNotificationsCatalogBody => '有新转场或文字样式时通知你。';
 
   @override
-  String get noticesTitle => '通知';
+  String get noticesTitle => '公告';
 
   @override
-  String get noticesNewTooltip => '有新通知';
+  String get noticesNewTooltip => '有新公告';
 
   @override
   String get noticesEmpty => '暂无消息。';
@@ -1583,6 +1583,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get uploadDoneProcessing => 'YouTube 处理可能需要几分钟，可能无法立即播放。';
 
   @override
+  String get uploadDoneShortsThumbnail =>
+      'Shorts 缩略图会在 YouTube 处理完成后生效，在此之前可能显示其他画面，最长约需 15 分钟。可以离开应用。';
+
+  @override
   String uploadDoneVisibility(String visibility) {
     return '公开范围：$visibility';
   }
@@ -1999,6 +2003,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get autoCaptionsCreditsShort => '积分不足。可以观看广告来生成。';
+
+  @override
+  String get autoCaptionsFreeUsed => '此手机的免费字幕已使用过。请再次点按，选择其他方式生成。';
 
   @override
   String get autoCaptionsRetryFree => '免广告生成字幕';

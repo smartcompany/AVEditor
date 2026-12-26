@@ -3,8 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:aveditor/services/analytics_service.dart';
-import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/services/youtube_errors.dart';
 import 'package:flutter/foundation.dart';
@@ -246,42 +244,22 @@ class YouTubeUploadService {
     );
   }
 
-  /// Long enough for YouTube to process most Shorts.
-  static const _shortsProcessing = Duration(minutes: 3);
+  static Uri thumbnailUrl(String videoId) => Uri.parse(
+    'https://www.googleapis.com/upload/youtube/v3/thumbnails/set'
+    '?videoId=$videoId&uploadType=media',
+  );
 
-  /// [setThumbnail] for a Short. YouTube only keeps a Short's thumbnail once
-  /// the video is processed, and the app's upload-only permission cannot ask
-  /// when that is. So it is sent now and, unnoticed, once more later.
-  Future<void> setShortsThumbnail({
-    required Future<String> Function() accessToken,
-    required String videoId,
+  static Map<String, String> thumbnailHeaders({
+    required String accessToken,
     required String imagePath,
-  }) async {
-    unawaited(
-      Future<void>.delayed(_shortsProcessing, () async {
-        try {
-          await setThumbnail(
-            accessToken: await accessToken(),
-            videoId: videoId,
-            imagePath: imagePath,
-          );
-        } catch (error) {
-          debugPrint('[YouTubeUpload] 쇼츠 썸네일 재전송 실패: $error');
-          AnalyticsService.instance.log('youtube_thumbnail_failed', {
-            'shorts': true,
-            'again': true,
-            ...errorProps(error),
-          });
-        }
-      }),
-    );
-    await setThumbnail(
-      accessToken: await accessToken(),
-      videoId: videoId,
-      imagePath: imagePath,
-    );
-  }
+  }) => {
+    'Authorization': 'Bearer $accessToken',
+    'Content-Type': imagePath.toLowerCase().endsWith('.png')
+        ? 'image/png'
+        : 'image/jpeg',
+  };
 
+  /// For a Short see also [ShortsThumbnailService].
   Future<void> setThumbnail({
     required String accessToken,
     required String videoId,
@@ -289,15 +267,10 @@ class YouTubeUploadService {
   }) async {
     final file = File(imagePath);
     final bytes = await file.readAsBytes();
-    final lower = imagePath.toLowerCase();
-    final type = lower.endsWith('.png') ? 'image/png' : 'image/jpeg';
     debugPrint('[YouTubeUpload] 썸네일 설정 ${bytes.length}바이트');
     final response = await _client.post(
-      Uri.parse(
-        'https://www.googleapis.com/upload/youtube/v3/thumbnails/set'
-        '?videoId=$videoId&uploadType=media',
-      ),
-      headers: {'Authorization': 'Bearer $accessToken', 'Content-Type': type},
+      thumbnailUrl(videoId),
+      headers: thumbnailHeaders(accessToken: accessToken, imagePath: imagePath),
       body: bytes,
     );
     if (response.statusCode != 200) {

@@ -75,6 +75,8 @@ void main() {
       expect(edit.top, greaterThan(box.center.dy), reason: 'clear of titles');
       await tester.tap(find.byIcon(Icons.edit));
       expect(edits, 1);
+      await tester.tapAt(box.topLeft + const Offset(20, 20));
+      expect(edits, 2, reason: 'the picture itself opens it too');
     });
   }
 

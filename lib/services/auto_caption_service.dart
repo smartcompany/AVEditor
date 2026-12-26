@@ -601,6 +601,10 @@ class AutoCaptionService {
         if (res.body.contains('"needs_credits"')) {
           throw const AutoCaptionException('needs_credits');
         }
+        // This phone had its free captions in an earlier install.
+        if (res.body.contains('"free_used"')) {
+          throw const AutoCaptionException('free_used');
+        }
         unawaited(CreditService.instance.refresh());
         throw const AutoCaptionException('insufficient_credits');
       }

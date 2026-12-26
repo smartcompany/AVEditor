@@ -64,29 +64,34 @@ class UploadVideoCard extends StatelessWidget {
   }
 
   Widget _thumbnail(BuildContext context, {required bool wide}) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          ColoredBox(color: AppTheme.surface, child: picture),
-          // Along the bottom: titles are mostly at the top.
-          Positioned(
-            left: 6,
-            right: 6,
-            bottom: 6,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _editButton(AppLocalizations.of(context), wide: wide),
-                const SizedBox(width: 2),
-                Flexible(
-                  child: FittedBox(fit: BoxFit.scaleDown, child: _duration()),
-                ),
-              ],
+    // The whole picture opens the editor; the button only says so.
+    return GestureDetector(
+      onTap: onEdit,
+      excludeFromSemantics: true,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: AppTheme.surface, child: picture),
+            // Along the bottom: titles are mostly at the top.
+            Positioned(
+              left: 6,
+              right: 6,
+              bottom: 6,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _editButton(AppLocalizations.of(context), wide: wide),
+                  const SizedBox(width: 2),
+                  Flexible(
+                    child: FittedBox(fit: BoxFit.scaleDown, child: _duration()),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

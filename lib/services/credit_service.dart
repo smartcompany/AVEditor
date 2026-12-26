@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:aveditor/models/remote_plan.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/services/device_store.dart';
+import 'package:aveditor/services/first_free_captions.dart';
 import 'package:aveditor/services/premium_usage.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -101,14 +103,24 @@ class CreditService extends ChangeNotifier {
 
   Future<void> bootstrap() async {
     final key = await deviceKey();
+    // Installs from before Android's own id keep their random key; the
+    // server links the two so the credits are found after a reinstall.
+    final phoneId = await DeviceStore.shared.phoneId();
     try {
       final res = await http.post(
         Uri.parse('$baseUrl/api/credits/bootstrap'),
         headers: {'Content-Type': 'application/json; charset=utf-8'},
-        body: jsonEncode({'deviceKey': key}),
+        body: jsonEncode({
+          'deviceKey': key,
+          if (phoneId != null && phoneId != key) 'phoneId': phoneId,
+        }),
       );
       if (res.statusCode >= 200 && res.statusCode < 300) {
-        _applyPayload(jsonDecode(utf8.decode(res.bodyBytes)));
+        final data = jsonDecode(utf8.decode(res.bodyBytes));
+        if (data case {'freeCaptionsUsed': true}) {
+          await FirstFreeCaptions.shared.use();
+        }
+        _applyPayload(data);
         _ready = true;
         notifyListeners();
         return;
