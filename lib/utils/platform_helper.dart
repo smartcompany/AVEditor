@@ -31,7 +31,4 @@ class PlatformHelper {
   /// ad UI. Null in the app.
   @visibleForTesting
   static bool? debugSupportsAds;
-
-  /// Hand-off to other apps (Instagram, TikTok, KakaoTalk…): phones only.
-  static bool get supportsShareApps => isMobile;
 }

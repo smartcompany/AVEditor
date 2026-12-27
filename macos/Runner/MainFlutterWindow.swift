@@ -1,5 +1,7 @@
 import Cocoa
 import FlutterMacOS
+import GTMAppAuth
+import GoogleSignIn
 
 class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
@@ -15,6 +17,7 @@ class MainFlutterWindow: NSWindow {
     self.center()
     self.title = "EasyCut"
 
+    keepGoogleSignInInOwnKeychain()
     RegisterGeneratedPlugins(registry: flutterViewController)
     // Shared with iOS (ios/Runner/NativeVideoEngine*.swift).
     NativeVideoEnginePlugin.register(
@@ -54,5 +57,21 @@ class MainFlutterWindow: NSWindow {
     }
 
     super.awakeFromNib()
+  }
+
+  /// Google Sign-In saves its session in the Mac login keychain under the name
+  /// "auth", which every Mac app using Google's library shares. An item left
+  /// there by another app (or an older signature of this one) cannot be
+  /// replaced, so signing in fails with "keychain error". The data protection
+  /// keychain belongs to this app alone, as on iPhone. The library has no
+  /// setting for it, hence the key-value access.
+  private func keepGoogleSignInInOwnKeychain() {
+    guard class_getInstanceVariable(GIDSignIn.self, "_keychainStore") != nil else {
+      assertionFailure("GIDSignIn no longer has _keychainStore")
+      return
+    }
+    let store = KeychainStore(
+      itemName: "auth", keychainAttributes: [KeychainAttribute.useDataProtectionKeychain])
+    GIDSignIn.sharedInstance.setValue(store, forKey: "keychainStore")
   }
 }

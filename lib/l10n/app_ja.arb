@@ -694,6 +694,7 @@
   "uploadAccountConnect": "接続",
   "uploadAccountSwitch": "切り替え",
   "uploadErrorTitle": "アップロードできませんでした",
+  "connectErrorTitle": "アカウントを連携できませんでした",
   "uploadErrSuspended": "このGoogleアカウントのYouTubeチャンネルは停止中のため、動画をアップロードできません。別のアカウントでログインしてください。",
   "uploadErrNoChannel": "このGoogleアカウントにはまだYouTubeチャンネルがありません。YouTubeアプリでチャンネルを作成してから再試行するか、別のアカウントでログインしてください。",
   "uploadErrUploadLimit": "このチャンネルは本日のアップロード上限に達しました。24時間後に再試行してください。",

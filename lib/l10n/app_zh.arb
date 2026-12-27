@@ -694,6 +694,7 @@
   "uploadAccountConnect": "连接",
   "uploadAccountSwitch": "切换",
   "uploadErrorTitle": "无法上传",
+  "connectErrorTitle": "无法连接账号",
   "uploadErrSuspended": "此 Google 账号的 YouTube 频道已被停用，无法上传视频。请使用其他账号登录。",
   "uploadErrNoChannel": "此 Google 账号还没有 YouTube 频道。请在 YouTube 应用中创建频道后重试，或使用其他账号登录。",
   "uploadErrUploadLimit": "此频道已达到今日上传上限，请在 24 小时后重试。",

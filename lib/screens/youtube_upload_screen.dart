@@ -179,7 +179,7 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
       final current = await _auth.currentAccount();
       if (!mounted) return false;
       setState(() => _account = current);
-      await _showError(error, offerSwitch: false);
+      await _showError(error, connecting: true);
       return false;
     } finally {
       if (mounted) setState(() => _accountLoading = false);
@@ -422,18 +422,21 @@ class _YouTubeUploadScreenState extends State<YouTubeUploadScreen>
 
   /// Explains a failure in plain words. For account problems it offers to
   /// sign in with another account; returns true if the user switched.
-  Future<bool> _showError(Object error, {bool offerSwitch = true}) async {
+  /// [connecting]: it failed while connecting an account, not uploading.
+  Future<bool> _showError(Object error, {bool connecting = false}) async {
     final kind = classifyYouTubeError(error);
     if (kind == YouTubeErrorKind.cancelled) return false;
     final l10n = context.l10n;
     final code = _errorCode(error, kind);
-    final canSwitch = offerSwitch && kind.suggestsSwitchAccount;
+    final canSwitch = !connecting && kind.suggestsSwitchAccount;
     final switchNow = await showDialog<bool>(
       context: context,
       builder: (context) {
         final theme = Theme.of(context);
         return AlertDialog(
-          title: Text(l10n.uploadErrorTitle),
+          title: Text(
+            connecting ? l10n.connectErrorTitle : l10n.uploadErrorTitle,
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

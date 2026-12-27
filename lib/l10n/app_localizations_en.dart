@@ -1594,6 +1594,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get uploadErrorTitle => 'Couldn\'t upload';
 
   @override
+  String get connectErrorTitle => 'Couldn\'t connect your account';
+
+  @override
   String get uploadErrSuspended =>
       'The YouTube channel on this Google account is suspended, so videos can\'t be uploaded. Please sign in with another account.';
 

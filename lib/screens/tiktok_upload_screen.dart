@@ -279,7 +279,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
         _session = null;
         _creator = null;
       });
-      await _showError(error);
+      await _showError(error, connecting: true);
     } finally {
       if (mounted) setState(() => _accountLoading = false);
     }
@@ -304,7 +304,7 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
           _creator = null;
         }
       });
-      await _showError(error, offerSwitch: false);
+      await _showError(error, connecting: true, offerSwitch: false);
     }
   }
 
@@ -675,7 +675,12 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
     return error.runtimeType.toString();
   }
 
-  Future<void> _showError(Object error, {bool offerSwitch = true}) async {
+  /// [connecting]: it failed while connecting an account, not uploading.
+  Future<void> _showError(
+    Object error, {
+    bool connecting = false,
+    bool offerSwitch = true,
+  }) async {
     final kind = classifyTikTokError(error);
     if (kind == TikTokErrorKind.cancelled || !mounted) return;
     if (kind == TikTokErrorKind.authExpired) {
@@ -698,7 +703,9 @@ class _TikTokUploadScreenState extends State<TikTokUploadScreen>
       builder: (context) {
         final theme = Theme.of(context);
         return AlertDialog(
-          title: Text(l10n.uploadErrorTitle),
+          title: Text(
+            connecting ? l10n.connectErrorTitle : l10n.uploadErrorTitle,
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

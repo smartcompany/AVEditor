@@ -1540,6 +1540,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get uploadErrorTitle => 'アップロードできませんでした';
 
   @override
+  String get connectErrorTitle => 'アカウントを連携できませんでした';
+
+  @override
   String get uploadErrSuspended =>
       'このGoogleアカウントのYouTubeチャンネルは停止中のため、動画をアップロードできません。別のアカウントでログインしてください。';
 

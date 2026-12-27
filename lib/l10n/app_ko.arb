@@ -694,6 +694,7 @@
   "uploadAccountConnect": "계정 연결",
   "uploadAccountSwitch": "계정 변경",
   "uploadErrorTitle": "업로드하지 못했어요",
+  "connectErrorTitle": "계정을 연결하지 못했어요",
   "uploadErrSuspended": "이 Google 계정의 YouTube 채널이 정지되어 영상을 올릴 수 없어요. 다른 계정으로 로그인해 주세요.",
   "uploadErrNoChannel": "이 Google 계정에는 아직 YouTube 채널이 없어요. YouTube 앱에서 채널을 만든 뒤 다시 시도하거나, 다른 계정으로 로그인해 주세요.",
   "uploadErrUploadLimit": "이 채널은 오늘 올릴 수 있는 영상 수를 모두 썼어요. 24시간 뒤에 다시 시도해 주세요.",

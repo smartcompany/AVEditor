@@ -835,6 +835,7 @@
   "uploadAccountConnect": "Connect",
   "uploadAccountSwitch": "Switch",
   "uploadErrorTitle": "Couldn't upload",
+  "connectErrorTitle": "Couldn't connect your account",
   "uploadErrSuspended": "The YouTube channel on this Google account is suspended, so videos can't be uploaded. Please sign in with another account.",
   "uploadErrNoChannel": "This Google account doesn't have a YouTube channel yet. Create one in the YouTube app and try again, or sign in with another account.",
   "uploadErrUploadLimit": "This channel has reached today's upload limit. Please try again in 24 hours.",

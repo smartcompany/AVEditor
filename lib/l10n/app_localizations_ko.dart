@@ -1543,6 +1543,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get uploadErrorTitle => '업로드하지 못했어요';
 
   @override
+  String get connectErrorTitle => '계정을 연결하지 못했어요';
+
+  @override
   String get uploadErrSuspended =>
       '이 Google 계정의 YouTube 채널이 정지되어 영상을 올릴 수 없어요. 다른 계정으로 로그인해 주세요.';
 

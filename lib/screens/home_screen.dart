@@ -756,7 +756,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           tooltip: l10n.photoEditTitle,
           onPressed: _openPhotoTools,
         ),
-      if (PlatformHelper.supportsShareApps)
+      if (PlatformHelper.supportsGallery)
         _StartTool(
           icon: Icons.send_rounded,
           label: l10n.homeToolShare,

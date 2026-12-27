@@ -1523,6 +1523,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get uploadErrorTitle => '无法上传';
 
   @override
+  String get connectErrorTitle => '无法连接账号';
+
+  @override
   String get uploadErrSuspended =>
       '此 Google 账号的 YouTube 频道已被停用，无法上传视频。请使用其他账号登录。';
 

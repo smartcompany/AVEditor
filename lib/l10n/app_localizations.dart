@@ -2922,6 +2922,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t upload'**
   String get uploadErrorTitle;
 
+  /// No description provided for @connectErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t connect your account'**
+  String get connectErrorTitle;
+
   /// No description provided for @uploadErrSuspended.
   ///
   /// In en, this message translates to:
