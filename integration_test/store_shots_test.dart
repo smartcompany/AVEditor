@@ -182,7 +182,7 @@ void main() {
       timeout: const Duration(minutes: 2),
     );
     await settle(tester, const Duration(seconds: 2));
-    await closeCaptionsSavePrompt(tester);
+    await declineNarration(tester);
     const heroMs = int.fromEnvironment('SHOT_HERO_MS', defaultValue: 3000);
     await panPlayheadTo(tester, heroMs);
     await shot(tester, 'editor_captions');

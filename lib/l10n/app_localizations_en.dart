@@ -1939,7 +1939,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timelineAddEnding => 'Ending';
 
   @override
-  String get timelineAutoCaptions => 'AI auto captions';
+  String get timelineAutoCaptions => 'AI captions';
 
   @override
   String get autoCaptionsTitle => 'AI auto captions';
@@ -2086,7 +2086,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textBatchEditKeepEditing => 'Keep editing';
 
   @override
-  String get textStyleApplyToAll => 'Apply to all texts';
+  String get textStyleApplyToAll => 'Apply to other captions';
 
   @override
   String textBatchEditDone(int count) {
@@ -2502,7 +2502,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get narrationEngineDevice => 'Device voice · Free';
+  String get narrationEngineDevice => 'Device voice';
 
   @override
   String get narrationEngineCloud => 'AI voice';
@@ -2607,33 +2607,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'You\'re offline, so the voice can\'t be made.';
 
   @override
-  String get captionsReadyTitle => 'Your captions are ready';
+  String get narrationOfferTitle =>
+      'Turn the finished captions into voice too?';
 
   @override
-  String get captionsReadyBody =>
-      'Save now to share it right away.\n\nYou can change the words, position, size and style of your captions anytime in \'Edit text list\' on the timeline.';
+  String get narrationOfferYes => 'Yes';
 
   @override
-  String get captionsReadyWatch => 'Watch first';
-
-  @override
-  String get captionsReadySave => 'Save video';
-
-  @override
-  String get captionsReadyEdit => 'Edit captions';
-
-  @override
-  String get narrationTipTitle => 'Turn captions into voice';
-
-  @override
-  String get narrationTipBody =>
-      'In \'Edit text list\' on the timeline, tap \'Turn captions into voice\' and a voice reads your captions.';
-
-  @override
-  String get narrationTipOpen => 'Open text list';
-
-  @override
-  String get narrationTipLater => 'Later';
+  String get narrationOfferNo => 'No';
 
   @override
   String narrationLengthMinSec(int minutes, int seconds) {

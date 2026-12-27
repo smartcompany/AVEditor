@@ -1046,9 +1046,9 @@
   "@timelineAddEnding": {
     "description": "Timeline chip after the last clip that appends the EasyCut ending"
   },
-  "timelineAutoCaptions": "AI auto captions",
+  "timelineAutoCaptions": "AI captions",
   "@timelineAutoCaptions": {
-    "description": "Auto captions (speech to text) entry on the editor timeline"
+    "description": "Auto captions entry on the editor timeline. Keep it short: the button sits in the narrow space before the first clip and hides once that space is scrolled away"
   },
   "autoCaptionsTitle": "AI auto captions",
   "@autoCaptionsTitle": {
@@ -1195,7 +1195,7 @@
   "textBatchEditDiscardTitle": "Discard your changes?",
   "textBatchEditDiscard": "Discard",
   "textBatchEditKeepEditing": "Keep editing",
-  "textStyleApplyToAll": "Apply to all texts",
+  "textStyleApplyToAll": "Apply to other captions",
   "textBatchEditDone": "Updated {count} texts",
   "@textBatchEditDone": {
     "placeholders": {
@@ -1448,7 +1448,7 @@
       }
     }
   },
-  "narrationEngineDevice": "Device voice · Free",
+  "narrationEngineDevice": "Device voice",
   "narrationEngineCloud": "AI voice",
   "narrationEngineDeviceNote": "Reads with the voices installed on this device. They differ from device to device.",
   "narrationEngineCloudNote": "Reads with a natural, human-like AI voice.",
@@ -1508,15 +1508,9 @@
   "narrationNoVoice": "No voice is available on this device. Turn on text-to-speech in Settings.",
   "narrationAdNotFinished": "Watch the ad to the end to make the voice.",
   "narrationOffline": "You're offline, so the voice can't be made.",
-  "captionsReadyTitle": "Your captions are ready",
-  "captionsReadyBody": "Save now to share it right away.\n\nYou can change the words, position, size and style of your captions anytime in 'Edit text list' on the timeline.",
-  "captionsReadyWatch": "Watch first",
-  "captionsReadySave": "Save video",
-  "captionsReadyEdit": "Edit captions",
-  "narrationTipTitle": "Turn captions into voice",
-  "narrationTipBody": "In 'Edit text list' on the timeline, tap 'Turn captions into voice' and a voice reads your captions.",
-  "narrationTipOpen": "Open text list",
-  "narrationTipLater": "Later",
+  "narrationOfferTitle": "Turn the finished captions into voice too?",
+  "narrationOfferYes": "Yes",
+  "narrationOfferNo": "No",
   "narrationLengthMinSec": "{minutes} min {seconds} s",
   "@narrationLengthMinSec": {
     "placeholders": {

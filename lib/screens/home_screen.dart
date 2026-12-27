@@ -1236,10 +1236,8 @@ class _StartTool extends StatelessWidget {
               children: [
                 Icon(icon, size: 24, color: AppTheme.ink),
                 const SizedBox(height: AppSpace.s),
-                Text(
+                OneLineText(
                   label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: AppType.caption.copyWith(
                     color: AppTheme.ink,
                     fontWeight: FontWeight.w500,

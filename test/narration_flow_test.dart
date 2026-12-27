@@ -8,6 +8,7 @@ import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/narration_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/platform_helper.dart';
+import 'package:aveditor/widgets/narration_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -180,6 +181,41 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('narration_gender'), 'male');
   });
+
+  for (final (answer, expected) in [('예', true), ('아니요', false)]) {
+    testWidgets('after AI captions: voice too? $answer', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ko'),
+          theme: AppTheme.dark(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(),
+        ),
+      );
+      final context = tester.element(find.byType(Scaffold));
+      final asked = askForNarration(context, '자막 2개를 추가했어요').then((yes) async {
+        if (yes) {
+          await narrateOverlays(context, [
+            a,
+            b,
+            sticker,
+          ], place: (_) async => 0);
+        }
+        return yes;
+      });
+      await settle(tester);
+      expect(find.text('완성된 자막을 음성으로도 만들까요?'), findsOneWidget);
+      await tester.tap(find.text(answer));
+      await settle(tester);
+      expect(find.byKey(const Key('narration-offer')), findsNothing);
+      final sheet = find.byKey(const Key('narration-sheet'));
+      expect(sheet, expected ? findsOneWidget : findsNothing);
+      if (expected) Navigator.of(tester.element(sheet)).pop();
+      await settle(tester);
+      expect(await asked, expected);
+    });
+  }
 
   testWidgets('AI voice offers the ad, or the limit when texts are long', (
     tester,

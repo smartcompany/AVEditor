@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
+import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/auto_caption_ad.dart';
 import 'package:aveditor/services/credit_service.dart';
@@ -54,6 +55,53 @@ class NarrationRequest {
 
   /// How the AI voice is paid; null for the device voice (free).
   final AutoCaptionPayment? payment;
+}
+
+/// AI captions are in ([doneText] says how many): asks whether a voice should
+/// read them too. Closing the dialog is a no.
+Future<bool> askForNarration(BuildContext context, String doneText) async {
+  final yes = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) {
+      final l10n = dialogContext.l10n;
+      return AlertDialog(
+        key: const Key('narration-offer'),
+        title: Text(l10n.narrationOfferTitle),
+        content: Text(doneText),
+        actions: [
+          TextButton(
+            key: const Key('narration-offer-no'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.narrationOfferNo),
+          ),
+          FilledButton(
+            key: const Key('narration-offer-yes'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.narrationOfferYes),
+          ),
+        ],
+      );
+    },
+  );
+  return yes ?? false;
+}
+
+/// Makes a narration of the texts in [overlays] (stickers and empty texts are
+/// skipped), hands it to [place] and says how many were placed.
+Future<void> narrateOverlays(
+  BuildContext context,
+  Iterable<TextOverlay> overlays, {
+  required Future<int> Function(List<NarrationAudio> audios) place,
+}) async {
+  final audios = await makeNarration(context, [
+    for (final o in overlays)
+      if (!o.isSticker && o.text.trim().isNotEmpty)
+        NarrationLine(overlayId: o.id, text: o.text.trim(), start: o.start),
+  ]);
+  if (audios == null || audios.isEmpty || !context.mounted) return;
+  final placed = await place(audios);
+  if (!context.mounted || placed == 0) return;
+  showLoggedSnackBar(context, context.l10n.narrationDone(placed));
 }
 
 /// Picks a voice, pays for the AI voice (ad or credits) and speaks [lines]

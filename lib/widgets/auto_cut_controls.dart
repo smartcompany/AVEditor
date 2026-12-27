@@ -118,7 +118,7 @@ class AutoCutThemePanel extends StatelessWidget {
                       style: AppType.caption.copyWith(
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),

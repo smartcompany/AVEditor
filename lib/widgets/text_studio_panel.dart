@@ -37,11 +37,12 @@ class TextStudioPanel extends StatefulWidget {
     this.textTemplatesTabKey,
     this.tabs = TextStudioTab.values,
     this.chrome = true,
-    this.headerTrailing,
+    this.belowTabs,
   });
 
   /// Tabs + close control.
   static const headerHeight = 48.0;
+  static const _belowTabsHeight = 40.0;
 
   final TextOverlay overlay;
   final ValueChanged<TextOverlay> onChanged;
@@ -64,8 +65,9 @@ class TextStudioPanel extends StatefulWidget {
   /// placed inside a sheet that already has one (caption style picker).
   final bool chrome;
 
-  /// Shown in the header, left of the X (e.g. "apply to all texts").
-  final Widget? headerTrailing;
+  /// A setting for every tab, on its own row under the tabs. Next to them it
+  /// would cover their names on a phone.
+  final Widget? belowTabs;
 
   @override
   State<TextStudioPanel> createState() => TextStudioPanelState();
@@ -298,6 +300,17 @@ class TextStudioPanelState extends State<TextStudioPanel> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(height: TextStudioPanel.headerHeight, child: header),
+            // Dragged down to little more than the tabs: no room for it.
+            if (widget.belowTabs case final below?
+                when maxH >=
+                    TextStudioPanel.headerHeight +
+                        TextStudioPanel._belowTabsHeight)
+              Container(
+                height: TextStudioPanel._belowTabsHeight,
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: FittedBox(fit: BoxFit.scaleDown, child: below),
+              ),
             if (applyingUpdate) EditorDockChrome.progressBar(),
             Expanded(
               child: !showCache || applyingUpdate
@@ -317,7 +330,6 @@ class TextStudioPanelState extends State<TextStudioPanel> {
     return Row(
       children: [
         Expanded(child: _buildTabBar(l10n)),
-        ?widget.headerTrailing,
         if (widget.onConfirm case final onConfirm?)
           EditorDockChrome.closeButton(
             onPressed: onConfirm,

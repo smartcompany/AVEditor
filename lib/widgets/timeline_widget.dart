@@ -3514,7 +3514,9 @@ class TimelineWidgetState extends State<TimelineWidget>
   }
 
   /// A labelled chip in the empty space left of timeline start, sized to its
-  /// whole label; null when that space is too narrow (scrolled away).
+  /// whole label; null when that space is too narrow (scrolled away). A label
+  /// too wide even for the unscrolled space (long language, large text) is
+  /// scaled down to it: the chip never goes missing at the start.
   Widget? _buildLeadingChip({
     required Key key,
     required String label,
@@ -3527,10 +3529,9 @@ class TimelineWidgetState extends State<TimelineWidget>
   }) {
     const gap = 6.0;
     const edge = 4.0;
-    final right =
-        _viewportXForSequence(Duration.zero) -
-        gap -
-        (handleShift ? _overlayHandleWidth : 0);
+    final inset = gap + (handleShift ? _overlayHandleWidth : 0);
+    final right = _viewportXForSequence(Duration.zero) - inset;
+    final unscrolledSpace = _contentInsetX - inset - edge;
 
     // Measure with the style the Text actually inherits (app font), or the
     // label is clipped when the theme font is wider than the default.
@@ -3544,19 +3545,22 @@ class TimelineWidgetState extends State<TimelineWidget>
       maxLines: 1,
     )..layout();
     // padding 12+12, icon 15, spacing 5, border 1+1, rounding slack.
-    final fullWidth = painter.width.ceilToDouble() + 48;
+    final width = math.min(
+      painter.width.ceilToDouble() + 48,
+      unscrolledSpace,
+    );
     painter.dispose();
-    if (right - fullWidth < edge) return null;
+    if (right - width < edge) return null;
 
     // Pill centred on its row, shorter than the track so it reads as a
     // button rather than a clip.
     const pillHeight = 30.0;
     final pillTop = top + (height - pillHeight) / 2;
     return Positioned(
-      left: right - fullWidth,
+      left: right - width,
       top: pillTop,
       height: pillHeight,
-      width: fullWidth,
+      width: width,
       child: Material(
         key: key,
         color: AppTheme.surfaceElevated,
@@ -3564,13 +3568,19 @@ class TimelineWidgetState extends State<TimelineWidget>
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 15, color: iconColor),
-              const SizedBox(width: 5),
-              Text(label, maxLines: 1, softWrap: false, style: style),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 15, color: iconColor),
+                  const SizedBox(width: 5),
+                  Text(label, maxLines: 1, softWrap: false, style: style),
+                ],
+              ),
+            ),
           ),
         ),
       ),

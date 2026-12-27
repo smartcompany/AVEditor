@@ -652,8 +652,8 @@ void main() {
             'segs ${saved.segments.map((s) => '${s.start.inMilliseconds}-${s.end.inMilliseconds}').join(' ')}',
       );
     }
-    await screenshot(tester, 'ac3_save_prompt');
-    await closeCaptionsSavePrompt(tester);
+    await screenshot(tester, 'ac3_narration_offer');
+    await declineNarration(tester);
     await panPlayheadTo(tester, captions.first.start.inMilliseconds + 300);
     await screenshot(tester, 'ac3_caption');
   });

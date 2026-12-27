@@ -1986,7 +1986,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textBatchEditKeepEditing => '继续编辑';
 
   @override
-  String get textStyleApplyToAll => '应用到所有文字';
+  String get textStyleApplyToAll => '也应用到其他字幕';
 
   @override
   String textBatchEditDone(int count) {
@@ -2371,7 +2371,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get narrationEngineDevice => '设备语音 · 免费';
+  String get narrationEngineDevice => '设备语音';
 
   @override
   String get narrationEngineCloud => 'AI 语音';
@@ -2467,32 +2467,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get narrationOffline => '未连接网络，无法生成语音。';
 
   @override
-  String get captionsReadyTitle => '字幕已完成';
+  String get narrationOfferTitle => '要把做好的字幕也转成语音吗？';
 
   @override
-  String get captionsReadyBody =>
-      '现在保存即可马上分享。\n\n字幕的文字、位置、大小和样式，随时可以在时间线的“编辑文字列表”中修改。';
+  String get narrationOfferYes => '是';
 
   @override
-  String get captionsReadyWatch => '先看看';
-
-  @override
-  String get captionsReadySave => '保存视频';
-
-  @override
-  String get captionsReadyEdit => '编辑字幕';
-
-  @override
-  String get narrationTipTitle => '字幕也能变成语音';
-
-  @override
-  String get narrationTipBody => '在时间线的“编辑文字列表”中点按“将字幕转为语音”，即可由语音朗读字幕。';
-
-  @override
-  String get narrationTipOpen => '打开文字列表';
-
-  @override
-  String get narrationTipLater => '以后再说';
+  String get narrationOfferNo => '否';
 
   @override
   String narrationLengthMinSec(int minutes, int seconds) {

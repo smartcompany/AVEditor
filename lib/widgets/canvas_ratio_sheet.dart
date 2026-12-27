@@ -1,5 +1,6 @@
 import 'package:aveditor/models/canvas_ratio.dart';
 import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/widgets/app_ui.dart';
 import 'package:flutter/material.dart';
 
 /// Ratio choices drawn over the top of the video. A tap applies immediately.
@@ -107,10 +108,8 @@ class _RatioChip extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Text(
+            OneLineText(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: selected ? AppTheme.ink : AppTheme.muted,
                 fontSize: 11,

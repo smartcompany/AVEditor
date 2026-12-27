@@ -3504,10 +3504,10 @@ abstract class AppLocalizations {
   /// **'Ending'**
   String get timelineAddEnding;
 
-  /// Auto captions (speech to text) entry on the editor timeline
+  /// Auto captions entry on the editor timeline. Keep it short: the button sits in the narrow space before the first clip and hides once that space is scrolled away
   ///
   /// In en, this message translates to:
-  /// **'AI auto captions'**
+  /// **'AI captions'**
   String get timelineAutoCaptions;
 
   /// Auto captions (speech to text) entry on the editor timeline
@@ -3753,7 +3753,7 @@ abstract class AppLocalizations {
   /// No description provided for @textStyleApplyToAll.
   ///
   /// In en, this message translates to:
-  /// **'Apply to all texts'**
+  /// **'Apply to other captions'**
   String get textStyleApplyToAll;
 
   /// No description provided for @textBatchEditDone.
@@ -4467,7 +4467,7 @@ abstract class AppLocalizations {
   /// No description provided for @narrationEngineDevice.
   ///
   /// In en, this message translates to:
-  /// **'Device voice · Free'**
+  /// **'Device voice'**
   String get narrationEngineDevice;
 
   /// No description provided for @narrationEngineCloud.
@@ -4644,59 +4644,23 @@ abstract class AppLocalizations {
   /// **'You\'re offline, so the voice can\'t be made.'**
   String get narrationOffline;
 
-  /// No description provided for @captionsReadyTitle.
+  /// No description provided for @narrationOfferTitle.
   ///
   /// In en, this message translates to:
-  /// **'Your captions are ready'**
-  String get captionsReadyTitle;
+  /// **'Turn the finished captions into voice too?'**
+  String get narrationOfferTitle;
 
-  /// No description provided for @captionsReadyBody.
+  /// No description provided for @narrationOfferYes.
   ///
   /// In en, this message translates to:
-  /// **'Save now to share it right away.\n\nYou can change the words, position, size and style of your captions anytime in \'Edit text list\' on the timeline.'**
-  String get captionsReadyBody;
+  /// **'Yes'**
+  String get narrationOfferYes;
 
-  /// No description provided for @captionsReadyWatch.
+  /// No description provided for @narrationOfferNo.
   ///
   /// In en, this message translates to:
-  /// **'Watch first'**
-  String get captionsReadyWatch;
-
-  /// No description provided for @captionsReadySave.
-  ///
-  /// In en, this message translates to:
-  /// **'Save video'**
-  String get captionsReadySave;
-
-  /// No description provided for @captionsReadyEdit.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit captions'**
-  String get captionsReadyEdit;
-
-  /// No description provided for @narrationTipTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn captions into voice'**
-  String get narrationTipTitle;
-
-  /// No description provided for @narrationTipBody.
-  ///
-  /// In en, this message translates to:
-  /// **'In \'Edit text list\' on the timeline, tap \'Turn captions into voice\' and a voice reads your captions.'**
-  String get narrationTipBody;
-
-  /// No description provided for @narrationTipOpen.
-  ///
-  /// In en, this message translates to:
-  /// **'Open text list'**
-  String get narrationTipOpen;
-
-  /// No description provided for @narrationTipLater.
-  ///
-  /// In en, this message translates to:
-  /// **'Later'**
-  String get narrationTipLater;
+  /// **'No'**
+  String get narrationOfferNo;
 
   /// No description provided for @narrationLengthMinSec.
   ///

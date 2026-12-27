@@ -2013,7 +2013,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textBatchEditKeepEditing => '계속 편집';
 
   @override
-  String get textStyleApplyToAll => '모든 텍스트에 적용';
+  String get textStyleApplyToAll => '다른 자막에도 적용';
 
   @override
   String textBatchEditDone(int count) {
@@ -2412,7 +2412,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get narrationEngineDevice => '기기 음성 · 무료';
+  String get narrationEngineDevice => '기기 음성';
 
   @override
   String get narrationEngineCloud => 'AI 음성';
@@ -2509,33 +2509,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get narrationOffline => '네트워크에 연결되어 있지 않아 음성을 만들 수 없어요.';
 
   @override
-  String get captionsReadyTitle => '자막이 완성됐어요';
+  String get narrationOfferTitle => '완성된 자막을 음성으로도 만들까요?';
 
   @override
-  String get captionsReadyBody =>
-      '지금 저장하면 바로 공유할 수 있어요.\n\n자막의 글, 위치, 크기, 스타일은 타임라인의 \'텍스트 목록 편집\'에서 언제든 바꿀 수 있어요.';
+  String get narrationOfferYes => '예';
 
   @override
-  String get captionsReadyWatch => '먼저 보기';
-
-  @override
-  String get captionsReadySave => '저장하기';
-
-  @override
-  String get captionsReadyEdit => '자막 편집';
-
-  @override
-  String get narrationTipTitle => '자막을 음성으로도 만들 수 있어요';
-
-  @override
-  String get narrationTipBody =>
-      '타임라인의 \'텍스트 목록 편집\'에서 \'자막을 음성으로 만들기\'를 누르면 목소리가 자막을 읽어줘요.';
-
-  @override
-  String get narrationTipOpen => '텍스트 목록 편집 열기';
-
-  @override
-  String get narrationTipLater => '나중에';
+  String get narrationOfferNo => '아니요';
 
   @override
   String narrationLengthMinSec(int minutes, int seconds) {

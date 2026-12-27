@@ -218,6 +218,30 @@ class AppPillButton extends StatelessWidget {
   }
 }
 
+/// Short label on one line. Where a language needs more room than there is,
+/// the text shrinks instead of being cut ("Photo e…").
+class OneLineText extends StatelessWidget {
+  const OneLineText(
+    this.text, {
+    super.key,
+    this.style,
+    this.alignment = Alignment.center,
+  });
+
+  final String text;
+  final TextStyle? style;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: alignment,
+      child: Text(text, maxLines: 1, style: style),
+    );
+  }
+}
+
 /// Editor tool: icon over a one-word label, no outline.
 class AppToolButton extends StatelessWidget {
   const AppToolButton({
@@ -257,15 +281,7 @@ class AppToolButton extends StatelessWidget {
                 child: icon,
               ),
               const SizedBox(height: 5),
-              // One line always: long words shrink instead of wrapping.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: AppType.micro.copyWith(color: color),
-                ),
-              ),
+              OneLineText(label, style: AppType.micro.copyWith(color: color)),
             ],
           ),
         ),

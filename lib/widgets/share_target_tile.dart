@@ -1,5 +1,6 @@
 import 'package:aveditor/services/share_catalog_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/widgets/app_ui.dart';
 import 'package:flutter/material.dart';
 
 /// One share destination button (Instagram, Facebook, …) used by the video
@@ -45,10 +46,9 @@ class ShareTargetTile extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        OneLineText(
                           label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          alignment: Alignment.centerLeft,
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -56,10 +56,9 @@ class ShareTargetTile extends StatelessWidget {
                         ),
                         if (hasSubtitle) ...[
                           const SizedBox(height: 2),
-                          Text(
+                          OneLineText(
                             subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            alignment: Alignment.centerLeft,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,

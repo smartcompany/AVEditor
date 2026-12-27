@@ -442,15 +442,15 @@ Future<void> openSavedProject(
   bool waitForPreview = true,
 }) => pushEditor(tester, id, waitForPreview: waitForPreview);
 
-/// Closes the "captions are ready, save now?" prompt without saving or playing.
-Future<void> closeCaptionsSavePrompt(WidgetTester tester) async {
-  final prompt = find.byKey(const Key('captions-save-prompt'));
+/// "Voice too?" after AI captions: no.
+Future<void> declineNarration(WidgetTester tester) async {
+  final no = find.byKey(const Key('narration-offer-no'));
   await pumpUntil(
     tester,
-    () => prompt.evaluate().isNotEmpty,
-    reason: 'save prompt after captions',
+    () => no.evaluate().isNotEmpty,
+    reason: 'narration question after captions',
   );
-  Navigator.of(tester.element(prompt)).pop();
+  await tester.tap(no);
   await settle(tester, const Duration(milliseconds: 500));
 }
 

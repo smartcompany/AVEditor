@@ -5,7 +5,6 @@ import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/narration_service.dart';
 import 'package:aveditor/widgets/caption_style_picker.dart';
 import 'package:aveditor/widgets/narration_sheet.dart';
-import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:flutter/material.dart';
 
@@ -119,28 +118,14 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
 
   bool _narrating = false;
 
-  /// Texts in timeline order, as edited so far.
-  List<NarrationLine> get _narrationLines => [
-    for (final o in _items)
-      if (!o.isSticker && _edited(o).text.trim().isNotEmpty)
-        NarrationLine(
-          overlayId: o.id,
-          text: _edited(o).text.trim(),
-          start: o.start,
-        ),
-  ];
-
   Future<void> _makeNarration() async {
     final place = widget.onNarration;
     if (place == null || _narrating) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _narrating = true);
     try {
-      final audios = await makeNarration(context, _narrationLines);
-      if (audios == null || audios.isEmpty || !mounted) return;
-      final placed = await place(audios);
-      if (!mounted || placed == 0) return;
-      showLoggedSnackBar(context, context.l10n.narrationDone(placed));
+      // In timeline order, as edited so far.
+      await narrateOverlays(context, _items.map(_edited), place: place);
     } finally {
       if (mounted) setState(() => _narrating = false);
     }

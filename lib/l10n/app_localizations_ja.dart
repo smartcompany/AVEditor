@@ -2006,7 +2006,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textBatchEditKeepEditing => '編集を続ける';
 
   @override
-  String get textStyleApplyToAll => 'すべてのテキストに適用';
+  String get textStyleApplyToAll => '他の字幕にも適用';
 
   @override
   String textBatchEditDone(int count) {
@@ -2401,7 +2401,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get narrationEngineDevice => '端末の音声・無料';
+  String get narrationEngineDevice => '端末の音声';
 
   @override
   String get narrationEngineCloud => 'AI音声';
@@ -2499,33 +2499,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get narrationOffline => 'ネットワークに接続されていないため、音声を作成できません。';
 
   @override
-  String get captionsReadyTitle => '字幕ができました';
+  String get narrationOfferTitle => 'できた字幕を音声にもしますか？';
 
   @override
-  String get captionsReadyBody =>
-      '今保存すればすぐに共有できます。\n\n字幕の文字、位置、サイズ、スタイルは、タイムラインの「テキスト一覧編集」でいつでも変えられます。';
+  String get narrationOfferYes => 'はい';
 
   @override
-  String get captionsReadyWatch => '先に見る';
-
-  @override
-  String get captionsReadySave => '保存する';
-
-  @override
-  String get captionsReadyEdit => '字幕を編集';
-
-  @override
-  String get narrationTipTitle => '字幕を音声にもできます';
-
-  @override
-  String get narrationTipBody =>
-      'タイムラインの「テキスト一覧編集」で「字幕を音声にする」をタップすると、音声が字幕を読み上げます。';
-
-  @override
-  String get narrationTipOpen => 'テキスト一覧を開く';
-
-  @override
-  String get narrationTipLater => 'あとで';
+  String get narrationOfferNo => 'いいえ';
 
   @override
   String narrationLengthMinSec(int minutes, int seconds) {

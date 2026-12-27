@@ -1,6 +1,6 @@
 {
-  "ko": "• 새로운 자동 컷! 영상만 고르면 좋은 장면을 골라 음악과 테마를 입힌 완성본을 만들어 줘요\n• 첫 AI 자막은 광고 없이 만들 수 있어요\n• 편집 화면에 효과와 색감이 생겼어요\n• 직접 꾸민 썸네일을 유튜브 쇼츠에도 올릴 수 있어요\n• 구독 중인데 무료 플랜으로 보이던 문제를 고쳤어요",
-  "en-US": "• New Auto cut: pick your videos and get a finished cut with the best moments, music and a theme\n• Make your first AI captions without an ad\n• New effects and color looks in the editor\n• Use your own edited thumbnail on YouTube Shorts too\n• Fixed subscribers sometimes seeing the free plan",
-  "ja": "• 新機能「自動カット」：動画を選ぶだけで、良い場面に音楽とテーマを付けた完成版を作ります\n• 最初のAI字幕は広告なしで作れます\n• 編集画面にエフェクトと色味を追加しました\n• 自分で編集したサムネイルをYouTubeショートにも使えます\n• 登録中なのに無料プランと表示されることがある問題を修正しました",
-  "zh-Hans": "• 全新自动剪辑：只需选择视频，就会挑出精彩画面，配上音乐和主题，生成成片\n• 首次制作 AI 字幕无需观看广告\n• 编辑页面新增特效和滤镜\n• 自己编辑的缩略图也能用于 YouTube Shorts\n• 修复了订阅期间有时显示为免费版的问题"
+  "ko": "• 내보내는 중에 화면이 잠기거나 다른 앱을 열면 실패하던 문제를 고쳤어요. 앱으로 돌아오면 자동으로 다시 시작해요\n• AI 자막을 만든 뒤 바로 음성으로도 만들 수 있어요\n• 텍스트 목록에서 자막의 위치와 스타일을 바꾸는 버튼을 더 찾기 쉽게 바꿨어요\n• 드물게 앱이 꺼지던 문제를 고쳤어요",
+  "en-US": "• Fixed exports failing when the screen locked or you opened another app. They now restart automatically when you come back\n• After making AI captions, you can turn them into voice right away\n• The button for caption position and style is easier to find in the text list\n• Fixed rare crashes",
+  "ja": "• 書き出し中に画面がロックされたり、他のアプリを開いたりすると失敗する問題を修正しました。アプリに戻ると自動でやり直します\n• AI字幕を作ったあと、すぐに音声にもできます\n• テキスト一覧で、字幕の位置とスタイルを変えるボタンを見つけやすくしました\n• まれにアプリが終了する問題を修正しました",
+  "zh-Hans": "• 修复了导出时锁屏或打开其他应用会导致失败的问题，回到应用后会自动重新开始\n• 制作 AI 字幕后，可以马上转成语音\n• 在文本列表中，更改字幕位置和样式的按钮更容易找到\n• 修复了应用偶尔闪退的问题"
 }
