@@ -69,6 +69,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:photo_manager/photo_manager.dart' show AssetEntity;
 import 'package:uuid/uuid.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
+import 'package:aveditor/services/save_to_file_service.dart';
 import 'package:aveditor/services/scene_clip_service.dart';
 import 'package:aveditor/services/timeline_thumbnail_service.dart';
 import 'package:aveditor/services/video_probe_service.dart';
@@ -1514,12 +1515,8 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Auto captions (timeline chip): confirm → clips' audio, or small frames
   /// for AI scene captions, to our server (Gemini) while a rewarded ad plays
-  /// (free plan) → text clips at the bottom. [preferScene] opens the sheet on
-  /// scene captions.
-  Future<void> _openAutoCaptions(
-    AutoCaptionSource source, {
-    bool preferScene = false,
-  }) async {
+  /// (free plan) → text clips at the bottom.
+  Future<void> _openAutoCaptions(AutoCaptionSource source) async {
     final project = _project;
     if (project == null || _exporting) return;
     _track('auto_captions_open', {'source': source.name});
@@ -1598,16 +1595,7 @@ class _EditorScreenState extends State<EditorScreen>
       sample: _captionSample,
       scene: source != AutoCaptionSource.video || sceneLength <= Duration.zero
           ? null
-          : SceneCaptionChoice(
-              canUseSpeech: canUseSpeech,
-              // Nearly silent clips rarely hold speech.
-              startWithScene:
-                  preferScene ||
-                  (_sourceAudioChecked &&
-                      !_sourceAudioWaveforms.values.any(
-                        AudioWaveformService.loudEnoughForSpeech,
-                      )),
-            ),
+          : SceneCaptionChoice(canUseSpeech: canUseSpeech),
     );
     if (options == null) {
       _track('auto_captions_dismissed');
@@ -1734,6 +1722,9 @@ class _EditorScreenState extends State<EditorScreen>
     if (withAd) {
       unawaited(
         watchAutoCaptionAd(
+              action: sceneMode
+                  ? sceneCaptionsFeatureId
+                  : autoCaptionsFeatureId,
               onShown: () {
                 if (!adShown.isCompleted) adShown.complete();
               },
@@ -1872,17 +1863,27 @@ class _EditorScreenState extends State<EditorScreen>
       await FirstFreeCaptions.shared.use();
       // Shown once the ad is gone so it isn't missed behind it.
       await adDone.future;
-      if (mounted) {
+      if (!mounted) return;
+      final doneText = sceneMode
+          ? l10n.sceneCaptionsDone(added)
+          : l10n.autoCaptionsDone(added);
+      if (source == AutoCaptionSource.video && placed.lane != null) {
+        _narrationTipLane = placed.lane;
+      }
+      if (added == 0 || project.lastExportedAt != null) {
+        final lane = placed.lane;
         _showSnack(
-          sceneMode
-              ? l10n.sceneCaptionsDone(added)
-              : l10n.autoCaptionsDone(added),
+          doneText,
+          action: lane == null
+              ? null
+              : (
+                  label: l10n.captionsReadyEdit,
+                  onPressed: () => unawaited(_openTextBatchEdit(lane)),
+                ),
         );
+        return;
       }
-      final lane = placed.lane;
-      if (mounted && source == AutoCaptionSource.video && lane != null) {
-        await _showNarrationTipOnce(lane);
-      }
+      await _offerSaveAfterCaptions(doneText, placed.lane);
     } on AutoCaptionCancelled {
       closeDialog();
     } on AutoCaptionException catch (e) {
@@ -1916,8 +1917,7 @@ class _EditorScreenState extends State<EditorScreen>
         action: suggestScene
             ? (
                 label: l10n.sceneCaptionsTryInstead,
-                onPressed: () =>
-                    unawaited(_openAutoCaptions(source, preferScene: true)),
+                onPressed: () => unawaited(_openAutoCaptions(source)),
               )
             : null,
       );
@@ -2113,8 +2113,72 @@ class _EditorScreenState extends State<EditorScreen>
     _showSnack(context.l10n.textBatchLayoutApplied(count));
   }
 
-  /// After the first AI captions on the video: once ever, says the text
-  /// list can read them aloud as a narration, and offers to open [lane]'s.
+  /// Captions are in and the video was never saved: offers saving it now,
+  /// watching the result first, or editing the captions of [lane] in its list
+  /// (and says where that list is later on).
+  Future<void> _offerSaveAfterCaptions(String doneText, int? lane) async {
+    _track('captions_save_prompt_shown');
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          key: const Key('captions-save-prompt'),
+          icon: const Icon(Icons.check_circle_outline),
+          title: Text(l10n.captionsReadyTitle),
+          content: Text('$doneText\n\n${l10n.captionsReadyBody}'),
+          actions: [
+            TextButton(
+              key: const Key('captions-save-prompt-watch'),
+              onPressed: () => Navigator.of(dialogContext).pop('watch'),
+              child: Text(l10n.captionsReadyWatch),
+            ),
+            if (lane != null)
+              TextButton(
+                key: const Key('captions-save-prompt-edit'),
+                onPressed: () => Navigator.of(dialogContext).pop('edit'),
+                child: Text(l10n.captionsReadyEdit),
+              ),
+            FilledButton(
+              key: const Key('captions-save-prompt-save'),
+              onPressed: () => Navigator.of(dialogContext).pop('save'),
+              child: Text(l10n.captionsReadySave),
+            ),
+          ],
+        );
+      },
+    );
+    _track('captions_save_prompt_choice', {'choice': choice ?? 'close'});
+    if (choice == null || !mounted) return;
+    if (choice == 'save') {
+      unawaited(_presentExport());
+      return;
+    }
+    if (choice == 'edit' && lane != null) {
+      await _openTextBatchEdit(lane);
+      return;
+    }
+    if (_transportPlaying) _togglePlay(byUser: false);
+    _seek(Duration.zero);
+    _togglePlay(byUser: false);
+  }
+
+  /// Lane of the AI captions made in this visit, for the narration tip that
+  /// waits until the video has been saved.
+  int? _narrationTipLane;
+
+  /// Back from the share page after a save. Skipped when the captions are gone.
+  Future<void> _showNarrationTipAfterSave() async {
+    final lane = _narrationTipLane;
+    if (lane == null || !mounted) return;
+    _narrationTipLane = null;
+    final captioned =
+        _project?.overlays.any((o) => o.isText && o.lane == lane) ?? false;
+    if (captioned) await _showNarrationTipOnce(lane);
+  }
+
+  /// After the first save with AI captions: once ever, says the text list can
+  /// read them aloud as a narration, and offers to open [lane]'s.
   Future<void> _showNarrationTipOnce(int lane) async {
     const key = 'narration_tip_shown';
     final prefs = await SharedPreferences.getInstance();
@@ -6412,6 +6476,22 @@ class _EditorScreenState extends State<EditorScreen>
     if (mounted) setState(() {});
   }
 
+  /// Mac: puts the finished export at the place picked before exporting.
+  /// False when that fails; the share page then offers saving it again.
+  Future<bool> _saveExportTo(String place, String exportPath) async {
+    try {
+      await File(exportPath).copy(place);
+      return true;
+    } catch (error, stack) {
+      debugPrint('[export] file save failed: $error\n$stack');
+      AnalyticsService.instance.log(
+        'export_file_save_failed',
+        errorProps(error),
+      );
+      return false;
+    }
+  }
+
   Future<void> _presentExport() async {
     final project = _project;
     if (project == null || _exporting || project.segments.isEmpty) return;
@@ -6445,6 +6525,17 @@ class _EditorScreenState extends State<EditorScreen>
       if (exportProject == null || !mounted) return;
       await _pausePlaybackForExport();
       if (!mounted) return;
+      // Mac has no photo library save: the place is picked first, and
+      // cancelling the panel cancels the export.
+      String? savePlace;
+      if (Platform.isMacOS) {
+        savePlace = await const SaveToFileService().pickPlace(
+          baseName: SaveToFileService.baseNameFor(DateTime.now()),
+          extension: '.mp4',
+        );
+        if (savePlace == null) _track('export_place_cancelled');
+        if (savePlace == null || !mounted) return;
+      }
 
       final tasks = BackgroundTaskService.instance;
       final taskId = tasks.start(BackgroundTaskKind.export);
@@ -6488,6 +6579,8 @@ class _EditorScreenState extends State<EditorScreen>
         ...exportUsageProps(exportProject),
         ..._autoCutProps,
       });
+      final fileSaved =
+          savePlace != null && await _saveExportTo(savePlace, path);
       // Left the editor meanwhile: the ring opens the share page.
       tasks.finish(
         taskId,
@@ -6497,6 +6590,8 @@ class _EditorScreenState extends State<EditorScreen>
             builder: (_) => ExportShareScreen(
               project: exportProject,
               preparedExportPath: path,
+              savedFilePath: fileSaved ? savePlace : null,
+              fileSaveFailed: savePlace != null && !fileSaved,
             ),
           ),
         ),
@@ -6509,9 +6604,12 @@ class _EditorScreenState extends State<EditorScreen>
           builder: (_) => ExportShareScreen(
             project: exportProject,
             preparedExportPath: path,
+            savedFilePath: fileSaved ? savePlace : null,
+            fileSaveFailed: savePlace != null && !fileSaved,
           ),
         ),
       );
+      unawaited(_showNarrationTipAfterSave());
     } catch (e, st) {
       avEditorLog('inline export failed: $e');
       debugPrint('$st');
@@ -8024,7 +8122,7 @@ class _EditorScreenState extends State<EditorScreen>
       return;
     }
     if (widget.startWithCaptions) {
-      await _openAutoCaptions(AutoCaptionSource.video, preferScene: true);
+      await _openAutoCaptions(AutoCaptionSource.video);
       if (!mounted) return;
     }
     await _maybeStartOnboarding();

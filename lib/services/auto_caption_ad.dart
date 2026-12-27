@@ -104,11 +104,14 @@ Future<Ad?> _loadAd(_AdUnit unit) {
 /// interstitial. Without that setting, falls back to the app's normal
 /// rotation ([watchAdToUnlockEffect]).
 ///
+/// [action] is the AI feature the ad pays for (its id on the server).
+///
 /// [onShown] fires when the ad covers the screen. [onEarned] fires as soon
 /// as a rewarded ad grants its reward (often while its end card is still on
 /// screen), so captions made meanwhile can be placed without waiting for
 /// the ad to close.
 Future<AdUnlockResult> watchAutoCaptionAd({
+  required String action,
   VoidCallback? onShown,
   VoidCallback? onEarned,
 }) async {
@@ -119,13 +122,16 @@ Future<AdUnlockResult> watchAutoCaptionAd({
   final unit = await _autoCaptionAdUnit();
   if (unit == null) {
     debugPrint('[ads] auto_subtitle_ads missing — using default rotation');
-    final result = await watchAdToUnlockEffect(placement: 'auto_captions');
+    final result = await watchAdToUnlockEffect(
+      placement: 'auto_captions',
+      action: action,
+    );
     // Online but no ad: captions are never blocked by a missing ad.
     return result == AdUnlockResult.unavailable
         ? AdUnlockResult.unlocked
         : result;
   }
-  final trace = AdTrace('auto_captions');
+  final trace = AdTrace('auto_captions', action: action);
   final result = Completer<bool?>();
   var shown = false;
   var earned = false;
@@ -168,6 +174,7 @@ Future<AdUnlockResult> watchAutoCaptionAd({
   present = () async {
     final ad = await _takePreloaded(unit) ?? await _loadAd(unit);
     if (ad is RewardedAd) {
+      ad.onPaidEvent = trace.paid;
       ad.fullScreenContentCallback = callbacks<RewardedAd>();
       unawaited(
         ad.show(
@@ -178,6 +185,7 @@ Future<AdUnlockResult> watchAutoCaptionAd({
         ),
       );
     } else if (ad is InterstitialAd) {
+      ad.onPaidEvent = trace.paid;
       ad.fullScreenContentCallback = callbacks<InterstitialAd>();
       unawaited(ad.show());
     } else {

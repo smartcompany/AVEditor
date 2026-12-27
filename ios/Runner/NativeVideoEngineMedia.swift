@@ -34,7 +34,7 @@ enum NativeVideoEngineMedia {
       width = Int(size.width.rounded())
       height = Int(size.height.rounded())
     }
-    let durationMs = Int((CMTimeGetSeconds(asset.duration) * 1000).rounded())
+    let durationMs = wholeMs(asset.duration) ?? 0
     return [
       "hasAudio": audio != nil,
       "durationMs": max(0, durationMs),
@@ -148,7 +148,7 @@ enum NativeVideoEngineMedia {
       if samples.count >= 250_000 { break }
     }
 
-    let durationMs = Int((CMTimeGetSeconds(asset.duration) * 1000).rounded())
+    let durationMs = wholeMs(asset.duration) ?? 0
     if samples.isEmpty {
       return ["peaks": [Double](), "durationMs": durationMs]
     }
@@ -189,8 +189,17 @@ enum NativeVideoEngineMedia {
         try exportReencode(request: request, onProgress: onProgress, completion: completion)
       }
     } catch {
-      completion(.failure(error))
+      completion(.failure(exportFailure(error)))
     }
+  }
+
+  /// iOS stopped the encoder because the app left the screen or the phone was
+  /// locked, or restarted the media services meanwhile. Nothing is wrong with
+  /// the project: the same export works again in the foreground.
+  static func wasInterrupted(_ error: Error) -> Bool {
+    let code = (error as NSError).code
+    return code == AVError.Code.operationInterrupted.rawValue
+      || code == AVError.Code.mediaServicesWereReset.rawValue
   }
 }
 
@@ -312,7 +321,11 @@ private func exportStreamCopy(
         NSLocalizedDescriptionKey: "export_cancelled",
       ])))
     default:
-      completion(.failure(session.error ?? NSError(domain: "NativeVideoEngine", code: 22)))
+      completion(.failure(exportFailure(
+        session.error ?? NSError(domain: "NativeVideoEngine", code: 22, userInfo: [
+          NSLocalizedDescriptionKey: "Passthrough status \(session.status.rawValue)",
+        ])
+      )))
     }
   }
 }
@@ -561,11 +574,7 @@ private func exportReencode(
       let error = session.error ?? NSError(domain: "NativeVideoEngine", code: 25, userInfo: [
         NSLocalizedDescriptionKey: "Export status \(session.status.rawValue)",
       ])
-      let described = describeExportError(error)
-      NSLog("NativeVideoEngine export failed status=%d %@", session.status.rawValue, described)
-      completion(.failure(NSError(domain: "NativeVideoEngine", code: (error as NSError).code, userInfo: [
-        NSLocalizedDescriptionKey: described,
-      ])))
+      completion(.failure(exportFailure(error)))
     }
   }
 }
@@ -588,6 +597,16 @@ private func stillFallbackTrack(
     holdMs: max(holdMs, 1),
     assetCache: &assetCache
   )
+}
+
+/// [error] with its domain and code in the message: iOS's own text is often
+/// just "The operation could not be completed".
+private func exportFailure(_ error: Error) -> NSError {
+  let described = describeExportError(error)
+  NSLog("NativeVideoEngine export failed %@", described)
+  return NSError(domain: "NativeVideoEngine", code: (error as NSError).code, userInfo: [
+    NSLocalizedDescriptionKey: described,
+  ])
 }
 
 private func describeExportError(_ error: Error) -> String {
@@ -1042,7 +1061,7 @@ private func insertScaledClip(
     do {
       try compositionTrack.insertTimeRange(srcRange, of: sourceTrack, at: .zero)
     } catch {
-      let trackDurMs = Int((CMTimeGetSeconds(trackRange.duration) * 1000).rounded())
+      let trackDurMs = wholeMs(trackRange.duration) ?? 0
       throw NSError(domain: "NativeVideoEngine", code: 33, userInfo: [
         NSLocalizedDescriptionKey:
           "insertTimeRange(at:0) failed wantAt=\(atMs)ms trackDur=\(trackDurMs)ms "
@@ -1080,7 +1099,7 @@ private func insertScaledClip(
   do {
     try compositionTrack.insertTimeRange(srcRange, of: sourceTrack, at: desiredStart)
   } catch {
-    let trackDurMs = Int((CMTimeGetSeconds(trackRange.duration) * 1000).rounded())
+    let trackDurMs = wholeMs(trackRange.duration) ?? 0
     throw NSError(domain: "NativeVideoEngine", code: 33, userInfo: [
       NSLocalizedDescriptionKey:
         "insertTimeRange failed at=\(atMs)ms trackDur=\(trackDurMs)ms "
@@ -1093,6 +1112,15 @@ private func insertScaledClip(
       toDuration: targetDur
     )
   }
+}
+
+/// [time] in whole ms; nil when it has none (invalid, indefinite: a player
+/// whose item failed, a file with no known length). `Int(_:)` on those ends
+/// the app.
+func wholeMs(_ time: CMTime) -> Int? {
+  let seconds = CMTimeGetSeconds(time)
+  guard seconds.isFinite else { return nil }
+  return Int((seconds * 1000).rounded())
 }
 
 /// Track length in whole ms, rounded **down** so clamped clip ranges never

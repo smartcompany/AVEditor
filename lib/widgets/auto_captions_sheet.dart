@@ -101,16 +101,10 @@ const sceneFocusMaxChars = 100;
 
 /// Scene captions on the sheet (video clips only, not voice recordings).
 class SceneCaptionChoice {
-  const SceneCaptionChoice({
-    required this.canUseSpeech,
-    required this.startWithScene,
-  });
+  const SceneCaptionChoice({required this.canUseSpeech});
 
   /// False when the video has no sound: scene captions are then fixed.
   final bool canUseSpeech;
-
-  /// Which one is picked first.
-  final bool startWithScene;
 }
 
 /// The timeline the caption range is picked from.
@@ -162,7 +156,7 @@ const _setUp = Object();
 /// offered a plan (monthly credits) and a subscriber sees when credits
 /// refill. Language always
 /// starts at auto-detect (each video differs); the style is remembered.
-/// With [scene] the user picks between speech and AI scene captions.
+/// With [scene] the user picks between AI scene captions (first) and speech.
 /// [sample] is the caption as placed earlier in this editor, if it was.
 /// [range] is all of the timeline unless one run can't cover it.
 /// Returns null when dismissed.
@@ -191,9 +185,8 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
   );
   if (pack != null && !packs.isInstalled(pack)) pack = null;
   var placed = sample;
-  var mode = scene != null && (scene.startWithScene || !scene.canUseSpeech)
-      ? CaptionMode.scene
-      : CaptionMode.speech;
+  // Most people caption scenery, so scene captions come first.
+  var mode = scene != null ? CaptionMode.scene : CaptionMode.speech;
   var tone =
       SceneTone.values.asNameMap()[prefs.getString(_prefTone)] ??
       SceneTone.info;
@@ -235,15 +228,15 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                       showSelectedIcon: false,
                       segments: [
                         ButtonSegment(
+                          value: CaptionMode.scene,
+                          icon: const Icon(Icons.landscape_outlined, size: 18),
+                          label: Text(l10n.captionModeScene),
+                        ),
+                        ButtonSegment(
                           value: CaptionMode.speech,
                           enabled: scene.canUseSpeech,
                           icon: const Icon(Icons.mic_none, size: 18),
                           label: Text(l10n.captionModeSpeech),
-                        ),
-                        ButtonSegment(
-                          value: CaptionMode.scene,
-                          icon: const Icon(Icons.landscape_outlined, size: 18),
-                          label: Text(l10n.captionModeScene),
                         ),
                       ],
                       selected: {mode},

@@ -175,6 +175,29 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
     return '${m.toString().padLeft(2, '0')}:${s.toStringAsFixed(1).padLeft(4, '0')}';
   }
 
+  /// What can be done here: words in the field, the look with the button.
+  Widget _hint(String text) {
+    return Padding(
+      key: const Key('text-batch-hint'),
+      padding: const EdgeInsets.fromLTRB(4, 4, 0, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, size: 18, color: AppTheme.muted),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -249,8 +272,10 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
           child: ListView.builder(
             padding: const EdgeInsets.fromLTRB(12, 8, 16, 24),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            itemCount: _items.length,
-            itemBuilder: (context, index) {
+            itemCount: _items.length + 1,
+            itemBuilder: (context, row) {
+              if (row == 0) return _hint(l10n.textBatchHint);
+              final index = row - 1;
               final o = _items[index];
               final isLast = index == _items.length - 1;
               return IntrinsicHeight(

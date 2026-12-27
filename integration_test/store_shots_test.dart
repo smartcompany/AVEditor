@@ -127,6 +127,8 @@ void main() {
     await pumpUntil(tester, () => sheet.evaluate().isNotEmpty, reason: 'sheet');
     await settle(tester, const Duration(milliseconds: 600));
 
+    await pickSpeechCaptions(tester);
+
     const styleIndex = int.fromEnvironment('SHOT_STYLE', defaultValue: 6);
     await tester.tap(find.byKey(const Key('auto-captions-setup')));
     final openStyle = find.byKey(const Key('caption-setup-style'));
@@ -180,6 +182,7 @@ void main() {
       timeout: const Duration(minutes: 2),
     );
     await settle(tester, const Duration(seconds: 2));
+    await closeCaptionsSavePrompt(tester);
     const heroMs = int.fromEnvironment('SHOT_HERO_MS', defaultValue: 3000);
     await panPlayheadTo(tester, heroMs);
     await shot(tester, 'editor_captions');

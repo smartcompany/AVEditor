@@ -24,16 +24,24 @@ class FakeAi {
 
   List<({double start, double end, String text})> cues = speechKo;
 
+  /// The dashboard's "send the sound" switch for scene captions.
+  bool sceneSound = false;
+
   /// Every request the app made to the AI, oldest first.
   final List<http.Request> requests = [];
 
   void install() {
     cues = speechKo;
+    sceneSound = false;
     requests.clear();
     AutoCaptionService.debugClient = () => MockClient(_answer);
   }
 
   Future<http.Response> _answer(http.Request request) async {
+    // Only asks for a setting; no AI in it.
+    if (request.method == 'GET') {
+      return http.Response(jsonEncode({'sound': sceneSound}), 200);
+    }
     requests.add(request);
     // Long enough for the progress dialog to be seen.
     await Future<void>.delayed(const Duration(seconds: 1));

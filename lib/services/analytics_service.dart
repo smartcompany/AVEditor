@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:aveditor/services/device_store.dart';
+import 'package:aveditor/utils/error_props.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -33,6 +34,7 @@ class AnalyticsService {
   /// Back after this long in the background counts as a new session.
   static const sessionGap = Duration(minutes: 30);
   static const _queueKey = 'analytics_queue';
+  static const _lastKey = 'analytics_last';
   static const _maxQueued = 500;
   static const _batchSize = 50;
   static const _flushDelay = Duration(seconds: 8);
@@ -98,7 +100,8 @@ class AnalyticsService {
   final List<Map<String, Object?>> _queue = [];
   Timer? _flushTimer;
   bool _flushing = false;
-  bool _initialized = false;
+  Future<void>? _loading;
+  bool _loaded = false;
 
   /// Firebase events GA4 collects by itself; logging them is rejected.
   static const _firebaseReserved = {'first_open', 'app_open'};
@@ -107,9 +110,20 @@ class AnalyticsService {
       Firebase.apps.isEmpty ? null : FirebaseAnalytics.instance;
 
   /// Loads the install id and queued events, then logs app start.
+  ///
+  /// Everyone who asks while it runs waits for the same run: the install id
+  /// is there once this is through. A failed run is tried again next time.
   Future<void> init() async {
-    if (_initialized) return;
-    _initialized = true;
+    if (_loaded) return;
+    try {
+      await (_loading ??= _load());
+      _loaded = true;
+    } finally {
+      _loading = null;
+    }
+  }
+
+  Future<void> _load() async {
     // Same switch as the dashboard stream: debug builds stay out of GA.
     try {
       await _firebase?.setAnalyticsCollectionEnabled(enabled);
@@ -159,6 +173,12 @@ class AnalyticsService {
       try {
         final decoded = jsonDecode(stored) as List<dynamic>;
         _queue.insertAll(0, decoded.cast<Map<String, dynamic>>());
+      } catch (_) {}
+    }
+    final last = prefs.getString(_lastKey);
+    if (last != null) {
+      try {
+        _lastRun = jsonDecode(last) as Map<String, dynamic>;
       } catch (_) {}
     }
     _queueLoaded = true;
@@ -249,8 +269,61 @@ class AnalyticsService {
     log('screen_exit', {'screen': screen, 'dur_s': shown.inSeconds});
   }
 
-  /// Queues [event] with small, non-personal [props].
-  void log(String event, [Map<String, Object?> props = const {}]) {
+  /// The last event of the run before this one ([_saveLast]).
+  Map<String, dynamic>? _lastRun;
+  bool _runHadError = false;
+  final _uncaught = <String>{};
+
+  /// An error nobody caught. The app stays open, but what the user was doing
+  /// broke. Crashlytics has the details; this puts it in the user's own
+  /// events, so the dashboard shows whom it hit and where.
+  /// Once per kind and run: a broken widget fails again on every frame.
+  void logUncaught(Object error) {
+    _runHadError = true;
+    final props = errorProps(error);
+    if (!_uncaught.add('$props')) return;
+    log('app_crash', {'kind': 'error', ...props, 'after': ?_lastEvent});
+  }
+
+  /// The run before this one ended in a crash that closed the app: logged at
+  /// that run's last event, as part of its visit. Crashlytics counts an
+  /// uncaught error as a crash too; that one is logged already.
+  Future<void> logLastRunCrashed() async {
+    await init();
+    final last = _lastRun;
+    if (last == null || last['error'] == true) return;
+    log('app_crash', {
+      'kind': 'closed',
+      'after': last['event'],
+      'version': last['version'],
+    }, last);
+  }
+
+  String? _lastEvent;
+
+  /// Remembers [entry] in case it is this run's last one.
+  Future<void> _saveLast(Map<String, Object?> entry) async {
+    if (!_queueLoaded) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _lastKey,
+        jsonEncode({
+          for (final key in ['event', 'ts', 'sid', 'scr']) key: ?entry[key],
+          'version': _appVersion,
+          'error': _runHadError,
+        }),
+      );
+    } catch (_) {}
+  }
+
+  /// Queues [event] with small, non-personal [props]. [at]: a moment of an
+  /// earlier run (`ts`, `sid`, `scr`) it belongs to instead of now.
+  void log(
+    String event, [
+    Map<String, Object?> props = const {},
+    Map<String, dynamic>? at,
+  ]) {
     // Off in debug builds and tests unless --dart-define=ANALYTICS_DEBUG=true,
     // so development sessions do not pollute the dashboard.
     if (kDebugMode) {
@@ -262,13 +335,25 @@ class AnalyticsService {
     if (!enabled) return;
     _logFirebase(event, props);
     final screen = currentScreen;
-    _queue.add({
+    final entry = {
       'event': event,
       if (props.isNotEmpty) 'props': props,
-      'ts': DateTime.now().millisecondsSinceEpoch,
-      'sid': _sessionId,
-      'scr': ?screen,
-    });
+      if (at != null) ...{
+        // Right after that run's last event.
+        'ts': (at['ts'] as int) + 1,
+        'sid': at['sid'],
+        'scr': ?at['scr'],
+      } else ...{
+        'ts': DateTime.now().millisecondsSinceEpoch,
+        'sid': _sessionId,
+        'scr': ?screen,
+      },
+    };
+    _queue.add(entry);
+    if (at == null) {
+      _lastEvent = event;
+      unawaited(_saveLast(entry));
+    }
     if (_queue.length > _maxQueued) {
       _queue.removeRange(0, _queue.length - _maxQueued);
     }

@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/credit_service.dart';
+import 'package:aveditor/services/export_audio_mixdown.dart';
 import 'package:aveditor/services/media_concat_service.dart';
 import 'package:aveditor/services/music_storage_service.dart';
 import 'package:aveditor/services/scene_clip_service.dart';
@@ -97,6 +99,9 @@ class AutoCaptionService {
   static const _sampleRate = 16000;
   static const _bytesPerSecond = _sampleRate * 2; // s16le mono
 
+  /// Samples up to this (about -50 dB) are nothing anyone hears.
+  static const _silentLevel = 100;
+
   /// Tests: answers in place of the server, so no run calls the paid AI.
   @visibleForTesting
   static http.Client Function()? debugClient;
@@ -123,13 +128,14 @@ class AutoCaptionService {
     VideoProject project,
     AutoCaptionSource source, [
     CaptionRange? range,
+    bool skipMuted = false,
   ]) {
     final out = <_AudioPiece>[];
     switch (source) {
       case AutoCaptionSource.video:
         var offset = Duration.zero;
         for (final seg in project.segments) {
-          if (_isVideo(project, seg)) {
+          if (_isVideo(project, seg) && !(skipMuted && seg.volume <= 0)) {
             out.add((
               id: seg.id,
               path: project.pathForSegment(seg)!,
@@ -259,13 +265,14 @@ class AutoCaptionService {
   }
 
   /// 16 kHz mono s16le PCM of [path] from [start] for [duration], or null
-  /// when the clip has no audio stream.
+  /// when the clip has no audio stream. [speed]: played this much faster.
   Future<Uint8List?> _extractPcm(
     String path,
     Duration start,
     Duration duration,
-    String outPath,
-  ) async {
+    String outPath, {
+    double speed = 1,
+  }) async {
     final ok = await _ffmpeg([
       '-y',
       '-ss',
@@ -275,6 +282,7 @@ class AutoCaptionService {
       '-i',
       path,
       '-vn',
+      if (speed != 1) ...['-af', ExportAudioMixdown.atempo(speed)],
       '-ac',
       '1',
       '-ar',
@@ -479,6 +487,62 @@ class AutoCaptionService {
     }
   }
 
+  /// Whether the dashboard wants the clips' sound sent with scene captions.
+  /// Asked before every run, so switching it off counts at once; no answer
+  /// means no.
+  Future<bool> _wantsSceneSound() async {
+    final client = newClient();
+    try {
+      final res = await client
+          .get(
+            Uri.parse('$_baseUrl/api/captions/scene'),
+            headers: {'x-app-key': _appKey},
+          )
+          .timeout(const Duration(seconds: 5));
+      if (res.statusCode != 200) return false;
+      final data = jsonDecode(res.body);
+      return data is Map && data['sound'] == true;
+    } catch (e) {
+      debugPrint('[AutoCaption] scene sound setting not read: $e');
+      return false;
+    } finally {
+      client.close();
+    }
+  }
+
+  /// The clips' own sound over [range], at its place on the timeline with
+  /// silence between; null when nothing can be heard. Muted clips stay
+  /// silent.
+  Future<Uint8List?> _sceneSound(
+    VideoProject project,
+    CaptionRange range,
+  ) async {
+    int bytesAt(Duration d) =>
+        (d.inMicroseconds * _bytesPerSecond ~/ 1000000) & ~1;
+    final tmp = await getTemporaryDirectory();
+    final sound = Uint8List(bytesAt(range.length));
+    for (final item in _work(project, AutoCaptionSource.video, range, true)) {
+      _checkCancel();
+      final pcm = await _extractPcm(
+        item.path,
+        item.start,
+        item.duration,
+        p.join(tmp.path, 'scene_${item.id}.pcm'),
+        speed: item.speed,
+      );
+      if (pcm == null) continue;
+      final at = bytesAt(item.seqStart - range.start);
+      final clipBytes = bytesAt(item.duration * (1 / item.speed));
+      final take = math.min(
+        math.min(pcm.length & ~1, clipBytes),
+        sound.length - at,
+      );
+      if (take > 0) sound.setRange(at, at + take, pcm);
+    }
+    final samples = sound.buffer.asInt16List();
+    return samples.any((s) => s.abs() > _silentLevel) ? sound : null;
+  }
+
   /// Captions written from what [range] of the timeline shows (at most
   /// [SceneClipService.maxDuration]), in timeline (sequence) time.
   ///
@@ -496,14 +560,33 @@ class AutoCaptionService {
     required void Function(AutoCaptionPhase phase, double progress) onProgress,
   }) async {
     _cancelled = false;
-    final clip = await SceneClipService.instance.build(
+    final wantsSound = _wantsSceneSound();
+    final pictures = await SceneClipService.instance.build(
       project,
       range: range,
       onProgress: (v) => onProgress(AutoCaptionPhase.prepare, v),
       cancelled: () => _cancelled,
     );
     _checkCancel();
-    if (clip == null) throw const AutoCaptionException('scene_unreadable');
+    if (pictures == null) {
+      throw const AutoCaptionException('scene_unreadable');
+    }
+    SceneClip? withSound;
+    if (await wantsSound) {
+      final pcm = await _sceneSound(
+        project,
+        SceneClipService.coveredRange(project, range),
+      );
+      if (pcm != null) {
+        withSound = await SceneClipService.instance.withSound(
+          pictures,
+          pcm,
+          sampleRate: _sampleRate,
+        );
+      }
+    }
+    _checkCancel();
+    final clip = withSound ?? pictures;
     final client = newClient();
     _client = client;
     try {
@@ -522,6 +605,7 @@ class AutoCaptionService {
           'x-video-seconds': (clip.duration.inMilliseconds / 1000)
               .toStringAsFixed(2),
           'x-frame-seconds': '${SceneClipService.frameSpacing.inSeconds}',
+          if (withSound != null) 'x-video-sound': '1',
           'x-pay': paidWith,
         },
       );

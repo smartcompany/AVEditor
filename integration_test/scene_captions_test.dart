@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:aveditor/services/auto_caption_pass.dart';
+import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/services/first_free_captions.dart';
 import 'package:aveditor/services/scene_clip_service.dart';
 import 'package:aveditor/services/video_frame_grab.dart';
+import 'package:aveditor/utils/caption_range.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/auto_captions_sheet.dart';
 import 'package:flutter/material.dart';
@@ -11,10 +14,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'support/fake_ai.dart';
 import 'support/fixtures.dart';
 import 'support/harness.dart';
 
-/// TEST_CASES.md SC1–SC4, SC6, SC7: AI scene captions on the auto captions sheet.
+/// TEST_CASES.md SC1–SC4, SC6–SC8: AI scene captions on the auto captions sheet.
 /// SC4 takes `--dart-define=IT_SCENE_VIDEO=<host path>` and, to look at what
 /// would be sent, `IT_SCENE_OUT=<host path>.mp4`.
 void main() {
@@ -67,7 +71,7 @@ void main() {
     await closeSheet(tester);
   });
 
-  testWidgets('SC3 video with sound: starts on speech, can switch', (
+  testWidgets('SC3 video with sound: starts on scene, can switch', (
     tester,
   ) async {
     await openSheet(
@@ -79,10 +83,6 @@ void main() {
         height: 1280,
       ),
     );
-    expect(language, findsOneWidget);
-    expect(tone, findsNothing);
-    await tester.tap(find.byIcon(Icons.landscape_outlined));
-    await settle(tester, const Duration(milliseconds: 400));
     expect(tone, findsOneWidget);
     expect(language, findsNothing);
     await tester.tap(tone);
@@ -91,8 +91,9 @@ void main() {
     await screenshot(tester, 'sc3_sheet');
     // Back and forth keeps the tone.
     await tester.ensureVisible(find.byKey(const Key('caption-mode')));
-    await tester.tap(find.byIcon(Icons.mic_none).last);
-    await settle(tester, const Duration(milliseconds: 300));
+    await pickSpeechCaptions(tester);
+    expect(language, findsOneWidget);
+    expect(tone, findsNothing);
     await tester.tap(find.byIcon(Icons.landscape_outlined));
     await settle(tester, const Duration(milliseconds: 300));
     expect(tester.widget<AppPill>(tone).selected, isTrue);
@@ -145,5 +146,48 @@ void main() {
       await SceneClipService.instance.build(project, cancelled: () => true),
       isNull,
     );
+  });
+
+  testWidgets('SC8 the sound goes along only while the server wants it', (
+    tester,
+  ) async {
+    final loud = await fixtures.solidVideo(
+      'sc_loud.mp4',
+      color: 'blue',
+      width: 720,
+      height: 1280,
+    );
+    final silent = await fixtures.silentVideo();
+
+    Future<(String?, bool)> sent(List<String> media, bool wanted) async {
+      final project = await loadSaved(await createProject(media));
+      final ai = FakeAi.shared
+        ..install()
+        ..cues = const [(start: 0, end: 1, text: 'a')]
+        ..sceneSound = wanted;
+      await AutoCaptionService.instance.generateFromScenes(
+        project,
+        range: CaptionRange(
+          Duration.zero,
+          SceneClipService.contentDuration(project),
+        ),
+        language: 'ko',
+        tone: SceneTone.mood,
+        focus: null,
+        paidWith: 'ad',
+        onProgress: (_, _) {},
+      );
+      final request = ai.requests.single;
+      // An mp4 with an AAC track has an `mp4a` box.
+      final hasSound = latin1.decode(request.bodyBytes).contains('mp4a');
+      // ignore: avoid_print
+      print('SC8 wanted=$wanted ${request.bodyBytes.length}B sound=$hasSound');
+      return (request.headers['x-video-sound'], hasSound);
+    }
+
+    expect(await sent([loud], false), (null, false));
+    expect(await sent([loud], true), ('1', true));
+    expect(await sent([silent, loud], true), ('1', true));
+    expect(await sent([silent], true), (null, false));
   });
 }

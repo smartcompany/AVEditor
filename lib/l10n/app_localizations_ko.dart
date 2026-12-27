@@ -1079,6 +1079,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get saveToFileFailed => '파일로 저장하지 못했어요.';
 
   @override
+  String savedAsFile(String name) {
+    return '$name 저장됨';
+  }
+
+  @override
+  String get showInFinder => 'Finder에서 보기';
+
+  @override
+  String get exportFileSaveFailed =>
+      '고른 폴더에 저장하지 못했어요. \'파일에 저장\'을 눌러 다시 저장해 주세요.';
+
+  @override
   String get shareWebDragHint => 'Finder에 파일을 열어 뒀어요. 열린 웹페이지에 끌어다 놓아 올려 주세요.';
 
   @override
@@ -1973,13 +1985,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCaptionsWorking => '자막 만드는 중…';
 
   @override
-  String get timelineEditAllTexts => '텍스트 목록';
+  String get timelineEditAllTexts => '텍스트 목록 편집';
 
   @override
-  String get textBatchEditTitle => '텍스트 목록';
+  String get textBatchEditTitle => '텍스트 목록 편집';
 
   @override
   String get textBatchEditSave => '저장';
+
+  @override
+  String get textBatchHint =>
+      '글은 눌러서 바로 고칠 수 있어요. 오른쪽 \'위치·스타일\' 버튼을 누르면 영상 위에서 위치, 크기, 스타일을 바꾸고 모든 자막에 똑같이 적용할 수 있어요.';
+
+  @override
+  String get textBatchStyleButton => '위치·스타일';
 
   @override
   String get textBatchEditSticker => '스티커';
@@ -2083,7 +2102,8 @@ class AppLocalizationsKo extends AppLocalizations {
       '말이 없어도 AI가 화면을 보고 어디인지 파악해서 어울리는 자막을 써 드려요.';
 
   @override
-  String get sceneCaptionsPrivacy => '영상 화면을 Google AI로 보내며, 저장하지 않아요.';
+  String get sceneCaptionsPrivacy =>
+      '영상 화면과 소리를 Google AI로 보낼 수 있으며, 저장하지 않아요.';
 
   @override
   String get sceneCaptionsTone => '말투';
@@ -2489,14 +2509,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get narrationOffline => '네트워크에 연결되어 있지 않아 음성을 만들 수 없어요.';
 
   @override
+  String get captionsReadyTitle => '자막이 완성됐어요';
+
+  @override
+  String get captionsReadyBody =>
+      '지금 저장하면 바로 공유할 수 있어요.\n\n자막의 글, 위치, 크기, 스타일은 타임라인의 \'텍스트 목록 편집\'에서 언제든 바꿀 수 있어요.';
+
+  @override
+  String get captionsReadyWatch => '먼저 보기';
+
+  @override
+  String get captionsReadySave => '저장하기';
+
+  @override
+  String get captionsReadyEdit => '자막 편집';
+
+  @override
   String get narrationTipTitle => '자막을 음성으로도 만들 수 있어요';
 
   @override
   String get narrationTipBody =>
-      '타임라인의 \'텍스트 목록\'에서 \'자막을 음성으로 만들기\'를 누르면 목소리가 자막을 읽어줘요.';
+      '타임라인의 \'텍스트 목록 편집\'에서 \'자막을 음성으로 만들기\'를 누르면 목소리가 자막을 읽어줘요.';
 
   @override
-  String get narrationTipOpen => '텍스트 목록 열기';
+  String get narrationTipOpen => '텍스트 목록 편집 열기';
 
   @override
   String get narrationTipLater => '나중에';

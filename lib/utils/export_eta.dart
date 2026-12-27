@@ -20,9 +20,17 @@ class ExportEta {
   /// text does not flip between two numbers.
   int? _shownMinutes;
 
+  /// Progress the encoding starts from.
+  double? _start;
+
   /// Adds that [progress] (0–1) was reached [at] after the start. Only feed it
-  /// the encoding itself: the preparation runs at another speed.
+  /// the encoding itself: the preparation runs at another speed. Back at the
+  /// first progress, the encoding has started over and so does the estimate.
   void add(Duration at, double progress) {
+    if (progress <= (_start ??= progress)) {
+      _samples.clear();
+      _shownMinutes = null;
+    }
     final last = _samples.lastOrNull;
     if (last != null && progress <= last.progress) return;
     _samples.add((at: at, progress: progress));

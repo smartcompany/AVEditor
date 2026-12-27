@@ -81,7 +81,7 @@ Future<List<NarrationAudio>?> makeNarration(
   analytics.log('narration_start', props);
 
   if (cloud && request.payment == AutoCaptionPayment.ad) {
-    final ad = await watchAutoCaptionAd();
+    final ad = await watchAutoCaptionAd(action: aiNarrationFeatureId);
     if (!context.mounted) return null;
     if (ad != AdUnlockResult.unlocked) {
       analytics.log('narration_failed', {

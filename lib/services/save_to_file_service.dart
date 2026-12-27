@@ -16,6 +16,22 @@ class SaveToFileService {
         '${two(time.hour)}${two(time.minute)}';
   }
 
+  /// Finder save panel for one file: name and folder, starting at [baseName].
+  /// Null when cancelled. Writing there is allowed until the app quits.
+  Future<String?> pickPlace({
+    required String baseName,
+    required String extension,
+  }) async {
+    final location = await getSaveLocation(
+      suggestedName: '$baseName$extension',
+      // Keeps the extension when the user retypes the name.
+      acceptedTypeGroups: [
+        XTypeGroup(extensions: [extension.replaceFirst('.', '')]),
+      ],
+    );
+    return location?.path;
+  }
+
   /// One file: Finder save panel. Several: pick a folder. False when the
   /// panel is cancelled.
   Future<bool> saveCopies(
@@ -25,11 +41,12 @@ class SaveToFileService {
     if (paths.isEmpty) return false;
     if (paths.length == 1) {
       final source = paths.single;
-      final location = await getSaveLocation(
-        suggestedName: '$baseName${p.extension(source)}',
+      final place = await pickPlace(
+        baseName: baseName,
+        extension: p.extension(source),
       );
-      if (location == null) return false;
-      await File(source).copy(location.path);
+      if (place == null) return false;
+      await File(source).copy(place);
       return true;
     }
     final folder = await getDirectoryPath();

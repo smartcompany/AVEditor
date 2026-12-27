@@ -83,10 +83,7 @@ void main() {
                       return (range: pickResult!, sample: pickedSample);
                     },
                   ),
-                  scene: const SceneCaptionChoice(
-                    canUseSpeech: false,
-                    startWithScene: true,
-                  ),
+                  scene: const SceneCaptionChoice(canUseSpeech: false),
                 );
                 done = true;
               },
@@ -214,10 +211,7 @@ void main() {
                     fits: (_, r) => r.length <= const Duration(minutes: 3),
                     pick: (_, _, _, _) async => null,
                   ),
-                  scene: const SceneCaptionChoice(
-                    canUseSpeech: false,
-                    startWithScene: true,
-                  ),
+                  scene: const SceneCaptionChoice(canUseSpeech: false),
                 );
                 closed = true;
               },

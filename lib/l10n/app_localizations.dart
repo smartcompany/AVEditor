@@ -2118,6 +2118,24 @@ abstract class AppLocalizations {
   /// **'Couldn\'t save the file.'**
   String get saveToFileFailed;
 
+  /// Mac share page: the video was saved under this file name.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved as {name}'**
+  String savedAsFile(String name);
+
+  /// No description provided for @showInFinder.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in Finder'**
+  String get showInFinder;
+
+  /// No description provided for @exportFileSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the video to that folder. Tap Save to file to try again.'**
+  String get exportFileSaveFailed;
+
   /// Mac: after an SNS button reveals the exported file in Finder and opens the site in the browser.
   ///
   /// In en, this message translates to:
@@ -3681,13 +3699,13 @@ abstract class AppLocalizations {
   /// No description provided for @timelineEditAllTexts.
   ///
   /// In en, this message translates to:
-  /// **'Text list'**
+  /// **'Edit text list'**
   String get timelineEditAllTexts;
 
   /// No description provided for @textBatchEditTitle.
   ///
   /// In en, this message translates to:
-  /// **'Text list'**
+  /// **'Edit text list'**
   String get textBatchEditTitle;
 
   /// No description provided for @textBatchEditSave.
@@ -3695,6 +3713,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save'**
   String get textBatchEditSave;
+
+  /// No description provided for @textBatchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the words to change them. Tap \'Move & style\' on the right to set the position, size and style on the video, then apply it to all captions.'**
+  String get textBatchHint;
+
+  /// No description provided for @textBatchStyleButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Move & style'**
+  String get textBatchStyleButton;
 
   /// No description provided for @textBatchEditSticker.
   ///
@@ -3867,7 +3897,7 @@ abstract class AppLocalizations {
   /// No description provided for @sceneCaptionsPrivacy.
   ///
   /// In en, this message translates to:
-  /// **'Your video\'s pictures are sent to Google AI and are not stored.'**
+  /// **'Your video\'s pictures and sound may be sent to Google AI and are not stored.'**
   String get sceneCaptionsPrivacy;
 
   /// No description provided for @sceneCaptionsTone.
@@ -4614,6 +4644,36 @@ abstract class AppLocalizations {
   /// **'You\'re offline, so the voice can\'t be made.'**
   String get narrationOffline;
 
+  /// No description provided for @captionsReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your captions are ready'**
+  String get captionsReadyTitle;
+
+  /// No description provided for @captionsReadyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Save now to share it right away.\n\nYou can change the words, position, size and style of your captions anytime in \'Edit text list\' on the timeline.'**
+  String get captionsReadyBody;
+
+  /// No description provided for @captionsReadyWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch first'**
+  String get captionsReadyWatch;
+
+  /// No description provided for @captionsReadySave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save video'**
+  String get captionsReadySave;
+
+  /// No description provided for @captionsReadyEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit captions'**
+  String get captionsReadyEdit;
+
   /// No description provided for @narrationTipTitle.
   ///
   /// In en, this message translates to:
@@ -4623,7 +4683,7 @@ abstract class AppLocalizations {
   /// No description provided for @narrationTipBody.
   ///
   /// In en, this message translates to:
-  /// **'In \'Text list\' on the timeline, tap \'Turn captions into voice\' and a voice reads your captions.'**
+  /// **'In \'Edit text list\' on the timeline, tap \'Turn captions into voice\' and a voice reads your captions.'**
   String get narrationTipBody;
 
   /// No description provided for @narrationTipOpen.

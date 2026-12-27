@@ -1076,6 +1076,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get saveToFileFailed => 'ファイルに保存できませんでした。';
 
   @override
+  String savedAsFile(String name) {
+    return '$name を保存しました';
+  }
+
+  @override
+  String get showInFinder => 'Finderで表示';
+
+  @override
+  String get exportFileSaveFailed =>
+      '選んだフォルダに保存できませんでした。「ファイルに保存」からもう一度お試しください。';
+
+  @override
   String get shareWebDragHint => 'Finderでファイルを表示しました。開いたWebページにドラッグして投稿してください。';
 
   @override
@@ -1966,13 +1978,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoCaptionsWorking => '字幕を作成中…';
 
   @override
-  String get timelineEditAllTexts => 'テキスト一覧';
+  String get timelineEditAllTexts => 'テキスト一覧編集';
 
   @override
-  String get textBatchEditTitle => 'テキスト一覧';
+  String get textBatchEditTitle => 'テキスト一覧編集';
 
   @override
   String get textBatchEditSave => '保存';
+
+  @override
+  String get textBatchHint =>
+      '文字はタップしてすぐに直せます。右の「位置・スタイル」をタップすると、動画の上で位置、サイズ、スタイルを変えて、すべての字幕に同じ設定を適用できます。';
+
+  @override
+  String get textBatchStyleButton => '位置・スタイル';
 
   @override
   String get textBatchEditSticker => 'ステッカー';
@@ -2075,7 +2094,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sceneCaptionsIntro => '話し声がなくても、AIが映像から場所を読み取り、ぴったりの字幕を書きます。';
 
   @override
-  String get sceneCaptionsPrivacy => '映像の画面をGoogle AIに送信します。保存はしません。';
+  String get sceneCaptionsPrivacy => '映像の画面と音声をGoogle AIに送信することがあります。保存はしません。';
 
   @override
   String get sceneCaptionsTone => '口調';
@@ -2480,11 +2499,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get narrationOffline => 'ネットワークに接続されていないため、音声を作成できません。';
 
   @override
+  String get captionsReadyTitle => '字幕ができました';
+
+  @override
+  String get captionsReadyBody =>
+      '今保存すればすぐに共有できます。\n\n字幕の文字、位置、サイズ、スタイルは、タイムラインの「テキスト一覧編集」でいつでも変えられます。';
+
+  @override
+  String get captionsReadyWatch => '先に見る';
+
+  @override
+  String get captionsReadySave => '保存する';
+
+  @override
+  String get captionsReadyEdit => '字幕を編集';
+
+  @override
   String get narrationTipTitle => '字幕を音声にもできます';
 
   @override
   String get narrationTipBody =>
-      'タイムラインの「テキスト一覧」で「字幕を音声にする」をタップすると、音声が字幕を読み上げます。';
+      'タイムラインの「テキスト一覧編集」で「字幕を音声にする」をタップすると、音声が字幕を読み上げます。';
 
   @override
   String get narrationTipOpen => 'テキスト一覧を開く';

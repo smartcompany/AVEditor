@@ -27,6 +27,7 @@ import 'package:aveditor/widgets/share_target_tile.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/widgets/video_thumbnail_scrubber.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:video_player/video_player.dart';
 
 /// Share destinations after encode.
@@ -41,6 +42,8 @@ class ExportShareScreen extends StatefulWidget {
     super.key,
     required this.project,
     this.preparedExportPath,
+    this.savedFilePath,
+    this.fileSaveFailed = false,
   }) : pickFromAlbum = false,
        albumVideoPath = null,
        albumAssetId = null;
@@ -49,6 +52,8 @@ class ExportShareScreen extends StatefulWidget {
   const ExportShareScreen.pickFromAlbum({super.key})
     : project = null,
       preparedExportPath = null,
+      savedFilePath = null,
+      fileSaveFailed = false,
       pickFromAlbum = true,
       albumVideoPath = null,
       albumAssetId = null;
@@ -61,6 +66,8 @@ class ExportShareScreen extends StatefulWidget {
     String? libraryAssetId,
   }) : project = null,
        preparedExportPath = null,
+       savedFilePath = null,
+       fileSaveFailed = false,
        pickFromAlbum = true,
        albumVideoPath = path,
        albumAssetId = libraryAssetId;
@@ -76,6 +83,12 @@ class ExportShareScreen extends StatefulWidget {
   /// Absolute path of a finished export. Null → encode here (legacy), unless
   /// [pickFromAlbum] is true.
   final String? preparedExportPath;
+
+  /// Mac: where the export was saved (the place picked before exporting).
+  final String? savedFilePath;
+
+  /// Mac: the export finished but could not be written to the picked place.
+  final bool fileSaveFailed;
 
   final bool pickFromAlbum;
 
@@ -109,6 +122,10 @@ class _ExportShareScreenState extends State<ExportShareScreen>
   String? _error;
   var _savedToAlbum = false;
   var _savingToAlbum = false;
+
+  /// Mac: the user's own copy of the video, shown with "show in Finder".
+  late String? _savedFilePath = widget.savedFilePath;
+  late bool _fileSaveFailed = widget.fileSaveFailed;
   var _pickingAlbum = false;
 
   /// iOS Photos asset id of the saved export, for handing to Instagram.
@@ -231,6 +248,8 @@ class _ExportShareScreenState extends State<ExportShareScreen>
         _pickingAlbum = false;
         _preparingShareUi = true;
         _exportedPath = null;
+        _savedFilePath = null;
+        _fileSaveFailed = false;
         _error = null;
         _project = project;
         // Same hand-off as after export: SNS targets use the Photos asset.
@@ -676,10 +695,17 @@ class _ExportShareScreenState extends State<ExportShareScreen>
     AnalyticsService.instance.log('share_target_tap', {'target': 'file'});
     await _player?.pause();
     try {
-      final saved = await const SaveToFileService().saveCopies([
-        path,
-      ], baseName: SaveToFileService.baseNameFor(DateTime.now()));
-      if (!saved || !mounted) return;
+      final place = await const SaveToFileService().pickPlace(
+        baseName: SaveToFileService.baseNameFor(DateTime.now()),
+        extension: p.extension(path),
+      );
+      if (place == null) return;
+      await File(path).copy(place);
+      if (!mounted) return;
+      setState(() {
+        _savedFilePath = place;
+        _fileSaveFailed = false;
+      });
       AnalyticsService.instance.log('share_handoff', {
         'target': 'file',
         'opened': true,
@@ -853,6 +879,21 @@ class _ExportShareScreenState extends State<ExportShareScreen>
           if (_savedToAlbum) ...[
             const SizedBox(height: 12),
             _SavedToDeviceLine(label: l10n.savedToDevice),
+          ],
+          if (_savedFilePath case final saved?) ...[
+            const SizedBox(height: 12),
+            _SavedToDeviceLine(
+              label: l10n.savedAsFile(p.basename(saved)),
+              actionLabel: l10n.showInFinder,
+              onAction: () => unawaited(_share.revealInFinder([saved])),
+            ),
+          ] else if (_fileSaveFailed) ...[
+            const SizedBox(height: 12),
+            Text(
+              l10n.exportFileSaveFailed,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: AppTheme.danger),
+            ),
           ],
           if (_fromAlbumPick && _error != null) ...[
             const SizedBox(height: 12),
@@ -1127,9 +1168,15 @@ class _ExportShareScreenState extends State<ExportShareScreen>
 
 /// Compact confirmation that the export landed in Photos / gallery.
 class _SavedToDeviceLine extends StatelessWidget {
-  const _SavedToDeviceLine({required this.label});
+  const _SavedToDeviceLine({
+    required this.label,
+    this.actionLabel,
+    this.onAction,
+  });
 
   final String label;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -1138,15 +1185,23 @@ class _SavedToDeviceLine extends StatelessWidget {
       children: [
         Icon(Icons.check_circle_outline, size: 16, color: AppTheme.success),
         const SizedBox(width: 6),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: AppTheme.muted,
-            height: 1.2,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: AppTheme.muted,
+              height: 1.2,
+            ),
           ),
         ),
+        if (actionLabel case final action?) ...[
+          const SizedBox(width: 4),
+          TextButton(onPressed: onAction, child: Text(action)),
+        ],
       ],
     );
   }

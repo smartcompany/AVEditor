@@ -284,12 +284,17 @@ class ExportShareService {
   /// Finder and opens the upload page, so it can be dragged in.
   /// False only when the browser could not be opened.
   Future<bool> shareOnWeb(ShareTargetKind kind, List<String> paths) async {
+    await revealInFinder(paths);
+    return openApp(webUploadUri(kind));
+  }
+
+  /// Mac: opens Finder with [paths] selected.
+  Future<void> revealInFinder(List<String> paths) async {
     try {
       await _macFilesChannel.invokeMethod<bool>('reveal', {'paths': paths});
     } catch (error, stack) {
       debugPrint('[ExportShare] Finder 열기 실패: $error\n$stack');
     }
-    return openApp(webUploadUri(kind));
   }
 
   Uri webUploadUri(ShareTargetKind kind) {

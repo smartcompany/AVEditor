@@ -441,3 +441,26 @@ Future<void> openSavedProject(
   String id, {
   bool waitForPreview = true,
 }) => pushEditor(tester, id, waitForPreview: waitForPreview);
+
+/// Closes the "captions are ready, save now?" prompt without saving or playing.
+Future<void> closeCaptionsSavePrompt(WidgetTester tester) async {
+  final prompt = find.byKey(const Key('captions-save-prompt'));
+  await pumpUntil(
+    tester,
+    () => prompt.evaluate().isNotEmpty,
+    reason: 'save prompt after captions',
+  );
+  Navigator.of(tester.element(prompt)).pop();
+  await settle(tester, const Duration(milliseconds: 500));
+}
+
+/// Switches the open captions sheet from scene captions to speech.
+Future<void> pickSpeechCaptions(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byKey(const Key('caption-mode')),
+      matching: find.byIcon(Icons.mic_none),
+    ),
+  );
+  await settle(tester, const Duration(milliseconds: 400));
+}

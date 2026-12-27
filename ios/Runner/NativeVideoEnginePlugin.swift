@@ -54,7 +54,7 @@ final class NativeVideoEnginePlugin: NSObject, FlutterPlugin {
           let built = try makeTimelinePreviewItem(args: args)
           if built.width == session.renderWidth, built.height == session.renderHeight {
             session.replaceItem(built.item) { try makeTimelinePreviewItem(args: args).item }
-            let durationMs = Int((CMTimeGetSeconds(built.item.duration) * 1000).rounded())
+            let durationMs = wholeMs(built.item.duration) ?? 0
             result([
               "textureId": session.textureId,
               "width": session.renderWidth,
@@ -82,7 +82,7 @@ final class NativeVideoEnginePlugin: NSObject, FlutterPlugin {
           onEvent: { [weak self] event in self?.eventSink?(event) }
         )
         self.session = session
-        let durationMs = Int((CMTimeGetSeconds(built.item.duration) * 1000).rounded())
+        let durationMs = wholeMs(built.item.duration) ?? 0
         result([
           "textureId": session.textureId,
           "width": session.renderWidth,
@@ -264,7 +264,12 @@ final class NativeVideoEnginePlugin: NSObject, FlutterPlugin {
             case .success(let path):
               result(["outputPath": path])
             case .failure(let error):
-              result(FlutterError(code: "export_failed", message: error.localizedDescription, details: nil))
+              result(FlutterError(
+                code: NativeVideoEngineMedia.wasInterrupted(error)
+                  ? "export_interrupted" : "export_failed",
+                message: error.localizedDescription,
+                details: nil
+              ))
             }
           }
         }
@@ -666,8 +671,9 @@ final class NativeVideoEngineSession: NSObject {
         DispatchQueue.main.async { completion(false) }
         return
       }
-      let landed = Int((CMTimeGetSeconds(self.player.currentTime()) * 1000).rounded())
-      self.onEvent(["type": "position", "positionMs": landed])
+      if let landed = wholeMs(self.player.currentTime()) {
+        self.onEvent(["type": "position", "positionMs": landed])
+      }
       DispatchQueue.main.async { completion(finished) }
     }
   }
@@ -708,9 +714,8 @@ final class NativeVideoEngineSession: NSObject {
 
   @objc private func onDisplayLink() {
     _ = pullFrameOnce()
-    let seconds = CMTimeGetSeconds(player.currentTime())
-    if seconds.isFinite {
-      onEvent(["type": "position", "positionMs": Int((seconds * 1000).rounded())])
+    if let position = wholeMs(player.currentTime()) {
+      onEvent(["type": "position", "positionMs": position])
     }
   }
 

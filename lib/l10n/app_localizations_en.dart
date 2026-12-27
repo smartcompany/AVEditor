@@ -1108,6 +1108,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saveToFileFailed => 'Couldn\'t save the file.';
 
   @override
+  String savedAsFile(String name) {
+    return 'Saved as $name';
+  }
+
+  @override
+  String get showInFinder => 'Show in Finder';
+
+  @override
+  String get exportFileSaveFailed =>
+      'Couldn\'t save the video to that folder. Tap Save to file to try again.';
+
+  @override
   String get shareWebDragHint =>
       'The file is selected in Finder. Drag it onto the web page that just opened to upload.';
 
@@ -2046,13 +2058,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoCaptionsWorking => 'Creating captions…';
 
   @override
-  String get timelineEditAllTexts => 'Text list';
+  String get timelineEditAllTexts => 'Edit text list';
 
   @override
-  String get textBatchEditTitle => 'Text list';
+  String get textBatchEditTitle => 'Edit text list';
 
   @override
   String get textBatchEditSave => 'Save';
+
+  @override
+  String get textBatchHint =>
+      'Tap the words to change them. Tap \'Move & style\' on the right to set the position, size and style on the video, then apply it to all captions.';
+
+  @override
+  String get textBatchStyleButton => 'Move & style';
 
   @override
   String get textBatchEditSticker => 'Sticker';
@@ -2160,7 +2179,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sceneCaptionsPrivacy =>
-      'Your video\'s pictures are sent to Google AI and are not stored.';
+      'Your video\'s pictures and sound may be sent to Google AI and are not stored.';
 
   @override
   String get sceneCaptionsTone => 'Tone';
@@ -2588,11 +2607,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'You\'re offline, so the voice can\'t be made.';
 
   @override
+  String get captionsReadyTitle => 'Your captions are ready';
+
+  @override
+  String get captionsReadyBody =>
+      'Save now to share it right away.\n\nYou can change the words, position, size and style of your captions anytime in \'Edit text list\' on the timeline.';
+
+  @override
+  String get captionsReadyWatch => 'Watch first';
+
+  @override
+  String get captionsReadySave => 'Save video';
+
+  @override
+  String get captionsReadyEdit => 'Edit captions';
+
+  @override
   String get narrationTipTitle => 'Turn captions into voice';
 
   @override
   String get narrationTipBody =>
-      'In \'Text list\' on the timeline, tap \'Turn captions into voice\' and a voice reads your captions.';
+      'In \'Edit text list\' on the timeline, tap \'Turn captions into voice\' and a voice reads your captions.';
 
   @override
   String get narrationTipOpen => 'Open text list';

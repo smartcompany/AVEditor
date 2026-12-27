@@ -127,7 +127,15 @@ Future<void> main() async {
 Future<void> _initCrashReporting() async {
   final crashlytics = FirebaseCrashlytics.instance;
   await crashlytics.setCrashlyticsCollectionEnabled(!kDebugMode);
-  FlutterError.onError = crashlytics.recordFlutterFatalError;
+  if (!kDebugMode && await crashlytics.didCrashOnPreviousExecution()) {
+    unawaited(AnalyticsService.instance.logLastRunCrashed());
+  }
+  FlutterError.onError = (details) {
+    crashlytics.recordFlutterFatalError(details);
+    if (!details.silent) {
+      AnalyticsService.instance.logUncaught(details.exception);
+    }
+  };
   PlatformDispatcher.instance.onError = (error, stack) {
     // google_fonts leaves a failed download (offline) as an uncaught error;
     // the overlay text falls back to a bundled face. Not a crash.
@@ -136,6 +144,7 @@ Future<void> _initCrashReporting() async {
       return true;
     }
     crashlytics.recordError(error, stack, fatal: true);
+    AnalyticsService.instance.logUncaught(error);
     return true;
   };
 }

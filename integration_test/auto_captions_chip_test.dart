@@ -420,6 +420,7 @@ void main() {
       reason: 'confirm sheet',
     );
     await settle(tester, const Duration(milliseconds: 400));
+    await pickSpeechCaptions(tester);
 
     // Language always starts at auto-detect, even after AC3 picked 한국어.
     expect(
@@ -526,6 +527,7 @@ void main() {
       reason: 'confirm sheet',
     );
     await settle(tester, const Duration(milliseconds: 600));
+    await pickSpeechCaptions(tester);
 
     final credits = CreditService.instance;
     await pumpUntil(
@@ -603,6 +605,7 @@ void main() {
       reason: 'confirm sheet',
     );
     await settle(tester, const Duration(milliseconds: 400));
+    await pickSpeechCaptions(tester);
     // Pick the spoken language (more accurate than auto-detect).
     await tester.tap(find.byKey(const Key('auto-captions-language')));
     await settle(tester, const Duration(milliseconds: 500));
@@ -649,6 +652,8 @@ void main() {
             'segs ${saved.segments.map((s) => '${s.start.inMilliseconds}-${s.end.inMilliseconds}').join(' ')}',
       );
     }
+    await screenshot(tester, 'ac3_save_prompt');
+    await closeCaptionsSavePrompt(tester);
     await panPlayheadTo(tester, captions.first.start.inMilliseconds + 300);
     await screenshot(tester, 'ac3_caption');
   });
@@ -683,6 +688,7 @@ void main() {
       reason: 'confirm sheet',
     );
     await settle(tester, const Duration(milliseconds: 600));
+    await pickSpeechCaptions(tester);
     final passButton = find.byKey(const Key('auto-captions-start-pass'));
     expect(passButton, findsOneWidget);
     expect(find.byKey(const Key('auto-captions-start')), findsNothing);
@@ -738,6 +744,7 @@ void main() {
       reason: 'confirm sheet',
     );
     await settle(tester, const Duration(milliseconds: 600));
+    await pickSpeechCaptions(tester);
     await tester.tap(find.byKey(const Key('auto-captions-start-pass')));
     final progress = find.byKey(const Key('auto-captions-progress'));
     await pumpUntil(

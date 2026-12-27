@@ -4,6 +4,7 @@ import 'package:aveditor/models/text_fx.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/text_template_pack.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
+import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/widgets/editor_dock_chrome.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/utils/text_fx_eval.dart';
@@ -147,7 +148,8 @@ class ApplyToAllCheckbox extends StatelessWidget {
 /// Soft "footage" tone so light and dark looks both read.
 const _footageTone = Color(0xFF3A3A42);
 
-/// Square button showing a sample in [overlay]'s look; opens the style picker.
+/// Button showing a sample in [overlay]'s look, with an accent frame and a
+/// label so it reads as a button; leads to its position, size and style.
 class TextStyleButton extends StatelessWidget {
   const TextStyleButton({
     super.key,
@@ -158,45 +160,84 @@ class TextStyleButton extends StatelessWidget {
   final TextOverlay overlay;
   final VoidCallback onPressed;
 
-  static const _size = 48.0;
+  static const _width = 76.0;
+  static const _sampleHeight = 38.0;
 
   @override
   Widget build(BuildContext context) {
     final pack = TextTemplatePackService.instance.itemById(overlay.packItemId);
     return Tooltip(
-      message: context.l10n.textStyle,
+      message: context.l10n.textBatchStyleButton,
       child: Semantics(
         button: true,
-        label: context.l10n.textStyle,
+        label: context.l10n.textBatchStyleButton,
         excludeSemantics: true,
         child: Material(
           type: MaterialType.transparency,
           child: Ink(
-            width: _size,
-            height: _size,
+            width: _width,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
-              color: _footageTone,
+              color: AppTheme.accent.withValues(alpha: 0.12),
+              border: Border.all(color: AppTheme.accent, width: 1.2),
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(8),
               onTap: onPressed,
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: OverlayTextDisplay(
-                    text:
-                        pack?.tilePreviewText ??
-                        TextTemplatePackItem.defaultEffectSampleText,
-                    color: overlay.color,
-                    fontSize: 22,
-                    maxWidth: 64,
-                    template: resolveOverlayTemplate(overlay),
-                    fontFamily: overlay.fontFamily,
-                    composition: overlayComposition(overlay),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: double.infinity,
+                    height: _sampleHeight,
+                    margin: const EdgeInsets.all(3),
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(5),
+                      color: _footageTone,
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: OverlayTextDisplay(
+                        text:
+                            pack?.tilePreviewText ??
+                            TextTemplatePackItem.defaultEffectSampleText,
+                        color: overlay.color,
+                        fontSize: 22,
+                        maxWidth: 64,
+                        template: resolveOverlayTemplate(overlay),
+                        fontFamily: overlay.fontFamily,
+                        composition: overlayComposition(overlay),
+                      ),
+                    ),
                   ),
-                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.tune_rounded,
+                            size: 13,
+                            color: AppTheme.accent,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            context.l10n.textBatchStyleButton,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -276,8 +317,7 @@ class _CaptionPreviewState extends State<_CaptionPreview>
       ..repeat();
   }
 
-  int get _fxSpanMs =>
-      textFxMotionMs(_fx!, _text) + _fxRestMs;
+  int get _fxSpanMs => textFxMotionMs(_fx!, _text) + _fxRestMs;
 
   int get _entranceMs => _animation.isContinuous
       ? _continuousMs

@@ -204,10 +204,15 @@ class ExportAudioMixdown {
   /// faster clips go through it in equal steps. Empty at normal speed.
   static String tempoFilters(AudioMixInput input) {
     if (input.speed == 1) return '';
-    final steps = input.speed <= 2 ? 1 : (log(input.speed) / ln2).ceil();
-    final step = pow(input.speed, 1 / steps).toStringAsFixed(6);
-    return '${List.filled(steps, 'atempo=$step').join(',')},'
+    return '${atempo(input.speed)},'
         'atrim=end=${_seconds(input.durationMs)},';
+  }
+
+  /// The ffmpeg filter behind [tempoFilters].
+  static String atempo(double speed) {
+    final steps = speed <= 2 ? 1 : (log(speed) / ln2).ceil();
+    final step = pow(speed, 1 / steps).toStringAsFixed(6);
+    return List.filled(steps, 'atempo=$step').join(',');
   }
 
   /// level × min(fade-in, fade-out), each `1 - (1 - x)^3` (AudioEnvelope).

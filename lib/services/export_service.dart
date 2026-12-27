@@ -11,6 +11,8 @@ import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/models/applied_transition.dart';
 import 'package:aveditor/models/transition_item.dart';
+import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/services/export_retry.dart';
 import 'package:aveditor/services/media_concat_service.dart';
 import 'package:aveditor/services/composition_segments.dart';
 import 'package:aveditor/services/export_audio_mixdown.dart';
@@ -24,10 +26,12 @@ import 'package:aveditor/services/transition_catalog_service.dart';
 import 'package:aveditor/services/video_probe_service.dart';
 import 'package:aveditor/utils/clip_rotation.dart';
 import 'package:aveditor/utils/clip_segment_ops.dart';
+import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/export_bitrate.dart';
 import 'package:aveditor/utils/export_dimensions.dart';
 import 'package:aveditor/utils/music_timeline_ops.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -135,7 +139,9 @@ class ExportService {
       sourceFps: sourceSize.fps,
     );
 
-    final request = _buildNativeExportRequest(
+    Future<Map<String, dynamic>> requestFor({
+      required bool streamCopy,
+    }) async => _buildNativeExportRequest(
       project: project,
       rasters: rasters,
       quality: quality,
@@ -153,6 +159,7 @@ class ExportService {
               sources: await _bitrateSources(project),
             ),
     );
+    final request = await requestFor(streamCopy: streamCopy);
 
     onProgress?.call(encodeStart);
 
@@ -166,14 +173,35 @@ class ExportService {
     try {
       // Native 1.0 used to map to UI 0.95, so hard-cut (strip-premium) exports
       // raced to 95% then sat there through mux/finalize with no updates.
-      var exportedPath = await NativeVideoEngine.instance.export(
-        request: request,
-        onProgress: (p) {
-          final native = p.clamp(0.0, 1.0);
-          // Leave a thin tail for file checks → 1.0 after return.
-          onProgress?.call(encodeStart + native * nativeShare);
-        },
-      );
+      Future<String> encode(Map<String, dynamic> request) =>
+          retryInterruptedExport(
+            () => NativeVideoEngine.instance.export(
+              request: request,
+              onProgress: (p) {
+                final native = p.clamp(0.0, 1.0);
+                // Leave a thin tail for file checks → 1.0 after return.
+                onProgress?.call(encodeStart + native * nativeShare);
+              },
+            ),
+            onRestart: (error) {
+              AnalyticsService.instance.log(
+                'export_restarted',
+                errorProps(error),
+              );
+              onProgress?.call(encodeStart);
+            },
+          );
+
+      String exportedPath;
+      try {
+        exportedPath = await encode(request);
+      } on PlatformException catch (error) {
+        if (!streamCopy || '$error'.contains('export_cancelled')) rethrow;
+        // Not every recording can be copied into an mp4 as it is; encoding
+        // it anew works for all that play.
+        AnalyticsService.instance.log('export_copy_failed', errorProps(error));
+        exportedPath = await encode(await requestFor(streamCopy: false));
+      }
 
       if (audioInputs.isNotEmpty) {
         final pictureOnly = exportedPath;

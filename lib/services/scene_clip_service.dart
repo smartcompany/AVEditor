@@ -28,7 +28,8 @@ class SceneClip {
 
 /// Shrinks the edited timeline to a tiny silent mp4 (1 frame every
 /// [frameSpacing], ≤ [_longSide] px, at most [maxDuration] of it) for AI scene captions. Frames are
-/// redrawn, so no sound, location or other metadata leaves the device.
+/// redrawn, so no location or other metadata leaves the device. The clips'
+/// sound is added only on the server's say (see [withSound]).
 class SceneClipService {
   SceneClipService._();
 
@@ -118,6 +119,64 @@ class SceneClipService {
       offset = end;
     }
     return out;
+  }
+
+  /// Largest upload the server takes for scene captions.
+  static const _maxBytes = 4 * 1024 * 1024;
+
+  /// [clip] with [pcm] (s16le mono at [sampleRate], as long as the clip) as
+  /// its sound; null when that fails or gets too big to upload.
+  Future<SceneClip?> withSound(
+    SceneClip clip,
+    Uint8List pcm, {
+    required int sampleRate,
+  }) async {
+    final tmp = await getTemporaryDirectory();
+    final silent = File(p.join(tmp.path, 'scene_silent.mp4'));
+    final raw = File(p.join(tmp.path, 'scene_sound.pcm'));
+    final mp4 = File(p.join(tmp.path, 'scene_with_sound.mp4'));
+    try {
+      await silent.writeAsBytes(clip.bytes, flush: true);
+      await raw.writeAsBytes(pcm, flush: true);
+      final session = await FFmpegKit.executeWithArguments([
+        '-y',
+        '-i',
+        silent.path,
+        '-f',
+        's16le',
+        '-ar',
+        '$sampleRate',
+        '-ac',
+        '1',
+        '-i',
+        raw.path,
+        '-map',
+        '0:v',
+        '-map',
+        '1:a',
+        '-c:v',
+        'copy',
+        '-c:a',
+        'aac',
+        '-b:a',
+        '32k',
+        '-movflags',
+        '+faststart',
+        mp4.path,
+      ]);
+      if (!ReturnCode.isSuccess(await session.getReturnCode())) {
+        debugPrint('[SceneClip] sound failed: ${await session.getOutput()}');
+        return null;
+      }
+      final bytes = await mp4.readAsBytes();
+      debugPrint('[SceneClip] with sound ${bytes.length}B');
+      if (bytes.length > _maxBytes) return null;
+      return SceneClip(bytes: bytes, duration: clip.duration);
+    } finally {
+      for (final f in [silent, raw, mp4]) {
+        if (await f.exists()) await f.delete();
+      }
+    }
   }
 
   /// Null when no picture could be read or encoded.

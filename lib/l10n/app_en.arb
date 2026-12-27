@@ -460,6 +460,17 @@
   },
   "savedToFile": "Saved to file.",
   "saveToFileFailed": "Couldn't save the file.",
+  "savedAsFile": "Saved as {name}",
+  "@savedAsFile": {
+    "description": "Mac share page: the video was saved under this file name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "showInFinder": "Show in Finder",
+  "exportFileSaveFailed": "Couldn't save the video to that folder. Tap Save to file to try again.",
   "shareWebDragHint": "The file is selected in Finder. Drag it onto the web page that just opened to upload.",
   "@shareWebDragHint": {
     "description": "Mac: after an SNS button reveals the exported file in Finder and opens the site in the browser."
@@ -1175,9 +1186,11 @@
   "@autoCaptionsFailedRecognize": {
     "description": "Auto captions: on-device recognition failed (not a network problem)"
   },
-  "timelineEditAllTexts": "Text list",
-  "textBatchEditTitle": "Text list",
+  "timelineEditAllTexts": "Edit text list",
+  "textBatchEditTitle": "Edit text list",
   "textBatchEditSave": "Save",
+  "textBatchHint": "Tap the words to change them. Tap 'Move & style' on the right to set the position, size and style on the video, then apply it to all captions.",
+  "textBatchStyleButton": "Move & style",
   "textBatchEditSticker": "Sticker",
   "textBatchEditDiscardTitle": "Discard your changes?",
   "textBatchEditDiscard": "Discard",
@@ -1256,7 +1269,7 @@
   "captionModeScene": "AI scenes",
   "sceneCaptionsNoAudio": "This video has no sound, so only AI scene captions are available.",
   "sceneCaptionsIntro": "No speech needed. AI looks at your video, recognizes well-known places and writes captions that fit.",
-  "sceneCaptionsPrivacy": "Your video's pictures are sent to Google AI and are not stored.",
+  "sceneCaptionsPrivacy": "Your video's pictures and sound may be sent to Google AI and are not stored.",
   "sceneCaptionsTone": "Tone",
   "sceneCaptionsToneInfo": "Informative",
   "sceneCaptionsToneMood": "Emotional",
@@ -1495,8 +1508,13 @@
   "narrationNoVoice": "No voice is available on this device. Turn on text-to-speech in Settings.",
   "narrationAdNotFinished": "Watch the ad to the end to make the voice.",
   "narrationOffline": "You're offline, so the voice can't be made.",
+  "captionsReadyTitle": "Your captions are ready",
+  "captionsReadyBody": "Save now to share it right away.\n\nYou can change the words, position, size and style of your captions anytime in 'Edit text list' on the timeline.",
+  "captionsReadyWatch": "Watch first",
+  "captionsReadySave": "Save video",
+  "captionsReadyEdit": "Edit captions",
   "narrationTipTitle": "Turn captions into voice",
-  "narrationTipBody": "In 'Text list' on the timeline, tap 'Turn captions into voice' and a voice reads your captions.",
+  "narrationTipBody": "In 'Edit text list' on the timeline, tap 'Turn captions into voice' and a voice reads your captions.",
   "narrationTipOpen": "Open text list",
   "narrationTipLater": "Later",
   "narrationLengthMinSec": "{minutes} min {seconds} s",

@@ -386,8 +386,9 @@ enum AdUnlockResult { unlocked, notFinished, offline, unavailable }
 /// - Ads turned off on the server: unlocked.
 Future<AdUnlockResult> watchAdToUnlockEffect({
   String placement = 'export_premium',
+  String? action,
 }) async {
-  final trace = AdTrace(placement);
+  final trace = AdTrace(placement, action: action);
   // Settings are fetched once at launch; if that failed (offline / DNS),
   // retry now so a reconnected device actually shows the ad.
   final ads = AdService.shared;
@@ -424,6 +425,7 @@ Future<AdUnlockResult> watchAdToUnlockEffect({
           error: ads.lastAdError,
         );
       },
+      onAdPaid: trace.paid,
       onUserEarnedReward: (_) => earned = true,
       onAdDismissed: () {
         if (!shown) {

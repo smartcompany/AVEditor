@@ -1062,6 +1062,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get saveToFileFailed => '无法保存文件。';
 
   @override
+  String savedAsFile(String name) {
+    return '已保存 $name';
+  }
+
+  @override
+  String get showInFinder => '在“访达”中显示';
+
+  @override
+  String get exportFileSaveFailed => '无法保存到所选文件夹。请点按“保存到文件”重试。';
+
+  @override
   String get shareWebDragHint => '已在访达中显示文件。请将它拖到刚打开的网页上传。';
 
   @override
@@ -1947,13 +1958,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCaptionsWorking => '正在生成字幕…';
 
   @override
-  String get timelineEditAllTexts => '文字列表';
+  String get timelineEditAllTexts => '编辑文字列表';
 
   @override
-  String get textBatchEditTitle => '文字列表';
+  String get textBatchEditTitle => '编辑文字列表';
 
   @override
   String get textBatchEditSave => '保存';
+
+  @override
+  String get textBatchHint =>
+      '点按文字即可直接修改。点按右侧的“位置和样式”，可以在视频上调整位置、大小和样式，并应用到所有字幕。';
+
+  @override
+  String get textBatchStyleButton => '位置和样式';
 
   @override
   String get textBatchEditSticker => '贴纸';
@@ -2050,7 +2068,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sceneCaptionsIntro => '没有人声也可以，AI 会看画面识别地点，写出合适的字幕。';
 
   @override
-  String get sceneCaptionsPrivacy => '视频画面会发送给 Google AI，不会保存。';
+  String get sceneCaptionsPrivacy => '视频画面和声音可能会发送给 Google AI，不会保存。';
 
   @override
   String get sceneCaptionsTone => '语气';
@@ -2449,10 +2467,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get narrationOffline => '未连接网络，无法生成语音。';
 
   @override
+  String get captionsReadyTitle => '字幕已完成';
+
+  @override
+  String get captionsReadyBody =>
+      '现在保存即可马上分享。\n\n字幕的文字、位置、大小和样式，随时可以在时间线的“编辑文字列表”中修改。';
+
+  @override
+  String get captionsReadyWatch => '先看看';
+
+  @override
+  String get captionsReadySave => '保存视频';
+
+  @override
+  String get captionsReadyEdit => '编辑字幕';
+
+  @override
   String get narrationTipTitle => '字幕也能变成语音';
 
   @override
-  String get narrationTipBody => '在时间线的“文字列表”中点按“将字幕转为语音”，即可由语音朗读字幕。';
+  String get narrationTipBody => '在时间线的“编辑文字列表”中点按“将字幕转为语音”，即可由语音朗读字幕。';
 
   @override
   String get narrationTipOpen => '打开文字列表';
