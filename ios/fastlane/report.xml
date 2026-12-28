@@ -5,57 +5,57 @@
     
     
       
-      <testcase classname="fastlane.lanes" name="00: app_store_connect_api_key" time="0.00319">
+      <testcase classname="fastlane.lanes" name="00: app_store_connect_api_key" time="0.009217">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="01: default_platform" time="0.000114">
+      <testcase classname="fastlane.lanes" name="01: default_platform" time="0.000865">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="02: flutter pub get" time="1.047145">
+      <testcase classname="fastlane.lanes" name="02: flutter pub get" time="3.455595">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="03: cocoapods" time="4.47121">
+      <testcase classname="fastlane.lanes" name="03: cocoapods" time="8.884297">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="04: increment_build_number" time="0.314636">
+      <testcase classname="fastlane.lanes" name="04: increment_build_number" time="0.877671">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="05: get_provisioning_profile" time="4.876561">
+      <testcase classname="fastlane.lanes" name="05: get_provisioning_profile" time="11.64082">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="06: update_code_signing_settings" time="0.039348">
+      <testcase classname="fastlane.lanes" name="06: update_code_signing_settings" time="0.049922">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="07: clean_build_artifacts" time="0.000188">
+      <testcase classname="fastlane.lanes" name="07: clean_build_artifacts" time="0.000183">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="08: build_app" time="138.63121">
+      <testcase classname="fastlane.lanes" name="08: build_app" time="165.235586">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="09: update_code_signing_settings" time="0.024984">
+      <testcase classname="fastlane.lanes" name="09: update_code_signing_settings" time="0.020602">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="10: upload_to_app_store" time="74.663073">
+      <testcase classname="fastlane.lanes" name="10: upload_to_app_store" time="87.151199">
         
       </testcase>
     

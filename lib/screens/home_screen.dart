@@ -13,7 +13,6 @@ import 'package:aveditor/screens/notices_screen.dart';
 import 'package:aveditor/screens/settings_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_service.dart';
-import 'package:aveditor/services/auto_cut/auto_cut_suggestion_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_theme_service.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/pick_error_message.dart';
@@ -21,13 +20,13 @@ import 'package:aveditor/services/export_share_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/services/project_storage_service.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
+import 'package:aveditor/screens/video_cut_screen.dart';
 import 'package:aveditor/services/video_import_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/convert_progress_view.dart';
-import 'package:aveditor/widgets/auto_cut_suggestion_card.dart';
 import 'package:aveditor/widgets/home_showcase.dart';
 import 'package:aveditor/widgets/notification_preference_sheet.dart';
 import 'package:flutter/material.dart';
@@ -90,52 +89,17 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   void initState() {
     super.initState();
     AutoCutThemeService.shared.addListener(_onAutoCutThemes);
-    _suggestion.addListener(_onSuggestion);
     _loadProjects();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _suggestCut());
   }
 
   @override
   void dispose() {
     AutoCutThemeService.shared.removeListener(_onAutoCutThemes);
-    _suggestion.removeListener(_onSuggestion);
     super.dispose();
   }
 
   void _onAutoCutThemes() {
     setState(() {});
-    _suggestCut();
-  }
-
-  final _suggestion = AutoCutSuggestionService.shared;
-
-  void _onSuggestion() => setState(() {});
-
-  /// A cut of the user's latest videos, while they are on this page only.
-  void _suggestCut() {
-    if (!mounted || _loading) return;
-    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
-    unawaited(_suggestion.refresh());
-  }
-
-  Future<void> _openSuggestion() async {
-    if (_loading || _openingProjectId != null) return;
-    try {
-      final cut = await _suggestion.take(_projectStorage);
-      if (cut == null) return;
-      await _openEditor(cut.projectId, autoCut: cut);
-    } catch (e, st) {
-      AnalyticsService.instance.log('auto_cut_suggest_failed', {
-        ...errorProps(e),
-      });
-      if (!mounted) return;
-      showLoggedSnackBar(
-        context,
-        context.l10n.autoCutFailed,
-        error: e,
-        stackTrace: st,
-      );
-    }
   }
 
   Future<void> _loadProjects() async {
@@ -176,7 +140,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     AutoCutResult? autoCut,
   }) async {
     if (!mounted || _openingProjectId != null) return;
-    _suggestion.stop();
     setState(() => _openingProjectId = projectId);
     try {
       await Navigator.of(context).push(
@@ -211,7 +174,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       body24: l10n.pushDraftBody24,
       body72: l10n.pushDraftBody72,
     );
-    _suggestCut();
   }
 
   bool _showcaseLogged = false;
@@ -260,7 +222,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   /// page (photo page for a photo, the video share page for a video).
   Future<void> _openShareMyContent() async {
     if (!mounted || _loading) return;
-    _suggestion.stop();
     final analytics = AnalyticsService.instance;
     analytics.log('media_pick_open', {'source': 'share'});
     final ({String path, String? libraryAssetId, bool isVideo})? picked;
@@ -297,9 +258,40 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     );
   }
 
+  /// Home cut: one video, then the page that saves parts of it. No project.
+  Future<void> _openVideoCut() async {
+    if (!mounted || _loading) return;
+    final analytics = AnalyticsService.instance;
+    analytics.log('media_pick_open', {'source': 'cut'});
+    final ({String path, String? libraryAssetId})? picked;
+    try {
+      picked = await _import.pickSingleVideoFromGallery(context);
+    } catch (e, st) {
+      analytics.log('media_pick_failed', {'source': 'cut', ...errorProps(e)});
+      if (mounted) _showPickError(e, st);
+      return;
+    }
+    if (!mounted) return;
+    if (picked == null) {
+      analytics.log('media_pick_cancel', {'source': 'cut'});
+      return;
+    }
+    analytics.log('media_pick_done', {
+      'source': 'cut',
+      'count': 1,
+      'kind': 'video',
+    });
+    final path = picked.path;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => VideoCutScreen(path: path),
+      ),
+    );
+  }
+
   Future<void> _openPhotoTools() async {
     if (!mounted || _loading) return;
-    _suggestion.stop();
     await Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const PhotoHubScreen()));
@@ -325,7 +317,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         'source': 'auto_cut',
         'count': batch.items.length,
       });
-      unawaited(_suggestion.skipCurrentClips());
       if (!mounted) return;
       await _makeAutoCut(batch);
     } on AutoCutNoFootage {
@@ -344,13 +335,11 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           _autoCutting = false;
           _convertProgress = null;
         });
-        _suggestCut();
       }
     }
   }
 
   Future<void> _makeAutoCut(MediaPickBatch batch) async {
-    _suggestion.stop();
     setState(() {
       _loading = true;
       _autoCutting = true;
@@ -408,7 +397,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         'source': source,
         'count': batch.items.length,
       });
-      unawaited(_suggestion.skipCurrentClips());
       await _createProjectFromBatch(
         batch,
         startWithCaptions: startWithCaptions,
@@ -426,7 +414,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           _convertProgress = null;
         });
       }
-      _suggestCut();
     }
   }
 
@@ -529,7 +516,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         _loading = true;
         _convertProgress = null;
       });
-      _suggestion.stop();
       final importStarted = DateTime.now();
       final projectId = await _projectStorage.createFromImports(
         batch,
@@ -686,8 +672,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
                     ),
                     sliver: SliverToBoxAdapter(child: _buildStart(l10n)),
                   ),
-                  if (_suggestion.making || _suggestion.ready != null)
-                    _buildSuggestion(),
                   if (showProjectsHeader)
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(
@@ -733,6 +717,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           icon: Icons.auto_awesome_rounded,
           label: l10n.autoCut,
           tooltip: l10n.autoCutHint,
+          magic: true,
           onPressed: _startAutoCut,
         ),
       if (PlatformHelper.supportsFilePicker)
@@ -768,11 +753,35 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (PlatformHelper.supportsGallery)
-          _NewVideoButton(
-            title: l10n.homeNewVideo,
-            hint: l10n.homeNewVideoHint,
-            tooltip: l10n.pickFromGallery,
-            onPressed: _pickGallery,
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _StartButton(
+                    key: const Key('home-new-video'),
+                    icon: Icons.add_rounded,
+                    title: l10n.homeNewVideo,
+                    hint: l10n.homeNewVideoHint,
+                    tooltip: l10n.pickFromGallery,
+                    color: AppTheme.accent,
+                    onPressed: _pickGallery,
+                  ),
+                ),
+                const SizedBox(width: AppSpace.m),
+                Expanded(
+                  child: _StartButton(
+                    key: const Key('home-cut-video'),
+                    icon: Icons.content_cut_rounded,
+                    title: l10n.homeCutVideo,
+                    hint: l10n.homeCutVideoHint,
+                    tooltip: l10n.homeCutVideoHint,
+                    color: AppTheme.surfaceElevated,
+                    onPressed: _openVideoCut,
+                  ),
+                ),
+              ],
+            ),
           ),
         if (tools.isNotEmpty) ...[
           const SizedBox(height: AppSpace.m),
@@ -786,28 +795,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           ),
         ],
       ],
-    );
-  }
-
-  Widget _buildSuggestion() {
-    final cut = _suggestion.ready;
-    if (cut != null && (ModalRoute.of(context)?.isCurrent ?? false)) {
-      _suggestion.shown();
-    }
-    return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.page,
-        AppSpace.xxl,
-        AppSpace.page,
-        0,
-      ),
-      sliver: SliverToBoxAdapter(
-        child: AutoCutSuggestionCard(
-          cut: cut,
-          onOpen: _loading ? null : () => unawaited(_openSuggestion()),
-          onHide: () => unawaited(_suggestion.hide()),
-        ),
-      ),
     );
   }
 
@@ -1143,56 +1130,56 @@ class _ProjectTile extends StatelessWidget {
   }
 }
 
-/// The screen's one main action.
-class _NewVideoButton extends StatelessWidget {
-  const _NewVideoButton({
+/// One of the two ways to begin: edit into a new video, or cut one.
+class _StartButton extends StatelessWidget {
+  const _StartButton({
+    super.key,
+    required this.icon,
     required this.title,
     required this.hint,
     required this.tooltip,
+    required this.color,
     required this.onPressed,
   });
 
+  final IconData icon;
   final String title;
   final String hint;
   final String tooltip;
+  final Color color;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppRadius.l);
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: AppTheme.accent,
-        borderRadius: BorderRadius.circular(AppRadius.l),
+        color: color,
+        borderRadius: radius,
         child: InkWell(
-          key: const Key('home-new-video'),
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(AppRadius.l),
+          borderRadius: radius,
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.page,
-              vertical: 22,
-            ),
-            child: Row(
+            padding: const EdgeInsets.all(AppSpace.l),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.add_rounded, size: 32, color: Colors.white),
-                const SizedBox(width: AppSpace.l),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: AppType.title.copyWith(color: Colors.white),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        hint,
-                        style: AppType.caption.copyWith(
-                          color: Colors.white.withValues(alpha: 0.88),
-                        ),
-                      ),
-                    ],
+                Icon(icon, size: 28, color: Colors.white),
+                const SizedBox(height: AppSpace.m),
+                OneLineText(
+                  title,
+                  alignment: Alignment.centerLeft,
+                  style: AppType.title.copyWith(
+                    fontSize: 18,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  hint,
+                  style: AppType.caption.copyWith(
+                    color: Colors.white.withValues(alpha: 0.88),
                   ),
                 ),
               ],
@@ -1210,6 +1197,7 @@ class _StartTool extends StatelessWidget {
     required this.label,
     required this.tooltip,
     required this.onPressed,
+    this.magic = false,
   });
 
   final IconData icon;
@@ -1217,24 +1205,42 @@ class _StartTool extends StatelessWidget {
   final String tooltip;
   final VoidCallback onPressed;
 
+  /// Tinted with [AppTheme.magic] to stand out from the others.
+  final bool magic;
+
   @override
   Widget build(BuildContext context) {
+    final picture = Icon(icon, size: 24, color: AppTheme.ink);
+    final radius = BorderRadius.circular(AppRadius.l);
     return Tooltip(
       message: tooltip,
       child: Material(
         color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.l),
+        borderRadius: radius,
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(AppRadius.l),
-          child: Padding(
+          borderRadius: radius,
+          child: Ink(
+            decoration: magic
+                ? BoxDecoration(
+                    gradient: AppTheme.magic.withOpacity(0.24),
+                    borderRadius: radius,
+                  )
+                : null,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpace.xs,
               vertical: AppSpace.l,
             ),
             child: Column(
               children: [
-                Icon(icon, size: 24, color: AppTheme.ink),
+                if (magic)
+                  ShaderMask(
+                    blendMode: BlendMode.srcIn,
+                    shaderCallback: AppTheme.magic.createShader,
+                    child: picture,
+                  )
+                else
+                  picture,
                 const SizedBox(height: AppSpace.s),
                 OneLineText(
                   label,

@@ -1,10 +1,12 @@
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/main.dart';
 import 'package:aveditor/models/auto_cut_theme.dart';
+import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/navigation/app_navigator.dart';
 import 'package:aveditor/screens/editor_screen.dart';
 import 'package:aveditor/screens/export_share_screen.dart';
 import 'package:aveditor/screens/home_screen.dart';
+import 'package:aveditor/services/ai_retry_pass.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_theme_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
@@ -15,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/fake_ai.dart';
 import 'support/fixtures.dart';
 import 'support/harness.dart';
 
@@ -38,11 +41,13 @@ Map<String, Object> _theme(
 };
 
 /// TEST_CASES.md — AT. Themes come from the test, music from the real (free)
-/// catalog; no AI is involved.
+/// catalog; the AI's answer is a dummy ([FakeAi]).
 void main() {
   initBinding();
 
-  testWidgets('AT1–AT5 try themes, edit, go back, export', (tester) async {
+  testWidgets('AT1–AT7 try themes and the AI, edit, go back, export', (
+    tester,
+  ) async {
     await ensureFirebase();
     await skipCoachMarks();
     final prefs = await SharedPreferences.getInstance();
@@ -65,7 +70,28 @@ void main() {
         _theme('travel', 'Travel diary', '✈️', 'travel', 2400, ['slowpush']),
         _theme('sports', 'Sports reel', '🏆', 'sports', 1200, ['whipleft']),
         _theme('movie', 'Cinematic', '🎬', 'cinematic', 4000, ['fadeblack']),
-        _theme('food', 'Food diary', '🍜', 'cooking', 2200, ['slideup']),
+        {
+          ..._theme('food', 'Food diary', '🍜', 'cooking', 2200, ['slideup']),
+          // An edit made by hand; it decides everything but the footage.
+          'timeline': {
+            'music': {
+              'id': 'mixkit-529',
+              'title': 'Walking in the Park',
+              'artist': 'Diego Nava',
+              'startMs': 1900,
+            },
+            'scenes': [
+              {'ms': 2800, 'transitionId': 'zoomin', 'transitionMs': 400},
+              {'ms': 700, 'transitionId': 'flash', 'transitionMs': 300},
+              {'ms': 700},
+              {'ms': 2800},
+            ],
+            'effects': <Object>[],
+            'hits': [
+              {'atMs': 2800, 'kind': 'shake', 'strength': 1.5},
+            ],
+          },
+        },
         _theme('kids', 'Little ones', '🧸', 'children', 2600, ['bounce']),
       ])
         AutoCutTheme.tryParse(json)!,
@@ -157,6 +183,40 @@ void main() {
     await pick('food');
     await settle(tester, const Duration(seconds: 5));
     expect(panel().selectedId, 'food');
+
+    // AT6: the AI's cut (a dummy answer): its order, theme, title and lines.
+    await AiRetryPass.autoCut.grant(); // no ad to sit through
+    final asked = FakeAi.shared.requests.length;
+    await pick(AutoCut.aiId);
+    await settle(tester, const Duration(seconds: 1));
+    await screenshotBytes(tester, 'AT6_ai');
+    expect(FakeAi.shared.requests, hasLength(asked + 1));
+    expect(FakeAi.shared.requests.last.headers['x-pay'], 'pass');
+    final ai = await loadSaved(id);
+    expect(ai.segments, hasLength(3));
+    expect(ai.segments.first.mediaId, ai.mediaAssets.last.id);
+    expect([for (final s in ai.segments) s.hasTransition], [true, true, false]);
+    expect(ai.overlays.where((o) => o.isText), hasLength(3));
+    // A theme takes its texts away again.
+    await pick('food');
+    final plain = await loadSaved(id);
+    expect(plain.overlays.where((o) => o.isText), isEmpty);
+    // AT7: the hand-made edit, cut for cut.
+    expect(
+      [for (final s in plain.segments) s.duration.inMilliseconds],
+      [2800, 700, 700, 2800],
+    );
+    expect(
+      [for (final s in plain.segments) s.transitionId],
+      ['zoomin', 'flash', null, null],
+    );
+    final song = plain.musicTracks.single;
+    expect(song.externalId, 'mixkit-529');
+    expect(song.sourceOffset, const Duration(milliseconds: 1900));
+    final hit = beatHitsIn(plain.overlays).single;
+    expect(hit.at, const Duration(milliseconds: 2800));
+    expect(hit.motion.kind, 'shake');
+    expect(FakeAi.shared.requests, hasLength(asked + 1));
 
     // AT4: on to the timeline, and back to the themes while nothing changed.
     await tester.tap(find.byKey(const Key('auto-cut-edit')));

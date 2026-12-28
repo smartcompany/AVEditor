@@ -1,6 +1,6 @@
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/device_store.dart';
-import 'package:aveditor/services/first_free_captions.dart';
+import 'package:aveditor/services/first_free_run.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,7 +24,7 @@ void main() {
   });
 
   test('the free captions do not come back with a new install', () async {
-    final first = FirstFreeCaptions.shared;
+    final first = FirstFreeRun.captions;
     expect(await first.has(), isTrue);
     await first.failed();
     deleteApp();
@@ -36,9 +36,9 @@ void main() {
 
   test('where nothing is kept a new install starts over', () async {
     DeviceStore.debugKeeps = false;
-    await FirstFreeCaptions.shared.use();
+    await FirstFreeRun.captions.use();
     deleteApp();
-    expect(await FirstFreeCaptions.shared.has(), isTrue);
+    expect(await FirstFreeRun.captions.has(), isTrue);
   });
 
   test('a new install takes the id the phone kept', () async {

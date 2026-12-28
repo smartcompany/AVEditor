@@ -4011,13 +4011,13 @@ abstract class AppLocalizations {
   /// No description provided for @homeNewVideo.
   ///
   /// In en, this message translates to:
-  /// **'New video'**
+  /// **'Edit video'**
   String get homeNewVideo;
 
   /// No description provided for @homeNewVideoHint.
   ///
   /// In en, this message translates to:
-  /// **'Pick photos or videos to start'**
+  /// **'From photos & videos'**
   String get homeNewVideoHint;
 
   /// No description provided for @homeEmptyTitle.
@@ -4920,47 +4920,89 @@ abstract class AppLocalizations {
   /// **'Couldn\'t make it. Please try once more.'**
   String get autoCutFailed;
 
-  /// No description provided for @autoCutSuggestTitle.
+  /// No description provided for @autoCutAi.
   ///
   /// In en, this message translates to:
-  /// **'Made from your recent videos'**
-  String get autoCutSuggestTitle;
+  /// **'AI pick'**
+  String get autoCutAi;
 
-  /// No description provided for @autoCutSuggestBody.
+  /// No description provided for @autoCutAiFree.
   ///
   /// In en, this message translates to:
-  /// **'Switch the theme or start editing right away.'**
-  String get autoCutSuggestBody;
+  /// **'Free'**
+  String get autoCutAiFree;
 
-  /// No description provided for @autoCutSuggestOpen.
+  /// No description provided for @autoCutAiHint.
   ///
   /// In en, this message translates to:
-  /// **'Open this video'**
-  String get autoCutSuggestOpen;
+  /// **'AI watches your clips, then picks the best moments, a matching style, a title and short lines. Your current video stays, so you can always go back.'**
+  String get autoCutAiHint;
 
-  /// No description provided for @autoCutSuggestMaking.
+  /// No description provided for @autoCutAiMaking.
   ///
   /// In en, this message translates to:
-  /// **'Making a video from your recent clips'**
-  String get autoCutSuggestMaking;
+  /// **'AI is watching your clips'**
+  String get autoCutAiMaking;
 
-  /// No description provided for @autoCutSuggestMakingNote.
+  /// No description provided for @autoCutAiWatchAd.
   ///
   /// In en, this message translates to:
-  /// **'Your clips stay on your phone. They aren\'t sent anywhere.'**
-  String get autoCutSuggestMakingNote;
+  /// **'Watch an ad while AI works'**
+  String get autoCutAiWatchAd;
 
-  /// No description provided for @autoCutSuggestHide.
+  /// No description provided for @autoCutAiSubscribeToUse.
   ///
   /// In en, this message translates to:
-  /// **'Hide'**
-  String get autoCutSuggestHide;
+  /// **'Subscribe to use AI auto cut'**
+  String get autoCutAiSubscribeToUse;
+
+  /// No description provided for @autoCutAiSubscribersOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'AI auto cut is for subscribers. You get credits every month.'**
+  String get autoCutAiSubscribersOnly;
+
+  /// No description provided for @autoCutAiFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'AI couldn\'t make a video this time. Please try again.'**
+  String get autoCutAiFailed;
+
+  /// No description provided for @autoCutAiFailedSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'AI couldn\'t make a video this time. Your next try needs no ad.'**
+  String get autoCutAiFailedSaved;
+
+  /// No description provided for @autoCutAiOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the AI. Check your connection and try again.'**
+  String get autoCutAiOffline;
+
+  /// No description provided for @autoCutAiAdNotFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch the ad to the end to get the AI video.'**
+  String get autoCutAiAdNotFinished;
+
+  /// No description provided for @autoCutAiFreeUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'The free AI auto cut was already used on this phone. Tap again to make one another way.'**
+  String get autoCutAiFreeUsed;
 
   /// No description provided for @editorToolEffect.
   ///
   /// In en, this message translates to:
   /// **'Effects'**
   String get editorToolEffect;
+
+  /// No description provided for @beatEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Beat effects'**
+  String get beatEffects;
 
   /// No description provided for @effectTabLooks.
   ///
@@ -4985,6 +5027,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'~{seconds}s'**
   String autoCutAboutSeconds(int seconds);
+
+  /// No description provided for @homeCutVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut video'**
+  String get homeCutVideo;
+
+  /// No description provided for @homeCutVideoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Trim, split, get audio'**
+  String get homeCutVideoHint;
+
+  /// No description provided for @videoCutSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save video'**
+  String get videoCutSave;
+
+  /// No description provided for @videoCutSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract audio'**
+  String get videoCutSound;
+
+  /// No description provided for @videoCutStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get videoCutStart;
+
+  /// No description provided for @videoCutEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get videoCutEnd;
+
+  /// No description provided for @videoCutEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'0.1 seconds earlier'**
+  String get videoCutEarlier;
+
+  /// No description provided for @videoCutLater.
+  ///
+  /// In en, this message translates to:
+  /// **'0.1 seconds later'**
+  String get videoCutLater;
+
+  /// No description provided for @videoCutVideoBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving the video'**
+  String get videoCutVideoBusy;
+
+  /// No description provided for @videoCutSoundBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracting the audio'**
+  String get videoCutSoundBusy;
+
+  /// No description provided for @videoCutSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to your album. You can cut another part.'**
+  String get videoCutSaved;
+
+  /// No description provided for @videoCutSoundSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to the Music folder.'**
+  String get videoCutSoundSaved;
+
+  /// No description provided for @videoCutNoSound.
+  ///
+  /// In en, this message translates to:
+  /// **'This video has no sound.'**
+  String get videoCutNoSound;
+
+  /// No description provided for @videoCutFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save. Please try again.'**
+  String get videoCutFailed;
+
+  /// No description provided for @editorToolFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'Crop'**
+  String get editorToolFrame;
+
+  /// No description provided for @clipFrameTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate 90°'**
+  String get clipFrameTurn;
+
+  /// No description provided for @clipFrameFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get clipFrameFree;
+
+  /// No description provided for @clipFrameReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get clipFrameReset;
+
+  /// No description provided for @videoCutKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get videoCutKeep;
+
+  /// No description provided for @videoCutRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get videoCutRemove;
+
+  /// No description provided for @videoCutSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Split'**
+  String get videoCutSplit;
+
+  /// No description provided for @videoCutKeepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps only the selected part.'**
+  String get videoCutKeepHint;
+
+  /// No description provided for @videoCutRemoveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Removes the selected part and joins the rest.'**
+  String get videoCutRemoveHint;
+
+  /// No description provided for @videoCutSplitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Splits the video into separate files.'**
+  String get videoCutSplitHint;
+
+  /// No description provided for @videoCutSplitHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Split here'**
+  String get videoCutSplitHere;
+
+  /// No description provided for @videoCutSplitEvery.
+  ///
+  /// In en, this message translates to:
+  /// **'Split every {seconds}s'**
+  String videoCutSplitEvery(int seconds);
+
+  /// No description provided for @videoCutSplitShorter.
+  ///
+  /// In en, this message translates to:
+  /// **'Shorter interval'**
+  String get videoCutSplitShorter;
+
+  /// No description provided for @videoCutSplitLonger.
+  ///
+  /// In en, this message translates to:
+  /// **'Longer interval'**
+  String get videoCutSplitLonger;
+
+  /// No description provided for @videoCutSplitClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get videoCutSplitClear;
+
+  /// No description provided for @videoCutSaveParts.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {count} videos'**
+  String videoCutSaveParts(int count);
+
+  /// No description provided for @videoCutPartBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving video {index} of {count}'**
+  String videoCutPartBusy(int index, int count);
+
+  /// No description provided for @videoCutPartsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {count} videos to your album.'**
+  String videoCutPartsSaved(int count);
+
+  /// No description provided for @videoCutPartsSavedFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {count} videos to the folder.'**
+  String videoCutPartsSavedFiles(int count);
+
+  /// No description provided for @videoCutPartsStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {count} of {total} videos.'**
+  String videoCutPartsStopped(int count, int total);
 }
 
 class _AppLocalizationsDelegate

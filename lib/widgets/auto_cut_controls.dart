@@ -3,6 +3,7 @@ import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/auto_cut_theme.dart';
 import 'package:aveditor/models/effect_access_tier.dart';
 import 'package:aveditor/models/video_effect.dart';
+import 'package:aveditor/services/auto_cut/auto_cut_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/duration_format.dart';
 import 'package:aveditor/widgets/access_badge.dart';
@@ -27,6 +28,9 @@ class AutoCutThemePanel extends StatelessWidget {
     required this.duration,
     required this.onTogglePlay,
     required this.onSelect,
+    required this.aiRunning,
+    required this.aiFree,
+    required this.onAi,
     required this.onAgain,
     required this.onEdit,
     required this.onExport,
@@ -57,7 +61,16 @@ class AutoCutThemePanel extends StatelessWidget {
 
   final ValueChanged<AutoCutTheme> onSelect;
 
-  /// Same theme, other scenes and music.
+  /// The AI is making its cut, also while another theme plays.
+  final bool aiRunning;
+
+  /// The next AI cut costs nothing.
+  final bool aiFree;
+
+  /// The AI tile: make its cut, or play the one it made.
+  final VoidCallback onAi;
+
+  /// Same theme (or the AI again), other scenes and music.
   final VoidCallback onAgain;
   final VoidCallback onEdit;
   final VoidCallback onExport;
@@ -70,6 +83,33 @@ class AutoCutThemePanel extends StatelessWidget {
       return l10n.autoCutAboutSeconds((about.inMilliseconds / 1000).round());
     }
     return null;
+  }
+
+  Widget _themeTile(
+    BuildContext context,
+    AutoCutTheme theme, {
+    required String? length,
+    required VoidCallback onTap,
+  }) {
+    final effect = effectOf(theme);
+    final tier = effect?.accessTier ?? EffectAccessTier.free;
+    return _Tile(
+      id: theme.id,
+      title: theme.title(Localizations.localeOf(context).languageCode),
+      scene: _ThemeScene(
+        theme: theme,
+        picture: pictures[theme.id],
+        look: lookOf(theme),
+        effect: effect,
+      ),
+      selected: theme.id == (loadingId ?? selectedId),
+      loading: theme.id == loadingId,
+      tried: made.containsKey(theme.id),
+      length: length,
+      badge: tier.isPaid ? AccessBadge(tier) : null,
+      badgeLabel: tier.isPaid ? tier.badgeLabel : null,
+      onTap: onTap,
+    );
   }
 
   @override
@@ -110,7 +150,9 @@ class AutoCutThemePanel extends StatelessWidget {
                   ),
                   Expanded(
                     child: Text(
-                      waiting
+                      loadingId == AutoCut.aiId
+                          ? l10n.autoCutAiMaking
+                          : waiting
                           ? l10n.autoCutMaking
                           : '${formatDuration(position)} / '
                                 '${formatDuration(duration)}',
@@ -137,16 +179,27 @@ class AutoCutThemePanel extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  _Tile(
+                    id: AutoCut.aiId,
+                    title: l10n.autoCutAi,
+                    scene: const _AiScene(),
+                    selected: AutoCut.aiId == (loadingId ?? selectedId),
+                    loading: aiRunning,
+                    tried: made.containsKey(AutoCut.aiId),
+                    length: _length(l10n, AutoCut.aiId),
+                    badge: aiFree && !made.containsKey(AutoCut.aiId)
+                        ? _Pill(l10n.autoCutAiFree)
+                        : null,
+                    badgeLabel: aiFree ? l10n.autoCutAiFree : null,
+                    onTap: !waiting && selectedId == AutoCut.aiId
+                        ? onEdit
+                        : onAi,
+                  ),
                   for (final theme in themes)
-                    _ThemeTile(
-                      theme: theme,
-                      selected: theme.id == (loadingId ?? selectedId),
-                      loading: theme.id == loadingId,
-                      tried: made.containsKey(theme.id),
+                    _themeTile(
+                      context,
+                      theme,
                       length: _length(l10n, theme.id),
-                      picture: pictures[theme.id],
-                      look: lookOf(theme),
-                      effect: effectOf(theme),
                       // The one that plays: tapped again, on to its timeline.
                       onTap: !waiting && theme.id == selectedId
                           ? onEdit
@@ -184,27 +237,33 @@ class AutoCutThemePanel extends StatelessWidget {
   }
 }
 
-class _ThemeTile extends StatelessWidget {
-  const _ThemeTile({
-    required this.theme,
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.id,
+    required this.title,
+    required this.scene,
     required this.selected,
     required this.loading,
     required this.tried,
     required this.length,
-    required this.picture,
-    required this.look,
-    required this.effect,
+    required this.badge,
+    required this.badgeLabel,
     required this.onTap,
   });
 
-  final AutoCutTheme theme;
+  final String id;
+  final String? title;
+
+  /// Fills the tile.
+  final Widget scene;
   final bool selected;
   final bool loading;
   final bool tried;
   final String? length;
-  final ImageProvider? picture;
-  final VideoLook? look;
-  final VideoEffect? effect;
+
+  /// In the corner, and how it is read out.
+  final Widget? badge;
+  final String? badgeLabel;
   final VoidCallback onTap;
 
   static const _width = 72.0;
@@ -213,22 +272,20 @@ class _ThemeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final title = theme.title(Localizations.localeOf(context).languageCode);
     final editable = selected && !loading;
-    final tier = effect?.accessTier ?? EffectAccessTier.free;
     return Semantics(
       button: true,
       selected: selected,
       label: [
         ?title,
-        if (tier.isPaid) tier.badgeLabel,
+        ?badgeLabel,
         ?length,
         if (editable) l10n.editorToolEdit,
       ].join(', '),
       excludeSemantics: true,
       onTap: onTap,
       child: GestureDetector(
-        key: Key('auto-cut-theme-${theme.id}'),
+        key: Key('auto-cut-theme-$id'),
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: SizedBox(
@@ -251,9 +308,7 @@ class _ThemeTile extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      _scene(),
-                      if (effect case final effect?)
-                        VideoEffectThumbnail(effect),
+                      scene,
                       if (loading)
                         const ColoredBox(
                           color: Colors.black45,
@@ -281,20 +336,16 @@ class _ThemeTile extends StatelessWidget {
                             shadows: [Shadow(blurRadius: 4)],
                           ),
                         ),
-                      if (tier.isPaid)
-                        Positioned(left: 4, top: 4, child: AccessBadge(tier)),
+                      if (badge case final badge?)
+                        Positioned(left: 4, top: 4, child: badge),
                       if (length case final length?)
-                        Positioned(
-                          right: 4,
-                          bottom: 4,
-                          child: _LengthPill(length),
-                        ),
+                        Positioned(right: 4, bottom: 4, child: _Pill(length)),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: AppSpace.xs),
-              if (title != null)
+              if (title case final title?)
                 Text(
                   title,
                   style: AppType.caption.copyWith(
@@ -310,10 +361,33 @@ class _ThemeTile extends StatelessWidget {
       ),
     );
   }
+}
 
-  /// The user's picture in the theme's colours; the theme's own tile while
-  /// there is none.
-  Widget _scene() {
+/// The user's picture in the theme's colours and under its effect; the theme's
+/// own sign while there is no picture.
+class _ThemeScene extends StatelessWidget {
+  const _ThemeScene({
+    required this.theme,
+    required this.picture,
+    required this.look,
+    required this.effect,
+  });
+
+  final AutoCutTheme theme;
+  final ImageProvider? picture;
+  final VideoLook? look;
+  final VideoEffect? effect;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      _picture(),
+      if (effect case final effect?) VideoEffectThumbnail(effect),
+    ],
+  );
+
+  Widget _picture() {
     final sign = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -351,6 +425,24 @@ class _ThemeTile extends StatelessWidget {
   }
 }
 
+class _AiScene extends StatelessWidget {
+  const _AiScene();
+
+  @override
+  Widget build(BuildContext context) => const DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF7C5CFF), Color(0xFFFF5C9E)],
+      ),
+    ),
+    child: Center(
+      child: Icon(Icons.auto_awesome_rounded, size: 32, color: Colors.white),
+    ),
+  );
+}
+
 class _EditCover extends StatelessWidget {
   const _EditCover({required this.label});
 
@@ -378,8 +470,8 @@ class _EditCover extends StatelessWidget {
   );
 }
 
-class _LengthPill extends StatelessWidget {
-  const _LengthPill(this.text);
+class _Pill extends StatelessWidget {
+  const _Pill(this.text);
 
   final String text;
 

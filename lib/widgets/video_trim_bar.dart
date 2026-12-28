@@ -21,6 +21,7 @@ class VideoTrimBar extends StatefulWidget {
     this.onHandleDragEnd,
     this.frameCount = 10,
     this.height = 56,
+    this.removes = false,
   });
 
   final VideoPlayerController player;
@@ -36,6 +37,9 @@ class VideoTrimBar extends StatefulWidget {
   final void Function({required bool startHandle})? onHandleDragEnd;
   final int frameCount;
   final double height;
+
+  /// The range is cut out instead of kept; the playhead then goes anywhere.
+  final bool removes;
 
   static const handleWidth = TrimRangeFrame.handleWidth;
 
@@ -183,7 +187,7 @@ class _VideoTrimBarState extends State<VideoTrimBar> {
         final inside = t < widget.start
             ? widget.start
             : (t > widget.end ? widget.end : t);
-        widget.player.seekTo(inside);
+        widget.player.seekTo(widget.removes ? t : inside);
       case null:
         break;
     }
@@ -221,6 +225,7 @@ class _VideoTrimBarState extends State<VideoTrimBar> {
             child: TrimRangeFrame(
               start: _part(widget.start),
               end: _part(widget.end),
+              removes: widget.removes,
               playhead: _part(widget.player.value.position),
               strip: Row(
                 children: [

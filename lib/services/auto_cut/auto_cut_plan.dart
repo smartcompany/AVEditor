@@ -155,6 +155,77 @@ List<AutoCutClip> planAutoCut({
   return _toMilliseconds(clips);
 }
 
+/// [clips], chosen by the AI, moved onto the music's [beat] as [planAutoCut]
+/// does: a clip gets a little longer or shorter at its end, as far as its
+/// file in [footage] goes. Order and starts stay.
+///
+/// When they are shorter than [repeatTo], other good parts of [footage]
+/// follow, then all of them again, until it is that long.
+List<AutoCutClip> fitToBeat(
+  List<AutoCutClip> clips, {
+  required List<AutoCutFootage> footage,
+  required Duration clipLength,
+  required Duration? beat,
+  required Duration? repeatTo,
+}) {
+  final files = {for (final file in footage) file.mediaId: file};
+  final grid = beat == null ? null : _cutGrid(clipLength, beat).inMicroseconds;
+  final fitted = <AutoCutClip>[];
+  var cursor = 0;
+  var ideal = 0;
+  void add(AutoCutClip clip) {
+    final file = files[clip.mediaId];
+    if (file == null) return;
+    ideal += clip.length.inMicroseconds;
+    final length = _lengthOnBeat(
+      cursor: cursor,
+      end: ideal,
+      available: file.isImage
+          ? clip.length.inMicroseconds * 2
+          : (file.end - clip.start).inMicroseconds,
+      beat: grid,
+    );
+    fitted.add(
+      AutoCutClip(
+        mediaId: clip.mediaId,
+        start: clip.start,
+        end: clip.start + Duration(microseconds: length),
+      ),
+    );
+    cursor += length;
+  }
+
+  clips.forEach(add);
+  if (repeatTo != null) {
+    final until = math.min(
+      repeatTo.inMicroseconds,
+      kAutoCutMaxLength.inMicroseconds,
+    );
+    final others = planAutoCut(
+      footage: footage,
+      clipLength: clipLength,
+      beat: null,
+    );
+    for (final other in others) {
+      if (cursor >= until) break;
+      final photo = files[other.mediaId]?.isImage ?? false;
+      if (fitted.any((clip) => _showsAgain(clip, other, photo: photo))) {
+        continue;
+      }
+      add(other);
+    }
+    _repeatClips(fitted, until: until, beat: grid, order: math.Random(0));
+  }
+  return _toMilliseconds(fitted);
+}
+
+/// Whether [next] shows a moment that [shown] already had. A photo always
+/// does.
+bool _showsAgain(AutoCutClip shown, AutoCutClip next, {required bool photo}) {
+  if (shown.mediaId != next.mediaId) return false;
+  return photo || (next.start < shown.end && shown.start < next.end);
+}
+
 /// More showings of one moment than this look stuck, not lively.
 const _mostShowings = 6;
 
@@ -316,7 +387,7 @@ List<({int start, double score})> _candidates(
       (
         start: start,
         score:
-            _score(file, start, start + slot) -
+            footageScore(file, start, start + slot) -
             // Close calls go to the middle: phones shake at both ends.
             0.1 * (start - middle).abs() / (last - from) +
             (noise == null ? 0 : noise.nextDouble() * 0.4),
@@ -324,7 +395,8 @@ List<({int start, double score})> _candidates(
   ];
 }
 
-double _score(AutoCutFootage file, int start, int end) {
+/// How good [file] looks from [start] to [end] (µs); higher is better.
+double footageScore(AutoCutFootage file, int start, int end) {
   var sum = 0.0;
   var count = 0;
   var breaks = 0;

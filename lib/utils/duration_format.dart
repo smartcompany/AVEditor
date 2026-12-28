@@ -11,6 +11,10 @@ String formatDuration(Duration d) {
       '${seconds.toString().padLeft(2, '0')}';
 }
 
+/// [formatDuration] with tenths of a second ("00:12.3").
+String formatDurationTenths(Duration d) =>
+    '${formatDuration(d)}.${d.inMilliseconds.remainder(1000) ~/ 100}';
+
 /// Timeline transport clock — [current] and [total] share the same pattern
 /// (always include hours if either needs them) so slot widths stay stable.
 String formatTimelineClock(Duration d, {required bool useHours}) {

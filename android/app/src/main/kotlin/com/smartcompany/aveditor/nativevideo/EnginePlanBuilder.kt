@@ -68,7 +68,10 @@ internal object EnginePlanBuilder {
     // stale project sourcePath left behind after clips were replaced.
     val probePath =
       NativeVideoEngineMedia.canvasSourcePath(segments, sourcePath) ?: sourcePath
-    val meta = NativeVideoEngineMedia.probeOriented(probePath)
+    val canvasFrame = segments.firstNotNullOfOrNull {
+      ClipFrame.parse((it as? Map<*, *>)?.get("canvasFrame"))
+    }
+    val meta = NativeVideoEngineMedia.probeOriented(probePath, canvasFrame)
     val packed = NativeVideoEngineMedia.packSegmentsForEngine(segments, sourcePath)
     val totalMs = maxOf(packed.totalMs, requestedDurationMs.toLong().coerceAtLeast(0L))
     val pieces = JSONArray()
@@ -86,6 +89,8 @@ internal object EnginePlanBuilder {
           }
           Pair((probed["width"] as? Int) ?: meta.width, (probed["height"] as? Int) ?: meta.height)
         }
+        val (width, height) =
+          piece.frame?.sizeOf(size.first, size.second) ?: size
         layers.add(
           EngineLayer(
             track = track,
@@ -95,8 +100,9 @@ internal object EnginePlanBuilder {
             srcDurMs = piece.srcDurMs,
             path = path,
             isImage = piece.isImage,
-            width = size.first,
-            height = size.second,
+            width = width,
+            height = height,
+            frame = piece.frame,
           ),
         )
         pieces.put(
@@ -165,7 +171,7 @@ internal object EnginePlanBuilder {
   }
 }
 
-/** One clip as the compositor draws it: its file, kind and oriented size. */
+/** One clip as the compositor draws it: its file, kind and size once framed. */
 internal data class EngineLayer(
   val track: Int,
   val compStartMs: Long,
@@ -176,6 +182,7 @@ internal data class EngineLayer(
   val isImage: Boolean,
   val width: Int,
   val height: Int,
+  val frame: ClipFrame? = null,
 )
 
 /** How fast the clip plays: 2 = twice as fast. */

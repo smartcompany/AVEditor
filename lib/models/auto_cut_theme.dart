@@ -1,3 +1,4 @@
+import 'package:aveditor/models/auto_cut_timeline.dart';
 import 'package:aveditor/models/video_effect.dart';
 import 'package:flutter/painting.dart';
 
@@ -17,6 +18,7 @@ class AutoCutTheme {
     required this.repeatTo,
     required this.lookId,
     required this.effectId,
+    required this.timeline,
   });
 
   final String id;
@@ -47,6 +49,10 @@ class AutoCutTheme {
   /// list; null = none.
   final String? lookId;
   final String? effectId;
+
+  /// Edit made by hand. With it, music, clip length, transitions, repeating
+  /// and effect above are not used.
+  final AutoCutTimeline? timeline;
 
   /// Null when the server has a name in neither [languageCode] nor English.
   String? title(String languageCode) => titles[languageCode] ?? titles['en'];
@@ -101,6 +107,7 @@ class AutoCutTheme {
           : Duration(milliseconds: repeatToMs.round()),
       lookId: lookId,
       effectId: effectId,
+      timeline: AutoCutTimeline.tryParse(json['timeline']),
     );
   }
 }

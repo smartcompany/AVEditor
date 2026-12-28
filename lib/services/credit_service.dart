@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:aveditor/models/remote_plan.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/device_store.dart';
-import 'package:aveditor/services/first_free_captions.dart';
+import 'package:aveditor/services/first_free_run.dart';
 import 'package:aveditor/services/premium_usage.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -118,7 +118,10 @@ class CreditService extends ChangeNotifier {
       if (res.statusCode >= 200 && res.statusCode < 300) {
         final data = jsonDecode(utf8.decode(res.bodyBytes));
         if (data case {'freeCaptionsUsed': true}) {
-          await FirstFreeCaptions.shared.use();
+          await FirstFreeRun.captions.use();
+        }
+        if (data case {'freeAutoCutUsed': true}) {
+          await FirstFreeRun.autoCut.use();
         }
         _applyPayload(data);
         _ready = true;

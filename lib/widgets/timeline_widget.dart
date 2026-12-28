@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/media_asset.dart';
 import 'package:aveditor/models/project_music.dart';
@@ -5106,6 +5107,9 @@ class _TimelinePainter extends CustomPainter {
         OverlayKind.text => overlay.text,
         OverlayKind.sticker =>
           overlay.text.trim().isEmpty ? 'Sticker' : overlay.text,
+        OverlayKind.effect when overlay.isBeatHits => lookupAppLocalizations(
+          Locale(languageCode),
+        ).beatEffects,
         OverlayKind.effect => overlay.effect?.title(languageCode) ?? '',
       },
     );

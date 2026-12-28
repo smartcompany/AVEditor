@@ -65,6 +65,7 @@ String timelineCompositionSignature(List<ClipSegment> segments) {
         next != null &&
         segment.mediaId == next.mediaId &&
         segment.speed == next.speed &&
+        segment.frame == next.frame &&
         segment.end == next.start &&
         !segment.hasTransition;
     if (sameMedia) {
@@ -79,6 +80,7 @@ String timelineCompositionSignature(List<ClipSegment> segments) {
       final cur = segments[j];
       if (prev.mediaId != cur.mediaId ||
           prev.speed != cur.speed ||
+          prev.frame != cur.frame ||
           prev.end != cur.start ||
           prev.hasTransition) {
         break;
@@ -90,8 +92,11 @@ String timelineCompositionSignature(List<ClipSegment> segments) {
         ? '${segment.transitionId}-${segment.transitionDuration.inMilliseconds}'
         : 'cut';
     final speed = segment.speed == 1 ? '' : 'x${segment.speed}';
+    final frame = segment.frame.isNone
+        ? ''
+        : 'f${segment.frame.toJson().values.join(',')}';
     parts.add(
-      '${segment.mediaId ?? '_'}:$rangeStart-${segment.end.inMilliseconds}$speed-$transition',
+      '${segment.mediaId ?? '_'}:$rangeStart-${segment.end.inMilliseconds}$speed$frame-$transition',
     );
   }
   return parts.join('|');
@@ -155,7 +160,12 @@ List<Map<String, dynamic>> encodeCompositionSegments(
       // reads the file itself).
       if (asset != null && asset.duration > Duration.zero)
         'sourceDurationMs': asset.duration.inMilliseconds,
-      if (segment.id == canvasSegmentId) 'canvasSource': true,
+      if (!segment.frame.isNone) 'frame': segment.frame.toJson(),
+      if (segment.id == canvasSegmentId) ...{
+        'canvasSource': true,
+        if (!project!.canvasFrame.isNone)
+          'canvasFrame': project.canvasFrame.toJson(),
+      },
       if (effect != null) ...{
         'transitionEffect': effect,
         'transitionDurationMs': td.inMilliseconds,

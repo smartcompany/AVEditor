@@ -109,6 +109,7 @@ internal object EngineExporter {
               ?.mapNotNull { (it as? Number)?.toFloat() }
               ?.takeIf { it.size == 20 }
               ?.toFloatArray()
+            comp.beatMotion = BeatMotionTrack.from(args["beatMotion"])
             comp.init(recorder!!.inputSurface, width, height)
             comp.overlays = EngineOverlayLayer(overlays).takeIf { !it.isEmpty }
             compositor = comp

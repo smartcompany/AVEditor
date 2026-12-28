@@ -2162,10 +2162,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get editorToolDuplicate => '복제';
 
   @override
-  String get homeNewVideo => '새 영상 만들기';
+  String get homeNewVideo => '새 영상 편집';
 
   @override
-  String get homeNewVideoHint => '사진이나 영상을 고르면 바로 시작돼요';
+  String get homeNewVideoHint => '사진·영상으로 만들기';
 
   @override
   String get homeEmptyTitle => '아직 만든 영상이 없어요';
@@ -2669,25 +2669,50 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCutFailed => '만들지 못했어요. 한 번 더 시도해 주세요.';
 
   @override
-  String get autoCutSuggestTitle => '최근 영상으로 만들어 봤어요';
+  String get autoCutAi => 'AI가 골라주기';
 
   @override
-  String get autoCutSuggestBody => '테마를 바꾸거나 바로 편집할 수 있어요.';
+  String get autoCutAiFree => '무료';
 
   @override
-  String get autoCutSuggestOpen => '이 영상 열기';
+  String get autoCutAiHint =>
+      'AI가 영상을 보고 좋은 순간과 어울리는 테마를 고르고, 제목과 짧은 문구까지 넣어 줘요. 지금 만든 영상은 그대로 있어서 언제든 돌아갈 수 있어요.';
 
   @override
-  String get autoCutSuggestMaking => '최근 영상으로 한 편 만들고 있어요';
+  String get autoCutAiMaking => 'AI가 영상을 보고 만드는 중';
 
   @override
-  String get autoCutSuggestMakingNote => '영상은 휴대폰 안에서만 쓰고 아무 데도 보내지 않아요.';
+  String get autoCutAiWatchAd => '만드는 동안 광고 시청';
 
   @override
-  String get autoCutSuggestHide => '숨기기';
+  String get autoCutAiSubscribeToUse => '구독하고 AI 자동 컷 쓰기';
+
+  @override
+  String get autoCutAiSubscribersOnly =>
+      'AI 자동 컷은 구독자 전용이에요. 구독하면 매달 크레딧이 들어와요.';
+
+  @override
+  String get autoCutAiFailed => 'AI가 영상을 만들지 못했어요. 한 번 더 시도해 주세요.';
+
+  @override
+  String get autoCutAiFailedSaved =>
+      'AI가 영상을 만들지 못했어요. 다시 누르면 이번에는 광고 없이 만들어요.';
+
+  @override
+  String get autoCutAiOffline => 'AI에 연결하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get autoCutAiAdNotFinished => '광고를 끝까지 보면 AI가 만든 영상을 볼 수 있어요.';
+
+  @override
+  String get autoCutAiFreeUsed =>
+      '이 폰에서는 무료 AI 자동 컷을 이미 사용했어요. 다시 눌러 다른 방법으로 만들어 주세요.';
 
   @override
   String get editorToolEffect => '효과';
+
+  @override
+  String get beatEffects => '박자 효과';
 
   @override
   String get effectTabLooks => '색감';
@@ -2703,5 +2728,119 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String autoCutAboutSeconds(int seconds) {
     return '약 $seconds초';
+  }
+
+  @override
+  String get homeCutVideo => '영상 자르기';
+
+  @override
+  String get homeCutVideoHint => '자르기 · 나누기 · 음악 추출';
+
+  @override
+  String get videoCutSave => '영상 저장';
+
+  @override
+  String get videoCutSound => '음악 추출';
+
+  @override
+  String get videoCutStart => '시작';
+
+  @override
+  String get videoCutEnd => '끝';
+
+  @override
+  String get videoCutEarlier => '0.1초 앞으로';
+
+  @override
+  String get videoCutLater => '0.1초 뒤로';
+
+  @override
+  String get videoCutVideoBusy => '영상을 저장하고 있어요';
+
+  @override
+  String get videoCutSoundBusy => '음악을 추출하고 있어요';
+
+  @override
+  String get videoCutSaved => '앨범에 저장했어요. 다른 부분도 이어서 자를 수 있어요.';
+
+  @override
+  String get videoCutSoundSaved => '음악 폴더에 저장했어요.';
+
+  @override
+  String get videoCutNoSound => '소리가 없는 영상이에요.';
+
+  @override
+  String get videoCutFailed => '저장하지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String get editorToolFrame => '크롭·회전';
+
+  @override
+  String get clipFrameTurn => '90° 회전';
+
+  @override
+  String get clipFrameFree => '자유';
+
+  @override
+  String get clipFrameReset => '초기화';
+
+  @override
+  String get videoCutKeep => '남기기';
+
+  @override
+  String get videoCutRemove => '빼기';
+
+  @override
+  String get videoCutSplit => '나누기';
+
+  @override
+  String get videoCutKeepHint => '고른 구간만 남겨요. 앞뒤를 잘라낼 때 쓰세요.';
+
+  @override
+  String get videoCutRemoveHint => '고른 구간을 빼고 앞뒤를 하나로 이어요.';
+
+  @override
+  String get videoCutSplitHint => '영상을 여러 개로 나눠 따로 저장해요.';
+
+  @override
+  String get videoCutSplitHere => '여기서 나누기';
+
+  @override
+  String videoCutSplitEvery(int seconds) {
+    return '$seconds초마다 나누기';
+  }
+
+  @override
+  String get videoCutSplitShorter => '간격 줄이기';
+
+  @override
+  String get videoCutSplitLonger => '간격 늘리기';
+
+  @override
+  String get videoCutSplitClear => '모두 지우기';
+
+  @override
+  String videoCutSaveParts(int count) {
+    return '영상 $count개 저장';
+  }
+
+  @override
+  String videoCutPartBusy(int index, int count) {
+    return '$count개 중 $index번째 영상을 저장하고 있어요';
+  }
+
+  @override
+  String videoCutPartsSaved(int count) {
+    return '영상 $count개를 앨범에 저장했어요.';
+  }
+
+  @override
+  String videoCutPartsSavedFiles(int count) {
+    return '영상 $count개를 폴더에 저장했어요.';
+  }
+
+  @override
+  String videoCutPartsStopped(int count, int total) {
+    return '$total개 중 $count개까지 저장했어요.';
   }
 }

@@ -10,12 +10,16 @@ class TrimRangeFrame extends StatelessWidget {
     required this.start,
     required this.end,
     required this.playhead,
+    this.removes = false,
   });
 
   final Widget strip;
   final double start;
   final double end;
   final double playhead;
+
+  /// The picked range is what goes: it is dimmed instead of the rest.
+  final bool removes;
 
   static const handleWidth = 18.0;
   static const _color = Color(0xFFFFC400);
@@ -46,20 +50,16 @@ class TrimRangeFrame extends StatelessWidget {
               ),
             ),
             // Dim what is left out.
-            Positioned(
-              left: hw,
-              width: startX,
-              top: 4,
-              bottom: 4,
-              child: const ColoredBox(color: Colors.black54),
-            ),
-            Positioned(
-              left: hw + endX,
-              width: width - endX,
-              top: 4,
-              bottom: 4,
-              child: const ColoredBox(color: Colors.black54),
-            ),
+            for (final (from, to) in [
+              if (removes) (startX, endX) else ...[(0.0, startX), (endX, width)],
+            ])
+              Positioned(
+                left: hw + from,
+                width: to - from,
+                top: 4,
+                bottom: 4,
+                child: const ColoredBox(color: Colors.black54),
+              ),
             // Yellow frame with a grip at each end.
             Positioned(
               left: startX,

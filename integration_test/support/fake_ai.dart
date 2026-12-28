@@ -46,6 +46,7 @@ class FakeAi {
     // Long enough for the progress dialog to be seen.
     await Future<void>.delayed(const Duration(seconds: 1));
     final action = request.url.pathSegments.last;
+    if (action == 'auto-cut') return _autoCut(request);
     if (action != 'transcribe' && action != 'scene') {
       // No test uses AI narration; one that does adds its answer here.
       return http.Response('{"error":"no fake for $action"}', 500);
@@ -63,6 +64,46 @@ class FakeAi {
             'balance': credits.balance - cost,
             'charged': cost,
           },
+        }),
+      ),
+      200,
+    );
+  }
+
+  /// Three moments of the sent clips, the last first, in the last theme.
+  http.Response _autoCut(http.Request request) {
+    final query = request.url.queryParameters;
+    final lengths = [
+      for (final clip in query['clips']!.split(','))
+        double.parse(clip.substring(1)),
+    ];
+    final starts = <double>[];
+    var at = 0.0;
+    for (final length in lengths) {
+      starts.add(at);
+      at += length;
+    }
+    final last = lengths.length - 1;
+    Map<String, Object> shot(int clip, double from, String t) => {
+      'clip': clip,
+      'start': starts[clip] + from,
+      'end': starts[clip] + from + 3,
+      'text': t,
+      'textAt': 'top',
+    };
+    return http.Response.bytes(
+      utf8.encode(
+        jsonEncode({
+          'theme': query['themes']!.split(',').last,
+          'title': '비 오는 날엔 역시 라면',
+          'titleAt': 'center',
+          'titlePack': 'effect_soft_shadow',
+          'font': 'jua',
+          'shots': [
+            shot(last, 1, ''),
+            shot(0, 1, '국물이 끝내줘요'),
+            shot(0, 6, '또 올게요'),
+          ],
         }),
       ),
       200,

@@ -1,5 +1,6 @@
 import 'package:aveditor/models/text_overlay_style.dart';
 import 'package:aveditor/models/text_style_template.dart';
+import 'package:aveditor/models/beat_hit.dart';
 import 'package:aveditor/models/video_effect.dart';
 import 'package:aveditor/utils/timeline_math.dart';
 import 'package:flutter/material.dart';
@@ -53,6 +54,7 @@ class TextOverlay {
     this.stickerGiphyId,
     this.stickerPreviewUrl,
     this.effect,
+    this.beatHits = const [],
   }) : id = id ?? const Uuid().v4();
 
   final String id;
@@ -111,9 +113,14 @@ class TextOverlay {
   /// Covers the whole frame, under all texts and stickers.
   final VideoEffect? effect;
 
+  /// Beat hits of a [isEffect] overlay without an [effect] of its own. Their
+  /// times are the video's, so they stay on the music when it is trimmed.
+  final List<BeatHit> beatHits;
+
   bool get isText => kind == OverlayKind.text;
   bool get isSticker => kind == OverlayKind.sticker;
   bool get isEffect => kind == OverlayKind.effect;
+  bool get isBeatHits => isEffect && beatHits.isNotEmpty;
 
   TextStyleTemplate? get template => TextStyleTemplateCatalog.byId(templateId);
 
@@ -185,6 +192,7 @@ class TextOverlay {
           ? this.stickerPreviewUrl
           : stickerPreviewUrl as String?,
       effect: effect ?? this.effect,
+      beatHits: beatHits,
     );
   }
 
@@ -240,6 +248,7 @@ class TextOverlay {
       stickerGiphyId: stickerGiphyId,
       stickerPreviewUrl: stickerPreviewUrl,
       effect: effect,
+      beatHits: beatHits,
     );
   }
 
@@ -268,6 +277,7 @@ class TextOverlay {
     if (stickerGiphyId != null) 'stickerGiphyId': stickerGiphyId,
     if (stickerPreviewUrl != null) 'stickerPreviewUrl': stickerPreviewUrl,
     if (effect != null) 'effect': effect!.toJson(),
+    if (beatHits.isNotEmpty) 'beatHits': BeatHit.listToJson(beatHits),
     'textAlign': textAlign.name,
     'alignmentX': alignment.x,
     'alignmentY': alignment.y,
@@ -299,6 +309,7 @@ class TextOverlay {
       stickerGiphyId: json['stickerGiphyId'] as String?,
       stickerPreviewUrl: json['stickerPreviewUrl'] as String?,
       effect: VideoEffect.tryParse(json['effect']),
+      beatHits: BeatHit.listFromJson(json['beatHits']),
       textAlign: _textAlignFromJson(json['textAlign'] as String?),
       alignment: Alignment(
         (json['alignmentX'] as num?)?.toDouble() ?? 0,
@@ -457,6 +468,14 @@ List<TextOverlay> resolveOverlayLanes(
           : overlay.copyWith(lane: laneById[overlay.id]),
   ]);
 }
+
+/// The hits of [overlays] that are within their bar on the timeline.
+List<BeatHit> beatHitsIn(List<TextOverlay> overlays) => [
+  for (final overlay in overlays)
+    if (overlay.isBeatHits)
+      for (final hit in overlay.beatHits)
+        if (overlay.isVisibleAt(hit.at)) hit,
+];
 
 /// Places [added] on fresh lanes below every existing one, packed among
 /// themselves only — AI captions never mix into a title's lane.

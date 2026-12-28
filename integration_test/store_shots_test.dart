@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/navigation/app_navigator.dart';
 import 'package:aveditor/screens/editor_screen.dart';
-import 'package:aveditor/services/auto_caption_pass.dart';
+import 'package:aveditor/services/ai_retry_pass.dart';
 import 'package:aveditor/widgets/canvas_ratio_sheet.dart';
 import 'package:aveditor/widgets/editor_dock_chrome.dart';
 import 'package:aveditor/widgets/timeline_widget.dart';
@@ -114,7 +114,7 @@ void main() {
       await File(video).copy(input.path);
     }
     final id = await createProject([input.path]);
-    await AutoCaptionPass.grant();
+    await AiRetryPass.captions.grant();
     await openSavedProject(tester, id);
 
     // Editor before captions: the auto captions chip by the clip.

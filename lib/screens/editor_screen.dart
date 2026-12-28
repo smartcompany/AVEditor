@@ -8,7 +8,9 @@ import 'package:aveditor/services/daily_free_export_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/services/auto_cut/ai_cut_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_service.dart';
+import 'package:aveditor/widgets/ai_cut_pay_sheet.dart';
 import 'package:aveditor/widgets/auto_cut_controls.dart';
 import 'package:aveditor/navigation/app_navigator.dart';
 import 'package:aveditor/services/background_task_service.dart';
@@ -20,7 +22,6 @@ import 'package:aveditor/utils/caption_range.dart';
 import 'package:aveditor/utils/caption_placement.dart';
 import 'package:aveditor/widgets/caption_setup_screen.dart';
 import 'package:aveditor/widgets/icloud_download_dialog.dart';
-import 'package:aveditor/services/auto_caption_ad.dart';
 import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
@@ -28,6 +29,7 @@ import 'package:aveditor/models/applied_transition.dart';
 import 'package:aveditor/models/auto_cut_theme.dart';
 import 'package:aveditor/models/canvas_ratio.dart';
 import 'package:aveditor/models/export_preset.dart';
+import 'package:aveditor/models/clip_frame.dart';
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/clip_trim.dart';
 import 'package:aveditor/models/project_music.dart';
@@ -46,15 +48,17 @@ import 'package:aveditor/services/premium_usage.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/widgets/premium_export_sheet.dart';
 import 'package:aveditor/widgets/selection_action_bar.dart';
+import 'package:aveditor/screens/clip_frame_screen.dart';
 import 'package:aveditor/screens/export_share_screen.dart';
 import 'package:aveditor/screens/music_picker_screen.dart';
 import 'package:aveditor/services/app_settings_service.dart';
 import 'package:aveditor/widgets/editor_onboarding_overlay.dart';
 import 'package:aveditor/services/editor_history.dart';
 import 'package:aveditor/services/audio_waveform_service.dart';
-import 'package:aveditor/services/auto_caption_pass.dart';
+import 'package:aveditor/services/ai_retry_pass.dart';
+import 'package:aveditor/services/ai_run_payment.dart';
 import 'package:aveditor/services/export_service.dart';
-import 'package:aveditor/services/first_free_captions.dart';
+import 'package:aveditor/services/first_free_run.dart';
 import 'package:aveditor/services/media_concat_service.dart';
 import 'package:aveditor/services/ending_clip_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
@@ -62,6 +66,7 @@ import 'package:aveditor/services/music_storage_service.dart';
 import 'package:aveditor/services/narration_service.dart';
 import 'package:aveditor/widgets/narration_sheet.dart';
 import 'package:aveditor/services/project_storage_service.dart';
+import 'package:aveditor/services/video_frame_grab.dart';
 import 'package:aveditor/services/video_import_service.dart';
 import 'package:aveditor/services/voice_record_service.dart';
 import 'package:aveditor/utils/platform_helper.dart';
@@ -600,6 +605,14 @@ class _EditorScreenState extends State<EditorScreen>
   late final List<AutoCut> _allAutoCuts = [?widget.autoCut?.first];
   late String? _autoCutThemeId = widget.autoCut?.first.themeId;
   String? _autoCutLoadingId;
+
+  final _aiCutService = AiCutService();
+
+  /// The AI is making its cut. Other themes can be tried meanwhile.
+  bool _aiCutRunning = false;
+
+  /// The AI's next cut needs neither an ad nor credits.
+  bool _aiCutFree = false;
 
   /// Bumped by every tap on a theme; an older one no longer shows.
   int _autoCutGen = 0;
@@ -1714,80 +1727,34 @@ class _EditorScreenState extends State<EditorScreen>
       );
     }
 
-    // Ad runs alongside recognition. [unlock] resolves at the reward (or
-    // when the ad ends / can't be shown); [adDone] when it is off screen.
-    final unlock = Completer<AdUnlockResult>();
-    final adDone = Completer<void>();
-    final adShown = Completer<void>();
+    // Ad runs alongside recognition.
+    final ad = withAd
+        ? AiRunAd.watch(
+            action: sceneMode ? sceneCaptionsFeatureId : autoCaptionsFeatureId,
+          )
+        : AiRunAd.none();
     if (withAd) {
-      unawaited(
-        watchAutoCaptionAd(
-              action: sceneMode
-                  ? sceneCaptionsFeatureId
-                  : autoCaptionsFeatureId,
-              onShown: () {
-                if (!adShown.isCompleted) adShown.complete();
-              },
-              onEarned: () {
-                if (!unlock.isCompleted) {
-                  unlock.complete(AdUnlockResult.unlocked);
-                }
-              },
-            )
-            .then((r) {
-              if (!unlock.isCompleted) unlock.complete(r);
-            })
-            .catchError((Object e) {
-              debugPrint('[AutoCaption] ad failed: $e');
-              if (!unlock.isCompleted) unlock.complete(AdUnlockResult.unlocked);
-            })
-            .whenComplete(adDone.complete),
-      );
       // The ad comes up first (preloaded when the sheet opened); the
       // progress dialog opens behind it. If the ad is slow or missing, the
       // dialog shows after a moment so the tap isn't left without feedback.
       unawaited(
         Future.any<void>([
-          adShown.future,
-          adDone.future,
+          ad.shown,
+          ad.closed,
           Future<void>.delayed(const Duration(milliseconds: 1500)),
         ]).then((_) => openDialog()),
       );
     } else {
-      unlock.complete(AdUnlockResult.unlocked);
-      adDone.complete();
       openDialog();
     }
 
-    // The ad was watched (or credits paid for a run that found no speech)
-    // but no captions came: keep a free run so the next try costs nothing.
-    // A free run that itself ends with recognition finding no speech (music
-    // etc.) is used up, never granted again — otherwise one payment let the
-    // same clip be re-sent forever at our API cost. Credits are refunded by
-    // the server only when recognition itself failed.
-    Future<bool> keepFreeRun({bool recognized = false}) async {
-      if (options.payment == AutoCaptionPayment.free) {
-        // Nothing was given for it, so there is nothing to say is kept.
-        await FirstFreeCaptions.shared.failed();
-        return false;
-      }
-      if (usePass) {
-        if (recognized) {
-          await AutoCaptionPass.use();
-          return false;
-        }
-        return AutoCaptionPass.failed();
-      }
-      if (payWithCredits) {
-        if (!recognized) return false; // refunded by the server
-        await AutoCaptionPass.grant();
-        return true;
-      }
-      if (!withAd || !unlock.isCompleted) return false;
-      if (await unlock.future != AdUnlockResult.unlocked) return false;
-      await AutoCaptionPass.grant();
-      return true;
-    }
+    Future<bool> keepFreeRun({bool recognized = false}) => keepAiRun(
+      payment: options.payment,
+      ad: ad,
+      firstRun: FirstFreeRun.captions,
+      pass: AiRetryPass.captions,
+      recognized: recognized,
+    );
 
     final language = options.language;
     final started = DateTime.now();
@@ -1811,17 +1778,19 @@ class _EditorScreenState extends State<EditorScreen>
               paidWith: options.payment.name,
               onProgress: onProgress,
             );
-      await Future.any([unlock.future, cancelSignal.future]);
+      await Future.any<Object?>([ad.unlocked, cancelSignal.future]);
       if (cancelled) throw const AutoCaptionCancelled();
-      final ad = await unlock.future;
-      if (ad != AdUnlockResult.unlocked) {
+      final adResult = await ad.unlocked;
+      if (adResult != AdUnlockResult.unlocked) {
         closeDialog();
         _track('auto_captions_failed', {
-          'reason': ad == AdUnlockResult.offline ? 'offline' : 'ad_skipped',
+          'reason': adResult == AdUnlockResult.offline
+              ? 'offline'
+              : 'ad_skipped',
         });
         if (mounted) {
           _showSnack(
-            ad == AdUnlockResult.offline
+            adResult == AdUnlockResult.offline
                 ? l10n.autoCaptionsOffline
                 : l10n.autoCaptionsAdNotFinished,
           );
@@ -1859,10 +1828,10 @@ class _EditorScreenState extends State<EditorScreen>
         'paid': options.payment.name,
         'pack': options.pack?.id ?? 'basic',
       });
-      if (usePass) await AutoCaptionPass.use();
-      await FirstFreeCaptions.shared.use();
+      if (usePass) await AiRetryPass.captions.use();
+      await FirstFreeRun.captions.use();
       // Shown once the ad is gone so it isn't missed behind it.
-      await adDone.future;
+      await ad.closed;
       if (!mounted) return;
       final doneText = sceneMode
           ? l10n.sceneCaptionsDone(added)
@@ -1875,14 +1844,14 @@ class _EditorScreenState extends State<EditorScreen>
     } on AutoCaptionCancelled {
       closeDialog();
     } on AutoCaptionException catch (e) {
-      if (e.code == 'free_used') await FirstFreeCaptions.shared.use();
+      if (e.code == 'free_used') await FirstFreeRun.captions.use();
       _track('auto_captions_failed', {
         'reason': e.code,
         'paid': options.payment.name,
         'mode': options.mode.name,
       });
       // Let the ad finish so the message is seen.
-      await Future.any([adDone.future, cancelSignal.future]);
+      await Future.any([ad.closed, cancelSignal.future]);
       final saved = !cancelled && await keepFreeRun(recognized: e.recognized);
       closeDialog();
       if (!mounted) return;
@@ -1916,7 +1885,7 @@ class _EditorScreenState extends State<EditorScreen>
         'paid': options.payment.name,
         'mode': options.mode.name,
       });
-      await Future.any([adDone.future, cancelSignal.future]);
+      await Future.any([ad.closed, cancelSignal.future]);
       final saved = !cancelled && await keepFreeRun();
       closeDialog();
       if (mounted) {
@@ -2776,7 +2745,8 @@ class _EditorScreenState extends State<EditorScreen>
     }
     if (project.segments.isEmpty) return;
     try {
-      final size = await _probe.readFrameSize(project.canvasSourcePath);
+      final source = await _probe.readFrameSize(project.canvasSourcePath);
+      final size = project.canvasFrame.sizeOf(source.width, source.height);
       if (!mounted || size.width <= 0 || size.height <= 0) return;
       final next = size.width / size.height;
       if ((next - _sourceAspect).abs() < 0.0001) return;
@@ -4005,6 +3975,7 @@ class _EditorScreenState extends State<EditorScreen>
     if (project != null) {
       unawaited(_projectStorage.save(project));
       if (widget.autoCut != null) {
+        _aiCutService.cancel();
         unawaited(AutoCutService.deleteUnusedMusic(project, _allAutoCuts));
       }
     }
@@ -5892,9 +5863,9 @@ class _EditorScreenState extends State<EditorScreen>
   /// The effect the panel changes: the selected one, else the one on screen.
   TextOverlay? get _panelEffect {
     final selected = _selectedOverlay;
-    if (selected != null && selected.isEffect) return selected;
+    if (selected?.effect != null) return selected;
     return _project?.overlays
-        .where((o) => o.isEffect && o.isVisibleAt(_playhead))
+        .where((o) => o.effect != null && o.isVisibleAt(_playhead))
         .firstOrNull;
   }
 
@@ -6049,6 +6020,46 @@ class _EditorScreenState extends State<EditorScreen>
       _syncPackedDuration(p);
     });
     unawaited(_attachTimelineCompositor(resume: false, seekTo: land));
+  }
+
+  /// Crop and turn of the selected clip, photo or video.
+  Future<void> _openClipFrame() async {
+    final project = _project;
+    final id = _selectedSegmentId;
+    if (project == null || id == null || _exporting) return;
+    final index = project.segments.indexWhere((s) => s.id == id);
+    if (index < 0) return;
+    final segment = project.segments[index];
+    final path = project.pathForSegment(segment);
+    if (path == null) return;
+    _pauseIfPlaying();
+    // The picture under the playhead, or the clip's first when it is elsewhere.
+    final into = _playhead - clipStartOnTimeline(project.segments, index);
+    final inside = into >= Duration.zero && into < segment.duration;
+    final at = segment.sourceAt(inside ? into : Duration.zero);
+    final frame = await Navigator.of(context).push<ClipFrame>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => ClipFrameScreen(
+          initial: segment.frame,
+          loadStill: () => const VideoFrameGrab().jpegBytes(
+            video: path,
+            maxHeight: 1280,
+            timeMs: at.inMilliseconds,
+            accurate: true,
+          ),
+        ),
+      ),
+    );
+    if (!mounted || frame == null || frame == segment.frame) return;
+    _track('clip_framed', {
+      'turns': frame.quarterTurns,
+      'cropped': frame.crop != ClipFrame.whole,
+    });
+    final land = _playhead;
+    _mutate((p) => p.setClipFrame(id, frame));
+    await _attachTimelineCompositor(resume: false, seekTo: land);
+    if (mounted) await _syncSourceAspectFromProject(project);
   }
 
   /// Copy of [overlay], nudged clear of the original so both stay grabbable.
@@ -6349,7 +6360,7 @@ class _EditorScreenState extends State<EditorScreen>
     final overlay = _selectedOverlay;
     if (overlay == null) return;
     if (overlay.isEffect) {
-      _openEffectPanel();
+      if (!overlay.isBeatHits) _openEffectPanel();
       return;
     }
     if (overlay.isSticker) {
@@ -8013,6 +8024,7 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _startGuides() async {
     final autoCut = widget.autoCut;
     if (autoCut != null) {
+      unawaited(_readAiCutFree());
       _togglePlay(byUser: false);
       if (autoCut.first.music == null) _showSnack(context.l10n.autoCutNoMusic);
       return;
@@ -8086,6 +8098,164 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
+  Future<FreeAiRun?> _readAiCutFree() async {
+    final run = await FreeAiRun.next(FirstFreeRun.autoCut, AiRetryPass.autoCut);
+    if (mounted) setState(() => _aiCutFree = run != null);
+    return run;
+  }
+
+  /// The AI tile: plays the cut the AI made, or has it make one (another one
+  /// when [again]). Free the first time, then for an ad or credits.
+  Future<void> _selectAiCut({bool again = false}) async {
+    final autoCut = widget.autoCut;
+    final project = _project;
+    if (autoCut == null || project == null) return;
+    if (!_autoCutChoosing || _exporting) return;
+    final made = _autoCuts[AutoCut.aiId];
+    if (_aiCutRunning) {
+      // Back to it from another theme: show it as soon as it is ready.
+      _autoCutGen++;
+      setState(() => _autoCutLoadingId = AutoCut.aiId);
+      return;
+    }
+    if (made != null && !again) {
+      final gen = ++_autoCutGen;
+      setState(() => _autoCutLoadingId = null);
+      await _showAutoCut(made, gen);
+      return;
+    }
+
+    setState(() => _aiCutRunning = true);
+    try {
+      final free = await _readAiCutFree();
+      if (!mounted) return;
+      _track('auto_cut_ai_open', {'again': again, 'free': free != null});
+      final payment = switch (free) {
+        FreeAiRun.first => AutoCaptionPayment.free,
+        FreeAiRun.retry => AutoCaptionPayment.pass,
+        null => await showAiCutPaySheet(context),
+      };
+      if (payment == null || !mounted || !_autoCutChoosing || _exporting) {
+        return;
+      }
+      _track('auto_cut_ai_start', {'pay': payment.name, 'again': again});
+      _autoCutGen++;
+      setState(() => _autoCutLoadingId = AutoCut.aiId);
+      await _makeAiCut(project, autoCut, payment, previous: made?.aiPlan);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _aiCutRunning = false;
+          if (_autoCutLoadingId == AutoCut.aiId) _autoCutLoadingId = null;
+        });
+        unawaited(_readAiCutFree());
+      }
+    }
+  }
+
+  Future<void> _makeAiCut(
+    VideoProject project,
+    AutoCutResult autoCut,
+    AutoCaptionPayment payment, {
+    required AiCutPlan? previous,
+  }) async {
+    final l10n = context.l10n;
+    final started = DateTime.now();
+    final AiRunAd ad;
+    if (payment == AutoCaptionPayment.ad) {
+      _pauseIfPlaying();
+      ad = AiRunAd.watch(action: autoCutAiFeatureId);
+    } else {
+      ad = AiRunAd.none();
+    }
+
+    void failed(String reason, [Object? error]) =>
+        AnalyticsService.instance.log('auto_cut_ai_failed', {
+          'reason': reason,
+          'pay': payment.name,
+          if (error != null) ...errorProps(error),
+        });
+
+    try {
+      final plan = await _aiCutService.plan(
+        project,
+        autoCut.footage,
+        themes: autoCut.themes,
+        locale: Localizations.localeOf(context),
+        paidWith: payment.name,
+        previous: previous,
+      );
+      final watched = await ad.unlocked;
+      if (watched != AdUnlockResult.unlocked) {
+        final offline = watched == AdUnlockResult.offline;
+        failed(offline ? 'offline' : 'ad_skipped');
+        if (!mounted) return;
+        _showSnack(
+          offline ? l10n.autoCutAiOffline : l10n.autoCutAiAdNotFinished,
+        );
+        return;
+      }
+      if (payment == AutoCaptionPayment.pass) await AiRetryPass.autoCut.use();
+      await FirstFreeRun.autoCut.use();
+      if (!mounted) return;
+      final cut = await _autoCutService.cutWithAi(
+        project,
+        autoCut.footage,
+        plan,
+        frameHeight: _overlayFrameHeight(project),
+        heard: {for (final cut in _allAutoCuts) ?cut.music?.externalId},
+      );
+      _allAutoCuts.add(cut);
+      AnalyticsService.instance.log('auto_cut_ai_made', {
+        'theme': plan.theme.id,
+        'pay': payment.name,
+        'again': previous != null,
+        'music': cut.music != null,
+        'shots': cut.segments.length,
+        'texts': cut.texts.length,
+        'seconds': cut.length.inSeconds,
+        'make_ms': DateTime.now().difference(started).inMilliseconds,
+      });
+      if (!mounted) {
+        // Too late for the clean-up in [dispose].
+        await AutoCutService.deleteUnusedMusic(project, [cut]);
+        return;
+      }
+      _autoCuts[AutoCut.aiId] = cut;
+      // Not behind the ad's end card.
+      await ad.closed;
+      if (!mounted || _autoCutLoadingId != AutoCut.aiId) return;
+      await _showAutoCut(cut, _autoCutGen);
+    } on AutoCaptionCancelled {
+      // The editor was left.
+    } catch (error, stack) {
+      final code = error is AutoCaptionException ? error.code : null;
+      failed(code ?? 'exception', code == null ? error : null);
+      if (code == 'free_used') await FirstFreeRun.autoCut.use();
+      // Let the ad finish so the message is seen, and counts as watched.
+      await ad.closed;
+      final saved = await keepAiRun(
+        payment: payment,
+        ad: ad,
+        firstRun: FirstFreeRun.autoCut,
+        pass: AiRetryPass.autoCut,
+      );
+      if (!mounted) return;
+      final message = switch (code) {
+        'insufficient_credits' => l10n.autoCaptionsCreditsShort,
+        'free_used' => l10n.autoCutAiFreeUsed,
+        _ when saved => l10n.autoCutAiFailedSaved,
+        'network' => l10n.autoCutAiOffline,
+        _ => l10n.autoCutAiFailed,
+      };
+      if (code != null) {
+        _showSnack(message);
+        return;
+      }
+      showLoggedSnackBar(context, message, error: error, stackTrace: stack);
+    }
+  }
+
   /// Puts [cut] on the timeline and plays it from the start.
   Future<void> _showAutoCut(AutoCut cut, int gen) async {
     final project = _project;
@@ -8148,7 +8318,14 @@ class _EditorScreenState extends State<EditorScreen>
             duration: _sequenceDuration,
             onTogglePlay: _togglePlay,
             onSelect: _selectAutoCutTheme,
+            aiRunning: _aiCutRunning,
+            aiFree: _aiCutFree,
+            onAi: _selectAiCut,
             onAgain: () {
+              if (_autoCutThemeId == AutoCut.aiId) {
+                unawaited(_selectAiCut(again: true));
+                return;
+              }
               for (final theme in autoCut.themes) {
                 if (theme.id != _autoCutThemeId) continue;
                 unawaited(_selectAutoCutTheme(theme, again: true));
@@ -8305,12 +8482,13 @@ class _EditorScreenState extends State<EditorScreen>
     if (overlay != null) {
       if (overlay.isEffect) {
         return [
-          SelectionAction(
-            key: const ValueKey('selection-edit'),
-            icon: Icons.auto_awesome_rounded,
-            label: l10n.editorToolEdit,
-            onPressed: _openEffectPanel,
-          ),
+          if (!overlay.isBeatHits)
+            SelectionAction(
+              key: const ValueKey('selection-edit'),
+              icon: Icons.auto_awesome_rounded,
+              label: l10n.editorToolEdit,
+              onPressed: _openEffectPanel,
+            ),
           delete(() => _deleteOverlay(overlay.id)),
         ];
       }
@@ -8342,6 +8520,12 @@ class _EditorScreenState extends State<EditorScreen>
           label: l10n.editorToolSpeed,
           onPressed: _toggleSpeedBar,
         ),
+      SelectionAction(
+        key: const ValueKey('editor-tool-frame'),
+        icon: Icons.crop_rotate_rounded,
+        label: l10n.editorToolFrame,
+        onPressed: () => unawaited(_openClipFrame()),
+      ),
       delete(_deleteSelectedSegment),
     ];
   }

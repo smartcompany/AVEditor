@@ -32,6 +32,14 @@ class SaveToFileService {
     return location?.path;
   }
 
+  /// Finder folder panel, for several files. Null when cancelled.
+  Future<String?> pickFolder() => getDirectoryPath();
+
+  /// Copies [path] into [folder] under its own name, next to what is there.
+  Future<void> copyInto(String folder, String path) => File(path).copy(
+    _freePath(folder, p.basenameWithoutExtension(path), p.extension(path)),
+  );
+
   /// One file: Finder save panel. Several: pick a folder. False when the
   /// panel is cancelled.
   Future<bool> saveCopies(

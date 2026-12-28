@@ -2238,10 +2238,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorToolDuplicate => 'Duplicate';
 
   @override
-  String get homeNewVideo => 'New video';
+  String get homeNewVideo => 'Edit video';
 
   @override
-  String get homeNewVideoHint => 'Pick photos or videos to start';
+  String get homeNewVideoHint => 'From photos & videos';
 
   @override
   String get homeEmptyTitle => 'No videos yet';
@@ -2777,27 +2777,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoCutFailed => 'Couldn\'t make it. Please try once more.';
 
   @override
-  String get autoCutSuggestTitle => 'Made from your recent videos';
+  String get autoCutAi => 'AI pick';
 
   @override
-  String get autoCutSuggestBody =>
-      'Switch the theme or start editing right away.';
+  String get autoCutAiFree => 'Free';
 
   @override
-  String get autoCutSuggestOpen => 'Open this video';
+  String get autoCutAiHint =>
+      'AI watches your clips, then picks the best moments, a matching style, a title and short lines. Your current video stays, so you can always go back.';
 
   @override
-  String get autoCutSuggestMaking => 'Making a video from your recent clips';
+  String get autoCutAiMaking => 'AI is watching your clips';
 
   @override
-  String get autoCutSuggestMakingNote =>
-      'Your clips stay on your phone. They aren\'t sent anywhere.';
+  String get autoCutAiWatchAd => 'Watch an ad while AI works';
 
   @override
-  String get autoCutSuggestHide => 'Hide';
+  String get autoCutAiSubscribeToUse => 'Subscribe to use AI auto cut';
+
+  @override
+  String get autoCutAiSubscribersOnly =>
+      'AI auto cut is for subscribers. You get credits every month.';
+
+  @override
+  String get autoCutAiFailed =>
+      'AI couldn\'t make a video this time. Please try again.';
+
+  @override
+  String get autoCutAiFailedSaved =>
+      'AI couldn\'t make a video this time. Your next try needs no ad.';
+
+  @override
+  String get autoCutAiOffline =>
+      'Couldn\'t reach the AI. Check your connection and try again.';
+
+  @override
+  String get autoCutAiAdNotFinished =>
+      'Watch the ad to the end to get the AI video.';
+
+  @override
+  String get autoCutAiFreeUsed =>
+      'The free AI auto cut was already used on this phone. Tap again to make one another way.';
 
   @override
   String get editorToolEffect => 'Effects';
+
+  @override
+  String get beatEffects => 'Beat effects';
 
   @override
   String get effectTabLooks => 'Colors';
@@ -2813,5 +2839,120 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String autoCutAboutSeconds(int seconds) {
     return '~${seconds}s';
+  }
+
+  @override
+  String get homeCutVideo => 'Cut video';
+
+  @override
+  String get homeCutVideoHint => 'Trim, split, get audio';
+
+  @override
+  String get videoCutSave => 'Save video';
+
+  @override
+  String get videoCutSound => 'Extract audio';
+
+  @override
+  String get videoCutStart => 'Start';
+
+  @override
+  String get videoCutEnd => 'End';
+
+  @override
+  String get videoCutEarlier => '0.1 seconds earlier';
+
+  @override
+  String get videoCutLater => '0.1 seconds later';
+
+  @override
+  String get videoCutVideoBusy => 'Saving the video';
+
+  @override
+  String get videoCutSoundBusy => 'Extracting the audio';
+
+  @override
+  String get videoCutSaved => 'Saved to your album. You can cut another part.';
+
+  @override
+  String get videoCutSoundSaved => 'Saved to the Music folder.';
+
+  @override
+  String get videoCutNoSound => 'This video has no sound.';
+
+  @override
+  String get videoCutFailed => 'Could not save. Please try again.';
+
+  @override
+  String get editorToolFrame => 'Crop';
+
+  @override
+  String get clipFrameTurn => 'Rotate 90°';
+
+  @override
+  String get clipFrameFree => 'Free';
+
+  @override
+  String get clipFrameReset => 'Reset';
+
+  @override
+  String get videoCutKeep => 'Keep';
+
+  @override
+  String get videoCutRemove => 'Remove';
+
+  @override
+  String get videoCutSplit => 'Split';
+
+  @override
+  String get videoCutKeepHint => 'Keeps only the selected part.';
+
+  @override
+  String get videoCutRemoveHint =>
+      'Removes the selected part and joins the rest.';
+
+  @override
+  String get videoCutSplitHint => 'Splits the video into separate files.';
+
+  @override
+  String get videoCutSplitHere => 'Split here';
+
+  @override
+  String videoCutSplitEvery(int seconds) {
+    return 'Split every ${seconds}s';
+  }
+
+  @override
+  String get videoCutSplitShorter => 'Shorter interval';
+
+  @override
+  String get videoCutSplitLonger => 'Longer interval';
+
+  @override
+  String get videoCutSplitClear => 'Clear all';
+
+  @override
+  String videoCutSaveParts(int count) {
+    return 'Save $count videos';
+  }
+
+  @override
+  String videoCutPartBusy(int index, int count) {
+    return 'Saving video $index of $count';
+  }
+
+  @override
+  String videoCutPartsSaved(int count) {
+    return 'Saved $count videos to your album.';
+  }
+
+  @override
+  String videoCutPartsSavedFiles(int count) {
+    return 'Saved $count videos to the folder.';
+  }
+
+  @override
+  String videoCutPartsStopped(int count, int total) {
+    return 'Saved $count of $total videos.';
   }
 }

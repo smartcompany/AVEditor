@@ -4,10 +4,12 @@ import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/text_template_pack.dart';
 import 'package:aveditor/screens/paywall_screen.dart';
+import 'package:aveditor/services/ai_run_payment.dart';
+import 'package:aveditor/services/ai_retry_pass.dart';
 import 'package:aveditor/services/auto_caption_ad.dart';
 import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/services/credit_service.dart';
-import 'package:aveditor/services/first_free_captions.dart';
+import 'package:aveditor/services/first_free_run.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
@@ -20,17 +22,7 @@ import 'package:aveditor/widgets/caption_setup_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// How a run is paid for.
-enum AutoCaptionPayment {
-  ad,
-  credits,
-
-  /// Free retry after an ad run that produced no captions.
-  pass,
-
-  /// The first captions on this phone.
-  free,
-}
+export 'package:aveditor/services/ai_run_payment.dart' show AutoCaptionPayment;
 
 /// What the user picked on the auto captions sheet.
 class AutoCaptionOptions {
@@ -177,7 +169,7 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
   var language = 'auto';
   // Earlier builds remembered the language; drop that so auto is the start.
   await prefs.remove(_prefLegacyLanguage);
-  final freeRun = await FreeCaptionsRun.next();
+  final freeRun = await FreeAiRun.next(FirstFreeRun.captions, AiRetryPass.captions);
   // Load the ad now so "광고 시청" shows it the moment it is tapped.
   if (freeRun == null && PlatformHelper.supportsAds) preloadAutoCaptionAd();
   var pack = packs.itemById(
@@ -436,6 +428,7 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
 /// Credit ids (the dashboard "크레딧 · AI" tab sets their costs).
 const autoCaptionsFeatureId = 'auto_captions';
 const sceneCaptionsFeatureId = 'scene_captions';
+const autoCutAiFeatureId = 'auto_cut_ai';
 
 /// What [aiPayButtons] say for one AI feature.
 class AiPayLabels {
@@ -471,7 +464,7 @@ List<Widget> aiPayButtons(
   required int units,
   required bool adAllowed,
   required void Function(AutoCaptionPayment payment) onStart,
-  required FreeCaptionsRun? freeRun,
+  required FreeAiRun? freeRun,
   required VoidCallback onCreditsChanged,
 }) {
   final l10n = context.l10n;
@@ -487,14 +480,14 @@ List<Widget> aiPayButtons(
 
   if (freeRun != null) {
     final (key, icon, payment, label, note) = switch (freeRun) {
-      FreeCaptionsRun.retry => (
+      FreeAiRun.retry => (
         '$keyPrefix-start-pass',
         Icons.replay,
         AutoCaptionPayment.pass,
         l10n.autoCaptionsRetryFree,
         l10n.autoCaptionsRetryFreeNote,
       ),
-      FreeCaptionsRun.first => (
+      FreeAiRun.first => (
         '$keyPrefix-start-free',
         Icons.auto_awesome_rounded,
         AutoCaptionPayment.free,

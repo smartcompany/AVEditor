@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 /// Where the bottom of a caption sits until the user moves it: ~8% above the
 /// frame's bottom (offsets run from -1 to 1).
-const _defaultBottom = 0.84;
+const captionBottom = 0.84;
 
 /// Caption saying [text] in [pack]'s look (basic white without one), at the
 /// default place. [frameHeight] is in overlay units. Load its font first
@@ -26,7 +26,7 @@ TextOverlay captionSample({
       color: pack?.style.defaultAccent ?? Colors.white,
     ),
   );
-  final dy = _defaultBottom - fitted.boxHeight / frameHeight;
+  final dy = captionBottom - fitted.boxHeight / frameHeight;
   return fitted.copyWith(offset: Offset(0, dy.clamp(0.0, 0.9)));
 }
 

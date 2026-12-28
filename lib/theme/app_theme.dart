@@ -86,6 +86,14 @@ abstract final class AppTheme {
 
   /// Primary action and current selection. One filled use per screen.
   static const accent = Color(0xFFE5318F);
+
+  /// Marks the one tool that does the work by itself (auto cut on the home
+  /// screen): [accent] running into violet. Tints and icons, never a full fill.
+  static const magic = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFFF7AB8), Color(0xFF9B8CFF)],
+  );
   static const danger = Color(0xFFFF453A);
   static const warning = Color(0xFFFFB340);
   static const success = Color(0xFF32D074);

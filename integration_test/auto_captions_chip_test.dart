@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/project_music.dart';
 import 'package:aveditor/models/text_overlay.dart';
-import 'package:aveditor/services/auto_caption_pass.dart';
+import 'package:aveditor/services/ai_retry_pass.dart';
 import 'package:aveditor/services/credit_service.dart';
-import 'package:aveditor/services/first_free_captions.dart';
+import 'package:aveditor/services/first_free_run.dart';
 import 'package:aveditor/widgets/editor_dock_chrome.dart';
 import 'package:aveditor/widgets/text_studio_panel.dart';
 import 'package:flutter/material.dart';
@@ -42,8 +42,8 @@ void main() {
     await ensureFirebase();
     fixtures = await Fixtures.create();
     // A saved free run would swap the sheet's buttons.
-    await AutoCaptionPass.use();
-    await FirstFreeCaptions.shared.use();
+    await AiRetryPass.captions.use();
+    await FirstFreeRun.captions.use();
   });
 
   /// As long as [FakeAi.speechKo]; its sound is a tone.
@@ -594,7 +594,7 @@ void main() {
   testWidgets('AC3 recognized speech becomes bottom captions', (tester) async {
     final input = await speechVideo();
     final id = await createProject([input]);
-    await AutoCaptionPass.grant(); // no ad to sit through
+    await AiRetryPass.captions.grant(); // no ad to sit through
     await openSavedProject(tester, id);
     await panPlayheadTo(tester, 0);
 
@@ -673,7 +673,7 @@ void main() {
   testWidgets('AC8 saved free run skips the ad and is used up', (tester) async {
     final input = await speechVideo();
     final id = await createProject([input]);
-    await AutoCaptionPass.grant();
+    await AiRetryPass.captions.grant();
     await openSavedProject(tester, id);
     await panPlayheadTo(tester, 0);
     await pumpUntil(
@@ -710,7 +710,7 @@ void main() {
     await settle(tester, const Duration(seconds: 2));
     final saved = await loadSaved(id);
     expect(saved.overlays.where((o) => !o.isSticker), isNotEmpty);
-    expect(await AutoCaptionPass.has(), isFalse, reason: 'pass used up');
+    expect(await AiRetryPass.captions.has(), isFalse, reason: 'pass used up');
   });
 
   testWidgets('AC10 clip split mid-speech: captions on both sides', (
@@ -729,7 +729,7 @@ void main() {
           ..add(ClipSegment(mediaId: s.mediaId, start: cut, end: s.end));
       },
     );
-    await AutoCaptionPass.grant(); // no ad to sit through
+    await AiRetryPass.captions.grant(); // no ad to sit through
     await openSavedProject(tester, id);
     await panPlayheadTo(tester, 0);
     await pumpUntil(

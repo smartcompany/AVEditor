@@ -81,6 +81,9 @@ internal class EngineCompositor {
    */
   var colorMatrix: FloatArray? = null
 
+  /** Export only: beat hits, over [colorMatrix] and under the overlays. */
+  var beatMotion: BeatMotionTrack? = null
+
   fun init(output: Surface, width: Int, height: Int) {
     eglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
     val ver = IntArray(2)
@@ -276,6 +279,11 @@ internal class EngineCompositor {
     u2f("uOffA", d.offAx, d.offAy)
     u2f("uOffB", d.offBx, d.offBy)
 
+    // vTex counts upwards, Dart's shift downwards.
+    val hit = overlayMs?.let { beatMotion?.poseAt(it) }
+    GLES20.glUniform3f(loc("uHit"), hit?.scale ?: 1f, hit?.dx ?: 0f, -(hit?.dy ?: 0f))
+    u1f("uFlash", hit?.white ?: 0f)
+
     val grade = colorMatrix
     u1f("uGraded", if (grade != null) 1f else 0f)
     if (grade != null) {
@@ -331,8 +339,18 @@ internal class EngineCompositor {
     var fy = 1f
     if (layer != null && layer.width > 0 && layer.height > 0) {
       val clipAspect = layer.width.toFloat() / layer.height.toFloat()
-      if (clipAspect > canvasAspect) fy = canvasAspect / clipAspect else fx = clipAspect / canvasAspect
+      // The canvas has even sides, a crop has any: fill it instead of leaving a
+      // hairline of black along one edge.
+      val fills = layer.frame != null && kotlin.math.abs(clipAspect / canvasAspect - 1f) < 0.01f
+      when {
+        fills -> Unit
+        clipAspect > canvasAspect -> fy = canvasAspect / clipAspect
+        else -> fx = clipAspect / canvasAspect
+      }
     }
+    val (pickX, pickY) = (layer?.frame ?: ClipFrame.WHOLE).pick()
+    GLES20.glUniform3fv(loc("uPickX$side"), 1, pickX, 0)
+    GLES20.glUniform3fv(loc("uPickY$side"), 1, pickY, 0)
     u2f("uFit$side", fx, fy)
     GLES20.glUniformMatrix4fv(loc("uMat$side"), 1, false, oesMatrix, 0)
     val tex = if (layer?.isImage == true) imageTexture(layer.path) else 0
@@ -516,9 +534,11 @@ internal class EngineCompositor {
     private const val VERTEX = """
       attribute vec4 aPos;
       varying vec2 vTex;
+      // Beat hits: scale, shift right, shift up. 1, 0, 0 = still.
+      uniform vec3 uHit;
       void main() {
         gl_Position = aPos;
-        vTex = aPos.xy * 0.5 + 0.5;
+        vTex = (aPos.xy * 0.5 - uHit.yz) / uHit.x + 0.5;
       }
     """
     private const val MAX_IMAGE_SIDE = 1920
@@ -531,6 +551,11 @@ internal class EngineCompositor {
     private const val SAMPLE_ENGINE = """
       uniform vec2 uFitA;
       uniform vec2 uFitB;
+      // Crop and turn: source point for a point of the framed picture.
+      uniform vec3 uPickXA;
+      uniform vec3 uPickYA;
+      uniform vec3 uPickXB;
+      uniform vec3 uPickYB;
       uniform mat4 uMatA;
       uniform mat4 uMatB;
       uniform float uIsImgA;
@@ -544,6 +569,10 @@ internal class EngineCompositor {
         vec2 fit = side > 0.5 ? uFitB : uFitA;
         vec2 f = (uv - vec2(0.5)) / fit + vec2(0.5);
         if (f.x < 0.0 || f.x > 1.0 || f.y < 0.0 || f.y > 1.0) return vec4(0.0, 0.0, 0.0, 1.0);
+        vec3 p = vec3(f, 1.0);
+        f = side > 0.5
+          ? vec2(dot(uPickXB, p), dot(uPickYB, p))
+          : vec2(dot(uPickXA, p), dot(uPickYA, p));
         if (side > 0.5) {
           if (uIsImgB > 0.5) return texture2D(uImgB, vec2(f.x, 1.0 - f.y));
           return texture2D(uIncoming, (uMatB * vec4(f, 0.0, 1.0)).xy);
@@ -565,16 +594,19 @@ internal class EngineCompositor {
       uniform vec3 uGradeG;
       uniform vec3 uGradeB;
       uniform vec3 uGradeBias;
+      uniform float uFlash;
 
       void main() {
         blendMain();
-        if (uGraded < 0.5) return;
-        vec3 c = gl_FragColor.rgb;
-        gl_FragColor.rgb = clamp(
-          vec3(dot(uGradeR, c), dot(uGradeG, c), dot(uGradeB, c)) + uGradeBias,
-          0.0,
-          1.0
-        );
+        if (uGraded > 0.5) {
+          vec3 c = gl_FragColor.rgb;
+          gl_FragColor.rgb = clamp(
+            vec3(dot(uGradeR, c), dot(uGradeG, c), dot(uGradeB, c)) + uGradeBias,
+            0.0,
+            1.0
+          );
+        }
+        if (uFlash > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), uFlash);
       }
 """
     private val FRAGMENT = TransitionBlendGlsl.HEAD_OES + TransitionBlendGlsl.UNIFORMS +

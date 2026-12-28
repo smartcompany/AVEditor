@@ -3,13 +3,18 @@ package com.smartcompany.aveditor
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.Intent
 import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import kotlin.concurrent.thread
 
 /// Sends an exported video straight to Instagram, TikTok, Facebook or YouTube.
 object MediaShareChannel {
@@ -56,7 +61,51 @@ object MediaShareChannel {
             shareToYouTube(activity, File(path)) { ok -> result.success(ok) }
           }
         }
+        "saveSound" -> {
+          val path = call.argument<String>("path")
+          if (path == null) {
+            result.error("bad_args", "path", null)
+          } else {
+            saveSound(activity, File(path), result)
+          }
+        }
         else -> result.notImplemented()
+      }
+    }
+  }
+
+  /**
+   * Copies [file] (.m4a) into Music/EasyCut. Replies false below Android 10,
+   * where apps need a storage permission for that.
+   */
+  private fun saveSound(activity: Activity, file: File, result: MethodChannel.Result) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+      result.success(false)
+      return
+    }
+    val resolver = activity.applicationContext.contentResolver
+    thread {
+      var uri: Uri? = null
+      try {
+        val values = ContentValues().apply {
+          put(MediaStore.Audio.Media.DISPLAY_NAME, file.name)
+          put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")
+          put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/EasyCut")
+          put(MediaStore.Audio.Media.IS_PENDING, 1)
+        }
+        val folder = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val target = checkNotNull(resolver.insert(folder, values)) { "insert" }
+        uri = target
+        checkNotNull(resolver.openOutputStream(target)) { "open" }.use { out ->
+          file.inputStream().use { it.copyTo(out) }
+        }
+        values.clear()
+        values.put(MediaStore.Audio.Media.IS_PENDING, 0)
+        resolver.update(target, values, null, null)
+        activity.runOnUiThread { result.success(true) }
+      } catch (e: Exception) {
+        uri?.let { resolver.delete(it, null, null) }
+        activity.runOnUiThread { result.error("sound_save_failed", e.message, null) }
       }
     }
   }

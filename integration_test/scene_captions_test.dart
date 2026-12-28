@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:aveditor/services/auto_caption_pass.dart';
+import 'package:aveditor/services/ai_retry_pass.dart';
 import 'package:aveditor/services/auto_caption_service.dart';
-import 'package:aveditor/services/first_free_captions.dart';
+import 'package:aveditor/services/first_free_run.dart';
 import 'package:aveditor/services/scene_clip_service.dart';
 import 'package:aveditor/services/video_frame_grab.dart';
 import 'package:aveditor/utils/caption_range.dart';
@@ -28,8 +28,8 @@ void main() {
   setUpAll(() async {
     await ensureFirebase();
     fixtures = await Fixtures.create();
-    await AutoCaptionPass.use();
-    await FirstFreeCaptions.shared.use();
+    await AiRetryPass.captions.use();
+    await FirstFreeRun.captions.use();
   });
 
   final chip = find.byKey(const Key('timeline-auto-captions'));

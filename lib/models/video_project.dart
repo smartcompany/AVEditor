@@ -1,4 +1,5 @@
 import 'package:aveditor/models/canvas_ratio.dart';
+import 'package:aveditor/models/clip_frame.dart';
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/clip_trim.dart';
 import 'package:aveditor/models/export_preset.dart';
@@ -52,6 +53,7 @@ class VideoProject {
     DateTime? updatedAt,
     this.lastExportedAt,
     this.canvasMediaId,
+    this.canvasFrame = ClipFrame.none,
     this.look,
   }) : mediaAssets = mediaAssets ?? [],
        segments =
@@ -97,6 +99,11 @@ class VideoProject {
   /// when the project is created, so reordering clips never changes the
   /// frame. Re-pinned only when that media leaves the timeline.
   String? canvasMediaId;
+
+  /// Crop and turn that the Original canvas takes from its clip. Only a clip
+  /// that is alone on the timeline changes it (see [setClipFrame]): cropping
+  /// one of several must not resize the frame of the others.
+  ClipFrame canvasFrame;
 
   /// Colour grade of the whole video; null leaves the colours alone.
   VideoLook? look;
@@ -206,6 +213,21 @@ class VideoProject {
     final pinned = canvasMediaId;
     if (pinned != null && segments.any((s) => s.mediaId == pinned)) return;
     canvasMediaId = segments.isEmpty ? null : segments.first.mediaId;
+    canvasFrame = segments.isEmpty ? ClipFrame.none : segments.first.frame;
+  }
+
+  /// Crops and turns the clip [segmentId].
+  void setClipFrame(String segmentId, ClipFrame frame) {
+    final index = segments.indexWhere((s) => s.id == segmentId);
+    if (index < 0) return;
+    final before = segments[index];
+    // Once the canvas took this clip's frame, it keeps following it.
+    final leads =
+        !canvasFrame.isNone &&
+        before.frame == canvasFrame &&
+        before.id == canvasSegment?.id;
+    if (segments.length == 1 || leads) canvasFrame = frame;
+    segments[index] = before.copyWith(frame: frame);
   }
 
   /// Media that sets the Original canvas (see [canvasSegment]).
@@ -272,6 +294,7 @@ class VideoProject {
       updatedAt: updatedAt,
       lastExportedAt: lastExportedAt,
       canvasMediaId: canvasMediaId,
+      canvasFrame: canvasFrame,
       look: look,
     );
   }
@@ -309,6 +332,7 @@ class VideoProject {
           ? null
           : (lastExportedAt ?? this.lastExportedAt),
       canvasMediaId: canvasMediaId,
+      canvasFrame: canvasFrame,
       look: look,
     );
   }
@@ -331,6 +355,7 @@ class VideoProject {
     'preset': preset.name,
     'canvas': canvas.name,
     if (canvasMediaId != null) 'canvasMediaId': canvasMediaId,
+    if (!canvasFrame.isNone) 'canvasFrame': canvasFrame.toJson(),
     if (look != null) 'look': look!.toJson(),
     'overlays': overlays.map((overlay) => overlay.toJson()).toList(),
     'musicTracks': musicTracks.map((m) => m.toJson()).toList(),
@@ -448,6 +473,7 @@ class VideoProject {
           ? null
           : DateTime.parse(json['lastExportedAt'] as String),
       canvasMediaId: json['canvasMediaId'] as String?,
+      canvasFrame: ClipFrame.fromJson(json['canvasFrame']),
       look: VideoLook.tryParse(json['look']),
     );
   }

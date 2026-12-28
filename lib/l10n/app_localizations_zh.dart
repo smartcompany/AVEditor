@@ -2127,10 +2127,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editorToolDuplicate => '复制';
 
   @override
-  String get homeNewVideo => '新建视频';
+  String get homeNewVideo => '编辑视频';
 
   @override
-  String get homeNewVideoHint => '选择照片或视频即可开始';
+  String get homeNewVideoHint => '用照片和视频制作';
 
   @override
   String get homeEmptyTitle => '还没有视频';
@@ -2625,25 +2625,47 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCutFailed => '生成失败，请再试一次。';
 
   @override
-  String get autoCutSuggestTitle => '用你最近的视频做了一条';
+  String get autoCutAi => 'AI 帮你选';
 
   @override
-  String get autoCutSuggestBody => '可以更换主题，或直接开始编辑。';
+  String get autoCutAiFree => '免费';
 
   @override
-  String get autoCutSuggestOpen => '打开这个视频';
+  String get autoCutAiHint =>
+      'AI 会看你的视频，挑出精彩瞬间和合适的主题，还会加上标题和短句。现在的视频会保留，随时可以切回来。';
 
   @override
-  String get autoCutSuggestMaking => '正在用最近的视频制作';
+  String get autoCutAiMaking => 'AI 正在看视频并制作';
 
   @override
-  String get autoCutSuggestMakingNote => '仅在手机上制作，不会发送到任何地方。';
+  String get autoCutAiWatchAd => '制作时观看广告';
 
   @override
-  String get autoCutSuggestHide => '隐藏';
+  String get autoCutAiSubscribeToUse => '订阅后使用 AI 自动剪辑';
+
+  @override
+  String get autoCutAiSubscribersOnly => 'AI 自动剪辑仅限订阅用户使用。订阅后每月都会获得积分。';
+
+  @override
+  String get autoCutAiFailed => 'AI 没能做出视频，请再试一次。';
+
+  @override
+  String get autoCutAiFailedSaved => 'AI 没能做出视频。再点一次，这次无需看广告。';
+
+  @override
+  String get autoCutAiOffline => '无法连接到 AI，请检查网络后重试。';
+
+  @override
+  String get autoCutAiAdNotFinished => '看完广告即可查看 AI 制作的视频。';
+
+  @override
+  String get autoCutAiFreeUsed => '这部手机已用过免费的 AI 自动剪辑。请再点一次，用其他方式制作。';
 
   @override
   String get editorToolEffect => '特效';
+
+  @override
+  String get beatEffects => '节拍特效';
 
   @override
   String get effectTabLooks => '滤镜';
@@ -2659,5 +2681,119 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String autoCutAboutSeconds(int seconds) {
     return '约$seconds秒';
+  }
+
+  @override
+  String get homeCutVideo => '截取视频';
+
+  @override
+  String get homeCutVideoHint => '截取 · 分割 · 提取音乐';
+
+  @override
+  String get videoCutSave => '保存视频';
+
+  @override
+  String get videoCutSound => '提取音乐';
+
+  @override
+  String get videoCutStart => '开始';
+
+  @override
+  String get videoCutEnd => '结束';
+
+  @override
+  String get videoCutEarlier => '提前0.1秒';
+
+  @override
+  String get videoCutLater => '延后0.1秒';
+
+  @override
+  String get videoCutVideoBusy => '正在保存视频';
+
+  @override
+  String get videoCutSoundBusy => '正在提取音乐';
+
+  @override
+  String get videoCutSaved => '已保存到相册。可以继续截取其他片段。';
+
+  @override
+  String get videoCutSoundSaved => '已保存到音乐文件夹。';
+
+  @override
+  String get videoCutNoSound => '该视频没有声音。';
+
+  @override
+  String get videoCutFailed => '保存失败，请重试。';
+
+  @override
+  String get editorToolFrame => '裁剪旋转';
+
+  @override
+  String get clipFrameTurn => '旋转90°';
+
+  @override
+  String get clipFrameFree => '自由';
+
+  @override
+  String get clipFrameReset => '重置';
+
+  @override
+  String get videoCutKeep => '保留';
+
+  @override
+  String get videoCutRemove => '删除';
+
+  @override
+  String get videoCutSplit => '分割';
+
+  @override
+  String get videoCutKeepHint => '只保留所选片段。';
+
+  @override
+  String get videoCutRemoveHint => '删除所选片段，并连接前后部分。';
+
+  @override
+  String get videoCutSplitHint => '将视频分成多个并分别保存。';
+
+  @override
+  String get videoCutSplitHere => '在此分割';
+
+  @override
+  String videoCutSplitEvery(int seconds) {
+    return '每$seconds秒分割';
+  }
+
+  @override
+  String get videoCutSplitShorter => '缩短间隔';
+
+  @override
+  String get videoCutSplitLonger => '延长间隔';
+
+  @override
+  String get videoCutSplitClear => '全部清除';
+
+  @override
+  String videoCutSaveParts(int count) {
+    return '保存$count个视频';
+  }
+
+  @override
+  String videoCutPartBusy(int index, int count) {
+    return '正在保存第$index个，共$count个';
+  }
+
+  @override
+  String videoCutPartsSaved(int count) {
+    return '已将$count个视频保存到相册。';
+  }
+
+  @override
+  String videoCutPartsSavedFiles(int count) {
+    return '已将$count个视频保存到文件夹。';
+  }
+
+  @override
+  String videoCutPartsStopped(int count, int total) {
+    return '已保存$total个中的$count个。';
   }
 }

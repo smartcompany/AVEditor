@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/device_store.dart';
-import 'package:aveditor/services/first_free_captions.dart';
+import 'package:aveditor/services/first_free_run.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -36,6 +36,6 @@ void main() {
       }),
     );
     expect(sent, {'deviceKey': 'old-user-0001', 'phoneId': 'phone-id'});
-    expect(await FirstFreeCaptions.shared.has(), isFalse);
+    expect(await FirstFreeRun.captions.has(), isFalse);
   });
 }

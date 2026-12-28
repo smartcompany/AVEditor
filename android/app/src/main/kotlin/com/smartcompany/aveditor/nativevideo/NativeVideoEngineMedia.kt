@@ -125,10 +125,11 @@ object NativeVideoEngineMedia {
   )
 
   /** Preview-sized orientation used by the native timeline engine. */
-  internal fun probeOriented(sourcePath: String): OrientedMeta {
+  internal fun probeOriented(sourcePath: String, frame: ClipFrame? = null): OrientedMeta {
     val probed = probe(sourcePath)
-    val w = (probed["width"] as? Int) ?: 720
-    val h = (probed["height"] as? Int) ?: 1280
+    val sourceW = (probed["width"] as? Int) ?: 720
+    val sourceH = (probed["height"] as? Int) ?: 1280
+    val (w, h) = frame?.sizeOf(sourceW, sourceH) ?: Pair(sourceW, sourceH)
     val longSide = max(w, h).coerceAtLeast(1)
     val fit = min(1.0, 720.0 / longSide)
     val outW = max(2, (kotlin.math.floor(w * fit / 2.0) * 2.0).toInt())
@@ -827,6 +828,7 @@ object NativeVideoEngineMedia {
           sourcePath = path,
           sourceDurationMs = (segment["sourceDurationMs"] as? Number)?.toLong() ?: endMs,
           mediaKind = (segment["kind"] as? String)?.lowercase(Locale.US) ?: "video",
+          frame = ClipFrame.parse(segment["frame"]),
           transitionMs = (segment["transitionDurationMs"] as? Number)?.toLong() ?: 0L,
           effect = (segment["transitionEffect"] as? String)?.lowercase(Locale.US) ?: "fade",
           layers = parseMotionLayers(segment["transitionLayers"]),
@@ -859,6 +861,7 @@ object NativeVideoEngineMedia {
         current.sourcePath == next.sourcePath &&
         current.transitionMs <= 0L &&
         current.endMs == next.startMs &&
+        current.frame == next.frame &&
         current.sameSpeedAs(next)
       ) {
         current = current.copy(
@@ -898,6 +901,7 @@ object NativeVideoEngineMedia {
         srcDurMs = compDurMs.coerceAtLeast(1L),
         sourcePath = seg.sourcePath,
         mediaKind = seg.mediaKind,
+        frame = seg.frame,
       )
     }
     return VideoPiece(
@@ -907,6 +911,7 @@ object NativeVideoEngineMedia {
       srcDurMs = srcDurMs.coerceAtLeast(1L),
       sourcePath = seg.sourcePath,
       mediaKind = seg.mediaKind,
+      frame = seg.frame,
     )
   }
 
@@ -1141,6 +1146,7 @@ private data class ExportSegment(
   /** Length of the whole file; what lies past [endMs] is trimmed away. */
   val sourceDurationMs: Long = endMs,
   val mediaKind: String = "video",
+  val frame: ClipFrame? = null,
   val transitionMs: Long,
   val effect: String,
   val layers: List<MotionLayer> = emptyList(),
@@ -1174,6 +1180,7 @@ internal data class VideoPiece(
   val sourcePath: String = "",
   val mediaKind: String = "video",
   val hidden: Boolean = false,
+  val frame: ClipFrame? = null,
 ) {
   val isImage: Boolean get() = mediaKind == "image"
 }

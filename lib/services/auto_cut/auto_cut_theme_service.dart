@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/models/auto_cut_theme.dart';
+import 'package:aveditor/models/beat_hit.dart';
 import 'package:aveditor/models/video_effect.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:flutter/foundation.dart';
@@ -27,6 +28,7 @@ class AutoCutThemeService extends ChangeNotifier {
 
   List<VideoLook> _looks = const [];
   List<VideoEffect> _effects = const [];
+  List<BeatMotionShape> _motions = const [];
 
   List<VideoLook> get looks => _looks;
   List<VideoEffect> get effects => _effects;
@@ -35,6 +37,10 @@ class AutoCutThemeService extends ChangeNotifier {
       _looks.where((look) => look.id == id).firstOrNull;
   VideoEffect? effectById(String? id) =>
       _effects.where((effect) => effect.id == id).firstOrNull;
+
+  /// Movement of a beat hit; null for one the server no longer sends.
+  BeatMotionShape? motionByKind(String kind) =>
+      _motions.where((motion) => motion.kind == kind).firstOrNull;
 
   /// What [theme] puts on a cut. One that needs a plan is shown like any
   /// other; saving the video asks for the plan or an ad.
@@ -113,6 +119,7 @@ class AutoCutThemeService extends ChangeNotifier {
     _themes = _parse(items, AutoCutTheme.tryParse);
     _looks = _parse(json['looks'], VideoLook.tryParse);
     _effects = _parse(json['effects'], VideoEffect.tryParse);
+    _motions = _parse(json['beatMotions'], BeatMotionShape.tryParse);
     notifyListeners();
     return true;
   }

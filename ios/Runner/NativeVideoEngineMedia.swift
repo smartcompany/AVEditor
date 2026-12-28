@@ -197,9 +197,14 @@ enum NativeVideoEngineMedia {
   /// locked, or restarted the media services meanwhile. Nothing is wrong with
   /// the project: the same export works again in the foreground.
   static func wasInterrupted(_ error: Error) -> Bool {
+    #if os(iOS)
     let code = (error as NSError).code
     return code == AVError.Code.operationInterrupted.rawValue
       || code == AVError.Code.mediaServicesWereReset.rawValue
+    #else
+    // A Mac app keeps encoding in the background.
+    return false
+    #endif
   }
 }
 
@@ -225,6 +230,7 @@ private struct ExportRequest {
   let music: [[String: Any]]
   /// 4x5 colour matrix for the picture (offsets 0-255); empty = unchanged.
   let colorMatrix: [CGFloat]
+  let beatMotion: BeatMotionTrack?
 
   init(args: [String: Any]) throws {
     guard let sourcePath = args["sourcePath"] as? String,
@@ -247,6 +253,7 @@ private struct ExportRequest {
     overlays = args["overlays"] as? [[String: Any]] ?? []
     music = args["music"] as? [[String: Any]] ?? []
     colorMatrix = (args["colorMatrix"] as? [NSNumber] ?? []).map { CGFloat($0.doubleValue) }
+    beatMotion = BeatMotionTrack(args["beatMotion"])
   }
 }
 
@@ -499,6 +506,7 @@ private func exportReencode(
     for case let instruction as ExportCompositionInstruction in instructions {
       instruction.rendered = rendered
       instruction.colorMatrix = request.colorMatrix
+      instruction.beatMotion = request.beatMotion
     }
     videoComp.instructions = instructions
   }
@@ -645,6 +653,55 @@ func exportFitTransform(
   return transform
 }
 
+/// Crop and turn of one clip (Dart `ClipFrame`): clockwise quarter turns, then
+/// a part of the turned picture, 0–1 from its top left corner.
+struct ClipFrame {
+  let turns: Int
+  let crop: CGRect
+
+  init?(_ raw: Any?) {
+    guard let map = raw as? [String: Any],
+          let turns = map["turns"] as? Int,
+          let left = map["left"] as? Double,
+          let top = map["top"] as? Double,
+          let width = map["width"] as? Double,
+          let height = map["height"] as? Double,
+          width > 0, height > 0
+    else { return nil }
+    self.turns = turns
+    crop = CGRect(x: left, y: top, width: width, height: height)
+  }
+
+  /// Size left of a picture of [size].
+  func size(of size: CGSize) -> CGSize {
+    let turned = turns % 2 == 1 ? CGSize(width: size.height, height: size.width) : size
+    return CGSize(width: turned.width * crop.width, height: turned.height * crop.height)
+  }
+
+  /// [image] starts at zero and is upright; so is the result.
+  func applied(to image: CIImage) -> CIImage {
+    // Core Image counts upwards: clockwise is (x, y) → (y, -x).
+    let turn: CGAffineTransform
+    switch turns {
+    case 1: turn = CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 0)
+    case 2: turn = CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: 0, ty: 0)
+    case 3: turn = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 0, ty: 0)
+    default: turn = .identity
+    }
+    let turned = orient(image, turn)
+    let e = turned.extent
+    // Whole pixels: a half covered edge would show as a dark line.
+    let left = (crop.minX * e.width).rounded()
+    let right = (crop.maxX * e.width).rounded()
+    let bottom = ((1 - crop.maxY) * e.height).rounded()
+    let top = ((1 - crop.minY) * e.height).rounded()
+    let part = CGRect(
+      x: left, y: bottom, width: max(right - left, 1), height: max(top - bottom, 1)
+    )
+    return orient(turned.cropped(to: part), .identity)
+  }
+}
+
 private struct ExportPlacement {
   let trackIndex: Int
   let start: CMTime
@@ -659,6 +716,7 @@ private struct ExportPlacement {
   let wipeEdge: String
   /// Orientation of this segment's source track (identity for baked stills).
   let preferredTransform: CGAffineTransform
+  let frame: ClipFrame?
 }
 
 /// Duration-preserving packing (all transitions): composition length = A+B.
@@ -968,7 +1026,8 @@ private func packTransitionPlacements(
         incomingScaleTo: scaleTo,
         wipeEdge: wipeEdge,
         // Stills bake upright; never inherit another clip's phone rotation.
-        preferredTransform: isImage ? .identity : videoTrack.preferredTransform
+        preferredTransform: isImage ? .identity : videoTrack.preferredTransform,
+        frame: ClipFrame(segment["frame"])
       )
     )
 
@@ -1686,7 +1745,8 @@ private func buildCustomExportInstructions(
           preferredTransform: outTx,
           incomingPreferredTransform: outTx,
           incomingScaleFrom: 0.84,
-          incomingScaleTo: 1
+          incomingScaleTo: 1,
+          outgoingFrame: placement.frame
         )
       )
     }
@@ -1714,7 +1774,8 @@ private func buildCustomExportInstructions(
             incomingPreferredTransform: .identity,
             incomingScaleFrom: placement.incomingScaleFrom,
             incomingScaleTo: placement.incomingScaleTo,
-            wipeEdge: placement.wipeEdge
+            wipeEdge: placement.wipeEdge,
+            outgoingFrame: placement.frame
           )
         )
       } else {
@@ -1732,7 +1793,9 @@ private func buildCustomExportInstructions(
             incomingPreferredTransform: oriented(next),
             incomingScaleFrom: placement.incomingScaleFrom,
             incomingScaleTo: placement.incomingScaleTo,
-            wipeEdge: placement.wipeEdge
+            wipeEdge: placement.wipeEdge,
+            outgoingFrame: placement.frame,
+            incomingFrame: next.frame
           )
         )
       }
@@ -1833,7 +1896,8 @@ func makeTimelinePreviewItem(args: [String: Any]) throws -> (item: AVPlayerItem,
     }
   }
   let natural = canvasVideo.naturalSize.applying(canvasVideo.preferredTransform)
-  let oriented = CGSize(width: abs(natural.width), height: abs(natural.height))
+  let upright = CGSize(width: abs(natural.width), height: abs(natural.height))
+  let oriented = ClipFrame(canvasSegment?["canvasFrame"])?.size(of: upright) ?? upright
   let fit = min(1.0, 720.0 / max(oriented.width, 1))
   let renderSize = CGSize(
     width: max(2, floor(oriented.width * fit / 2) * 2),
@@ -1996,6 +2060,49 @@ private func buildSourceTimePreviewInstructions(
   return instructions
 }
 
+/// Where beat hits put the whole picture, worked out in Dart (`beatPoseTrack`):
+/// `ms, scale, dx, dy, white` one after another, straight lines in between.
+final class BeatMotionTrack {
+  struct Pose {
+    let scale: CGFloat
+    /// Right and down, in frame widths and heights.
+    let dx: CGFloat
+    let dy: CGFloat
+    let white: CGFloat
+  }
+
+  private static let width = 5
+  private let values: [Double]
+  private var count: Int { values.count / Self.width }
+
+  init?(_ raw: Any?) {
+    guard let numbers = raw as? [NSNumber], numbers.count >= Self.width * 2,
+          numbers.count % Self.width == 0
+    else { return nil }
+    values = numbers.map(\.doubleValue)
+  }
+
+  /// Nil while the picture lies still.
+  func pose(atMs ms: Double) -> Pose? {
+    // First entry after `ms`.
+    var low = 0
+    var high = count
+    while low < high {
+      let middle = (low + high) / 2
+      if values[middle * Self.width] <= ms { low = middle + 1 } else { high = middle }
+    }
+    guard low > 0, low < count else { return nil }
+    let from = (low - 1) * Self.width
+    let to = low * Self.width
+    let share = (ms - values[from]) / max(values[to] - values[from], 1e-9)
+    func at(_ i: Int) -> CGFloat {
+      CGFloat(values[from + i] + (values[to + i] - values[from + i]) * share)
+    }
+    let pose = Pose(scale: at(1), dx: at(2), dy: at(3), white: at(4))
+    return pose.scale == 1 && pose.white == 0 ? nil : pose
+  }
+}
+
 final class ExportCompositionInstruction: NSObject, AVVideoCompositionInstructionProtocol {
   let timeRange: CMTimeRange
   let enablePostProcessing = true
@@ -2004,6 +2111,8 @@ final class ExportCompositionInstruction: NSObject, AVVideoCompositionInstructio
   var rendered: ExportRenderedTime?
   /// Exports only: the preview's colours are changed by Flutter.
   var colorMatrix: [CGFloat] = []
+  /// Exports only, for the same reason.
+  var beatMotion: BeatMotionTrack?
   let requiredSourceTrackIDs: [NSValue]?
   let passthroughTrackID: CMPersistentTrackID = kCMPersistentTrackID_Invalid
   let outgoingTrackID: CMPersistentTrackID
@@ -2017,6 +2126,8 @@ final class ExportCompositionInstruction: NSObject, AVVideoCompositionInstructio
   let incomingScaleFrom: CGFloat
   let incomingScaleTo: CGFloat
   let wipeEdge: String
+  let outgoingFrame: ClipFrame?
+  let incomingFrame: ClipFrame?
 
   init(
     timeRange: CMTimeRange,
@@ -2030,9 +2141,13 @@ final class ExportCompositionInstruction: NSObject, AVVideoCompositionInstructio
     incomingPreferredTransform: CGAffineTransform? = nil,
     incomingScaleFrom: CGFloat,
     incomingScaleTo: CGFloat,
-    wipeEdge: String = ""
+    wipeEdge: String = "",
+    outgoingFrame: ClipFrame? = nil,
+    incomingFrame: ClipFrame? = nil
   ) {
     self.timeRange = timeRange
+    self.outgoingFrame = outgoingFrame
+    self.incomingFrame = incomingFrame
     self.outgoingTrackID = outgoingTrackID
     self.incomingTrackID = incomingTrackID
     self.effect = effect
@@ -2181,9 +2296,9 @@ private final class ExportFrameRenderer {
     let w = CGFloat(CVPixelBufferGetWidth(destination))
     let h = CGFloat(CVPixelBufferGetHeight(destination))
     let canvas = CGRect(x: 0, y: 0, width: w, height: h)
-    let outImage = outgoing.map { placed($0, instruction.preferredTransform, canvas) }
+    let outImage = outgoing.map { placed($0, instruction.preferredTransform, instruction.outgoingFrame, canvas) }
     let inImage = incoming.map {
-      placed($0, instruction.incomingPreferredTransform, canvas)
+      placed($0, instruction.incomingPreferredTransform, instruction.incomingFrame, canvas)
     }
     let hasFx = !instruction.effect.isEmpty
       || !instruction.kind.isEmpty
@@ -2205,6 +2320,9 @@ private final class ExportFrameRenderer {
       composed = outImage ?? inImage ?? CIImage(color: .black).cropped(to: canvas)
     }
     composed = graded(composed, matrix: instruction.colorMatrix)
+    if let pose = instruction.beatMotion?.pose(atMs: compositionSeconds * 1000) {
+      composed = hit(composed, pose, canvas: canvas)
+    }
     composed = applyOverlays(composed, seconds: compositionSeconds, canvas: canvas)
     renderImage(composed, to: destination, canvas: canvas)
   }
@@ -2790,7 +2908,12 @@ private final class ExportFrameRenderer {
     translated(image, dx: dx, dy: dy, canvas: canvas).composited(over: background)
   }
 
-  private func placed(_ buffer: CVPixelBuffer, _ transform: CGAffineTransform, _ canvas: CGRect) -> CIImage {
+  private func placed(
+    _ buffer: CVPixelBuffer,
+    _ transform: CGAffineTransform,
+    _ frame: ClipFrame?,
+    _ canvas: CGRect
+  ) -> CIImage {
     // preferredTransform is defined for AVFoundation's top-left buffer.
     // CIImage is bottom-left, so conjugate by a Y flip or a 90° phone
     // recording lands upside down. Then fit the oriented picture inside the
@@ -2802,9 +2925,17 @@ private final class ExportFrameRenderer {
     )
     var extent = img.extent
     img = img.transformed(by: CGAffineTransform(translationX: -extent.origin.x, y: -extent.origin.y))
+    if let frame { img = frame.applied(to: img) }
     extent = img.extent
-    let scale = min(canvas.width / max(extent.width, 1), canvas.height / max(extent.height, 1))
-    img = img.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+    let fillX = canvas.width / max(extent.width, 1)
+    let fillY = canvas.height / max(extent.height, 1)
+    let scale = min(fillX, fillY)
+    // The canvas has even sides, a crop has any: fill it instead of leaving a
+    // hairline of black along one edge.
+    let fills = frame != nil && abs(fillX / fillY - 1) < 0.01
+    img = img.transformed(
+      by: CGAffineTransform(scaleX: fills ? fillX : scale, y: fills ? fillY : scale)
+    )
     extent = img.extent
     let tx = (canvas.width - extent.width) / 2 - extent.origin.x
     let ty = (canvas.height - extent.height) / 2 - extent.origin.y
@@ -2830,6 +2961,21 @@ private final class ExportFrameRenderer {
         "inputBiasVector": CIVector(x: m[4] / 255, y: m[9] / 255, z: m[14] / 255, w: 0),
       ])
       .applyingFilter("CIColorClamp")
+  }
+
+  /// The picture moved as Flutter's BeatMotion does in the preview.
+  private func hit(_ image: CIImage, _ pose: BeatMotionTrack.Pose, canvas: CGRect) -> CIImage {
+    // Core Image counts upwards from the bottom.
+    let moved = image
+      .transformed(by: CGAffineTransform(
+        a: pose.scale, b: 0, c: 0, d: pose.scale,
+        tx: canvas.midX * (1 - pose.scale) + pose.dx * canvas.width,
+        ty: canvas.midY * (1 - pose.scale) - pose.dy * canvas.height
+      ))
+      .cropped(to: canvas)
+    if pose.white <= 0 { return moved }
+    let white = CIImage(color: CIColor(red: 1, green: 1, blue: 1, alpha: pose.white))
+    return white.cropped(to: canvas).composited(over: moved)
   }
 
   private func applyOverlays(_ image: CIImage, seconds: Double, canvas: CGRect) -> CIImage {

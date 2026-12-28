@@ -26,16 +26,20 @@ const _highest = 0.1286;
 /// Null leaves it to the encoder's best quality.
 int? exportVideoBitrate({
   required ExportQualityProfile quality,
+
+  /// Frame rate of the export; null: the one [quality] writes.
+  int? fps,
   required int width,
   required int height,
   required List<ExportBitrateSource> sources,
 }) {
   if (quality == ExportQualityProfile.high) return null;
   final pixels = width * height;
+  final frameRate = fps ?? quality.fps;
   // Text, stickers and transitions are drawn on top: never starve them, even
   // when the source is a very light file.
-  final lowest = pixels * quality.fps * _lowest;
-  final highest = pixels * quality.fps * _highest;
+  final lowest = pixels * frameRate * _lowest;
+  final highest = pixels * frameRate * _highest;
 
   var bits = 0.0;
   var seconds = 0.0;

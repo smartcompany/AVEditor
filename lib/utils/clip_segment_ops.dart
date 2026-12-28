@@ -84,6 +84,7 @@ List<ClipSegment> _splitSegmentAtLocal(
     fadeIn: Duration.zero,
     fadeOut: segment.fadeOut,
     speed: segment.speed,
+    frame: segment.frame,
     transitionId: segment.transitionId,
     transitionDuration: segment.transitionDuration,
   );

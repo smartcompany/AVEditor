@@ -9,6 +9,7 @@ import 'package:aveditor/utils/clip_segment_ops.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/overlay_event_log.dart';
 import 'package:aveditor/utils/overlay_guides.dart';
+import 'package:aveditor/widgets/beat_motion.dart';
 import 'package:aveditor/widgets/basic_text_edit_toolbar.dart';
 import 'package:aveditor/widgets/overlay_geometry.dart';
 import 'package:aveditor/utils/text_fx_eval.dart';
@@ -1110,10 +1111,14 @@ class VideoPreviewWithOverlaysState extends State<VideoPreviewWithOverlays> {
               children: [
                 if (widget.videoChild case final videoChild?)
                   IgnorePointer(
-                    child: _VideoCanvasBackground(
-                      videoAspectRatio: widget.videoAspectRatio,
-                      videoChild: videoChild,
-                      rotation: _clipRotation,
+                    child: BeatMotion(
+                      hits: beatHitsIn(widget.overlays),
+                      position: widget.position,
+                      child: _VideoCanvasBackground(
+                        videoAspectRatio: widget.videoAspectRatio,
+                        videoChild: videoChild,
+                        rotation: _clipRotation,
+                      ),
                     ),
                   ),
                 for (final overlay in _visibleEffects)

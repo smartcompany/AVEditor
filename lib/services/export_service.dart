@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:aveditor/models/beat_hit.dart';
 import 'package:aveditor/models/canvas_ratio.dart';
 import 'package:aveditor/models/export_preset.dart';
 import 'package:aveditor/models/export_quality_profile.dart';
@@ -70,12 +71,19 @@ class ExportService {
   /// Progress at which encoding starts; the preparation before it is short.
   static const encodeStart = 0.05;
 
+  /// Largest picture and frame rate a kept source is encoded with, when it
+  /// can't be copied: what phone encoders take.
+  static const keptShortSideCap = 2160;
+  static const keptFpsCap = 60;
+
+  /// [keepSource] (cutting a part out of a video): the file keeps the size and
+  /// frame rate it has instead of the ones [quality] promises.
   Future<String> exportToFile(
     VideoProject project, {
     ExportQualityProfile quality = ExportQualityProfile.recommended,
+    bool keepSource = false,
     void Function(double progress)? onProgress,
   }) async {
-
     await TransitionCatalogService.instance.ensureInitialized();
     // Pack styles / crawl geometry resolve from the catalog during raster.
     await TextTemplatePackService.instance.ensureInitialized();
@@ -90,15 +98,23 @@ class ExportService {
     final sourceSize = await NativeVideoEngine.instance.probe(
       project.canvasSourcePath,
     );
+    final canvasSize = project.canvasFrame.sizeOf(
+      sourceSize.width,
+      sourceSize.height,
+    );
     final frame = computeCanvasFrameSize(
-      sourceWidth: sourceSize.width,
-      sourceHeight: sourceSize.height,
+      sourceWidth: canvasSize.width,
+      sourceHeight: canvasSize.height,
       canvasAspect: project.canvas.frameAspect(
-        sourceSize.width / sourceSize.height,
+        canvasSize.width / canvasSize.height,
       ),
-      shortSideCap: quality.shortSideCap,
+      shortSideCap: keepSource ? keptShortSideCap : quality.shortSideCap,
       allowUpscale: quality.allowUpscale,
     );
+    final sourceFps = sourceSize.fps;
+    final fps = keepSource && sourceFps != null
+        ? math.min(sourceFps.round(), keptFpsCap)
+        : quality.fps;
 
     final outputDir = await getTemporaryDirectory();
     final stamp = DateTime.now().millisecondsSinceEpoch;
@@ -109,7 +125,7 @@ class ExportService {
 
     // Burned in this order: effects lie under all texts and stickers.
     final visibleOverlays = [
-      ...project.overlays.where((overlay) => overlay.isEffect),
+      ...project.overlays.where((overlay) => overlay.effect != null),
       ...project.overlays.where(
         (overlay) =>
             overlay.isSticker ||
@@ -130,14 +146,19 @@ class ExportService {
     final musicPath = _musicPathForProject(project);
     final hasVideoAudio = await probeService.hasAudioStream(primaryPath);
 
-    final streamCopy = canStreamCopy(
-      project: project,
-      rasters: rasters,
-      quality: quality,
-      musicPath: musicPath,
-      sourceShortSide: math.min(sourceSize.width, sourceSize.height),
-      sourceFps: sourceSize.fps,
-    );
+    // Android always encodes: a copy there could only start on a key frame.
+    final streamCopy =
+        !(keepSource && Platform.isAndroid) &&
+        canStreamCopy(
+          project: project,
+          rasters: rasters,
+          quality: quality,
+          musicPath: musicPath,
+          sourceShortSide: keepSource
+              ? null
+              : math.min(sourceSize.width, sourceSize.height),
+          sourceFps: keepSource ? null : sourceFps,
+        );
 
     Future<Map<String, dynamic>> requestFor({
       required bool streamCopy,
@@ -146,6 +167,7 @@ class ExportService {
       rasters: rasters,
       quality: quality,
       frame: frame,
+      fps: fps,
       outputPath: outputPath,
       musicPath: musicPath,
       hasVideoAudio: hasVideoAudio,
@@ -154,6 +176,7 @@ class ExportService {
           ? null
           : exportVideoBitrate(
               quality: quality,
+              fps: fps,
               width: frame.width,
               height: frame.height,
               sources: await _bitrateSources(project),
@@ -239,6 +262,7 @@ class ExportService {
     required List<OverlayRaster> rasters,
     required ExportQualityProfile quality,
     required ExportFrameSize frame,
+    required int fps,
     required String outputPath,
     required String? musicPath,
     required bool hasVideoAudio,
@@ -317,6 +341,7 @@ class ExportService {
       });
     }
 
+    final beatHits = beatHitsIn(project.overlays);
     return {
       'sourcePath': project.primaryVideoPath,
       'outputPath': outputPath,
@@ -337,7 +362,9 @@ class ExportService {
       'quality': quality.name,
       // 4×5 colour matrix for the picture, under the overlays.
       'colorMatrix': ?project.look?.matrix,
-      'fps': quality.fps,
+      // Beat hits, over the colours and under the overlays (see beatPoseTrack).
+      if (beatHits.isNotEmpty) 'beatMotion': beatPoseTrack(beatHits),
+      'fps': fps,
       'videoBitrate': ?videoBitrate,
       'segments': segments,
       'overlays': overlays,
@@ -402,6 +429,7 @@ class ExportService {
     if (project.canvas != CanvasRatio.original) return false;
     if (project.rotation != 0) return false;
     if (project.look != null) return false;
+    if (beatHitsIn(project.overlays).isNotEmpty) return false;
     if (rasters.isNotEmpty) return false;
     if (musicPath != null) return false;
     if (project.segments.length != 1) return false;
@@ -410,6 +438,8 @@ class ExportService {
     if (asset != null && !asset.isVideo) return false;
     if (!project.segments.first.audioEnvelope.isDefault) return false;
     if (project.segments.first.speed != 1) return false;
+    if (!project.segments.first.frame.isNone) return false;
+    if (!project.canvasFrame.isNone) return false;
     return true;
   }
 
@@ -478,6 +508,7 @@ class ExportService {
       outputPath: outputPath,
       musicPath: musicPath,
       hasVideoAudio: hasVideoAudio,
+      fps: quality.fps,
       streamCopy: canStreamCopy(
         project: project,
         rasters: rasters,

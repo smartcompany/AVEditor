@@ -1,5 +1,6 @@
 import 'package:aveditor/models/applied_transition.dart';
 import 'package:aveditor/models/audio_envelope.dart';
+import 'package:aveditor/models/clip_frame.dart';
 import 'package:uuid/uuid.dart';
 
 /// Default crossfade length when a transition is applied at a cut.
@@ -26,6 +27,7 @@ class ClipSegment {
     this.fadeIn = Duration.zero,
     this.fadeOut = Duration.zero,
     this.speed = 1.0,
+    this.frame = ClipFrame.none,
     AppliedTransition? transition,
     // Legacy constructors / call sites.
     String? transitionId,
@@ -54,6 +56,9 @@ class ClipSegment {
 
   /// Playback speed: 2 plays the source twice as fast (half as long).
   final double speed;
+
+  /// Crop and turn of the picture.
+  final ClipFrame frame;
 
   /// Transition applied **after** this segment into the next one (or black pad
   /// when this is the last segment and the project has a picture/black seam).
@@ -121,6 +126,7 @@ class ClipSegment {
       'fadeInMs': fadeIn.inMilliseconds,
       'fadeOutMs': fadeOut.inMilliseconds,
       if (speed != 1) 'speed': speed,
+      if (!frame.isNone) 'frame': frame.toJson(),
       if (applied != null && !applied.isNone) 'transition': applied.toJson(),
       // Dual-write for older builds / tools still reading flat fields.
       if (applied != null && !applied.isNone) 'transitionId': applied.id,
@@ -151,6 +157,7 @@ class ClipSegment {
       fadeIn: Duration(milliseconds: json['fadeInMs'] as int? ?? 0),
       fadeOut: Duration(milliseconds: json['fadeOutMs'] as int? ?? 0),
       speed: _speedFromJson(json['speed']),
+      frame: ClipFrame.fromJson(json['frame']),
       transition: applied,
     );
   }
@@ -171,6 +178,7 @@ class ClipSegment {
     Duration? fadeIn,
     Duration? fadeOut,
     double? speed,
+    ClipFrame? frame,
     AppliedTransition? transition,
     String? transitionId,
     Duration? transitionDuration,
@@ -201,6 +209,7 @@ class ClipSegment {
       fadeIn: fadeIn ?? this.fadeIn,
       fadeOut: fadeOut ?? this.fadeOut,
       speed: speed ?? this.speed,
+      frame: frame ?? this.frame,
       transition: next,
     );
   }

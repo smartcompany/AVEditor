@@ -647,6 +647,16 @@ class AutoCaptionService {
     headers: {'Content-Type': 'application/json', ...headers},
   );
 
+  /// Posts a small video, for other features that show the AI pictures (AI
+  /// auto cut). Otherwise as [postJson].
+  Future<Map<String, dynamic>> postMedia(
+    http.Client client,
+    String action,
+    Uint8List media, {
+    required Map<String, String> query,
+    required Map<String, String> headers,
+  }) => _post(client, action, media, query: query, headers: headers);
+
   /// Posts [body] to `/api/captions/[action]` and returns the JSON answer.
   ///
   /// `x-pay` in [headers]: with `credits` the server charges the feature's
@@ -685,7 +695,7 @@ class AutoCaptionService {
         if (res.body.contains('"needs_credits"')) {
           throw const AutoCaptionException('needs_credits');
         }
-        // This phone had its free captions in an earlier install.
+        // This phone had its free run in an earlier install.
         if (res.body.contains('"free_used"')) {
           throw const AutoCaptionException('free_used');
         }

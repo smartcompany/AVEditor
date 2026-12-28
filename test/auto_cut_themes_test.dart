@@ -177,6 +177,9 @@ void main() {
             duration: const Duration(milliseconds: 13800),
             onTogglePlay: () => taps.add('play'),
             onSelect: (theme) => taps.add(theme.id),
+            aiRunning: false,
+            aiFree: true,
+            onAi: () => taps.add('ai'),
             onAgain: () => taps.add('again'),
             onEdit: () => taps.add('edit'),
             onExport: () => taps.add('export'),
@@ -205,6 +208,16 @@ void main() {
     // The made cut is known exactly, the others about.
     expect(find.text('14초'), findsOneWidget);
     expect(find.text('약 10초'), findsOneWidget);
+    // The AI tile comes first and says that it costs nothing.
+    expect(find.text('AI가 골라주기'), findsOneWidget);
+    expect(find.text('무료'), findsOneWidget);
+    expect(
+      tester.getCenter(find.byKey(const Key('auto-cut-theme-ai_pick'))).dx,
+      lessThan(tester.getCenter(find.byKey(const Key('auto-cut-theme-a'))).dx),
+    );
+    await tester.tap(find.byKey(const Key('auto-cut-theme-ai_pick')));
+    expect(taps, ['ai']);
+    taps.clear();
     for (final key in ['theme-b', 'play', 'again', 'edit', 'export']) {
       await tester.tap(find.byKey(Key('auto-cut-$key')));
     }
@@ -221,6 +234,7 @@ void main() {
     await show(loadingId: 'b');
     expect(find.text('편집'), findsNothing);
     for (final key in ['theme-c', 'again', 'edit', 'export']) {
+      await tester.ensureVisible(find.byKey(Key('auto-cut-$key')));
       await tester.tap(find.byKey(Key('auto-cut-$key')));
     }
     expect(taps, ['c']);
