@@ -1,6 +1,6 @@
 {
-  "ko": "• 홈에 ‘영상 자르기’가 생겼어요. 필요한 부분만 남기거나, 중간 장면을 빼거나, 영상 하나를 여러 개로 나눠 저장해요\n• 영상에서 음악만 따로 뽑을 수 있어요\n• 편집할 때 클립마다 화면을 자르고 회전할 수 있어요\n• 자동 컷에 ‘AI가 골라주기’가 생겼어요. AI가 좋은 장면과 테마를 고르고 제목과 문구까지 넣어 줘요\n• 자동 컷 테마가 늘었고, 박자에 맞춘 확대·번쩍임·흔들림 효과가 들어가요",
-  "en-US": "• New on the home screen: Cut video. Keep just the part you need, remove a scene from the middle, or split one video into several\n• Extract just the audio from a video\n• Crop and rotate each clip in the editor\n• New in Auto cut: AI pick. AI chooses the best moments and a theme, then adds a title and short captions\n• More Auto cut themes, with zooms, flashes and shakes on the beat",
-  "ja": "• ホームに「動画をカット」が登場。必要な部分だけ残したり、途中のシーンを取り除いたり、1本の動画を複数に分けて保存できます\n• 動画から音声だけを取り出せます\n• 編集画面で、クリップごとに切り抜きと回転ができます\n• 自動カットに「AIにおまかせ」を追加。AIが良いシーンとテーマを選び、タイトルや短い文章も入れます\n• 自動カットのテーマが増え、ビートに合わせたズーム・フラッシュ・揺れの効果が入ります",
-  "zh-Hans": "• 首页新增“截取视频”：可以只保留需要的部分、删掉中间的画面，或把一个视频分成多个保存\n• 可以单独提取视频里的音乐\n• 编辑时可以对每个片段进行裁剪和旋转\n• 自动剪辑新增“AI 帮你选”：AI 会挑选精彩画面和合适的主题，并加上标题和短句\n• 自动剪辑主题更多了，还有跟着节拍的放大、闪光和抖动特效"
+  "ko": "• 홈에 ‘영상 자르기’가 생겼어요. 필요한 부분만 남기거나, 중간 장면을 빼거나, 여러 개로 나눠 저장해요\n• 자동 컷에 ‘AI가 골라주기’가 생겼어요. AI가 좋은 장면과 테마를 고르고 제목과 문구까지 넣어 줘요\n• 편집할 때 클립마다 화면을 자르고 회전할 수 있어요\n• AI 장면 자막이 영상 끝까지 고르게 들어가고, 긴 자막도 화면을 넘지 않아요",
+  "en-US": "• New on the home screen: Cut video. Keep just the part you need, remove a scene from the middle, or split one video into several\n• New in Auto cut: AI pick. AI chooses the best moments and a theme, then adds a title and short captions\n• Crop and rotate each clip in the editor\n• AI scene captions now run evenly to the end of your video, and long captions fit the screen",
+  "ja": "• ホームに「動画をカット」が登場。必要な部分だけ残したり、途中のシーンを取り除いたり、複数に分けて保存できます\n• 自動カットに「AIにおまかせ」を追加。AIが良いシーンとテーマを選び、タイトルや短い文章も入れます\n• 編集画面で、クリップごとに切り抜きと回転ができます\n• AIシーン字幕が動画の最後までむらなく入り、長い字幕も画面からはみ出しません",
+  "zh-Hans": "• 首页新增“截取视频”：可以只保留需要的部分、删掉中间的画面，或把一个视频分成多个保存\n• 自动剪辑新增“AI 帮你选”：AI 会挑选精彩画面和合适的主题，并加上标题和短句\n• 编辑时可以对每个片段进行裁剪和旋转\n• AI 画面字幕从头到尾分布更均匀，较长的字幕也不会超出画面"
 }
