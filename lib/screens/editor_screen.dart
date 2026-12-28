@@ -1551,10 +1551,16 @@ class _EditorScreenState extends State<EditorScreen>
         : _playhead;
     void showAt(Duration at) =>
         _seek(sourceClock ? exportTimeToSourceTime(project.segments, at) : at);
-    bool fits(CaptionMode mode, CaptionRange range) => mode == CaptionMode.scene
-        ? range.length <= SceneClipService.maxDuration
-        : AutoCaptionService.speechDuration(project, source, range) <=
-              AutoCaptionService.maxAudio;
+    // Pictures are sent for the whole range, sound only where clips have it.
+    Duration lengthOf(CaptionMode mode, CaptionRange range) =>
+        mode == CaptionMode.scene
+        ? range.length
+        : AutoCaptionService.speechDuration(project, source, range);
+    bool fits(CaptionMode mode, CaptionRange range) =>
+        lengthOf(mode, range) <=
+        (mode == CaptionMode.scene
+            ? SceneClipService.maxDuration
+            : AutoCaptionService.maxAudio);
     int maxMinutesOf(CaptionMode mode) => mode == CaptionMode.scene
         ? SceneClipService.maxDuration.inMinutes
         : maxMinutes;
@@ -1574,6 +1580,7 @@ class _EditorScreenState extends State<EditorScreen>
         total: total,
         here: () => here,
         maxMinutes: maxMinutesOf,
+        payLength: lengthOf,
         fits: fits,
         pick: (mode, current, sample, pack) async {
           final placed = sample ?? await _newCaptionSample(project, pack);
@@ -1768,6 +1775,7 @@ class _EditorScreenState extends State<EditorScreen>
               tone: options.tone,
               focus: options.focus,
               paidWith: options.payment.name,
+              payLength: options.payLength,
               onProgress: onProgress,
             )
           : await service.generate(
@@ -1776,6 +1784,7 @@ class _EditorScreenState extends State<EditorScreen>
               range: range,
               language: language,
               paidWith: options.payment.name,
+              payLength: options.payLength,
               onProgress: onProgress,
             );
       await Future.any<Object?>([ad.unlocked, cancelSignal.future]);
@@ -1865,7 +1874,8 @@ class _EditorScreenState extends State<EditorScreen>
           'no_speech' when saved => l10n.autoCaptionsNoSpeechSaved,
           'no_speech' => l10n.autoCaptionsNoSpeech,
           'too_long' when !sceneMode => l10n.autoCaptionsTooLong(maxMinutes),
-          'insufficient_credits' => l10n.autoCaptionsCreditsShort,
+          'insufficient_credits' ||
+          'needs_credits' => l10n.autoCaptionsCreditsShort,
           'free_used' => l10n.autoCaptionsFreeUsed,
           _ when saved => l10n.autoCaptionsFailedSaved,
           'network' => l10n.autoCaptionsFailed,

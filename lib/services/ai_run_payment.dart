@@ -45,6 +45,18 @@ class AiRunAd {
     );
   }
 
+  /// Tests end it themselves with [debugClose].
+  @visibleForTesting
+  AiRunAd.manual() {
+    _shown.complete();
+  }
+
+  @visibleForTesting
+  void debugClose(AdUnlockResult result) {
+    _unlock(result);
+    _closed.complete();
+  }
+
   final _unlocked = Completer<AdUnlockResult>();
   final _shown = Completer<void>();
   final _closed = Completer<void>();

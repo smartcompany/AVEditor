@@ -313,12 +313,14 @@ class AutoCaptionService {
   /// [language] is an ISO 639-1 code (`ko`, `en`, …) or `auto`.
   /// [paidWith] is how the user pays: `ad`, `credits` (the server charges
   /// them) or `pass` (a saved free run); the server logs it per call.
+  /// [payLength] is what the sheet priced the run by.
   Future<List<CaptionCue>> generate(
     VideoProject project, {
     AutoCaptionSource source = AutoCaptionSource.video,
     CaptionRange? range,
     required String language,
     String paidWith = 'ad',
+    required Duration payLength,
     required void Function(AutoCaptionPhase phase, double progress) onProgress,
   }) async {
     _cancelled = false;
@@ -414,6 +416,7 @@ class AutoCaptionService {
         seconds: seconds,
         language: language,
         paidWith: paidWith,
+        payLength: payLength,
         onUploaded: () => onProgress(AutoCaptionPhase.transcribe, 0),
       );
 
@@ -458,6 +461,7 @@ class AutoCaptionService {
     required double seconds,
     required String language,
     required String paidWith,
+    required Duration payLength,
     required VoidCallback onUploaded,
   }) async {
     final client = newClient();
@@ -475,6 +479,7 @@ class AutoCaptionService {
           'Content-Type': 'audio/mp4',
           'x-audio-seconds': seconds.toStringAsFixed(2),
           'x-pay': paidWith,
+          'x-pay-seconds': '${payLength.inMilliseconds / 1000}',
           // Credits stay charged when no speech is found; this app gives a
           // free run instead (older apps still get the refund).
           'x-no-speech': 'pass',
@@ -557,6 +562,7 @@ class AutoCaptionService {
     required SceneTone tone,
     required String? focus,
     required String paidWith,
+    required Duration payLength,
     required void Function(AutoCaptionPhase phase, double progress) onProgress,
   }) async {
     _cancelled = false;
@@ -607,6 +613,7 @@ class AutoCaptionService {
           'x-frame-seconds': '${SceneClipService.frameSpacing.inSeconds}',
           if (withSound != null) 'x-video-sound': '1',
           'x-pay': paidWith,
+          'x-pay-seconds': '${payLength.inMilliseconds / 1000}',
         },
       );
       final cues = [
@@ -691,7 +698,7 @@ class AutoCaptionService {
         throw const AutoCaptionException('too_long');
       }
       if (res.statusCode == 402) {
-        // AI narration: an ad can't pay for a run this long.
+        // An ad can't pay for a run this long.
         if (res.body.contains('"needs_credits"')) {
           throw const AutoCaptionException('needs_credits');
         }

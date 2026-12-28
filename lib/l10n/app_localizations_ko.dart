@@ -2512,6 +2512,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get narrationOfferTitle => '완성된 자막을 음성으로도 만들까요?';
 
   @override
+  String get captionPlaceHint => '자막 위치가 안 맞으면 \'텍스트 목록 편집\'에서 수정해 보세요.';
+
+  @override
   String get narrationOfferYes => '예';
 
   @override
@@ -2538,13 +2541,18 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String captionsAdLimit(String length) {
+    return '광고로는 영상 $length까지 만들 수 있어요. 더 길면 크레딧으로 만들어요.';
+  }
+
+  @override
   String narrationCreditsPerBlock(String length, int cost) {
-    return 'AI 음성은 $length 분량마다 $cost 크레딧이에요.';
+    return 'AI 음성은 음성 $length마다 $cost 크레딧이에요.';
   }
 
   @override
   String narrationAdLimit(String length) {
-    return '광고로는 $length 분량까지 만들 수 있어요. 더 길면 크레딧으로 만들어요.';
+    return '광고로는 음성 약 $length까지 만들 수 있어요. 더 길면 크레딧으로 만들어요.';
   }
 
   @override

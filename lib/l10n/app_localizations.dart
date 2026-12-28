@@ -4650,6 +4650,12 @@ abstract class AppLocalizations {
   /// **'Turn the finished captions into voice too?'**
   String get narrationOfferTitle;
 
+  /// No description provided for @captionPlaceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'If the captions are in the wrong place, change it in \'Edit text list\'.'**
+  String get captionPlaceHint;
+
   /// No description provided for @narrationOfferYes.
   ///
   /// In en, this message translates to:
@@ -4686,6 +4692,12 @@ abstract class AppLocalizations {
   /// **'About {length} of speech'**
   String narrationEstimate(String length);
 
+  /// No description provided for @captionsAdLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'An ad covers up to {length} of video. Longer videos use credits.'**
+  String captionsAdLimit(String length);
+
   /// No description provided for @narrationCreditsPerBlock.
   ///
   /// In en, this message translates to:
@@ -4695,7 +4707,7 @@ abstract class AppLocalizations {
   /// No description provided for @narrationAdLimit.
   ///
   /// In en, this message translates to:
-  /// **'An ad covers up to {length} of speech. Longer narrations use credits.'**
+  /// **'An ad covers up to about {length} of speech. Longer narrations use credits.'**
   String narrationAdLimit(String length);
 
   /// No description provided for @exportShortsTooLongTitle.

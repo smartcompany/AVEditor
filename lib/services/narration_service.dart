@@ -129,10 +129,6 @@ class NarrationService {
     if (_cancelled) throw const NarrationCancelled();
   }
 
-  /// Speech one ad pays for; longer AI runs take credits per started block
-  /// (`server/lib/narration.ts` NARRATION_AD_SECONDS).
-  static const adBlock = Duration(seconds: 90);
-
   /// The pause read between two texts of one AI call.
   static const _pauseSeconds = 1.0;
 
@@ -161,13 +157,6 @@ class NarrationService {
       seconds += _pauseSeconds;
     }
     return Duration(milliseconds: (seconds * 1000).round());
-  }
-
-  /// Blocks of [adBlock] the AI run takes (≥ 1): credits are the feature
-  /// cost times this, and an ad covers only one.
-  static int cloudUnits(List<NarrationLine> lines) {
-    final ms = estimateSpeech(lines).inMilliseconds;
-    return ms <= 0 ? 1 : (ms / adBlock.inMilliseconds).ceil();
   }
 
   /// Why the AI voice can't read [lines] (an error code), or null.

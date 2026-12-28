@@ -1,17 +1,23 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/screens/text_batch_edit_screen.dart';
+import 'package:aveditor/services/ai_run_payment.dart';
+import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/narration_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/widgets/narration_sheet.dart';
+import 'package:aveditor/widgets/premium_export_sheet.dart' show AdUnlockResult;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// One second of 16-bit mono silence at 22.05 kHz.
@@ -206,6 +212,7 @@ void main() {
       });
       await settle(tester);
       expect(find.text('완성된 자막을 음성으로도 만들까요?'), findsOneWidget);
+      expect(find.textContaining('텍스트 목록 편집'), findsOneWidget);
       await tester.tap(find.text(answer));
       await settle(tester);
       expect(find.byKey(const Key('narration-offer')), findsNothing);
@@ -286,7 +293,11 @@ void main() {
     tester,
   ) async {
     PlatformHelper.debugSupportsAds = true;
-    CreditService.instance.debugSet(balance: 100, costs: {'ai_narration': 20});
+    CreditService.instance.debugSet(
+      balance: 100,
+      costs: {'ai_narration': 20},
+      adLengths: {'ai_narration': const Duration(seconds: 90)},
+    );
     addTearDown(
       () => CreditService.instance.debugSet(balance: 0, costs: const {}),
     );
@@ -307,7 +318,7 @@ void main() {
     expect(find.byKey(const Key('narration-start')), findsNothing);
     expect(find.text('크레딧 60으로 시작 (잔액 100)'), findsOneWidget);
     expect(
-      find.text('광고로는 1분 30초 분량까지 만들 수 있어요. 더 길면 크레딧으로 만들어요.'),
+      find.text('광고로는 음성 약 1분 30초까지 만들 수 있어요. 더 길면 크레딧으로 만들어요.'),
       findsOneWidget,
     );
     expect(find.textContaining('예상 길이 약 3분'), findsOneWidget);
@@ -317,7 +328,11 @@ void main() {
     tester,
   ) async {
     PlatformHelper.debugSupportsAds = true;
-    CreditService.instance.debugSet(balance: 100, costs: {'ai_narration': 20});
+    CreditService.instance.debugSet(
+      balance: 100,
+      costs: {'ai_narration': 20},
+      adLengths: {'ai_narration': const Duration(seconds: 90)},
+    );
     addTearDown(
       () => CreditService.instance.debugSet(balance: 0, costs: const {}),
     );
@@ -328,8 +343,64 @@ void main() {
     await settle(tester);
     expect(find.byKey(const Key('narration-start')), findsOneWidget);
     expect(find.text('크레딧 20으로 시작 (잔액 100)'), findsOneWidget);
-    expect(find.text('AI 음성은 1분 30초 분량마다 20 크레딧이에요.'), findsOneWidget);
+    expect(find.text('AI 음성은 음성 1분 30초마다 20 크레딧이에요.'), findsOneWidget);
   });
+
+  for (final watched in [true, false]) {
+    testWidgets('AI voice is made while the ad plays (watched: $watched)', (
+      tester,
+    ) async {
+      PlatformHelper.debugSupportsAds = true;
+      final ad = AiRunAd.manual();
+      debugNarrationAd = () => ad;
+      var calls = 0;
+      AutoCaptionService.debugClient = () => MockClient((request) async {
+        calls++;
+        return http.Response(
+          jsonEncode({
+            'token': 't',
+            'clips': [
+              for (var i = 0; i < 2; i++) base64Encode(_oneSecondWav()),
+            ],
+          }),
+          200,
+        );
+      });
+      addTearDown(() {
+        debugNarrationAd = null;
+        AutoCaptionService.debugClient = null;
+      });
+      var placed = 0;
+      await open(tester, [a, b], (audios) async => placed = audios.length);
+      await tester.tap(find.byKey(const Key('text-batch-narration')));
+      await settle(tester);
+      await tester.tap(find.text('AI 음성'));
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('narration-start')));
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      // Made already, but held back until the ad is over.
+      expect(calls, 1);
+      expect(placed, 0);
+      expect(find.byKey(const Key('narration-progress')), findsOneWidget);
+
+      ad.debugClose(
+        watched ? AdUnlockResult.unlocked : AdUnlockResult.notFinished,
+      );
+      await settle(tester);
+      expect(placed, watched ? 2 : 0);
+      expect(find.byKey(const Key('narration-progress')), findsNothing);
+      expect(
+        find.text('광고를 끝까지 보면 음성을 만들 수 있어요.'),
+        watched ? findsNothing : findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
 
   testWidgets('no button without a narration handler', (tester) async {
     tester.view.physicalSize = const Size(1170, 2532);

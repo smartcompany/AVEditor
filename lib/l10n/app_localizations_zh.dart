@@ -2470,6 +2470,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get narrationOfferTitle => '要把做好的字幕也转成语音吗？';
 
   @override
+  String get captionPlaceHint => '如果字幕位置不合适，可以在“编辑文字列表”中调整。';
+
+  @override
   String get narrationOfferYes => '是';
 
   @override
@@ -2496,13 +2499,18 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String captionsAdLimit(String length) {
+    return '观看广告最多可处理 $length 的视频，更长的需使用点数。';
+  }
+
+  @override
   String narrationCreditsPerBlock(String length, int cost) {
-    return 'AI 语音每 $length 消耗 $cost 点数。';
+    return 'AI 语音每 $length 语音消耗 $cost 点数。';
   }
 
   @override
   String narrationAdLimit(String length) {
-    return '观看广告最多可生成 $length 的旁白，更长的需使用点数。';
+    return '观看广告最多可生成约 $length 的语音，更长的需使用点数。';
   }
 
   @override

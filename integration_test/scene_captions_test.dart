@@ -175,6 +175,7 @@ void main() {
         tone: SceneTone.mood,
         focus: null,
         paidWith: 'ad',
+        payLength: SceneClipService.contentDuration(project),
         onProgress: (_, _) {},
       );
       final request = ai.requests.single;

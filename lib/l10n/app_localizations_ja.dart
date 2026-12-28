@@ -2502,6 +2502,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get narrationOfferTitle => 'できた字幕を音声にもしますか？';
 
   @override
+  String get captionPlaceHint => '字幕の位置が合わないときは「テキスト一覧編集」で直してみてください。';
+
+  @override
   String get narrationOfferYes => 'はい';
 
   @override
@@ -2528,13 +2531,18 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String captionsAdLimit(String length) {
+    return '広告で作れるのは動画$lengthまでです。それより長い場合はクレジットで作成します。';
+  }
+
+  @override
   String narrationCreditsPerBlock(String length, int cost) {
-    return 'AI音声は$lengthごとに$costクレジットです。';
+    return 'AI音声は読み上げ$lengthごとに$costクレジットです。';
   }
 
   @override
   String narrationAdLimit(String length) {
-    return '広告で作れるのは$lengthまでです。それより長い場合はクレジットで作成します。';
+    return '広告で作れるのは音声約$lengthまでです。それより長い場合はクレジットで作成します。';
   }
 
   @override

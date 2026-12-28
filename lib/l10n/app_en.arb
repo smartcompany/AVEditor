@@ -1509,6 +1509,7 @@
   "narrationAdNotFinished": "Watch the ad to the end to make the voice.",
   "narrationOffline": "You're offline, so the voice can't be made.",
   "narrationOfferTitle": "Turn the finished captions into voice too?",
+  "captionPlaceHint": "If the captions are in the wrong place, change it in 'Edit text list'.",
   "narrationOfferYes": "Yes",
   "narrationOfferNo": "No",
   "narrationLengthMinSec": "{minutes} min {seconds} s",
@@ -1546,6 +1547,14 @@
       }
     }
   },
+  "captionsAdLimit": "An ad covers up to {length} of video. Longer videos use credits.",
+  "@captionsAdLimit": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      }
+    }
+  },
   "narrationCreditsPerBlock": "The AI voice costs {cost} credits per {length} of speech.",
   "@narrationCreditsPerBlock": {
     "placeholders": {
@@ -1557,7 +1566,7 @@
       }
     }
   },
-  "narrationAdLimit": "An ad covers up to {length} of speech. Longer narrations use credits.",
+  "narrationAdLimit": "An ad covers up to about {length} of speech. Longer narrations use credits.",
   "@narrationAdLimit": {
     "placeholders": {
       "length": {

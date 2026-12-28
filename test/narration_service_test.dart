@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:aveditor/models/project_music.dart';
 import 'package:aveditor/services/music_storage_service.dart';
+import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/narration_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -139,21 +140,39 @@ void main() {
   });
 
   test('expected speech length and AI blocks', () {
+    final credits = CreditService.instance;
+    addTearDown(() => credits.debugSet(balance: 0, costs: const {}));
+    int units(List<NarrationLine> lines) => credits.unitsFor(
+      'ai_narration',
+      NarrationService.estimateSpeech(lines),
+    );
+    void adCovers(int seconds) => credits.debugSet(
+      balance: 0,
+      costs: const {},
+      adLengths: {'ai_narration': Duration(seconds: seconds)},
+    );
+    adCovers(90);
     // 20 Hangul letters (≈ 3.1 s) + 2 marks + one pause ≈ 4.2 s; spoken 4.0 s.
     final one = [_line('제주도 바다는 오늘도 맑아요. 천천히 걸어볼까요?')];
     expect(
       NarrationService.estimateSpeech(one).inMilliseconds,
       closeTo(4230, 20),
     );
-    expect(NarrationService.cloudUnits(one), 1);
+    expect(units(one), 1);
     // A long video with few words costs little: 20 short captions.
     final sparse = [for (var i = 0; i < 20; i++) _line('가나다라마', i)];
     expect(NarrationService.estimateSpeech(sparse).inSeconds, 35);
-    expect(NarrationService.cloudUnits(sparse), 1);
+    expect(units(sparse), 1);
     // Just over one block → two.
     final long = [for (var i = 0; i < 7; i++) _line('가' * 90, i)];
     expect(NarrationService.estimateSpeech(long).inSeconds, greaterThan(90));
-    expect(NarrationService.cloudUnits(long), 2);
+    expect(units(long), 2);
+    // The dashboard decides what one ad covers.
+    adCovers(30);
+    expect(units(sparse), 2);
+    // No answer from the server: it checks the run itself.
+    credits.debugSet(balance: 0, costs: const {});
+    expect(units(long), 1);
     // English reads faster per letter.
     expect(
       NarrationService.estimateSpeech([_line('a' * 130)]),

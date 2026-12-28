@@ -6,6 +6,8 @@ import 'package:aveditor/services/video_cut_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/duration_format.dart';
 import 'package:aveditor/utils/video_cut_plan.dart';
+import 'package:aveditor/widgets/trim_range_frame.dart';
+import 'package:aveditor/widgets/video_trim_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,14 +51,18 @@ class _FakePlayer extends VideoPlayerPlatform {
   @override
   Future<void> pause(int playerId) async {}
   @override
-  Future<void> seekTo(int playerId, Duration position) async {}
+  Future<void> seekTo(int playerId, Duration position) async =>
+      seeks.add(position);
+
+  final seeks = <Duration>[];
 }
 
-Future<void> _open(WidgetTester tester) async {
+Future<_FakePlayer> _open(WidgetTester tester) async {
   tester.view.physicalSize = const Size(320, 640);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  VideoPlayerPlatform.instance = _FakePlayer();
+  final player = _FakePlayer();
+  VideoPlayerPlatform.instance = player;
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
     const MethodChannel('com.smartcompany.aveditor/native_video_engine'),
     (call) async => call.method == 'probe'
@@ -74,6 +80,7 @@ Future<void> _open(WidgetTester tester) async {
   for (var i = 0; i < 5; i++) {
     await tester.pump(const Duration(milliseconds: 50));
   }
+  return player;
 }
 
 const _s = Duration(seconds: 1);
@@ -179,6 +186,61 @@ void main() {
     await tester.tap(find.byKey(const Key('video-split-clear')));
     await tester.pump();
     expect(save().onPressed, isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a quick pull on a grip moves that end, never the playhead', (
+    tester,
+  ) async {
+    final player = await _open(tester);
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    VideoTrimBar bar() => tester.widget(find.byType(VideoTrimBar));
+    Rect box() => tester.getRect(find.byType(VideoTrimBar));
+    double grip(Duration at, {required bool start}) {
+      final strip = TrimRangeFrame.stripWidth(box().width);
+      const half = TrimRangeFrame.handleWidth / 2;
+      return box().left +
+          TrimRangeFrame.handleWidth +
+          strip * (at.inMilliseconds / 10000) +
+          (start ? -half : half);
+    }
+
+    // Down at [x], a pause, then 60 px in one move, past the grip.
+    Future<void> pull(double x, double by) async {
+      player.seeks.clear();
+      final finger = await tester.startGesture(Offset(x, box().center.dy));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(player.seeks, isEmpty);
+      await finger.moveBy(Offset(by, 0));
+      await tester.pump();
+      await finger.up();
+      await tester.pump();
+    }
+
+    await pull(grip(Duration.zero, start: true), 60);
+    expect(bar().start, greaterThan(_s));
+    expect(bar().end, _s * 10);
+    await pull(grip(_s * 10, start: false), -60);
+    expect(bar().end, lessThan(_s * 9));
+
+    // The removed range: from just beside each grip.
+    await tester.tap(find.text(l10n.videoCutRemove));
+    await tester.pump();
+    final before = (start: bar().start, end: bar().end);
+    await pull(grip(before.start, start: true) - 20, -40);
+    expect(bar().start, lessThan(before.start));
+    expect(bar().end, before.end);
+    await pull(grip(before.end, start: false) + 20, 40);
+    expect(bar().end, greaterThan(before.end));
+
+    // A tap still seeks.
+    final range = (start: bar().start, end: bar().end);
+    player.seeks.clear();
+    await tester.tapAt(box().center);
+    await tester.pump();
+    expect(player.seeks.single.inMilliseconds, closeTo(5000, 60));
+    expect((start: bar().start, end: bar().end), range);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

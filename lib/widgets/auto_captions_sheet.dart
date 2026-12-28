@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/text_template_pack.dart';
@@ -29,6 +30,7 @@ class AutoCaptionOptions {
   const AutoCaptionOptions({
     required this.range,
     required this.language,
+    required this.payLength,
     this.mode = CaptionMode.speech,
     this.tone = SceneTone.info,
     this.focus,
@@ -48,6 +50,9 @@ class AutoCaptionOptions {
   /// Scene captions: what the creator asked the AI to focus on; null when
   /// left empty.
   final String? focus;
+
+  /// What the run was priced by; the server charges by the same.
+  final Duration payLength;
 
   /// Watch an ad while captions are made, or spend credits instead.
   final AutoCaptionPayment payment;
@@ -105,6 +110,7 @@ class CaptionRangeChoice {
     required this.total,
     required this.here,
     required this.maxMinutes,
+    required this.payLength,
     required this.fits,
     required this.pick,
   });
@@ -116,6 +122,9 @@ class CaptionRangeChoice {
 
   /// Longest range of each kind.
   final int Function(CaptionMode mode) maxMinutes;
+
+  /// What a run over a range is priced by.
+  final Duration Function(CaptionMode mode, CaptionRange range) payLength;
   final bool Function(CaptionMode mode, CaptionRange range) fits;
 
   /// Lets the user change the range and the caption's look and place over the
@@ -169,7 +178,10 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
   var language = 'auto';
   // Earlier builds remembered the language; drop that so auto is the start.
   await prefs.remove(_prefLegacyLanguage);
-  final freeRun = await FreeAiRun.next(FirstFreeRun.captions, AiRetryPass.captions);
+  final freeRun = await FreeAiRun.next(
+    FirstFreeRun.captions,
+    AiRetryPass.captions,
+  );
   // Load the ad now so "광고 시청" shows it the moment it is tapped.
   if (freeRun == null && PlatformHelper.supportsAds) preloadAutoCaptionAd();
   var pack = packs.itemById(
@@ -357,40 +369,61 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
                 const SizedBox(height: 20),
                 ListenableBuilder(
                   listenable: credits,
-                  builder: (context, _) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: aiPayButtons(
-                      context,
-                      sheetContext,
-                      keyPrefix: 'auto-captions',
-                      labels: AiPayLabels(
-                        watchAd: l10n.autoCaptionsWatchAd,
-                        subscribeToUse: l10n.autoCaptionsSubscribeToUse,
-                        subscribersOnly: l10n.autoCaptionsSubscribersOnly,
-                      ),
-                      featureId: sceneMode
-                          ? sceneCaptionsFeatureId
-                          : autoCaptionsFeatureId,
-                      units: 1,
-                      adAllowed: true,
-                      onStart: (payment) => Navigator.of(sheetContext).pop(
-                        AutoCaptionOptions(
-                          range: part,
-                          mode: mode,
-                          language: sceneMode ? sceneLanguage : language,
-                          tone: tone,
-                          focus: sceneMode && focus.trim().isNotEmpty
-                              ? focus.trim()
-                              : null,
-                          pack: pack,
-                          sample: placed,
-                          payment: payment,
+                  builder: (context, _) {
+                    final featureId = sceneMode
+                        ? sceneCaptionsFeatureId
+                        : autoCaptionsFeatureId;
+                    final payLength = range.payLength(mode, part);
+                    final units = credits.unitsFor(featureId, payLength);
+                    final adLength = credits.adLength(featureId);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (freeRun == null &&
+                            PlatformHelper.supportsAds &&
+                            credits.featureCost(featureId) > 0 &&
+                            adLength != null &&
+                            units > 1) ...[
+                          Text(
+                            l10n.captionsAdLimit(aiLengthLabel(l10n, adLength)),
+                            key: const Key('auto-captions-ad-limit'),
+                            style: muted,
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        ...aiPayButtons(
+                          context,
+                          sheetContext,
+                          keyPrefix: 'auto-captions',
+                          labels: AiPayLabels(
+                            watchAd: l10n.autoCaptionsWatchAd,
+                            subscribeToUse: l10n.autoCaptionsSubscribeToUse,
+                            subscribersOnly: l10n.autoCaptionsSubscribersOnly,
+                          ),
+                          featureId: featureId,
+                          units: units,
+                          adAllowed: units <= 1,
+                          onStart: (payment) => Navigator.of(sheetContext).pop(
+                            AutoCaptionOptions(
+                              range: part,
+                              mode: mode,
+                              language: sceneMode ? sceneLanguage : language,
+                              tone: tone,
+                              focus: sceneMode && focus.trim().isNotEmpty
+                                  ? focus.trim()
+                                  : null,
+                              pack: pack,
+                              sample: placed,
+                              payment: payment,
+                              payLength: payLength,
+                            ),
+                          ),
+                          freeRun: freeRun,
+                          onCreditsChanged: () => setSheetState(() {}),
                         ),
-                      ),
-                      freeRun: freeRun,
-                      onCreditsChanged: () => setSheetState(() {}),
-                    ),
-                  ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -425,6 +458,16 @@ Future<AutoCaptionOptions?> showAutoCaptionsSheet(
   return result;
 }
 
+/// [d] as a short length ("1분 30초"), rounded up to whole seconds.
+String aiLengthLabel(AppLocalizations l10n, Duration d) {
+  final total = (d.inMilliseconds / 1000).ceil();
+  final minutes = total ~/ 60;
+  final seconds = total % 60;
+  if (minutes == 0) return l10n.narrationLengthSec(seconds);
+  if (seconds == 0) return l10n.narrationLengthMin(minutes);
+  return l10n.narrationLengthMinSec(minutes, seconds);
+}
+
 /// Credit ids (the dashboard "크레딧 · AI" tab sets their costs).
 const autoCaptionsFeatureId = 'auto_captions';
 const sceneCaptionsFeatureId = 'scene_captions';
@@ -454,7 +497,7 @@ class AiPayLabels {
 /// affordable, the ad on top when short. Tapped while short, the credits
 /// button explains (plan offer / refill date). Button keys start with
 /// [keyPrefix]. [units] times the feature's cost is charged (AI narration:
-/// per 90 s of speech); without [adAllowed] only credits can pay.
+/// per length an ad covers); without [adAllowed] only credits can pay.
 List<Widget> aiPayButtons(
   BuildContext context,
   BuildContext sheetContext, {

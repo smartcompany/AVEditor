@@ -77,6 +77,7 @@ void main() {
                     total: const Duration(minutes: 5),
                     here: () => const Duration(minutes: 1),
                     maxMinutes: (_) => 3,
+                    payLength: (_, r) => r.length,
                     fits: (_, r) => r.length <= const Duration(minutes: 3),
                     pick: (_, current, _, _) async {
                       offered = current;
@@ -208,6 +209,7 @@ void main() {
                     total: const Duration(minutes: 5),
                     here: () => Duration.zero,
                     maxMinutes: (_) => 3,
+                    payLength: (_, r) => r.length,
                     fits: (_, r) => r.length <= const Duration(minutes: 3),
                     pick: (_, _, _, _) async => null,
                   ),
@@ -253,4 +255,79 @@ void main() {
     expect(find.byType(SheetBody), findsNothing);
     expect(closed, isTrue);
   }, variant: _ios);
+
+  for (final (adMinutes, adPays) in [(3, true), (1, false)]) {
+    testWidgets('3 minutes when an ad covers $adMinutes', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(430, 1400);
+      addTearDown(tester.view.reset);
+      // No free run left: the pay buttons show.
+      SharedPreferences.setMockInitialValues({
+        'analytics_install_id': 'test-install-0001',
+        'auto_captions_first_free_tries': 0,
+      });
+      CreditService.instance.debugSet(
+        balance: 100,
+        costs: {sceneCaptionsFeatureId: 10},
+        adLengths: {sceneCaptionsFeatureId: Duration(minutes: adMinutes)},
+      );
+      AutoCaptionOptions? picked;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ko'),
+          theme: AppTheme.dark(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async {
+                  picked = await showAutoCaptionsSheet(
+                    context,
+                    range: CaptionRangeChoice(
+                      total: const Duration(minutes: 3),
+                      here: () => Duration.zero,
+                      maxMinutes: (_) => 3,
+                      payLength: (_, r) => r.length,
+                      fits: (_, r) => r.length <= const Duration(minutes: 3),
+                      pick: (_, _, _, _) async => null,
+                    ),
+                    scene: const SceneCaptionChoice(canUseSpeech: false),
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final credits = find.byKey(const Key('auto-captions-start-credits'));
+      await tester.runAsync(() async {
+        await tester.tap(find.text('open'));
+        for (var i = 0; i < 40 && credits.evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await tester.pump();
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('auto-captions-start')),
+        adPays ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text('광고로는 영상 1분까지 만들 수 있어요. 더 길면 크레딧으로 만들어요.'),
+        adPays ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.text('크레딧 ${adPays ? 10 : 30}으로 시작 (잔액 100)'),
+        findsOneWidget,
+      );
+      await tester.tap(credits);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      expect(picked?.payLength, const Duration(minutes: 3));
+    }, variant: _ios);
+  }
 }

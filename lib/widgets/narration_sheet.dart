@@ -6,6 +6,7 @@ import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/services/ai_run_payment.dart';
 import 'package:aveditor/services/auto_caption_ad.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/narration_service.dart';
@@ -33,14 +34,10 @@ const _prefTone = 'narration_tone';
 const _sampleLanguages = {'ko', 'en', 'ja', 'zh'};
 
 /// [d] as a short spoken length ("1분 10초"), to the nearest 5 s (≥ 5 s).
-String narrationLengthLabel(AppLocalizations l10n, Duration d) {
-  final total = ((d.inMilliseconds / 5000).round() * 5).clamp(5, 1 << 30);
-  final minutes = total ~/ 60;
-  final seconds = total % 60;
-  if (minutes == 0) return l10n.narrationLengthSec(seconds);
-  if (seconds == 0) return l10n.narrationLengthMin(minutes);
-  return l10n.narrationLengthMinSec(minutes, seconds);
-}
+String narrationLengthLabel(AppLocalizations l10n, Duration d) => aiLengthLabel(
+  l10n,
+  Duration(seconds: ((d.inMilliseconds / 5000).round() * 5).clamp(5, 1 << 30)),
+);
 
 /// What the user picked on the narration sheet.
 class NarrationRequest {
@@ -57,8 +54,8 @@ class NarrationRequest {
   final AutoCaptionPayment? payment;
 }
 
-/// AI captions are in ([doneText] says how many): asks whether a voice should
-/// read them too. Closing the dialog is a no.
+/// AI captions are in ([doneText] says how many): tells where to move them and
+/// asks whether a voice should read them too. Closing the dialog is a no.
 Future<bool> askForNarration(BuildContext context, String doneText) async {
   final yes = await showDialog<bool>(
     context: context,
@@ -67,7 +64,17 @@ Future<bool> askForNarration(BuildContext context, String doneText) async {
       return AlertDialog(
         key: const Key('narration-offer'),
         title: Text(l10n.narrationOfferTitle),
-        content: Text(doneText),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(doneText),
+              const SizedBox(height: AppSpace.m),
+              Text(l10n.captionPlaceHint),
+            ],
+          ),
+        ),
         actions: [
           TextButton(
             key: const Key('narration-offer-no'),
@@ -104,8 +111,12 @@ Future<void> narrateOverlays(
   showLoggedSnackBar(context, context.l10n.narrationDone(placed));
 }
 
+/// Tests put their own ad here.
+@visibleForTesting
+AiRunAd Function()? debugNarrationAd;
+
 /// Picks a voice, pays for the AI voice (ad or credits) and speaks [lines]
-/// with a progress dialog. Returns the spoken files (in a temp folder), or
+/// with a progress dialog. An ad plays while the voice is being made. Returns the spoken files (in a temp folder), or
 /// null when dismissed, cancelled or failed (failures are shown).
 Future<List<NarrationAudio>?> makeNarration(
   BuildContext context,
@@ -128,23 +139,10 @@ Future<List<NarrationAudio>?> makeNarration(
   };
   analytics.log('narration_start', props);
 
-  if (cloud && request.payment == AutoCaptionPayment.ad) {
-    final ad = await watchAutoCaptionAd(action: aiNarrationFeatureId);
-    if (!context.mounted) return null;
-    if (ad != AdUnlockResult.unlocked) {
-      analytics.log('narration_failed', {
-        ...props,
-        'reason': ad == AdUnlockResult.offline ? 'offline' : 'ad_skipped',
-      });
-      showLoggedSnackBar(
-        context,
-        ad == AdUnlockResult.offline
-            ? l10n.narrationOffline
-            : l10n.narrationAdNotFinished,
-      );
-      return null;
-    }
-  }
+  final withAd = cloud && request.payment == AutoCaptionPayment.ad;
+  final ad = withAd
+      ? debugNarrationAd?.call() ?? AiRunAd.watch(action: aiNarrationFeatureId)
+      : AiRunAd.none();
 
   final service = NarrationService.instance;
   final progress = ValueNotifier<NarrationProgress>((
@@ -152,56 +150,107 @@ Future<List<NarrationAudio>?> makeNarration(
     total: lines.length,
     waiting: false,
   ));
-  var dialogOpen = true;
+  // It may open late (behind the ad), and never once it is no longer wanted.
+  var dialogOpen = false;
+  var dialogWanted = true;
+  final cancelSignal = Completer<void>();
+  void cancel() {
+    service.cancel();
+    if (!cancelSignal.isCompleted) cancelSignal.complete();
+  }
+
   final nav = Navigator.of(context, rootNavigator: true);
-  unawaited(
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          key: const Key('narration-progress'),
-          title: Text(l10n.narrationProgressTitle),
-          content: ValueListenableBuilder<NarrationProgress>(
-            valueListenable: progress,
-            builder: (context, value, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.narrationProgress(value.done, value.total)),
-                const SizedBox(height: 12),
-                LinearProgressIndicator(
-                  value: value.total == 0 ? null : value.done / value.total,
-                ),
-                if (value.waiting) ...[
+  void openDialog() {
+    if (!dialogWanted || dialogOpen || !context.mounted) return;
+    dialogOpen = true;
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            key: const Key('narration-progress'),
+            title: Text(l10n.narrationProgressTitle),
+            content: ValueListenableBuilder<NarrationProgress>(
+              valueListenable: progress,
+              builder: (context, value, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.narrationProgress(value.done, value.total)),
                   const SizedBox(height: 12),
-                  Text(
-                    l10n.narrationWaiting,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+                  LinearProgressIndicator(
+                    value: value.total == 0 ? null : value.done / value.total,
                   ),
+                  if (value.waiting) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.narrationWaiting,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: AppTheme.muted),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              key: const Key('narration-cancel'),
-              onPressed: service.cancel,
-              child: Text(
-                MaterialLocalizations.of(dialogContext).cancelButtonLabel,
               ),
             ),
-          ],
+            actions: [
+              TextButton(
+                key: const Key('narration-cancel'),
+                onPressed: cancel,
+                child: Text(
+                  MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-    ).whenComplete(() => dialogOpen = false),
-  );
+      ).whenComplete(() => dialogOpen = false),
+    );
+  }
+
   void closeDialog() {
+    dialogWanted = false;
     if (dialogOpen && nav.canPop()) nav.pop();
     dialogOpen = false;
+  }
+
+  if (withAd) {
+    // The ad comes up first; the dialog opens behind it, or after a moment
+    // when the ad is slow, so the tap isn't left without an answer.
+    unawaited(
+      Future.any<void>([
+        ad.shown,
+        ad.closed,
+        Future<void>.delayed(const Duration(milliseconds: 1500)),
+      ]).then((_) => openDialog()),
+    );
+  } else {
+    openDialog();
+  }
+
+  // An ad that wasn't watched pays for nothing: stop the work.
+  var working = true;
+  AdUnlockResult? unpaid;
+  unawaited(
+    ad.unlocked.then((result) {
+      if (result == AdUnlockResult.unlocked) return;
+      unpaid = result;
+      if (working) service.cancel();
+    }),
+  );
+  void showUnpaid(AdUnlockResult result) {
+    final offline = result == AdUnlockResult.offline;
+    analytics.log('narration_failed', {
+      ...props,
+      'reason': offline ? 'offline' : 'ad_skipped',
+    });
+    if (!context.mounted) return;
+    showLoggedSnackBar(
+      context,
+      offline ? l10n.narrationOffline : l10n.narrationAdNotFinished,
+    );
   }
 
   final started = DateTime.now();
@@ -215,17 +264,29 @@ Future<List<NarrationAudio>?> makeNarration(
       outDir: Directory(p.join(tmp.path, 'narration_${const Uuid().v4()}')),
       onProgress: (v) => progress.value = v,
     );
+    final ms = DateTime.now().difference(started).inMilliseconds;
+    // Made before the ad ended: hand it over once the editor is in view.
+    await Future.any([ad.closed, cancelSignal.future]);
+    if (cancelSignal.isCompleted) throw const NarrationCancelled();
     closeDialog();
-    analytics.log('narration_done', {
-      ...props,
-      'ms': DateTime.now().difference(started).inMilliseconds,
-    });
+    if (unpaid case final result?) {
+      showUnpaid(result);
+      return null;
+    }
+    analytics.log('narration_done', {...props, 'ms': ms});
     return audios;
   } on NarrationCancelled {
     closeDialog();
+    if (unpaid case final result? when !cancelSignal.isCompleted) {
+      await ad.closed;
+      showUnpaid(result);
+      return null;
+    }
     analytics.log('narration_cancelled', props);
     return null;
   } on NarrationException catch (e, st) {
+    // Let the ad finish so the message is seen.
+    await Future.any([ad.closed, cancelSignal.future]);
     closeDialog();
     analytics.log('narration_failed', {...props, 'reason': e.code});
     if (!context.mounted) return null;
@@ -248,6 +309,8 @@ Future<List<NarrationAudio>?> makeNarration(
     );
     return null;
   } finally {
+    working = false;
+    closeDialog();
     progress.dispose();
   }
 }
@@ -405,9 +468,7 @@ class _NarrationSheetState extends State<_NarrationSheet> {
     ).textTheme.bodySmall?.copyWith(color: AppTheme.muted);
     final cloud = _engine == NarrationEngine.cloud;
     final cloudLimit = NarrationService.cloudLimitError(widget.lines);
-    final units = NarrationService.cloudUnits(widget.lines);
-    final blockLabel = narrationLengthLabel(l10n, NarrationService.adBlock);
-    final blockCost = CreditService.instance.featureCost(aiNarrationFeatureId);
+    final speech = NarrationService.estimateSpeech(widget.lines);
     return SheetBody(
       title: l10n.narrationSheetTitle,
       child: Column(
@@ -418,12 +479,7 @@ class _NarrationSheetState extends State<_NarrationSheet> {
           Text(l10n.narrationSheetIntro(widget.lines.length)),
           const SizedBox(height: 4),
           Text(
-            l10n.narrationEstimate(
-              narrationLengthLabel(
-                l10n,
-                NarrationService.estimateSpeech(widget.lines),
-              ),
-            ),
+            l10n.narrationEstimate(narrationLengthLabel(l10n, speech)),
             key: const Key('narration-estimate'),
             style: muted,
           ),
@@ -541,40 +597,48 @@ class _NarrationSheetState extends State<_NarrationSheet> {
           else
             ListenableBuilder(
               listenable: CreditService.instance,
-              builder: (sheetContext, _) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (blockCost > 0) ...[
-                    Text(
-                      PlatformHelper.supportsAds && units > 1
-                          ? l10n.narrationAdLimit(blockLabel)
-                          : l10n.narrationCreditsPerBlock(
-                              blockLabel,
-                              blockCost,
-                            ),
-                      key: const Key('narration-cost-note'),
-                      style: muted,
+              builder: (sheetContext, _) {
+                final credits = CreditService.instance;
+                final cost = credits.featureCost(aiNarrationFeatureId);
+                final adLength = credits.adLength(aiNarrationFeatureId);
+                final units = credits.unitsFor(aiNarrationFeatureId, speech);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (cost > 0 && adLength != null) ...[
+                      Text(
+                        PlatformHelper.supportsAds && units > 1
+                            ? l10n.narrationAdLimit(
+                                aiLengthLabel(l10n, adLength),
+                              )
+                            : l10n.narrationCreditsPerBlock(
+                                aiLengthLabel(l10n, adLength),
+                                cost,
+                              ),
+                        key: const Key('narration-cost-note'),
+                        style: muted,
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    ...aiPayButtons(
+                      context,
+                      sheetContext,
+                      keyPrefix: 'narration',
+                      labels: AiPayLabels(
+                        watchAd: l10n.narrationWatchAd,
+                        subscribeToUse: l10n.narrationSubscribeToUse,
+                        subscribersOnly: l10n.narrationSubscribersOnly,
+                      ),
+                      featureId: aiNarrationFeatureId,
+                      units: units,
+                      adAllowed: units <= 1,
+                      onStart: _start,
+                      freeRun: null,
+                      onCreditsChanged: () => setState(() {}),
                     ),
-                    const SizedBox(height: 8),
                   ],
-                  ...aiPayButtons(
-                    context,
-                    sheetContext,
-                    keyPrefix: 'narration',
-                    labels: AiPayLabels(
-                      watchAd: l10n.narrationWatchAd,
-                      subscribeToUse: l10n.narrationSubscribeToUse,
-                      subscribersOnly: l10n.narrationSubscribersOnly,
-                    ),
-                    featureId: aiNarrationFeatureId,
-                    units: units,
-                    adAllowed: units <= 1,
-                    onStart: _start,
-                    freeRun: null,
-                    onCreditsChanged: () => setState(() {}),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
         ],
       ),

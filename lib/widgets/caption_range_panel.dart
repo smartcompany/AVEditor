@@ -109,13 +109,11 @@ class _CaptionRangePanelState extends State<CaptionRangePanel> {
     final x = dx - TrimRangeFrame.handleWidth;
     final startX = width * _part(_range.start);
     final endX = width * _part(_range.end);
-    const grab = TrimRangeFrame.handleWidth * 1.5;
     _dragFrom = _range;
     _dragX = x;
-    if ((x - startX).abs() <= grab && x <= (startX + endX) / 2) {
-      _drag = _Drag.start;
-    } else if ((x - endX).abs() <= grab) {
-      _drag = _Drag.end;
+    final grip = TrimRangeFrame.gripAt(x, startX: startX, endX: endX);
+    if (grip != null) {
+      _drag = grip ? _Drag.start : _Drag.end;
     } else if (x > startX && x < endX && _range != _whole) {
       _drag = _Drag.move;
     } else {

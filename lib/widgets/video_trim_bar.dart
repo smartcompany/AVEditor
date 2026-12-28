@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:aveditor/services/video_filmstrip_cache.dart';
 import 'package:aveditor/widgets/trim_range_frame.dart';
 import 'package:aveditor/widgets/video_thumbnail_scrubber.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -80,6 +81,9 @@ class _VideoTrimBarState extends State<VideoTrimBar> {
   var _loadGen = 0;
   _Drag? _drag;
 
+  /// From the finger to the end it holds, so the end doesn't jump to it.
+  var _gripOffset = 0.0;
+
   Duration get _duration => widget.player.value.duration;
 
   @override
@@ -146,28 +150,29 @@ class _VideoTrimBarState extends State<VideoTrimBar> {
   Duration _timeAt(double dx, double stripWidth) =>
       VideoThumbnailScrubber.positionAt(dx, stripWidth, _duration);
 
-  void _onDragStart(Offset local, double stripWidth) {
-    final dx = local.dx - VideoTrimBar.handleWidth;
+  void _onDragStart(double dx, double stripWidth) {
+    final x = dx - VideoTrimBar.handleWidth;
     final startX = _xOf(widget.start, stripWidth);
     final endX = _xOf(widget.end, stripWidth);
-    const grab = VideoTrimBar.handleWidth * 1.5;
-    if ((dx - startX).abs() <= grab && dx <= (startX + endX) / 2) {
-      _drag = _Drag.start;
-    } else if ((dx - endX).abs() <= grab) {
-      _drag = _Drag.end;
-    } else {
+    var grip = TrimRangeFrame.gripAt(x, startX: startX, endX: endX);
+    // Nothing to see outside a kept range: a drag there brings its end.
+    if (!widget.removes && x < startX) grip = true;
+    if (!widget.removes && x > endX) grip = false;
+    if (grip == null) {
       _drag = _Drag.seek;
+      return;
     }
-    if (_drag != _Drag.seek) widget.onHandleDragStart?.call();
-    _onDragUpdate(local, stripWidth);
+    _drag = grip ? _Drag.start : _Drag.end;
+    _gripOffset = (grip ? startX : endX) - x;
+    widget.onHandleDragStart?.call();
   }
 
-  void _onDragUpdate(Offset local, double stripWidth) {
-    final t = _timeAt(local.dx - VideoTrimBar.handleWidth, stripWidth);
+  void _onDragUpdate(double dx, double stripWidth) {
+    final x = dx - VideoTrimBar.handleWidth;
     switch (_drag) {
       case _Drag.start:
         final r = VideoTrimBar.clampRange(
-          t,
+          _timeAt(x + _gripOffset, stripWidth),
           widget.end,
           _duration,
           movedStart: true,
@@ -177,20 +182,25 @@ class _VideoTrimBarState extends State<VideoTrimBar> {
       case _Drag.end:
         final r = VideoTrimBar.clampRange(
           widget.start,
-          t,
+          _timeAt(x + _gripOffset, stripWidth),
           _duration,
           movedStart: false,
         );
         widget.onChanged(r.start, r.end);
         widget.player.seekTo(r.end);
       case _Drag.seek:
-        final inside = t < widget.start
-            ? widget.start
-            : (t > widget.end ? widget.end : t);
-        widget.player.seekTo(widget.removes ? t : inside);
+        _seek(dx, stripWidth);
       case null:
         break;
     }
+  }
+
+  void _seek(double dx, double stripWidth) {
+    final t = _timeAt(dx - VideoTrimBar.handleWidth, stripWidth);
+    final inside = t < widget.start
+        ? widget.start
+        : (t > widget.end ? widget.end : t);
+    widget.player.seekTo(widget.removes ? t : inside);
   }
 
   void _onDragEnd() {
@@ -212,16 +222,17 @@ class _VideoTrimBarState extends State<VideoTrimBar> {
           final stripWidth = TrimRangeFrame.stripWidth(constraints.maxWidth);
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
+            // Where the finger went down tells what it holds, not where it was
+            // once the drag was recognised: that is often past the grip.
+            dragStartBehavior: DragStartBehavior.down,
             onHorizontalDragStart: (d) =>
-                _onDragStart(d.localPosition, stripWidth),
+                _onDragStart(d.localPosition.dx, stripWidth),
             onHorizontalDragUpdate: (d) =>
-                _onDragUpdate(d.localPosition, stripWidth),
+                _onDragUpdate(d.localPosition.dx, stripWidth),
             onHorizontalDragEnd: (_) => _onDragEnd(),
-            onTapDown: (d) {
-              _drag = _Drag.seek;
-              _onDragUpdate(d.localPosition, stripWidth);
-              _drag = null;
-            },
+            onHorizontalDragCancel: _onDragEnd,
+            // On release: a finger on its way to drag an end must not seek.
+            onTapUp: (d) => _seek(d.localPosition.dx, stripWidth),
             child: TrimRangeFrame(
               start: _part(widget.start),
               end: _part(widget.end),

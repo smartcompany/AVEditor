@@ -33,6 +33,7 @@ class CreditService extends ChangeNotifier {
   Map<String, int> _textCosts = const {};
   Map<String, int> _monthlyCredits = const {'plus': 0, 'pro': 0, 'studio': 0};
   Map<String, int> _featureCosts = const {};
+  Map<String, Duration> _adLengths = const {};
   List<RemotePlan> _plans = const [];
   int _defaultTransition = 40;
   int _defaultText = 25;
@@ -44,6 +45,18 @@ class CreditService extends ChangeNotifier {
   /// Credits [featureId] costs per use (dashboard-set, e.g. `auto_captions`);
   /// 0 = not sold for credits (ad only).
   int featureCost(String featureId) => _featureCosts[featureId] ?? 0;
+
+  /// What one ad (or one [featureCost]) of [featureId] covers, set on the
+  /// dashboard: video for captions, speech for the AI voice. Null when the
+  /// server gave none; it checks every run itself.
+  Duration? adLength(String featureId) => _adLengths[featureId];
+
+  /// Times [featureCost] a run of [length] takes (≥ 1); an ad covers one.
+  int unitsFor(String featureId, Duration length) {
+    final one = adLength(featureId);
+    if (one == null || length <= one) return 1;
+    return (length.inMilliseconds / one.inMilliseconds).ceil();
+  }
 
   /// Balance the server returned after charging a feature or a purchase.
   void applyBalance(int balance) {
@@ -169,11 +182,16 @@ class CreditService extends ChangeNotifier {
 
   bool get _isLoggedIn => FirebaseAuth.instance.currentUser != null;
 
-  /// Tests: sets the balance and the feature costs.
+  /// Tests: sets the balance, the feature costs and what one ad covers.
   @visibleForTesting
-  void debugSet({required int balance, required Map<String, int> costs}) {
+  void debugSet({
+    required int balance,
+    required Map<String, int> costs,
+    Map<String, Duration> adLengths = const {},
+  }) {
     _balance = balance;
     _featureCosts = costs;
+    _adLengths = adLengths;
     notifyListeners();
   }
 
@@ -229,6 +247,14 @@ class CreditService extends ChangeNotifier {
         for (final entry in features.entries)
           if (entry.value is num)
             entry.key.toString(): (entry.value as num).toInt(),
+      };
+    }
+    final adSeconds = e['adSeconds'];
+    if (adSeconds is Map) {
+      _adLengths = {
+        for (final entry in adSeconds.entries)
+          if (entry.value case final num seconds when seconds > 0)
+            entry.key.toString(): Duration(seconds: seconds.toInt()),
       };
     }
     final transitions = e['transitions'];
@@ -328,11 +354,7 @@ class CreditService extends ChangeNotifier {
     if (uses.isEmpty) return true;
     final key = await deviceKey();
     final items = [
-      for (final use in uses)
-        {
-          'kind': use.kind.name,
-          'id': use.itemId,
-        },
+      for (final use in uses) {'kind': use.kind.name, 'id': use.itemId},
     ];
     try {
       final res = await http.post(

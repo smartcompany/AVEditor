@@ -2611,6 +2611,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Turn the finished captions into voice too?';
 
   @override
+  String get captionPlaceHint =>
+      'If the captions are in the wrong place, change it in \'Edit text list\'.';
+
+  @override
   String get narrationOfferYes => 'Yes';
 
   @override
@@ -2637,13 +2641,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String captionsAdLimit(String length) {
+    return 'An ad covers up to $length of video. Longer videos use credits.';
+  }
+
+  @override
   String narrationCreditsPerBlock(String length, int cost) {
     return 'The AI voice costs $cost credits per $length of speech.';
   }
 
   @override
   String narrationAdLimit(String length) {
-    return 'An ad covers up to $length of speech. Longer narrations use credits.';
+    return 'An ad covers up to about $length of speech. Longer narrations use credits.';
   }
 
   @override

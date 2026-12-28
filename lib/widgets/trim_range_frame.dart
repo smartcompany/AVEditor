@@ -28,6 +28,23 @@ class TrimRangeFrame extends StatelessWidget {
   static double stripWidth(double width) =>
       (width - handleWidth * 2).clamp(1.0, double.infinity);
 
+  /// How far from the middle of a grip a finger still takes it.
+  static const _reach = handleWidth * 2;
+
+  /// The end a finger at [x] on the strip takes hold of: true the start, false
+  /// the end, null neither. [startX] and [endX] are the range on the strip;
+  /// the grips are just outside it. The nearer one wins.
+  static bool? gripAt(
+    double x, {
+    required double startX,
+    required double endX,
+  }) {
+    final toStart = (x - (startX - handleWidth / 2)).abs();
+    final toEnd = (x - (endX + handleWidth / 2)).abs();
+    if (toStart > _reach && toEnd > _reach) return null;
+    return toStart <= toEnd;
+  }
+
   @override
   Widget build(BuildContext context) {
     const hw = handleWidth;
@@ -51,7 +68,12 @@ class TrimRangeFrame extends StatelessWidget {
             ),
             // Dim what is left out.
             for (final (from, to) in [
-              if (removes) (startX, endX) else ...[(0.0, startX), (endX, width)],
+              if (removes)
+                (startX, endX)
+              else ...[
+                (0.0, startX),
+                (endX, width),
+              ],
             ])
               Positioned(
                 left: hw + from,
