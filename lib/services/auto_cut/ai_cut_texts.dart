@@ -5,18 +5,12 @@ import 'package:aveditor/models/text_template_pack.dart';
 import 'package:aveditor/services/auto_cut/ai_cut_service.dart';
 import 'package:aveditor/utils/caption_placement.dart';
 import 'package:aveditor/utils/timeline_math.dart';
-import 'package:aveditor/widgets/overlay_text_layout.dart';
-import 'package:characters/characters.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 /// Long enough to read a title, short enough not to be in the way.
 const _titleTime = Duration(milliseconds: 2800);
 const _titleSize = 118.0;
 const _lineSize = 72.0;
-
-/// Leaves a margin on both sides of the frame.
-const _widest = kOverlayFrameWidth * 0.88;
 
 /// Below the clock and the buttons other apps draw over a video.
 const _top = -0.72;
@@ -66,39 +60,12 @@ List<TextOverlay> aiCutTexts(
   return texts;
 }
 
-/// [text] in this font, at most [_widest] wide: on two lines if one is too
-/// long, and smaller only if that is not enough.
+/// [text] in this font, inside the frame.
 TextOverlay _look(
   TextOverlay text, {
   required String? fontId,
   required double size,
-}) {
-  final one = fitOverlayBoxToText(
-    text.copyWith(fontFamily: fontId, fontSize: size),
-  );
-  if (one.boxWidth <= _widest) return one;
-  final two = fitOverlayBoxToText(one.copyWith(text: breakInMiddle(text.text)));
-  if (two.boxWidth <= _widest) return two;
-  return fitOverlayBoxToText(
-    two.copyWith(fontSize: size * _widest / two.boxWidth),
-  );
-}
-
-/// [text] on two lines, broken at the space nearest its middle; without one
-/// (ja / zh) in the middle.
-@visibleForTesting
-String breakInMiddle(String text) {
-  final letters = text.characters.toList();
-  final middle = letters.length ~/ 2;
-  int? best;
-  for (var i = 1; i < letters.length - 1; i++) {
-    if (letters[i] != ' ') continue;
-    if (best == null || (i - middle).abs() < (best - middle).abs()) best = i;
-  }
-  final first = letters.take(best ?? middle).join();
-  final second = letters.skip(best == null ? middle : best + 1).join();
-  return '$first\n$second';
-}
+}) => fitCaptionToFrame(text.copyWith(fontFamily: fontId, fontSize: size));
 
 /// [text] moved to [place].
 TextOverlay _place(TextOverlay text, AiTextPlace place, double frameHeight) {

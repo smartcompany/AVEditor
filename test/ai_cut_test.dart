@@ -8,6 +8,7 @@ import 'package:aveditor/services/auto_cut/ai_cut_service.dart';
 import 'package:aveditor/services/auto_cut/ai_cut_texts.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_plan.dart';
 import 'package:aveditor/services/first_free_run.dart';
+import 'package:aveditor/utils/caption_placement.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

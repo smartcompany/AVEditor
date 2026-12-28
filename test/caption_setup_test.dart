@@ -63,6 +63,29 @@ void main() {
       expect(right(long), lessThanOrEqualTo(1 + 1e-6));
     });
 
+    test('a line too long for the frame goes on two, then gets smaller', () {
+      const widest = kOverlayFrameWidth * 0.88 + 0.01;
+      // The test font is as wide as its size for every letter.
+      final sample = sampleAt(const Offset(0, 0.6)).copyWith(fontSize: 40);
+      final short = caption(sample, '눈부신 설산');
+      expect(short.text, '눈부신 설산');
+
+      const text = '음악과 함께 흥겨운 시간이 계속 이어지고 있습니다 정말로';
+      final long = caption(sample, text);
+      expect(long.text.split('\n'), hasLength(2));
+      expect(long.text.replaceAll('\n', ' '), text);
+      expect(long.boxWidth, lessThanOrEqualTo(widest));
+      expect(long.fontSize, 40);
+      expect(bottom(long), closeTo(bottom(short), 1e-6));
+
+      // Typed far bigger: two lines don't fit either.
+      final big = caption(sample.copyWith(fontSize: 160), text);
+      expect(big.text.split('\n'), hasLength(2));
+      expect(big.boxWidth, lessThanOrEqualTo(widest));
+      expect(big.fontSize, lessThan(160));
+      expect(big.fontSize, greaterThan(30));
+    });
+
     test('size, tilt, look and new identity', () {
       final sample = sampleAt(
         const Offset(0.1, 0.2),

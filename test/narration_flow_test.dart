@@ -377,7 +377,8 @@ void main() {
       await tester.tap(find.text('AI 음성'));
       await settle(tester);
       await tester.tap(find.byKey(const Key('narration-start')));
-      for (var i = 0; i < 20; i++) {
+      final madeAll = find.textContaining('2 / 2');
+      for (var i = 0; i < 150 && madeAll.evaluate().isEmpty; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
