@@ -413,18 +413,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get exportSuccess => '갤러리에 저장했습니다.';
 
   @override
-  String get reviewPromptTitle => 'EasyCut, 잘 쓰고 계신가요?';
-
-  @override
-  String get reviewPromptBody => '짧은 평가 한마디가 더 많은 크리에이터에게 앱을 알리는 데 도움이 돼요.';
-
-  @override
-  String get reviewPromptYes => '평가하기';
-
-  @override
-  String get reviewPromptNo => '나중에';
-
-  @override
   String get exportFailed => '내보내기에 실패했습니다.';
 
   @override
@@ -2160,6 +2148,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get editorToolDuplicate => '복제';
+
+  @override
+  String get editorToolDuck => '말할 때 줄이기';
 
   @override
   String get homeNewVideo => '새 영상 편집';

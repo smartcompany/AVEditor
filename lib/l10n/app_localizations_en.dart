@@ -416,19 +416,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportSuccess => 'Saved to your library.';
 
   @override
-  String get reviewPromptTitle => 'Enjoying EasyCut?';
-
-  @override
-  String get reviewPromptBody =>
-      'A quick rating helps more creators find the app. It only takes a moment.';
-
-  @override
-  String get reviewPromptYes => 'Rate EasyCut';
-
-  @override
-  String get reviewPromptNo => 'Not now';
-
-  @override
   String get exportFailed => 'Export failed.';
 
   @override
@@ -2236,6 +2223,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorToolDuplicate => 'Duplicate';
+
+  @override
+  String get editorToolDuck => 'Lower for voice';
 
   @override
   String get homeNewVideo => 'Edit video';

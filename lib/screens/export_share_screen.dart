@@ -348,7 +348,6 @@ class _ExportShareScreenState extends State<ExportShareScreen>
       // Gallery save belongs with the share screen so the status line is true.
       if (!_fromAlbumPick) {
         unawaited(_saveToAlbumIfNeeded());
-        unawaited(_maybeAskForReview());
       }
     } catch (error, stack) {
       debugPrint('[ExportShare] prepared open failed: $error\n$stack');
@@ -493,7 +492,6 @@ class _ExportShareScreenState extends State<ExportShareScreen>
       });
       _maybeAutoPlay();
       unawaited(_saveToAlbumIfNeeded());
-      unawaited(_maybeAskForReview());
     } catch (error, stack) {
       final cancelled =
           _cancelled ||
@@ -510,22 +508,16 @@ class _ExportShareScreenState extends State<ExportShareScreen>
     }
   }
 
-  /// Soft “enjoying?” then store review — only after a real export share screen.
-  Future<void> _maybeAskForReview() async {
-    if (_fromAlbumPick) return;
-    await ReviewPromptService.instance.recordExportSuccess();
-    if (!mounted) return;
-    // Let the share UI settle so the prompt does not cover the progress stage.
-    await Future<void>.delayed(const Duration(milliseconds: 900));
-    if (!mounted || _error != null || _exportedPath == null) return;
-    final l10n = context.l10n;
-    await ReviewPromptService.instance.maybeAsk(
-      context,
-      title: l10n.reviewPromptTitle,
-      body: l10n.reviewPromptBody,
-      positiveLabel: l10n.reviewPromptYes,
-      negativeLabel: l10n.reviewPromptNo,
-    );
+  /// Asks for a store rating once this page has fully closed: it must not get
+  /// in the way of sharing. Only after a real export.
+  Future<void> _askForReviewAfterClose() async {
+    if (_fromAlbumPick || _error != null || _exportedPath == null) return;
+    // Not right after the video failed to reach Photos (Mac has none).
+    if (!Platform.isMacOS && !_savedToAlbum) return;
+    final route = ModalRoute.of(context);
+    if (route == null) return;
+    await route.completed;
+    await ReviewPromptService.instance.maybeAsk();
   }
 
   bool _autoPlayed = false;
@@ -743,7 +735,9 @@ class _ExportShareScreenState extends State<ExportShareScreen>
 
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop || ready || _fromPrepared || _fromAlbumPick) return;
+        if (!didPop) return;
+        unawaited(_askForReviewAfterClose());
+        if (ready || _fromPrepared || _fromAlbumPick) return;
         _cancelExportWork();
       },
       child: Scaffold(

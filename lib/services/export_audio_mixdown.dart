@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:aveditor/models/media_asset.dart';
 import 'package:aveditor/models/video_project.dart';
+import 'package:aveditor/models/voice_ducking.dart';
 import 'package:aveditor/services/music_storage_service.dart';
 import 'package:aveditor/services/video_probe_service.dart';
 import 'package:aveditor/utils/av_editor_log.dart';
@@ -24,6 +25,7 @@ class AudioMixInput {
     required this.fadeInMs,
     required this.fadeOutMs,
     this.speed = 1,
+    this.ducking = VoiceDucking.none,
   });
 
   final String path;
@@ -34,6 +36,9 @@ class AudioMixInput {
   final int fadeInMs;
   final int fadeOutMs;
   final double speed;
+
+  /// Lowers it under voices, in timeline time.
+  final VoiceDucking ducking;
 
   /// Length read from the file.
   int get sourceDurationMs => (durationMs * speed).round();
@@ -103,6 +108,7 @@ class ExportAudioMixdown {
           volume: clip.volume,
           fadeInMs: clip.effectiveFadeIn.inMilliseconds,
           fadeOutMs: clip.effectiveFadeOut.inMilliseconds,
+          ducking: VoiceDucking.forClip(clip, project.musicTracks),
         ),
       );
     }
@@ -215,7 +221,8 @@ class ExportAudioMixdown {
     return List.filled(steps, 'atempo=$step').join(',');
   }
 
-  /// level × min(fade-in, fade-out), each `1 - (1 - x)^3` (AudioEnvelope).
+  /// level × min(fade-in, fade-out), each `1 - (1 - x)^3` (AudioEnvelope),
+  /// × the ducking under voices.
   static String gainExpression(AudioMixInput input) {
     final level = input.volume.clamp(0.0, 1.0).toStringAsFixed(4);
     final d = _seconds(input.durationMs);
@@ -228,11 +235,34 @@ class ExportAudioMixdown {
       final fo = _seconds(input.fadeOutMs);
       terms.add('if(gt(t,$d-$fo),1-pow(1-max(0,$d-t)/$fo,3),1)');
     }
-    return switch (terms.length) {
+    final own = switch (terms.length) {
       0 => level,
       1 => '$level*${terms.single}',
       _ => '$level*min(${terms[0]},${terms[1]})',
     };
+    final ducking = _duckingExpression(input);
+    return ducking == null ? own : '$own*$ducking';
+  }
+
+  /// [VoiceDucking.gainAt] in ffmpeg's words, with t from the clip's start.
+  /// The stretches never touch, so their depths can be added up.
+  static String? _duckingExpression(AudioMixInput input) {
+    final depths = <String>[];
+    for (final (start, end) in input.ducking.spans) {
+      final from =
+          (start - VoiceDucking.fadeDown).inMilliseconds -
+          input.timelineStartMs;
+      final to =
+          (end + VoiceDucking.fadeUp).inMilliseconds - input.timelineStartMs;
+      if (to <= 0 || from >= input.durationMs) continue;
+      final down = _seconds(VoiceDucking.fadeDown.inMilliseconds);
+      final up = _seconds(VoiceDucking.fadeUp.inMilliseconds);
+      depths.add(
+        'clip(min((t-(${_seconds(from)}))/$down,(${_seconds(to)}-t)/$up),0,1)',
+      );
+    }
+    if (depths.isEmpty) return null;
+    return '(1-${1 - VoiceDucking.level}*(${depths.join('+')}))';
   }
 
   static String _seconds(int ms) => (ms / 1000).toStringAsFixed(3);

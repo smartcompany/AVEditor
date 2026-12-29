@@ -62,6 +62,8 @@ import 'package:aveditor/services/first_free_run.dart';
 import 'package:aveditor/services/media_concat_service.dart';
 import 'package:aveditor/services/ending_clip_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
+import 'package:aveditor/services/music_preview_player.dart';
+import 'package:aveditor/models/voice_ducking.dart';
 import 'package:aveditor/services/music_storage_service.dart';
 import 'package:aveditor/services/narration_service.dart';
 import 'package:aveditor/widgets/narration_sheet.dart';
@@ -111,7 +113,6 @@ import 'package:aveditor/widgets/export_progress_overlay.dart';
 import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/widgets/video_preview.dart';
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:share_lib/share_lib.dart' show AdService;
@@ -411,11 +412,9 @@ class _EditorScreenState extends State<EditorScreen>
   var _pendingSplitTransitionTip = false;
   var _pendingSplitReorderTip = false;
   var _pendingTextChromeTip = false;
-  final _musicPlayer = AudioPlayer();
-
-  /// Last music clip loaded into [_musicPlayer]; null when stopped.
-  String? _syncedMusicId;
-  int _musicSyncGen = 0;
+  late final _musicPreview = MusicPreviewPlayer(
+    isPlaying: () => _transportPlaying,
+  );
 
   var _filmstrip = TimelineFilmstrip.empty;
 
@@ -2011,6 +2010,7 @@ class _EditorScreenState extends State<EditorScreen>
     }
     if (!mounted) return 0;
     _mutate((p) {
+      duckMusicForFirstVoice(p.musicTracks);
       for (final clip in clips) {
         p.musicTracks.add(assignMusicLane(p.musicTracks, clip));
       }
@@ -4103,7 +4103,7 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(aux?.dispose() ?? Future<void>.value());
     unawaited(NativeVideoEngine.instance.release(_engineClaim));
     unawaited(_tearDownSpatialPreview());
-    unawaited(_musicPlayer.dispose());
+    unawaited(_musicPreview.dispose());
     _stopDockSnapAnim();
     _dockHeight.dispose();
     _previewMaximizeEdgeLit.dispose();
@@ -4324,97 +4324,19 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(controller.seekTo(videoSeek));
   }
 
-  /// audioplayers: [AudioPlayer.seek] never completes while stopped (30s TimeoutException).
-  Future<void> _musicSafe(Future<void> Function() op) async {
-    try {
-      await op().timeout(const Duration(seconds: 2));
-    } on TimeoutException {
-      // Ignore — a later sync recovers after reload.
-    } catch (_) {
-      // Transient native player failures while scrubbing.
-    }
+  /// Music, narration and recordings under the playhead (see
+  /// [MusicPreviewPlayer]).
+  Future<void> _syncMusicPlayback() {
+    final ready = _controller != null || _hasControllerlessTransport;
+    return _musicPreview.sync(ready ? _project : null, _playhead);
   }
 
-  Future<void> _syncMusicPlayback() async {
-    final gen = ++_musicSyncGen;
-    final project = _project;
-    final controller = _controller;
-    if (project == null ||
-        (controller == null && !_hasControllerlessTransport)) {
-      _syncedMusicId = null;
-      await _musicSafe(_musicPlayer.pause);
-      return;
-    }
-
-    final playhead = _playhead;
-    final music = musicClipAtTime(project.musicTracks, playhead);
-    if (music == null) {
-      _syncedMusicId = null;
-      // Prefer pause over stop — seek hangs forever after stop (audioplayers).
-      await _musicSafe(_musicPlayer.pause);
-      return;
-    }
-
-    final musicPath = MusicStorageService.musicPath(project.projectDir, music);
-    if (!await File(musicPath).exists()) {
-      if (gen != _musicSyncGen) return;
-      _syncedMusicId = null;
-      await _musicSafe(_musicPlayer.pause);
-      return;
-    }
-    if (gen != _musicSyncGen) return;
-
-    final needsReload =
-        _syncedMusicId != music.id || _musicPlayer.state == PlayerState.stopped;
-    if (needsReload) {
-      await _musicSafe(
-        () => _musicPlayer.setSource(DeviceFileSource(musicPath)),
-      );
-      if (gen != _musicSyncGen) return;
-      _syncedMusicId = music.id;
-    }
-
-    final localOffset = playhead - music.timelineStart;
-    await _musicSafe(() => _musicPlayer.setVolume(music.volumeAt(localOffset)));
-
-    final musicPosition = music.sourceOffset + localOffset;
-    if (musicPosition.isNegative || localOffset >= music.clipDuration) {
-      await _musicSafe(_musicPlayer.pause);
-      return;
-    }
-
-    await _musicSafe(() => _musicPlayer.seek(musicPosition));
-    if (gen != _musicSyncGen) return;
-    if (_transportPlaying) {
-      await _musicSafe(_musicPlayer.resume);
-    } else {
-      await _musicSafe(_musicPlayer.pause);
-    }
-  }
-
-  /// During continuous playback: start/stop when entering/leaving a clip,
-  /// update fade volume while inside — without reloading the file every tick.
+  /// During continuous playback, without seeking what already sounds.
   Future<void> _syncMusicOnTick() async {
     final project = _project;
-    final controller = _controller;
-    if (project == null || (controller == null && !_hasControllerlessTransport))
-      return;
-
-    final playhead = _playhead;
-    final music = musicClipAtTime(project.musicTracks, playhead);
-    if (music?.id != _syncedMusicId) {
-      await _syncMusicPlayback();
-      return;
-    }
-    if (music == null) return;
-
-    final localOffset = playhead - music.timelineStart;
-    await _musicPlayer.setVolume(music.volumeAt(localOffset));
-
-    if (!_transportPlaying) return;
-    if (_musicPlayer.state != PlayerState.playing) {
-      await _syncMusicPlayback();
-    }
+    if (project == null) return;
+    if (_controller == null && !_hasControllerlessTransport) return;
+    await _musicPreview.tick(project, _playhead);
   }
 
   /// [byUser] false: a preview started by the app (not counted as a play).
@@ -4636,7 +4558,7 @@ class _EditorScreenState extends State<EditorScreen>
     }
     await _controller?.pause();
     await _auxController?.pause();
-    await _musicSafe(_musicPlayer.pause);
+    await _musicPreview.pause();
     if (mounted) setState(() {});
   }
 
@@ -4876,11 +4798,13 @@ class _EditorScreenState extends State<EditorScreen>
         lane: lane,
       );
 
-      if (i >= 0) {
-        project.musicTracks[i] = committed;
-      } else {
-        project.musicTracks.add(committed);
-      }
+      // The live bar gives way to the take, which may be the first voice.
+      if (i >= 0) project.musicTracks.removeAt(i);
+      duckMusicForFirstVoice(project.musicTracks);
+      project.musicTracks.insert(
+        i >= 0 ? i : project.musicTracks.length,
+        committed,
+      );
       final compacted = compactMusicLanes(project.musicTracks);
       project.musicTracks
         ..clear()
@@ -5598,6 +5522,26 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(_attachTimelineCompositor(resume: false, seekTo: _playhead));
   }
 
+  void _toggleDucking(ProjectMusic music) {
+    final on = music.duckUnderVoice != true;
+    _track('music_duck_changed', {'on': on});
+    _mutate((p) {
+      final i = p.musicTracks.indexWhere((m) => m.id == music.id);
+      if (i >= 0) p.musicTracks[i] = music.copyWith(duckUnderVoice: on);
+    });
+    unawaited(_syncMusicPlayback());
+  }
+
+  /// The selected music with a voice in the project to make room for.
+  ProjectMusic? get _duckableMusic {
+    final tracks = _project?.musicTracks ?? const <ProjectMusic>[];
+    if (!tracks.any((m) => m.isVoice)) return null;
+    for (final music in tracks) {
+      if (music.id == _selectedMusicId && !music.isVoice) return music;
+    }
+    return null;
+  }
+
   void _removeSelectedMusic() {
     final id = _selectedMusicId;
     if (id == null) return;
@@ -5609,8 +5553,7 @@ class _EditorScreenState extends State<EditorScreen>
         ..addAll(compacted);
       _selectedMusicId = null;
     });
-    unawaited(_musicSafe(_musicPlayer.stop));
-    _syncedMusicId = null;
+    unawaited(_syncMusicPlayback());
   }
 
   /// CapCut-style text — opens the text studio on the Text (effects) tab.
@@ -6503,7 +6446,7 @@ class _EditorScreenState extends State<EditorScreen>
       await _controller?.pause();
       await _auxController?.pause();
     }
-    await _musicSafe(_musicPlayer.pause);
+    await _musicPreview.pause();
     if (mounted) setState(() {});
   }
 
@@ -8776,7 +8719,22 @@ class _EditorScreenState extends State<EditorScreen>
       label: l10n.editorToolDuplicate,
       onPressed: onPressed,
     );
-    if (_selectedMusicId != null) return [delete(_removeSelectedMusic)];
+    if (_selectedMusicId != null) {
+      final music = _duckableMusic;
+      return [
+        if (music != null)
+          SelectionAction(
+            key: const ValueKey('selection-duck'),
+            icon: music.duckUnderVoice == true
+                ? Icons.check_circle_rounded
+                : Icons.radio_button_unchecked_rounded,
+            label: l10n.editorToolDuck,
+            isOn: music.duckUnderVoice == true,
+            onPressed: () => _toggleDucking(music),
+          ),
+        delete(_removeSelectedMusic),
+      ];
+    }
     final overlay = _selectedOverlay;
     if (overlay != null) {
       if (overlay.isEffect) {

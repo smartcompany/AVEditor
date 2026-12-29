@@ -19,6 +19,7 @@ import 'package:aveditor/services/composition_segments.dart';
 import 'package:aveditor/services/export_audio_mixdown.dart';
 import 'package:aveditor/services/export_save_service.dart';
 import 'package:aveditor/services/music_storage_service.dart';
+import 'package:aveditor/models/voice_ducking.dart';
 import 'package:aveditor/services/native_video_engine.dart';
 import 'package:aveditor/services/overlay_raster_service.dart';
 import 'package:aveditor/models/transition_role_effect.dart';
@@ -338,6 +339,11 @@ class ExportService {
         'volume': clip.volume,
         'fadeInMs': clip.effectiveFadeIn.inMilliseconds,
         'fadeOutMs': clip.effectiveFadeOut.inMilliseconds,
+        'ducking': [
+          for (final (time, gain)
+              in VoiceDucking.forClip(clip, project.musicTracks).points)
+            {'ms': time.inMilliseconds, 'gain': gain},
+        ],
       });
     }
 

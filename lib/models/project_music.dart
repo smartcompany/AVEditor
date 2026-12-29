@@ -19,6 +19,7 @@ class ProjectMusic {
     this.source = MusicSource.local,
     this.externalId,
     this.lane = 0,
+    this.duckUnderVoice,
   }) : id = id ?? const Uuid().v4(),
        clipDuration =
            clipDuration ?? _defaultClipDuration(fileDuration, sourceOffset);
@@ -51,6 +52,14 @@ class ProjectMusic {
   /// A mic take from the editor's voice recorder (see
   /// `MusicStorageService.importRecording`), not a music track.
   bool get isRecording => fileName.startsWith('recording_');
+
+  /// Speech of any kind: a mic take or a narration read from the texts (see
+  /// `MusicStorageService.importNarration`).
+  bool get isVoice => isRecording || fileName.startsWith('narration_');
+
+  /// Music: quieter while a voice sounds (see `VoiceDucking`). Null when never
+  /// decided, as in projects from before this existed.
+  final bool? duckUnderVoice;
 
   Duration get timelineEnd => timelineStart + clipDuration;
 
@@ -146,6 +155,7 @@ class ProjectMusic {
     'source': source.name,
     if (externalId != null) 'externalId': externalId,
     'lane': lane,
+    'duckUnderVoice': ?duckUnderVoice,
   };
 
   factory ProjectMusic.fromJson(Map<String, dynamic> json) {
@@ -179,6 +189,7 @@ class ProjectMusic {
           MusicSource.local,
       externalId: json['externalId'] as String?,
       lane: json['lane'] as int? ?? 0,
+      duckUnderVoice: json['duckUnderVoice'] as bool?,
     );
   }
 
@@ -197,6 +208,7 @@ class ProjectMusic {
     MusicSource? source,
     String? externalId,
     int? lane,
+    bool? duckUnderVoice,
     bool newId = false,
   }) {
     return ProjectMusic(
@@ -215,6 +227,7 @@ class ProjectMusic {
       source: source ?? this.source,
       externalId: externalId ?? this.externalId,
       lane: lane ?? this.lane,
+      duckUnderVoice: duckUnderVoice ?? this.duckUnderVoice,
     );
   }
 
@@ -334,11 +347,11 @@ int musicLaneCount(List<ProjectMusic> tracks) {
   return maxLane + 1;
 }
 
-ProjectMusic? musicClipAtTime(List<ProjectMusic> tracks, Duration sourceTime) {
-  ProjectMusic? best;
-  for (final track in tracks) {
-    if (!track.containsSourceTime(sourceTime)) continue;
-    if (best == null || track.lane >= best.lane) best = track;
-  }
-  return best;
-}
+/// Every clip that sounds at [sourceTime]; clips on different lanes overlap.
+List<ProjectMusic> musicClipsAtTime(
+  List<ProjectMusic> tracks,
+  Duration sourceTime,
+) => [
+  for (final track in tracks)
+    if (track.containsSourceTime(sourceTime)) track,
+];

@@ -409,18 +409,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportSuccess => '已保存到相册。';
 
   @override
-  String get reviewPromptTitle => '喜欢 EasyCut 吗？';
-
-  @override
-  String get reviewPromptBody => '简短评价能帮助更多创作者发现这款应用。';
-
-  @override
-  String get reviewPromptYes => '去评分';
-
-  @override
-  String get reviewPromptNo => '以后再说';
-
-  @override
   String get exportFailed => '导出失败。';
 
   @override
@@ -2125,6 +2113,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get editorToolDuplicate => '复制';
+
+  @override
+  String get editorToolDuck => '说话时降低音量';
 
   @override
   String get homeNewVideo => '编辑视频';

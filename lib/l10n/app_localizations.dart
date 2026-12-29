@@ -864,30 +864,6 @@ abstract class AppLocalizations {
   /// **'Saved to your library.'**
   String get exportSuccess;
 
-  /// No description provided for @reviewPromptTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Enjoying EasyCut?'**
-  String get reviewPromptTitle;
-
-  /// No description provided for @reviewPromptBody.
-  ///
-  /// In en, this message translates to:
-  /// **'A quick rating helps more creators find the app. It only takes a moment.'**
-  String get reviewPromptBody;
-
-  /// No description provided for @reviewPromptYes.
-  ///
-  /// In en, this message translates to:
-  /// **'Rate EasyCut'**
-  String get reviewPromptYes;
-
-  /// No description provided for @reviewPromptNo.
-  ///
-  /// In en, this message translates to:
-  /// **'Not now'**
-  String get reviewPromptNo;
-
   /// No description provided for @exportFailed.
   ///
   /// In en, this message translates to:
@@ -4007,6 +3983,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Duplicate'**
   String get editorToolDuplicate;
+
+  /// No description provided for @editorToolDuck.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower for voice'**
+  String get editorToolDuck;
 
   /// No description provided for @homeNewVideo.
   ///

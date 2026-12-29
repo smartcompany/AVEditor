@@ -1246,7 +1246,13 @@ private func buildExportAudioMix(
       durationMs: entry.clip["durationMs"] as? Int ?? 0,
       volume: exportOptionalNumber(entry.clip["volume"]) ?? 1,
       fadeInMs: entry.clip["fadeInMs"] as? Int ?? 0,
-      fadeOutMs: entry.clip["fadeOutMs"] as? Int ?? 0
+      fadeOutMs: entry.clip["fadeOutMs"] as? Int ?? 0,
+      ducking: (entry.clip["ducking"] as? [[String: Any]] ?? []).compactMap { point in
+        guard let ms = point["ms"] as? Int,
+              let gain = exportOptionalNumber(point["gain"])
+        else { return nil }
+        return (ms: ms, gain: Float(gain))
+      }
     )
     inputs.append(params)
   }
@@ -1256,17 +1262,21 @@ private func buildExportAudioMix(
   return mix
 }
 
-/// Cubic ease-out (AudioEnvelope.fadeGain) as short linear ramps.
+/// Cubic ease-out fades (AudioEnvelope.fadeGain) as short linear ramps, times
+/// [ducking]: corners of the "lower while speaking" curve on the timeline
+/// (VoiceDucking.points in Dart).
 private func applyAudioEnvelope(
   _ params: AVMutableAudioMixInputParameters,
   startMs: Int,
   durationMs: Int,
   volume: CGFloat,
   fadeInMs: Int,
-  fadeOutMs: Int
+  fadeOutMs: Int,
+  ducking: [(ms: Int, gain: Float)] = []
 ) {
   guard durationMs > 0 else { return }
   let level = Float(min(max(volume, 0), 1))
+  let endMs = startMs + durationMs
   var fadeIn = max(0, min(fadeInMs, durationMs))
   var fadeOut = max(0, min(fadeOutMs, durationMs))
   if fadeIn + fadeOut > durationMs {
@@ -1274,33 +1284,47 @@ private func applyAudioEnvelope(
     fadeIn = Int(Double(fadeIn) * scale)
     fadeOut = durationMs - fadeIn
   }
-  params.setVolume(level, at: cmTimeMs(startMs))
 
-  func gain(_ t: Double) -> Float {
-    let u = 1 - min(max(t, 0), 1)
-    return Float(1 - u * u * u) * level
+  func eased(_ part: Int, of whole: Int) -> Float {
+    guard whole > 0 else { return 1 }
+    let u = 1 - min(max(Double(part) / Double(whole), 0), 1)
+    return Float(1 - u * u * u)
   }
+  func duckingGain(_ ms: Int) -> Float {
+    guard let next = ducking.firstIndex(where: { $0.ms >= ms }) else { return 1 }
+    guard next > 0 else { return ducking[0].ms == ms ? ducking[0].gain : 1 }
+    let a = ducking[next - 1]
+    let b = ducking[next]
+    return a.gain + (b.gain - a.gain) * Float(ms - a.ms) / Float(max(b.ms - a.ms, 1))
+  }
+  func gain(_ ms: Int) -> Float {
+    level
+      * min(eased(ms - startMs, of: fadeIn), eased(endMs - ms, of: fadeOut))
+      * duckingGain(ms)
+  }
+
   let steps = 8
-  func ramp(fromMs: Int, lengthMs: Int, rising: Bool) {
-    guard lengthMs > 0 else { return }
-    for k in 0..<steps {
-      let a = Double(k) / Double(steps)
-      let b = Double(k + 1) / Double(steps)
-      let stepStart = fromMs + Int(Double(lengthMs) * a)
-      let stepEnd = fromMs + Int(Double(lengthMs) * b)
-      guard stepEnd > stepStart else { continue }
-      params.setVolumeRamp(
-        fromStartVolume: rising ? gain(a) : gain(1 - a),
-        toEndVolume: rising ? gain(b) : gain(1 - b),
-        timeRange: CMTimeRange(
-          start: cmTimeMs(stepStart),
-          duration: cmTimeMs(stepEnd - stepStart)
-        )
-      )
-    }
+  var corners: Set<Int> = [startMs, endMs]
+  for k in 0...steps {
+    corners.insert(startMs + fadeIn * k / steps)
+    corners.insert(endMs - fadeOut + fadeOut * k / steps)
   }
-  ramp(fromMs: startMs, lengthMs: fadeIn, rising: true)
-  ramp(fromMs: startMs + durationMs - fadeOut, lengthMs: fadeOut, rising: false)
+  for point in ducking where point.ms > startMs && point.ms < endMs {
+    corners.insert(point.ms)
+  }
+  let times = corners.sorted()
+  params.setVolume(gain(startMs), at: cmTimeMs(startMs))
+  for (from, to) in zip(times, times.dropFirst()) {
+    let a = gain(from)
+    let b = gain(to)
+    // Level stretches keep the volume the last ramp ended on.
+    if a == b { continue }
+    params.setVolumeRamp(
+      fromStartVolume: a,
+      toEndVolume: b,
+      timeRange: CMTimeRange(start: cmTimeMs(from), duration: cmTimeMs(to - from))
+    )
+  }
 }
 
 /// Returns a video track for a still image (cached H.264 beside the image).

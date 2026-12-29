@@ -43,6 +43,7 @@ class MusicStorageService {
       fileDuration: fileDuration,
       clipDuration: fileDuration,
       source: MusicSource.local,
+      duckUnderVoice: true,
     );
   }
 
@@ -146,6 +147,7 @@ class MusicStorageService {
       licenseUrl: track.licenseUrl,
       source: track.source,
       externalId: track.id,
+      duckUnderVoice: true,
     );
   }
 

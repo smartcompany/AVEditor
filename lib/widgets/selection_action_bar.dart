@@ -7,12 +7,18 @@ class SelectionAction {
     required this.label,
     required this.onPressed,
     this.key,
+    this.isOn,
   });
 
   final Key? key;
   final IconData icon;
   final String label;
   final VoidCallback onPressed;
+
+  /// For a switch: whether it is on. Null for a plain action.
+  final bool? isOn;
+
+  Color get color => isOn ?? false ? AppTheme.accent : AppTheme.ink;
 }
 
 /// What can be done with the selected timeline item. Floats over the bottom
@@ -41,24 +47,29 @@ class SelectionActionBar extends StatelessWidget {
               for (final (i, action) in actions.indexed) ...[
                 if (i > 0)
                   Container(width: 1, height: 20, color: AppTheme.hairline),
-                InkWell(
-                  key: action.key,
-                  onTap: action.onPressed,
-                  child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.l),
-                    child: Row(
-                      children: [
-                        Icon(action.icon, size: 20, color: AppTheme.ink),
-                        const SizedBox(width: 6),
-                        Text(
-                          action.label,
-                          style: AppType.caption.copyWith(
-                            color: AppTheme.ink,
-                            fontWeight: FontWeight.w600,
+                Semantics(
+                  toggled: action.isOn,
+                  child: InkWell(
+                    key: action.key,
+                    onTap: action.onPressed,
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.l,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(action.icon, size: 20, color: action.color),
+                          const SizedBox(width: 6),
+                          Text(
+                            action.label,
+                            style: AppType.caption.copyWith(
+                              color: action.color,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

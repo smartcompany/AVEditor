@@ -196,10 +196,6 @@
   "convertingVideo": "Converting video…",
   "openingVideo": "Opening video…",
   "exportSuccess": "Saved to your library.",
-  "reviewPromptTitle": "Enjoying EasyCut?",
-  "reviewPromptBody": "A quick rating helps more creators find the app. It only takes a moment.",
-  "reviewPromptYes": "Rate EasyCut",
-  "reviewPromptNo": "Not now",
   "exportFailed": "Export failed.",
   "exportFailedWithMessage": "Export failed: {message}",
   "@exportFailedWithMessage": {
@@ -1295,6 +1291,7 @@
   "editorToolSpeed": "Speed",
   "editorToolDelete": "Delete",
   "editorToolDuplicate": "Duplicate",
+  "editorToolDuck": "Lower for voice",
   "homeNewVideo": "Edit video",
   "homeNewVideoHint": "From photos & videos",
   "homeEmptyTitle": "No videos yet",

@@ -413,18 +413,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exportSuccess => 'ライブラリに保存しました。';
 
   @override
-  String get reviewPromptTitle => 'EasyCutは気に入っていますか？';
-
-  @override
-  String get reviewPromptBody => '短い評価が、もっと多くのクリエイターにアプリを届ける助けになります。';
-
-  @override
-  String get reviewPromptYes => '評価する';
-
-  @override
-  String get reviewPromptNo => 'あとで';
-
-  @override
   String get exportFailed => '書き出しに失敗しました。';
 
   @override
@@ -2151,6 +2139,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get editorToolDuplicate => '複製';
+
+  @override
+  String get editorToolDuck => '声の間は音を下げる';
 
   @override
   String get homeNewVideo => '動画を編集';
