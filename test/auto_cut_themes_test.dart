@@ -158,6 +158,12 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           bottomNavigationBar: AutoCutThemePanel(
+            video: (
+              onTogglePlay: () => taps.add('play'),
+              onAgain: () => taps.add('again'),
+              onEdit: () => taps.add('edit'),
+              onExport: () => taps.add('export'),
+            ),
             themes: themes,
             selectedId: 'a',
             loadingId: loadingId,
@@ -175,14 +181,10 @@ void main() {
             playing: false,
             position: const Duration(seconds: 3),
             duration: const Duration(milliseconds: 13800),
-            onTogglePlay: () => taps.add('play'),
             onSelect: (theme) => taps.add(theme.id),
             aiRunning: false,
             aiFree: true,
             onAi: () => taps.add('ai'),
-            onAgain: () => taps.add('again'),
-            onEdit: () => taps.add('edit'),
-            onExport: () => taps.add('export'),
           ),
         ),
       ),

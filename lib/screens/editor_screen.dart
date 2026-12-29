@@ -102,6 +102,9 @@ import 'package:aveditor/services/transition_engine.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/services/composition_segments.dart';
 import 'package:aveditor/services/native_video_engine.dart';
+import 'package:aveditor/screens/auto_cut_editor.dart';
+import 'package:aveditor/screens/auto_cut_start_screen.dart';
+import 'package:aveditor/widgets/add_media_card.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/auto_captions_sheet.dart';
 import 'package:aveditor/widgets/export_progress_overlay.dart';
@@ -135,6 +138,10 @@ class EditorScreen extends StatefulWidget {
     this.onReady,
     this.startWithCaptions = false,
     this.autoCut,
+    this.startWithAiCut = false,
+    this.onAutoCutReplaced,
+    this.startEmpty = false,
+    this.isNew = false,
     this.importService,
   });
 
@@ -159,6 +166,19 @@ class EditorScreen extends StatefulWidget {
   /// The auto cut this project was just made by: plays it at once with the
   /// themes to choose from. The timeline comes when the user asks for it.
   final AutoCutResult? autoCut;
+
+  /// The AI tile was chosen before there was a video.
+  final bool startWithAiCut;
+
+  /// Takes the cut made of other files, to be shown instead of this one.
+  final ValueChanged<AutoCutResult>? onAutoCutReplaced;
+
+  /// A new project whose first video is added here.
+  final bool startEmpty;
+
+  /// Made just now, not opened from the saved ones: left without a name, it
+  /// is not kept.
+  final bool isNew;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -507,7 +527,8 @@ class _EditorScreenState extends State<EditorScreen>
   /// Multi-source: UI + native share the packed sequence clock.
   bool get _usesPackedPlayhead {
     final project = _project;
-    return project != null && project.mediaAssets.isNotEmpty;
+    return project != null &&
+        (project.mediaAssets.isNotEmpty || project.segments.isEmpty);
   }
 
   /// Video ∪ music ∪ text end (black pad past picture). Playback/export stop here.
@@ -596,6 +617,14 @@ class _EditorScreenState extends State<EditorScreen>
   late bool _autoCutChoosing = widget.autoCut != null;
   final _autoCutService = AutoCutService();
 
+  /// Other files are being cut, and how far that is.
+  bool _autoCutChanging = false;
+  double? _autoCutChangeProgress;
+
+  /// Other files took this project's place, or it was left without being
+  /// saved: nothing of it is kept.
+  bool _discardProject = false;
+
   /// Latest cut made in each theme, so going back to one is instant.
   late final Map<String, AutoCut> _autoCuts = {
     if (widget.autoCut?.first case final cut?) cut.themeId: cut,
@@ -646,7 +675,9 @@ class _EditorScreenState extends State<EditorScreen>
     EditorScreen._openProjectId = widget.projectId;
     WidgetsBinding.instance.addObserver(this);
     _engineClaim = NativeVideoEngine.instance.claim();
-    AnalyticsService.instance.log('editor_open');
+    AnalyticsService.instance.log('editor_open', {
+      if (widget.startEmpty) 'empty': true,
+    });
     // User opened the draft — drop pending abandon reminders.
     unawaited(RetentionNotificationService.instance.cancelDraftAbandon());
     FocusManager.instance.addListener(_pauseWhenTyping);
@@ -679,7 +710,11 @@ class _EditorScreenState extends State<EditorScreen>
   /// 24 h / 72 h reminder for a video that was never exported.
   void _remindOfDraft({required bool away}) {
     final project = _project;
-    if (project == null || project.lastExportedAt != null) return;
+    if (project == null ||
+        project.lastExportedAt != null ||
+        project.hasEmptyTimeline) {
+      return;
+    }
     final l10n = context.l10n;
     unawaited(
       RetentionNotificationService.instance.scheduleDraftAbandon(
@@ -1159,9 +1194,12 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   /// Playback without a [VideoPlayerController]: ffmpeg fallback, or the
-  /// native compositor for photo-only timelines.
+  /// native compositor for photo-only timelines. Without clips the wall clock
+  /// runs through the texts and music.
   bool get _hasControllerlessTransport =>
-      _ffmpegPlayback || NativeVideoEngine.instance.isTimelineActive;
+      _ffmpegPlayback ||
+      NativeVideoEngine.instance.isTimelineActive ||
+      (_project?.segments.isEmpty ?? false);
 
   bool get _ownsEngine => NativeVideoEngine.instance.generation == _engineClaim;
 
@@ -1199,7 +1237,16 @@ class _EditorScreenState extends State<EditorScreen>
       VideoPlayerController? controller;
       var duration = playable.duration;
       var sourceAspect = 9 / 16;
-      if (MediaConcatService.isImagePath(probePath)) {
+      // No video yet, or every clip was deleted. A video of unknown length
+      // still gets its clip below.
+      final noClips =
+          playable.segments.isEmpty &&
+          playable.mediaAssets.every(
+            (asset) => asset.isImage || asset.duration > Duration.zero,
+          );
+      if (noClips) {
+        avEditorLog('load: no clips');
+      } else if (MediaConcatService.isImagePath(probePath)) {
         // Photo-only timeline: no video to decode (AVPlayer rejects stills
         // with -12847). The native compositor renders the pictures; size the
         // canvas from the first image instead.
@@ -1237,7 +1284,7 @@ class _EditorScreenState extends State<EditorScreen>
       // Original canvas follows the first timeline clip, which may be a photo
       // ahead of the first video (later clips are letterboxed into it).
       final canvasPath = playable.canvasSourcePath;
-      if (canvasPath != probePath) {
+      if (!noClips && canvasPath != probePath) {
         try {
           final info = await NativeVideoEngine.instance.probe(canvasPath);
           if (info.width > 0 && info.height > 0) {
@@ -1253,7 +1300,7 @@ class _EditorScreenState extends State<EditorScreen>
         return;
       }
 
-      final project = playable.duration == Duration.zero
+      final project = playable.duration == Duration.zero && !noClips
           ? VideoProject(
               id: playable.id,
               sourcePath: sourcePath,
@@ -1328,7 +1375,7 @@ class _EditorScreenState extends State<EditorScreen>
       unawaited(_loadMusicWaveforms(project));
       unawaited(_loadSourceAudioWaveforms(project));
 
-      if (stored.duration == Duration.zero) {
+      if (stored.duration == Duration.zero && !noClips) {
         _scheduleSave();
       }
     } catch (e, st) {
@@ -1422,19 +1469,33 @@ class _EditorScreenState extends State<EditorScreen>
     avEditorLog('filmstrip loaded frames=${_filmstrip.frames.length}');
   }
 
-  Future<void> _addTimelineMedia() async {
+  /// [askSource] false: straight to the gallery, without the choice of
+  /// gallery or backgrounds.
+  Future<void> _addTimelineMedia({bool askSource = true}) async {
     final project = _project;
     if (project == null || _appendingMedia || _pickingMedia || _exporting) {
       return;
     }
 
+    // The first video of a project counts like one picked on Home.
+    final first = project.mediaAssets.isEmpty;
+    void logPick(String event, [Map<String, Object?> props = const {}]) {
+      if (!first) return;
+      AnalyticsService.instance.log(event, {
+        'source': 'gallery',
+        'from': 'editor',
+        ...props,
+      });
+    }
+
+    logPick('media_pick_open');
     late final MediaPickBatch batch;
     _pickingMedia = true;
     try {
       if (PlatformHelper.supportsGallery) {
         batch = await _import.pickFromGallery(
           context,
-          askSource: true,
+          askSource: askSource,
           frameAspect: project.canvas.frameAspect(_sourceAspect),
         );
       } else if (PlatformHelper.supportsFilePicker) {
@@ -1443,6 +1504,7 @@ class _EditorScreenState extends State<EditorScreen>
         return;
       }
     } catch (e, st) {
+      logPick('media_pick_failed', errorProps(e));
       if (!mounted) return;
       showLoggedSnackBar(
         context,
@@ -1454,7 +1516,12 @@ class _EditorScreenState extends State<EditorScreen>
     } finally {
       _pickingMedia = false;
     }
-    if (!mounted || batch.isEmpty) return;
+    if (batch.isEmpty) {
+      logPick('media_pick_cancel');
+      return;
+    }
+    logPick('media_pick_done', {'count': batch.items.length});
+    if (!mounted) return;
     await _appendBatch(project, batch);
   }
 
@@ -2186,6 +2253,9 @@ class _EditorScreenState extends State<EditorScreen>
   }) async {
     final joinAt = exportTimelineDuration(project.segments);
     final priorAssetIds = project.mediaAssets.map((a) => a.id).toSet();
+    // Opened without clips: nothing plays the video yet.
+    final opensVideo = project.segments.isEmpty && _controller == null;
+    final importStarted = DateTime.now();
     final rollback = _snapshot();
     _history.record(rollback);
     setState(() {
@@ -2202,10 +2272,34 @@ class _EditorScreenState extends State<EditorScreen>
           setState(() => _convertProgress = p.clamp(0.0, 1.0));
         },
       );
-      if (!mounted) return;
+      if (priorAssetIds.isEmpty) {
+        AnalyticsService.instance.log('project_created', {
+          'count': batch.items.length,
+          'import_ms': DateTime.now().difference(importStarted).inMilliseconds,
+          'from': 'editor',
+        });
+      }
+      if (!mounted) {
+        // Left without saving meanwhile: the import wrote it again.
+        if (_discardProject) await _projectStorage.delete(widget.projectId);
+        return;
+      }
       // Media added to an empty timeline becomes the canvas basis; otherwise
       // the existing basis stays and the new media is letterboxed.
       updated.pinCanvasSource();
+      if (opensVideo) {
+        if (_sequenceTailPlaying) _stopSequenceTail(endPlayback: true);
+        _scrubPlayhead = null;
+        await _projectStorage.save(updated);
+        await _initVideo();
+        if (!mounted) return;
+        setState(() {
+          _appendingMedia = false;
+          _convertProgress = null;
+        });
+        if (priorAssetIds.isNotEmpty) _track('timeline_media_appended');
+        return;
+      }
       _project = updated;
       if (selectAdded) {
         _selectedSegmentId = updated.segments.isEmpty
@@ -2229,7 +2323,10 @@ class _EditorScreenState extends State<EditorScreen>
       _scheduleSave();
       _track('timeline_media_appended');
     } catch (e, st) {
-      if (!mounted) return;
+      if (!mounted) {
+        if (_discardProject) await _projectStorage.delete(widget.projectId);
+        return;
+      }
       rollback.applyTo(project);
       project.mediaAssets.removeWhere((a) => !priorAssetIds.contains(a.id));
       _syncPackedDuration(project);
@@ -2337,7 +2434,7 @@ class _EditorScreenState extends State<EditorScreen>
 
   Future<void> _persistProject() async {
     final project = _project;
-    if (project == null) return;
+    if (project == null || _discardProject) return;
     await _projectStorage.save(project);
   }
 
@@ -3982,7 +4079,12 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(_timelinePositionSub?.cancel());
     unawaited(_timelinePlayingSub?.cancel());
     final project = _project;
-    if (project != null) {
+    if (_discardProject) {
+      _aiCutService.cancel();
+      unawaited(_projectStorage.delete(widget.projectId));
+    } else if (project != null && project.isBlank && !_appendingMedia) {
+      unawaited(_projectStorage.delete(project.id));
+    } else if (project != null) {
       unawaited(_projectStorage.save(project));
       if (widget.autoCut != null) {
         _aiCutService.cancel();
@@ -4120,7 +4222,11 @@ class _EditorScreenState extends State<EditorScreen>
       setState(() {});
       return;
     }
-    if (controller == null) return;
+    if (controller == null) {
+      unawaited(_syncMusicPlayback());
+      setState(() {});
+      return;
+    }
     // Scrubbing while playing used to fight the decoder every tick (clear scrub
     // → play continues → seek again) and the play/pause icon thrashed.
     if (controller.value.isPlaying) {
@@ -4337,6 +4443,13 @@ class _EditorScreenState extends State<EditorScreen>
     // Scrub is the time under the finger. Clearing it first made play read
     // the decoder clock, which was still at the previous position.
     final parked = _scrubPlayhead;
+    if (project.segments.isEmpty) {
+      final from = parked ?? Duration.zero;
+      _tryStartSequenceTail(
+        from: from >= _sequenceDuration ? Duration.zero : from,
+      );
+      return;
+    }
     _scrubPlayhead = null;
     if (NativeVideoEngine.instance.isTimelineActive) {
       if (NativeVideoEngine.instance.isPlaying) {
@@ -6838,7 +6951,7 @@ class _EditorScreenState extends State<EditorScreen>
       Navigator.of(context).pop();
       return;
     }
-    if (_namingProject) return;
+    if (_namingProject || _autoCutChanging) return;
     if (_effectPanelOpen) {
       _closeEffectPanel();
       return;
@@ -6861,62 +6974,78 @@ class _EditorScreenState extends State<EditorScreen>
       return;
     }
     final project = _project;
-    final named = !(project?.name?.trim().isEmpty ?? true);
-    if (_autoCutChoosing) {
-      // Just looking at themes: no questions. The cut stays in the projects.
-      if (project != null && !named) {
-        _namingProject = true;
-        try {
-          await _setProjectName(await _nextDefaultProjectName());
-        } finally {
-          _namingProject = false;
+    if (project == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    _namingProject = true;
+    try {
+      if (_autoCutChoosing) {
+        // Just looking at themes: no questions. The cut stays in the projects.
+        if (!_isNamed) await _setProjectName(await _nextDefaultProjectName());
+      } else if (_isUnsavedNew) {
+        // Nothing in it is nothing to lose.
+        if (!project.hasEmptyTimeline || _appendingMedia) {
+          final leave = await _confirmExit(context.l10n.projectUnsavedExit);
+          _track('project_unsaved_exit', {'choice': leave ? 'leave' : 'stay'});
+          if (!mounted || !leave) return;
         }
-        if (!mounted) return;
-      }
-    } else if (project != null && named) {
-      // A named project leaves on purpose only: the exit sits where a stray
-      // tap lands, so confirm first.
-      _namingProject = true;
-      try {
-        final leave = await _confirmExit();
+        await _discardNewProject();
+      } else if (_inFullView) {
+        // Taps meant for the video land on the exit here, so confirm first.
+        // Anywhere else back just leaves: the project is kept.
+        final leave = await _confirmExit(context.l10n.editorExitConfirm);
         if (!mounted || !leave) return;
-      } finally {
-        _namingProject = false;
       }
-    } else if (project != null) {
-      _namingProject = true;
-      try {
-        final suggestion = await _nextDefaultProjectName();
-        if (!mounted) return;
-        final name = await _askProjectName(initial: suggestion);
-        if (!mounted || name == null) return;
-        await _setProjectName(name);
-      } finally {
-        _namingProject = false;
-      }
+    } finally {
+      _namingProject = false;
     }
     if (!mounted) return;
-    _remindOfDraft(away: false);
+    if (!_discardProject) _remindOfDraft(away: false);
     Navigator.of(context).pop();
   }
 
-  Future<bool> _confirmExit() async {
-    final l10n = context.l10n;
+  bool get _isNamed => _project?.name?.trim().isNotEmpty ?? false;
+
+  /// Made just now and never given a name: leaving drops it. One opened from
+  /// Home was kept before and stays, named or not.
+  bool get _isUnsavedNew => widget.isNew && !_isNamed;
+
+  /// Done before the editor closes, as Home reads its list right then.
+  Future<void> _discardNewProject() async {
+    _pauseIfPlaying();
+    _discardProject = true;
+    _saveDebounce?.cancel();
+    try {
+      await RetentionNotificationService.instance.cancelShareNudgeOf(
+        widget.projectId,
+      );
+      await _projectStorage.delete(widget.projectId);
+    } catch (e) {
+      // Tried once more when the editor is disposed.
+      debugPrint('[Editor] discard failed: $e');
+    }
+  }
+
+  Future<bool> _confirmExit(String message) async {
     final leave = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        content: Text(l10n.editorExitConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.editorExitConfirmOk),
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.editorExitConfirmOk),
+            ),
+          ],
+        );
+      },
     );
     return leave ?? false;
   }
@@ -6934,14 +7063,61 @@ class _EditorScreenState extends State<EditorScreen>
     await _setProjectName(name);
   }
 
+  /// The title button: gives the project its name, or another one. A named
+  /// auto cut is a project like any other: back leaves the editor, so no other
+  /// theme can take its place.
+  Future<void> _saveProjectName() async {
+    if (_namingProject) return;
+    final first = !_isNamed;
+    _namingProject = true;
+    try {
+      await _renameProject();
+    } finally {
+      _namingProject = false;
+    }
+    if (!mounted || !first || !_isNamed) return;
+    _track('project_saved', {
+      'new': widget.isNew,
+      if (widget.autoCut != null) 'theme': _autoCutThemeId,
+    });
+    _showSnack(context.l10n.projectSaved);
+  }
+
   Widget _buildEditorTitle(AppLocalizations l10n, VideoProject project) {
-    final name = project.name?.trim();
-    if (name == null || name.isEmpty) return Text(l10n.editorTitle);
-    // Tap to rename. Multi-line names wrap up to two lines.
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: _renameProject,
-      child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+    final name = project.name?.trim() ?? '';
+    final named = name.isNotEmpty;
+    final style = OutlinedButton.styleFrom(
+      // The name shares the bar with four buttons on a narrow phone.
+      padding: EdgeInsets.symmetric(horizontal: named ? 10 : AppSpace.m),
+      minimumSize: const Size(0, 36),
+      shape: const StadiumBorder(),
+    );
+    // While encoding the file is made of the project as it is.
+    final canName = !_exporting && (named || !project.hasEmptyTimeline);
+    final onPressed = canName ? () => unawaited(_saveProjectName()) : null;
+    if (named) {
+      return OutlinedButton.icon(
+        key: const Key('editor-rename-project'),
+        onPressed: onPressed,
+        style: style,
+        icon: const Icon(Icons.edit_outlined, size: 16),
+        iconAlignment: IconAlignment.end,
+        // A name may have several lines; the button has one.
+        label: Text(
+          name.replaceAll(RegExp(r'\s+'), ' '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: OutlinedButton(
+        key: const Key('editor-save-project'),
+        onPressed: onPressed,
+        style: style,
+        child: Text(l10n.projectSave, maxLines: 1),
+      ),
     );
   }
 
@@ -6976,6 +7152,7 @@ class _EditorScreenState extends State<EditorScreen>
         // renders the stills. Once every clip is deleted neither exists, and
         // that empty timeline is a valid editor, not a load error.
         (project.segments.isNotEmpty &&
+            !_appendingMedia &&
             controller == null &&
             !_hasControllerlessTransport)) {
       return Scaffold(
@@ -7041,9 +7218,17 @@ class _EditorScreenState extends State<EditorScreen>
               ? Text(l10n.autoCut)
               : _buildEditorTitle(l10n, project),
           actions: [
-            if (_autoCutChoosing)
-              const SizedBox.shrink()
-            else if (inTextStudio)
+            if (_autoCutChoosing) ...[
+              if (widget.onAutoCutReplaced != null)
+                TextButton.icon(
+                  key: const Key('auto-cut-change-video'),
+                  onPressed: _canChangeAutoCutVideo
+                      ? _changeAutoCutVideo
+                      : null,
+                  icon: const Icon(Icons.video_library_outlined, size: 18),
+                  label: Text(l10n.autoCutChangeVideo),
+                ),
+            ] else if (inTextStudio)
               TextButton(
                 onPressed: _exporting
                     ? null
@@ -7353,6 +7538,8 @@ class _EditorScreenState extends State<EditorScreen>
                                       ),
                                     ),
                                   ),
+                                  if (_showsAddVideo(project))
+                                    _buildAddVideoButton(l10n, project),
                                   // Sit on the preview slot (not the video frame) so
                                   // letterboxing never covers the control.
                                   if (!_canvasRatioOpen &&
@@ -7540,7 +7727,14 @@ class _EditorScreenState extends State<EditorScreen>
         ),
       ),
     );
-    return editor;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        editor,
+        if (_autoCutChanging)
+          AutoCutMakingCover(progress: _autoCutChangeProgress),
+      ],
+    );
   }
 
   /// Bottom dock: timeline chrome, text studio, or transition studio.
@@ -7814,7 +8008,10 @@ class _EditorScreenState extends State<EditorScreen>
         onAddMedia: _appendingMedia || _exporting ? null : _addTimelineMedia,
         addMediaTooltip: context.l10n.addTimelineMedia,
         onAddEnding:
-            _appendingMedia || _exporting || (_project?.endsWithEnding ?? true)
+            _appendingMedia ||
+                _exporting ||
+                project.segments.isEmpty ||
+                project.endsWithEnding
             ? null
             : _addEnding,
         addEndingLabel: context.l10n.timelineAddEnding,
@@ -8037,14 +8234,102 @@ class _EditorScreenState extends State<EditorScreen>
       unawaited(_readAiCutFree());
       _togglePlay(byUser: false);
       if (autoCut.first.music == null) _showSnack(context.l10n.autoCutNoMusic);
+      if (widget.startWithAiCut) await _selectAiCut();
       return;
     }
+    // Nothing to explain yet; this runs again with the first video.
+    if (_project?.segments.isEmpty ?? true) return;
     if (widget.startWithCaptions) {
       await _openAutoCaptions(AutoCaptionSource.video);
       if (!mounted) return;
     }
     await _maybeStartOnboarding();
   }
+
+  /// Other files in place of the picked ones, cut in the same theme. This cut
+  /// stays until theirs is ready, and when none are picked or it fails.
+  Future<void> _changeAutoCutVideo() async {
+    final autoCut = widget.autoCut;
+    final replaced = widget.onAutoCutReplaced;
+    final project = _project;
+    if (autoCut == null || replaced == null || project == null) return;
+    if (!_canChangeAutoCutVideo) return;
+    _pauseIfPlaying();
+    void cover(double? progress) {
+      if (!mounted) return;
+      setState(() {
+        _autoCutChanging = true;
+        _autoCutChangeProgress = progress;
+      });
+    }
+
+    _pickingMedia = true;
+    try {
+      final batch = await AutoCutStartScreen.pickMedia(
+        context,
+        pick: widget.importService?.pickFromGallery,
+        onOpening: () => cover(null),
+        changing: true,
+      );
+      if (batch == null || !mounted) return;
+      cover(null);
+      final started = DateTime.now();
+      final next = await _autoCutService.create(
+        batch,
+        autoCut.themes,
+        // The AI is asked again only when its tile is tapped.
+        themeId:
+            _autoCuts[_autoCutThemeId]?.aiPlan?.theme.id ?? _autoCutThemeId,
+        onProgress: cover,
+      );
+      AnalyticsService.instance.log('auto_cut_created', {
+        'theme': next.first.themeId,
+        'count': batch.items.length,
+        'music': next.first.music != null,
+        'make_ms': DateTime.now().difference(started).inMilliseconds,
+        'from': 'change',
+      });
+      if (!mounted) {
+        await _projectStorage.delete(next.projectId);
+        return;
+      }
+      // A cut that was exported stays in the projects.
+      if (project.lastExportedAt == null) {
+        _discardProject = true;
+      } else if (project.name?.trim().isEmpty ?? true) {
+        project.name = await _nextDefaultProjectName();
+        if (!mounted) return;
+      }
+      replaced(next);
+    } catch (error, stack) {
+      final noFootage = error is AutoCutNoFootage;
+      AnalyticsService.instance.log('auto_cut_failed', {
+        'from': 'change',
+        if (noFootage) 'reason': 'no_footage' else ...errorProps(error),
+      });
+      if (!mounted) return;
+      showLoggedSnackBar(
+        context,
+        noFootage
+            ? context.l10n.autoCutNoFootage
+            : pickErrorMessage(context.l10n, error),
+        error: error,
+        stackTrace: stack,
+      );
+    } finally {
+      _pickingMedia = false;
+      if (mounted) setState(() => _autoCutChanging = false);
+    }
+  }
+
+  /// Not while a cut is being made: an ad may have been watched for it.
+  bool get _canChangeAutoCutVideo =>
+      _autoCutChoosing &&
+      _autoCutLoadingId == null &&
+      !_aiCutRunning &&
+      !_autoCutChanging &&
+      !_pickingMedia &&
+      !_exporting;
 
   /// Plays [theme] on the picked files: the cut already made in it, or a new
   /// one with other scenes and music when [again]. The current cut stays until
@@ -8299,11 +8584,13 @@ class _EditorScreenState extends State<EditorScreen>
     setState(() => _autoCutChoosing = false);
   }
 
-  /// Nothing edited yet: leaving the timeline goes back to the themes.
+  /// Neither edited nor saved yet: leaving the timeline goes back to the
+  /// themes.
   bool get _canChooseAutoCutAgain =>
       widget.autoCut != null &&
       !_autoCutChoosing &&
       !_history.canUndo &&
+      (_project?.name?.trim().isEmpty ?? true) &&
       _voicePhase == _VoiceRecordPhase.idle;
 
   Widget _buildAutoCutDock(AutoCutResult autoCut) {
@@ -8326,23 +8613,25 @@ class _EditorScreenState extends State<EditorScreen>
             playing: _transportPlaying,
             position: _timelinePlayhead,
             duration: _sequenceDuration,
-            onTogglePlay: _togglePlay,
             onSelect: _selectAutoCutTheme,
             aiRunning: _aiCutRunning,
             aiFree: _aiCutFree,
             onAi: _selectAiCut,
-            onAgain: () {
-              if (_autoCutThemeId == AutoCut.aiId) {
-                unawaited(_selectAiCut(again: true));
-                return;
-              }
-              for (final theme in autoCut.themes) {
-                if (theme.id != _autoCutThemeId) continue;
-                unawaited(_selectAutoCutTheme(theme, again: true));
-              }
-            },
-            onEdit: _editAutoCut,
-            onExport: _presentExport,
+            video: (
+              onTogglePlay: _togglePlay,
+              onAgain: () {
+                if (_autoCutThemeId == AutoCut.aiId) {
+                  unawaited(_selectAiCut(again: true));
+                  return;
+                }
+                for (final theme in autoCut.themes) {
+                  if (theme.id != _autoCutThemeId) continue;
+                  unawaited(_selectAutoCutTheme(theme, again: true));
+                }
+              },
+              onEdit: _editAutoCut,
+              onExport: _presentExport,
+            ),
           ),
         ),
         if (_premiumGateBusy)
@@ -8573,6 +8862,38 @@ class _EditorScreenState extends State<EditorScreen>
           onClose: _toggleSpeedBar,
         );
       },
+    );
+  }
+
+  /// Without a clip there is nothing to watch: the way to add one is where
+  /// the video will be, unless something else is being done there.
+  bool _showsAddVideo(VideoProject project) =>
+      project.segments.isEmpty &&
+      !_exporting &&
+      !_appendingMedia &&
+      !_inTextStudio &&
+      !_inStickerStudio &&
+      _editingOverlayId == null &&
+      _voicePhase == _VoiceRecordPhase.idle;
+
+  Widget _buildAddVideoButton(AppLocalizations l10n, VideoProject project) {
+    return Align(
+      // Texts start in the middle: leave them free to touch.
+      alignment: project.overlays.isEmpty
+          ? Alignment.center
+          : const Alignment(0, -0.7),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: const Key('editor-add-video'),
+          borderRadius: BorderRadius.circular(AppRadius.l),
+          onTap: () => unawaited(_addTimelineMedia(askSource: false)),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.m),
+            child: AddMediaLabel(label: l10n.videoCutAdd),
+          ),
+        ),
+      ),
     );
   }
 

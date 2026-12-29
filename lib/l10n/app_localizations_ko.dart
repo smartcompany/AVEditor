@@ -1839,7 +1839,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get editorExitConfirm => '편집을 종료하시겠습니까?';
 
   @override
-  String get editorExitConfirmOk => '확인';
+  String get editorExitConfirmOk => '나가기';
 
   @override
   String get addMediaSourceTitle => '추가하기';
@@ -2662,6 +2662,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCutAgain => '다시 만들기';
 
   @override
+  String get autoCutChangeVideo => '영상 바꾸기';
+
+  @override
+  String get projectSave => '프로젝트 저장';
+
+  @override
+  String get projectSaved => '저장했어요. 홈에서 다시 열 수 있어요.';
+
+  @override
+  String get projectUnsavedExit => '저장하지 않고 나가면 이 프로젝트가 사라져요.';
+
+  @override
   String get autoCutPlay => '재생';
 
   @override
@@ -2743,6 +2755,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get homeCutVideoHint => '자르기 · 나누기 · 음악 추출';
+
+  @override
+  String get videoCutAdd => '영상 추가';
+
+  @override
+  String get videoCutExample => '예시';
+
+  @override
+  String get videoCutExampleResult => '이렇게 저장돼요';
 
   @override
   String get videoCutSave => '영상 저장';

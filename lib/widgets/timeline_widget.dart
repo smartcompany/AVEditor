@@ -91,6 +91,14 @@ const _musicFadeHitSlop = 12.0;
 /// Half-height of the volume *line* hit strip (not the whole audio band).
 const _musicVolumeHitSlop = 5.0;
 
+/// Lens above the finger while the volume line or a fade knob is held: they
+/// are only a few pixels tall, right under the fingertip.
+const _loupeSize = Size(132, 92);
+const _loupeScale = 2.5;
+const _loupeLabelHeight = 26.0;
+const _loupeFingerGap = 36.0;
+const _loupeScreenMargin = 8.0;
+
 /// Visible gap between split clip blocks on the timeline.
 const _segmentGap = 2.0;
 
@@ -497,6 +505,10 @@ class TimelineWidgetState extends State<TimelineWidget>
 
   bool _didMove = false;
 
+  /// Set while a finger holds the volume line or a fade knob.
+  _LoupePlace? _loupe;
+  final _loupePortal = OverlayPortalController()..show();
+
   /// Farthest distance from the down point during this gesture (not up−down).
   double _maxTravelFromDown = 0;
 
@@ -692,7 +704,9 @@ class TimelineWidgetState extends State<TimelineWidget>
   );
 
   /// Multi-source projects keep the UI playhead on the packed sequence clock.
-  bool get _usesPackedPlayhead => widget.mediaAssets.isNotEmpty;
+  /// So do projects without a clip: there is no source clock to follow.
+  bool get _usesPackedPlayhead =>
+      widget.mediaAssets.isNotEmpty || widget.segments.isEmpty;
 
   Duration get _sequencePlayhead => _usesPackedPlayhead
       ? widget.playhead
@@ -2940,16 +2954,24 @@ class TimelineWidgetState extends State<TimelineWidget>
   }
 
   /// Drag up → louder. Uses the volume at pointer-down as the anchor.
+  /// In step with the enlarged picture in the loupe, so the finger can stop on
+  /// a single percent.
   double _musicVolumeFromDrag(Offset downLocal, Offset local) {
     final anchor = _musicAnchorVolume ?? 0.0;
     final usable = (_musicTrackHeight - 8).clamp(1.0, double.infinity);
-    return (anchor - (local.dy - downLocal.dy) / usable).clamp(0.0, 1.0);
+    return (anchor - (local.dy - downLocal.dy) / _loupeScale / usable).clamp(
+      0.0,
+      1.0,
+    );
   }
 
   double _videoAudioVolumeFromDrag(Offset downLocal, Offset local) {
     final anchor = _videoAudioAnchorVolume ?? 0.0;
     final usable = (_videoAudioHeight - 8).clamp(1.0, double.infinity);
-    return (anchor - (local.dy - downLocal.dy) / usable).clamp(0.0, 1.0);
+    return (anchor - (local.dy - downLocal.dy) / _loupeScale / usable).clamp(
+      0.0,
+      1.0,
+    );
   }
 
   /// Float the pressed clip; crossing a neighbor's center swaps into that slot
@@ -3186,6 +3208,7 @@ class TimelineWidgetState extends State<TimelineWidget>
   }
 
   void _resetSingleGesture() {
+    _loupe = null;
     _cancelSegmentLongPress();
     _dragOverlay = null;
     _dragMusic = null;
@@ -3237,6 +3260,95 @@ class TimelineWidgetState extends State<TimelineWidget>
     _edgeDragSourceTime = null;
   }
 
+  bool get _holdsVolumeControl =>
+      _pressedVolumeMusicId != null || _pressedVolumeSegmentId != null;
+
+  /// Measured on pointer events, when sizes can be read; drawn in build.
+  void _placeLoupe(PointerEvent event) {
+    if (!_holdsVolumeControl) return;
+    final surface = _trackSurfaceKey.currentContext?.findRenderObject();
+    final area = Overlay.maybeOf(context)?.context.findRenderObject();
+    if (surface is! RenderBox || area is! RenderBox) return;
+    setState(() {
+      _loupe = _LoupePlace(
+        finger: area.globalToLocal(event.position),
+        area: area.size,
+        surface: surface.size,
+      );
+    });
+  }
+
+  /// The held point of the volume line, and its volume.
+  ({Offset focus, double volume})? get _heldVolume {
+    final finger = _lastSingleLocal;
+    if (finger == null) return null;
+    final music = _pressedVolumeMusicId == null ? null : _liveMusic(_dragMusic);
+    if (music != null) {
+      final span = musicSequenceSpan(music, widget.segments);
+      if (span == null) return null;
+      final left = _viewportXForSequence(span.start);
+      final right = _viewportXForSequence(span.end);
+      final focus = switch (_dragTarget) {
+        TimelineDragTarget.musicFadeIn => _fadeInHandle(music, left, right),
+        TimelineDragTarget.musicFadeOut => _fadeOutHandle(music, left, right),
+        _ => Offset(finger.dx, _volumeLineY(music)),
+      };
+      return (focus: focus, volume: music.volume);
+    }
+    if (_pressedVolumeSegmentId == null) return null;
+    final segment = _liveSegment(_dragSegment);
+    final bounds = segment == null ? null : _segmentAudioBounds(segment);
+    if (segment == null || bounds == null) return null;
+    final focus = switch (_dragTarget) {
+      TimelineDragTarget.videoAudioFadeIn => _videoFadeInHandle(
+        segment,
+        bounds.left,
+        bounds.right,
+      ),
+      TimelineDragTarget.videoAudioFadeOut => _videoFadeOutHandle(
+        segment,
+        bounds.left,
+        bounds.right,
+      ),
+      _ => Offset(finger.dx, _videoVolumeLineY(segment)),
+    };
+    return (focus: focus, volume: segment.volume);
+  }
+
+  Widget _buildLoupe(BuildContext context) {
+    final place = _loupe;
+    final held = _heldVolume;
+    if (place == null || held == null) return const SizedBox.shrink();
+    final height = _loupeLabelHeight + _loupeSize.height;
+    final maxLeft = place.area.width - _loupeSize.width - _loupeScreenMargin;
+    final left = _within(
+      place.finger.dx - _loupeSize.width / 2,
+      _loupeScreenMargin,
+      maxLeft,
+    );
+    final top = math.max(
+      MediaQuery.paddingOf(context).top + _loupeScreenMargin,
+      place.finger.dy - _loupeFingerGap - height,
+    );
+    return Positioned(
+      left: left,
+      top: top,
+      width: _loupeSize.width,
+      height: height,
+      child: IgnorePointer(
+        child: _VolumeLoupe(
+          key: const Key('timeline-volume-loupe'),
+          painter: _LoupePainter(
+            timeline: _timelinePainter(context),
+            surface: place.surface,
+            focus: held.focus,
+          ),
+          percent: (held.volume.clamp(0.0, 1.0) * 100).round(),
+        ),
+      ),
+    );
+  }
+
   void _onPointerDown(PointerDownEvent event) {
     _stopPanFling();
     _stopEdgeSettle();
@@ -3244,11 +3356,13 @@ class TimelineWidgetState extends State<TimelineWidget>
       ..addPosition(event.timeStamp, event.position);
     _pointers[event.pointer] = event.localPosition;
     if (_pointers.length == 2) {
+      _loupe = null;
       _beginPinch();
       return;
     }
     if (_pointers.length == 1) {
       _beginSingle(event.localPosition);
+      _placeLoupe(event);
     }
   }
 
@@ -3261,6 +3375,7 @@ class TimelineWidgetState extends State<TimelineWidget>
       return;
     }
     _updateSingle(event.localPosition);
+    _placeLoupe(event);
   }
 
   void _onPointerUp(PointerEvent event) {
@@ -3546,10 +3661,7 @@ class TimelineWidgetState extends State<TimelineWidget>
       maxLines: 1,
     )..layout();
     // padding 12+12, icon 15, spacing 5, border 1+1, rounding slack.
-    final width = math.min(
-      painter.width.ceilToDouble() + 48,
-      unscrolledSpace,
-    );
+    final width = math.min(painter.width.ceilToDouble() + 48, unscrolledSpace);
     painter.dispose();
     if (right - width < edge) return null;
 
@@ -3681,6 +3793,61 @@ class TimelineWidgetState extends State<TimelineWidget>
     );
   }
 
+  _TimelinePainter _timelinePainter(BuildContext context) => _TimelinePainter(
+    sequenceDuration: _editableTimelineDuration,
+    envelopeDuration: _envelopeDuration,
+    sequencePlayhead: _sequencePlayhead,
+    // Snapshot refs so in-place segment edits (e.g. transition
+    // duration) still trip shouldRepaint vs the previous frame.
+    segments: List<ClipSegment>.of(widget.segments),
+    overlays: widget.overlays,
+    // Snapshot so in-place volume/fade edits trip shouldRepaint.
+    musicTracks: List<ProjectMusic>.of(widget.musicTracks),
+    musicWaveforms: widget.musicWaveforms,
+    sourceAudioWaveforms: widget.sourceAudioWaveforms,
+    sourceAudioDurations: widget.sourceAudioDurations,
+    hasSourceAudio: widget.hasSourceAudio,
+    sourceDuration: widget.duration,
+    mediaAssets: widget.mediaAssets,
+    filmstrip: widget.filmstrip,
+    selectedOverlayId: widget.selectedOverlayId,
+    selectedSegmentId: widget.selectedSegmentId,
+    selectedMusicId: widget.selectedMusicId,
+    selectedTransitionAfterIndex: widget.selectedTransitionAfterIndex,
+    pressedVolumeSegmentId: _pressedVolumeSegmentId,
+    pressedVolumeMusicId: _pressedVolumeMusicId,
+    pressedSegmentHandleAtStart: _pressedSegmentHandleAtStart,
+    pressedMusicHandleAtStart: _pressedMusicHandleAtStart,
+    pressedOverlayHandleAtStart: _pressedOverlayHandleAtStart,
+    pressedMusicFadeAtIn: _pressedMusicFadeAtIn,
+    pressedSegmentFadeAtIn: _pressedSegmentFadeAtIn,
+    pressedMusicMove: _pressedMusicMove,
+    pressedOverlayMove: _pressedOverlayMove,
+    pressedSegmentMove: _pressedSegmentMove,
+    segmentReorderActive: _segmentReorderActive,
+    segmentReorderPreview: _segmentReorderPreview,
+    segmentReorderDraggingId: _segmentReorderDraggingId,
+    segmentReorderFingerX: _segmentReorderFingerX,
+    segmentReorderStripLeft: _segmentReorderStripLeft,
+    scrollPx: _scrollPx,
+    contentWidth: _contentWidth,
+    contentInsetX: _contentInsetX,
+    zoom: _zoom,
+    lanesScrollY: _lanesScrollY,
+    lanesContentHeight: _lanesContentHeight,
+    musicContentHeight: _musicContentHeight,
+    languageCode: Localizations.localeOf(context).languageCode,
+    laneLabelStyle: const TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
+      color: Colors.white,
+      letterSpacing: 0.2,
+    ),
+    trimLimitGlow: _trimLimitGlow,
+    trimLimitGlowAtStart: _trimLimitGlowAtStart,
+    pictureEndGuideVisible: _pictureEndGuideVisible,
+  );
+
   /// Current, slash, and total as separate fixed-width slots so scrubbing
   /// never shifts neighbors when digit glyphs change width.
   Widget _buildClockReadout(TextStyle? base) {
@@ -3769,65 +3936,7 @@ class TimelineWidgetState extends State<TimelineWidget>
                   onPointerCancel: _onPointerUp,
                   child: ClipRect(
                     child: CustomPaint(
-                      painter: _TimelinePainter(
-                        sequenceDuration: _editableTimelineDuration,
-                        envelopeDuration: _envelopeDuration,
-                        sequencePlayhead: _sequencePlayhead,
-                        // Snapshot refs so in-place segment edits (e.g. transition
-                        // duration) still trip shouldRepaint vs the previous frame.
-                        segments: List<ClipSegment>.of(widget.segments),
-                        overlays: widget.overlays,
-                        // Snapshot so in-place volume/fade edits trip shouldRepaint.
-                        musicTracks: List<ProjectMusic>.of(widget.musicTracks),
-                        musicWaveforms: widget.musicWaveforms,
-                        sourceAudioWaveforms: widget.sourceAudioWaveforms,
-                        sourceAudioDurations: widget.sourceAudioDurations,
-                        hasSourceAudio: widget.hasSourceAudio,
-                        sourceDuration: widget.duration,
-                        mediaAssets: widget.mediaAssets,
-                        filmstrip: widget.filmstrip,
-                        selectedOverlayId: widget.selectedOverlayId,
-                        selectedSegmentId: widget.selectedSegmentId,
-                        selectedMusicId: widget.selectedMusicId,
-                        selectedTransitionAfterIndex:
-                            widget.selectedTransitionAfterIndex,
-                        pressedVolumeSegmentId: _pressedVolumeSegmentId,
-                        pressedVolumeMusicId: _pressedVolumeMusicId,
-                        pressedSegmentHandleAtStart:
-                            _pressedSegmentHandleAtStart,
-                        pressedMusicHandleAtStart: _pressedMusicHandleAtStart,
-                        pressedOverlayHandleAtStart:
-                            _pressedOverlayHandleAtStart,
-                        pressedMusicFadeAtIn: _pressedMusicFadeAtIn,
-                        pressedSegmentFadeAtIn: _pressedSegmentFadeAtIn,
-                        pressedMusicMove: _pressedMusicMove,
-                        pressedOverlayMove: _pressedOverlayMove,
-                        pressedSegmentMove: _pressedSegmentMove,
-                        segmentReorderActive: _segmentReorderActive,
-                        segmentReorderPreview: _segmentReorderPreview,
-                        segmentReorderDraggingId: _segmentReorderDraggingId,
-                        segmentReorderFingerX: _segmentReorderFingerX,
-                        segmentReorderStripLeft: _segmentReorderStripLeft,
-                        scrollPx: _scrollPx,
-                        contentWidth: _contentWidth,
-                        contentInsetX: _contentInsetX,
-                        zoom: _zoom,
-                        lanesScrollY: _lanesScrollY,
-                        lanesContentHeight: _lanesContentHeight,
-                        musicContentHeight: _musicContentHeight,
-                        languageCode: Localizations.localeOf(
-                          context,
-                        ).languageCode,
-                        laneLabelStyle: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                          letterSpacing: 0.2,
-                        ),
-                        trimLimitGlow: _trimLimitGlow,
-                        trimLimitGlowAtStart: _trimLimitGlowAtStart,
-                        pictureEndGuideVisible: _pictureEndGuideVisible,
-                      ),
+                      painter: _timelinePainter(context),
                       child: const SizedBox.expand(),
                     ),
                   ),
@@ -3845,7 +3954,7 @@ class TimelineWidgetState extends State<TimelineWidget>
       },
     );
 
-    return LayoutBuilder(
+    final timeline = LayoutBuilder(
       builder: (context, outerConstraints) {
         final maxH = outerConstraints.maxHeight;
         // Collapse-to-full-video: parent can be a few px tall — paint nothing.
@@ -3892,7 +4001,116 @@ class TimelineWidgetState extends State<TimelineWidget>
         );
       },
     );
+    return OverlayPortal(
+      controller: _loupePortal,
+      overlayChildBuilder: _buildLoupe,
+      child: timeline,
+    );
   }
+}
+
+/// Where the loupe goes: [finger] in the overlay of size [area], showing a
+/// part of the tracks painted at the size [surface].
+class _LoupePlace {
+  const _LoupePlace({
+    required this.finger,
+    required this.area,
+    required this.surface,
+  });
+
+  final Offset finger;
+  final Size area;
+  final Size surface;
+}
+
+class _VolumeLoupe extends StatelessWidget {
+  const _VolumeLoupe({super.key, required this.painter, required this.percent});
+
+  final _LoupePainter painter;
+  final int percent;
+
+  @override
+  Widget build(BuildContext context) {
+    const shape = BorderRadius.all(Radius.circular(20));
+    return Column(
+      children: [
+        SizedBox(
+          height: _loupeLabelHeight,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: DecoratedBox(
+              decoration: const ShapeDecoration(
+                color: Colors.black,
+                shape: StadiumBorder(),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  '$percent%',
+                  textScaler: TextScaler.noScaling,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.6,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    decoration: TextDecoration.none,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            color: AppTheme.background,
+            borderRadius: shape,
+            boxShadow: [BoxShadow(color: Colors.black54, blurRadius: 12)],
+          ),
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: shape,
+              border: Border.all(color: Colors.white, width: 2),
+            ),
+            child: ClipRRect(
+              borderRadius: shape,
+              child: CustomPaint(size: _loupeSize, painter: painter),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The tracks painted again, larger, with [focus] in the middle: sharp, unlike
+/// an enlarged picture of the screen.
+class _LoupePainter extends CustomPainter {
+  const _LoupePainter({
+    required this.timeline,
+    required this.surface,
+    required this.focus,
+  });
+
+  final _TimelinePainter timeline;
+  final Size surface;
+  final Offset focus;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(_loupeScale);
+    canvas.translate(-focus.dx, -focus.dy);
+    canvas.clipRect(Offset.zero & surface);
+    timeline.paint(canvas, surface);
+  }
+
+  @override
+  bool shouldRepaint(_LoupePainter oldDelegate) =>
+      oldDelegate.focus != focus ||
+      oldDelegate.surface != surface ||
+      timeline.shouldRepaint(oldDelegate.timeline);
 }
 
 class _TimelinePainter extends CustomPainter {
@@ -4635,7 +4853,13 @@ class _TimelinePainter extends CustomPainter {
       );
       if (showAudio) {
         final audioRect = Rect.fromLTRB(left, audioTop, right, audioBottom);
-        _paintSourceAudioBand(canvas, audioRect, segment, selected: false, viewWidth: viewWidth);
+        _paintSourceAudioBand(
+          canvas,
+          audioRect,
+          segment,
+          selected: false,
+          viewWidth: viewWidth,
+        );
       }
       canvas.drawRRect(
         RRect.fromRectAndRadius(fullRect, const Radius.circular(6)),
@@ -4678,7 +4902,13 @@ class _TimelinePainter extends CustomPainter {
         floatRect.right,
         audioBottom,
       );
-      _paintSourceAudioBand(canvas, audioRect, floating, selected: true, viewWidth: viewWidth);
+      _paintSourceAudioBand(
+        canvas,
+        audioRect,
+        floating,
+        selected: true,
+        viewWidth: viewWidth,
+      );
     }
     canvas.drawRRect(
       RRect.fromRectAndRadius(floatRect, const Radius.circular(6)),
@@ -4739,8 +4969,7 @@ class _TimelinePainter extends CustomPainter {
     double audioBottom,
   ) {
     final picture = exportTimelineDuration(segments);
-    final includeEnd =
-        envelopeDuration > picture && picture > Duration.zero;
+    final includeEnd = envelopeDuration > picture && picture > Duration.zero;
     final end = includeEnd ? segments.length : segments.length - 1;
     if (end <= 0) return;
 
@@ -5100,19 +5329,15 @@ class _TimelinePainter extends CustomPainter {
       ),
       Paint()..color = fill,
     );
-    _paintLaneLabel(
-      canvas,
-      rect,
-      switch (overlay.kind) {
-        OverlayKind.text => overlay.text,
-        OverlayKind.sticker =>
-          overlay.text.trim().isEmpty ? 'Sticker' : overlay.text,
-        OverlayKind.effect when overlay.isBeatHits => lookupAppLocalizations(
-          Locale(languageCode),
-        ).beatEffects,
-        OverlayKind.effect => overlay.effect?.title(languageCode) ?? '',
-      },
-    );
+    _paintLaneLabel(canvas, rect, switch (overlay.kind) {
+      OverlayKind.text => overlay.text,
+      OverlayKind.sticker =>
+        overlay.text.trim().isEmpty ? 'Sticker' : overlay.text,
+      OverlayKind.effect when overlay.isBeatHits => lookupAppLocalizations(
+        Locale(languageCode),
+      ).beatEffects,
+      OverlayKind.effect => overlay.effect?.title(languageCode) ?? '',
+    });
 
     if (selected) {
       final movePressed = overlay.id == selectedOverlayId && pressedOverlayMove;

@@ -11,6 +11,7 @@ import 'package:aveditor/utils/overlay_event_log.dart';
 import 'package:aveditor/utils/overlay_guides.dart';
 import 'package:aveditor/widgets/beat_motion.dart';
 import 'package:aveditor/widgets/basic_text_edit_toolbar.dart';
+import 'package:aveditor/widgets/outlined_caret.dart';
 import 'package:aveditor/widgets/overlay_geometry.dart';
 import 'package:aveditor/utils/text_fx_eval.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
@@ -1235,11 +1236,10 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
   /// canvas with a FittedBox, so a 2px caret would draw well under 1px.
   double _screenScale = 1;
 
-  static const _caretScreenWidth = 2.5;
   static const _caretDragSlop = 6.0;
 
   double get _cursorWidth =>
-      (_caretScreenWidth / _screenScale).clamp(2.0, 16.0);
+      (OutlinedCaret.screenWidth / _screenScale).clamp(2.0, 20.0);
 
   int? _caretPointer;
   Offset? _caretDownGlobal;
@@ -1344,20 +1344,8 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
     );
   }
 
-  EditableTextState? _editableState() {
-    EditableTextState? found;
-    void visit(Element e) {
-      if (found != null) return;
-      if (e is StatefulElement && e.state is EditableTextState) {
-        found = e.state as EditableTextState;
-        return;
-      }
-      e.visitChildren(visit);
-    }
-
-    _fieldKey.currentContext?.visitChildElements(visit);
-    return found;
-  }
+  EditableTextState? _editableState() =>
+      findEditableText(_fieldKey.currentContext);
 
   void _syncScreenScale() {
     final box = context.findRenderObject();
@@ -1616,9 +1604,9 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
                 (widget.overlay.end - widget.overlay.start).inMilliseconds;
             final elapsedMs =
                 (widget.playhead - widget.overlay.start).inMilliseconds;
-            final rest = widget.editing ||
-                (!widget.isPlaying &&
-                    (elapsedMs <= 0 || elapsedMs >= spanMs));
+            final rest =
+                widget.editing ||
+                (!widget.isPlaying && (elapsedMs <= 0 || elapsedMs >= spanMs));
             return evaluateTextFx(
               fx: fx,
               text: widget.overlay.text.isEmpty
@@ -1811,48 +1799,51 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
       // Glyph-tall caret (not chrome / full stack height).
       final caretHeight = math.min(widget.box.height, editFontSize * 1.35);
       final field = MediaQuery.withNoTextScaling(
-        child: TextField(
-          key: _fieldKey,
-          controller: _controller,
-          focusNode: _focusNode,
-          autofocus: true,
-          maxLines: null,
-          textAlign: widget.overlay.textAlign,
-          // TextField merges the theme's bodyLarge into this style, and M3
-          // bodyLarge carries letterSpacing 0.5. Pin spacing to the painted
-          // style or the hidden field runs wider than the visible text and
-          // taps / caret land on the wrong letter.
-          style: editStyle,
-          cursorColor: AppTheme.accent,
-          cursorWidth: _cursorWidth,
-          cursorHeight: caretHeight,
-          cursorRadius: Radius.circular((1.5 / _screenScale).clamp(1.0, 8.0)),
-          cursorOpacityAnimates: false,
-          strutStyle: editLineHeight == null
-              ? StrutStyle(
-                  fontSize: editFontSize,
-                  fontWeight: editStyle.fontWeight,
-                  forceStrutHeight: false,
-                )
-              : StrutStyle(
-                  fontSize: editFontSize,
-                  height: editLineHeight,
-                  fontWeight: editStyle.fontWeight,
-                  forceStrutHeight: true,
-                  leadingDistribution: TextLeadingDistribution.even,
-                ),
-          onTapOutside: (_) {},
-          decoration: const InputDecoration(
-            isDense: true,
-            border: InputBorder.none,
-            contentPadding: EdgeInsets.zero,
-            isCollapsed: true,
+        child: OutlinedCaret(
+          width: _cursorWidth,
+          child: TextField(
+            key: _fieldKey,
+            controller: _controller,
+            focusNode: _focusNode,
+            autofocus: true,
+            maxLines: null,
+            textAlign: widget.overlay.textAlign,
+            // TextField merges the theme's bodyLarge into this style, and M3
+            // bodyLarge carries letterSpacing 0.5. Pin spacing to the painted
+            // style or the hidden field runs wider than the visible text and
+            // taps / caret land on the wrong letter.
+            style: editStyle,
+            cursorColor: OutlinedCaret.color,
+            cursorWidth: _cursorWidth,
+            cursorHeight: caretHeight,
+            cursorRadius: Radius.circular((1.5 / _screenScale).clamp(1.0, 8.0)),
+            cursorOpacityAnimates: false,
+            strutStyle: editLineHeight == null
+                ? StrutStyle(
+                    fontSize: editFontSize,
+                    fontWeight: editStyle.fontWeight,
+                    forceStrutHeight: false,
+                  )
+                : StrutStyle(
+                    fontSize: editFontSize,
+                    height: editLineHeight,
+                    fontWeight: editStyle.fontWeight,
+                    forceStrutHeight: true,
+                    leadingDistribution: TextLeadingDistribution.even,
+                  ),
+            onTapOutside: (_) {},
+            decoration: const InputDecoration(
+              isDense: true,
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+              isCollapsed: true,
+            ),
+            onChanged: widget.onTextChanged,
+            onEditingComplete: () =>
+                widget.onEditingComplete?.call('textfield_done'),
+            onSubmitted: (_) =>
+                widget.onEditingComplete?.call('textfield_submit'),
           ),
-          onChanged: widget.onTextChanged,
-          onEditingComplete: () =>
-              widget.onEditingComplete?.call('textfield_done'),
-          onSubmitted: (_) =>
-              widget.onEditingComplete?.call('textfield_submit'),
         ),
       );
       // Field height follows glyphs; composition paint is sized tightly so
@@ -2223,41 +2214,44 @@ class _CompositionBubbleFieldState extends State<_CompositionBubbleField> {
       onPointerCancel: widget.onCaretPointerEnd,
       child: Focus(
         onKeyEvent: _onKey,
-        child: TextField(
-          key: widget.fieldKey,
-          controller: _controller,
-          focusNode: widget.focusNode,
-          autofocus: widget.autofocus,
-          maxLines: 1,
-          textAlign: TextAlign.left,
-          style: style,
-          cursorColor: AppTheme.accent,
-          cursorWidth: widget.cursorWidth,
-          cursorHeight: widget.cursorHeight,
-          cursorRadius: Radius.circular(
-            (1.5 / widget.screenScale).clamp(1.0, 8.0),
+        child: OutlinedCaret(
+          width: widget.cursorWidth,
+          child: TextField(
+            key: widget.fieldKey,
+            controller: _controller,
+            focusNode: widget.focusNode,
+            autofocus: widget.autofocus,
+            maxLines: 1,
+            textAlign: TextAlign.left,
+            style: style,
+            cursorColor: OutlinedCaret.color,
+            cursorWidth: widget.cursorWidth,
+            cursorHeight: widget.cursorHeight,
+            cursorRadius: Radius.circular(
+              (1.5 / widget.screenScale).clamp(1.0, 8.0),
+            ),
+            cursorOpacityAnimates: false,
+            strutStyle: StrutStyle(
+              fontSize: widget.fontSize,
+              height: 1.05,
+              fontWeight: FontWeight.w500,
+              forceStrutHeight: true,
+            ),
+            onTapOutside: (_) {},
+            decoration: const InputDecoration(
+              isDense: true,
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+              isCollapsed: true,
+            ),
+            onChanged: (value) {
+              _syncing = true;
+              widget.onChanged(value);
+              _syncing = false;
+            },
+            textInputAction: TextInputAction.next,
+            onSubmitted: (_) => widget.onEnter(),
           ),
-          cursorOpacityAnimates: false,
-          strutStyle: StrutStyle(
-            fontSize: widget.fontSize,
-            height: 1.05,
-            fontWeight: FontWeight.w500,
-            forceStrutHeight: true,
-          ),
-          onTapOutside: (_) {},
-          decoration: const InputDecoration(
-            isDense: true,
-            border: InputBorder.none,
-            contentPadding: EdgeInsets.zero,
-            isCollapsed: true,
-          ),
-          onChanged: (value) {
-            _syncing = true;
-            widget.onChanged(value);
-            _syncing = false;
-          },
-          textInputAction: TextInputAction.next,
-          onSubmitted: (_) => widget.onEnter(),
         ),
       ),
     );

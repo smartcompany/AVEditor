@@ -432,6 +432,13 @@ class RetentionNotificationService {
     await prefs.remove(_prefsShareProject);
   }
 
+  /// [projectId] is gone: a reminder must not open it.
+  Future<void> cancelShareNudgeOf(String projectId) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(_prefsShareProject) != projectId) return;
+    await cancelShareNudge();
+  }
+
   /// Priority 3 — new catalog assets after first seed.
   Future<void> onCatalogVersions({
     required int transitionVersion,

@@ -499,6 +499,42 @@ void main() {
       expect(await File(video.path).length(), 4096);
     });
 
+    test('a blank project stays empty and hidden until it has something',
+        () async {
+      final root = Directory('${tempRoot.path}/blank');
+      final service = ProjectStorageService(rootOverride: root);
+      final id = await service.createBlank();
+      final blank = (await service.load(id))!;
+      expect(blank.isBlank, isTrue);
+      expect(blank.mediaAssets, isEmpty);
+      expect(blank.segments, isEmpty);
+      expect(await service.listSummaries(), isEmpty);
+
+      blank.overlays.add(
+        TextOverlay(
+          text: 'hello',
+          start: Duration.zero,
+          end: const Duration(seconds: 3),
+        ),
+      );
+      await service.save(blank);
+      final summary = (await service.listSummaries()).single;
+      expect(await service.coverThumbnail(summary), isNull);
+
+      final video = File('${tempRoot.path}/first.mp4')
+        ..writeAsBytesSync(List.filled(16, 1));
+      final added = await service.appendImports(
+        (await service.load(id))!,
+        MediaPickBatch.paths([video.path]),
+        concat: _FakeMediaConcat(),
+      );
+      expect(added.segments, hasLength(1));
+      final loaded = (await service.load(id))!;
+      expect(loaded.mediaAssets, hasLength(1));
+      expect(loaded.overlays, hasLength(1));
+      expect(loaded.projectDir, blank.projectDir);
+    });
+
     test('MediaAsset round-trips libraryAssetId', () {
       final asset = MediaAsset(
         id: 'a1',

@@ -94,7 +94,7 @@ void main() {
     await screenshot(tester, 'E5_typing_paused');
   });
 
-  testWidgets('E6 exit icon asks first when the project has a name', (
+  testWidgets('E6 exit icon asks first only while the video fills the screen', (
     tester,
   ) async {
     await skipCoachMarks();
@@ -107,6 +107,11 @@ void main() {
     await pushEditor(tester, id);
     final l = l10n(tester);
 
+    final grip = find.byWidgetPredicate(
+      (w) => w.runtimeType.toString() == '_DockResizeGrip',
+    );
+    await tester.drag(grip, const Offset(0, 1200));
+    await settle(tester, const Duration(seconds: 1));
     await tester.tap(find.byTooltip(l.editorExit));
     await settle(tester, const Duration(milliseconds: 600));
     expect(find.text(l.editorExitConfirm), findsOneWidget);
@@ -115,9 +120,9 @@ void main() {
     await settle(tester, const Duration(milliseconds: 600));
     expect(find.byType(EditorScreen), findsOneWidget);
 
+    await tester.drag(grip, const Offset(0, -300));
+    await settle(tester, const Duration(seconds: 1));
     await tester.tap(find.byTooltip(l.editorExit));
-    await settle(tester, const Duration(milliseconds: 600));
-    await tester.tap(find.text(l.editorExitConfirmOk));
     await settle(tester, const Duration(seconds: 1));
     expect(find.byType(EditorScreen), findsNothing);
   });

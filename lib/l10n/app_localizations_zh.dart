@@ -1813,7 +1813,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editorExitConfirm => '要结束编辑吗？';
 
   @override
-  String get editorExitConfirmOk => '确定';
+  String get editorExitConfirmOk => '退出';
 
   @override
   String get addMediaSourceTitle => '添加';
@@ -2618,6 +2618,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCutAgain => '重新生成';
 
   @override
+  String get autoCutChangeVideo => '更换视频';
+
+  @override
+  String get projectSave => '保存项目';
+
+  @override
+  String get projectSaved => '已保存，可在首页再次打开。';
+
+  @override
+  String get projectUnsavedExit => '不保存就退出，此项目将会消失。';
+
+  @override
   String get autoCutPlay => '播放';
 
   @override
@@ -2696,6 +2708,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeCutVideoHint => '截取 · 分割 · 提取音乐';
+
+  @override
+  String get videoCutAdd => '添加视频';
+
+  @override
+  String get videoCutExample => '示例';
+
+  @override
+  String get videoCutExampleResult => '保存的效果';
 
   @override
   String get videoCutSave => '保存视频';

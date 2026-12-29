@@ -4902,6 +4902,30 @@ abstract class AppLocalizations {
   /// **'Make again'**
   String get autoCutAgain;
 
+  /// No description provided for @autoCutChangeVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Change video'**
+  String get autoCutChangeVideo;
+
+  /// No description provided for @projectSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save project'**
+  String get projectSave;
+
+  /// No description provided for @projectSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved. You can open it from Home.'**
+  String get projectSaved;
+
+  /// No description provided for @projectUnsavedExit.
+  ///
+  /// In en, this message translates to:
+  /// **'If you leave without saving, this project will be gone.'**
+  String get projectUnsavedExit;
+
   /// No description provided for @autoCutPlay.
   ///
   /// In en, this message translates to:
@@ -5051,6 +5075,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Trim, split, get audio'**
   String get homeCutVideoHint;
+
+  /// No description provided for @videoCutAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add video'**
+  String get videoCutAdd;
+
+  /// No description provided for @videoCutExample.
+  ///
+  /// In en, this message translates to:
+  /// **'Example'**
+  String get videoCutExample;
+
+  /// No description provided for @videoCutExampleResult.
+  ///
+  /// In en, this message translates to:
+  /// **'What gets saved'**
+  String get videoCutExampleResult;
 
   /// No description provided for @videoCutSave.
   ///

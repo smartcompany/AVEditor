@@ -2769,6 +2769,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoCutAgain => 'Make again';
 
   @override
+  String get autoCutChangeVideo => 'Change video';
+
+  @override
+  String get projectSave => 'Save project';
+
+  @override
+  String get projectSaved => 'Saved. You can open it from Home.';
+
+  @override
+  String get projectUnsavedExit =>
+      'If you leave without saving, this project will be gone.';
+
+  @override
   String get autoCutPlay => 'Play';
 
   @override
@@ -2855,6 +2868,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeCutVideoHint => 'Trim, split, get audio';
+
+  @override
+  String get videoCutAdd => 'Add video';
+
+  @override
+  String get videoCutExample => 'Example';
+
+  @override
+  String get videoCutExampleResult => 'What gets saved';
 
   @override
   String get videoCutSave => 'Save video';

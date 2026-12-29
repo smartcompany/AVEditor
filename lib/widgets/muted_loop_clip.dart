@@ -13,6 +13,8 @@ class MutedLoopClip extends StatefulWidget {
     required this.open,
     required this.aspectRatio,
     this.onPosition,
+    this.still,
+    this.colorFilter,
     this.children = const [],
   });
 
@@ -20,6 +22,12 @@ class MutedLoopClip extends StatefulWidget {
   final VideoPlayerController Function() open;
   final double aspectRatio;
   final ValueChanged<Duration>? onPosition;
+
+  /// Picture shown until the video is there.
+  final Uri? still;
+
+  /// Put on the video and [still], not on [children].
+  final ColorFilter? colorFilter;
 
   /// On top of the video, in a [Stack].
   final List<Widget> children;
@@ -84,6 +92,25 @@ class _MutedLoopClipState extends State<MutedLoopClip> with RouteAware {
   @override
   Widget build(BuildContext context) {
     final value = _controller.value;
+    final still = widget.still;
+    final picture = value.isInitialized
+        ? FittedBox(
+            fit: BoxFit.cover,
+            clipBehavior: Clip.hardEdge,
+            child: SizedBox(
+              width: value.size.width,
+              height: value.size.height,
+              child: VideoPlayer(_controller),
+            ),
+          )
+        : still == null
+        ? null
+        : Image.network(
+            '$still',
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          );
+    final filter = widget.colorFilter;
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.m),
       child: AspectRatio(
@@ -92,16 +119,10 @@ class _MutedLoopClipState extends State<MutedLoopClip> with RouteAware {
           fit: StackFit.expand,
           children: [
             const ColoredBox(color: Colors.black),
-            if (value.isInitialized)
-              FittedBox(
-                fit: BoxFit.cover,
-                clipBehavior: Clip.hardEdge,
-                child: SizedBox(
-                  width: value.size.width,
-                  height: value.size.height,
-                  child: VideoPlayer(_controller),
-                ),
-              ),
+            if (picture != null)
+              filter == null
+                  ? picture
+                  : ColorFiltered(colorFilter: filter, child: picture),
             ...widget.children,
           ],
         ),

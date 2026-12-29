@@ -7,6 +7,7 @@ import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/utils/video_cut_plan.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/repeat_icon_button.dart';
+import 'package:aveditor/widgets/split_points_painter.dart';
 import 'package:aveditor/widgets/video_thumbnail_scrubber.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
@@ -95,7 +96,7 @@ class _VideoSplitPanelState extends State<VideoSplitPanel> {
               height: _stripHeight + 8,
               child: IgnorePointer(
                 child: CustomPaint(
-                  painter: _PointsPainter([
+                  painter: SplitPointsPainter([
                     for (final at in widget.points)
                       at.inMicroseconds / _duration.inMicroseconds,
                   ]),
@@ -205,26 +206,4 @@ class _VideoSplitPanelState extends State<VideoSplitPanel> {
       ],
     );
   }
-}
-
-class _PointsPainter extends CustomPainter {
-  const _PointsPainter(this.points);
-
-  /// Parts of the width, 0–1.
-  final List<double> points;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final line = Paint()
-      ..color = AppTheme.accent
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    for (final at in points) {
-      final x = size.width * at;
-      canvas.drawLine(Offset(x, 2), Offset(x, size.height - 2), line);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PointsPainter old) => old.points != points;
 }

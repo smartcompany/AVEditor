@@ -14,8 +14,10 @@ import 'package:aveditor/screens/settings_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_theme_service.dart';
+import 'package:aveditor/screens/auto_cut_start_screen.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/pick_error_message.dart';
+import 'package:aveditor/services/experiment_service.dart';
 import 'package:aveditor/services/export_share_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/services/project_storage_service.dart';
@@ -138,6 +140,10 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     String projectId, {
     bool startWithCaptions = false,
     AutoCutResult? autoCut,
+    bool startWithAiCut = false,
+    bool startEmpty = false,
+    bool isNew = false,
+    VoidCallback? onShown,
   }) async {
     if (!mounted || _openingProjectId != null) return;
     setState(() => _openingProjectId = projectId);
@@ -147,7 +153,11 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           projectId,
           startWithCaptions: startWithCaptions,
           autoCut: autoCut,
+          startWithAiCut: startWithAiCut,
+          startEmpty: startEmpty,
+          isNew: isNew,
           onReady: () {
+            onShown?.call();
             if (!mounted) return;
             if (_openingProjectId == projectId) {
               setState(() => _openingProjectId = null);
@@ -196,6 +206,29 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     if (_loading) return;
     AnalyticsService.instance.log('showcase_caption_tap');
     await _pickGallery(startWithCaptions: true);
+  }
+
+  /// Home new video: the gallery first, or an empty project where the video
+  /// is added, as the A/B test says.
+  Future<void> _openNewVideo() async {
+    if (!mounted || _picking || _loading || _openingProjectId != null) return;
+    if (ExperimentService.shared.enter(ExperimentService.newVideoIntro) !=
+        ExperimentService.empty) {
+      await _pickGallery();
+      return;
+    }
+    _picking = true;
+    final String projectId;
+    try {
+      projectId = await _projectStorage.createBlank();
+    } catch (e, st) {
+      AnalyticsService.instance.log('project_create_failed', errorProps(e));
+      if (mounted) _showPickError(e, st);
+      return;
+    } finally {
+      _picking = false;
+    }
+    await _openEditor(projectId, startEmpty: true, isNew: true);
   }
 
   Future<void> _pickGallery({bool startWithCaptions = false}) async {
@@ -258,30 +291,21 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     );
   }
 
-  /// Home cut: one video, then the page that saves parts of it. No project.
+  /// Home cut: the page first, with what it can do, and the video is added
+  /// there; or the gallery first, as the A/B test says. No project.
   Future<void> _openVideoCut() async {
-    if (!mounted || _loading) return;
-    final analytics = AnalyticsService.instance;
-    analytics.log('media_pick_open', {'source': 'cut'});
-    final ({String path, String? libraryAssetId})? picked;
-    try {
-      picked = await _import.pickSingleVideoFromGallery(context);
-    } catch (e, st) {
-      analytics.log('media_pick_failed', {'source': 'cut', ...errorProps(e)});
-      if (mounted) _showPickError(e, st);
-      return;
+    if (!mounted || _picking || _loading) return;
+    String? path;
+    if (ExperimentService.shared.enter(ExperimentService.videoCutIntro) ==
+        ExperimentService.album) {
+      _picking = true;
+      try {
+        path = await VideoCutScreen.pickVideo(context);
+      } finally {
+        _picking = false;
+      }
+      if (path == null || !mounted) return;
     }
-    if (!mounted) return;
-    if (picked == null) {
-      analytics.log('media_pick_cancel', {'source': 'cut'});
-      return;
-    }
-    analytics.log('media_pick_done', {
-      'source': 'cut',
-      'count': 1,
-      'kind': 'video',
-    });
-    final path = picked.path;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
@@ -297,28 +321,64 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     ).push(MaterialPageRoute<void>(builder: (_) => const PhotoHubScreen()));
   }
 
-  /// Auto cut: pick files and the finished video plays at once, with the
-  /// themes to choose from under it.
-  Future<void> _startAutoCut() async {
+  /// Auto cut: the page first, with an example and its themes, and the files
+  /// are added there; or the gallery first, as the A/B test says. Then the
+  /// finished video plays at once, with the themes under it.
+  Future<void> _openAutoCut() async {
     if (!_beginPick()) return;
-    final analytics = AnalyticsService.instance;
-    analytics.log('media_pick_open', {'source': 'auto_cut'});
     try {
-      final batch = await _import.pickFromGallery(
-        context,
-        onPicked: _showOpeningForSystemPicker,
-        onSystemPicker: _showOpeningForSystemPicker,
-      );
-      if (batch.isEmpty) {
-        analytics.log('media_pick_cancel', {'source': 'auto_cut'});
+      if (ExperimentService.shared.enter(ExperimentService.autoCutIntro) ==
+          ExperimentService.album) {
+        await _tryAutoCut(() async {
+          final batch = await AutoCutStartScreen.pickMedia(
+            context,
+            onOpening: _showOpeningForSystemPicker,
+          );
+          if (batch == null || !mounted) return;
+          await _makeAutoCut((batch: batch, themeId: null));
+        });
         return;
       }
-      analytics.log('media_pick_done', {
-        'source': 'auto_cut',
-        'count': batch.items.length,
-      });
-      if (!mounted) return;
-      await _makeAutoCut(batch);
+      final navigator = Navigator.of(context);
+      late final MaterialPageRoute<void> page;
+      void leavePage() {
+        if (page.isActive) navigator.removeRoute(page);
+      }
+
+      page = MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => AutoCutStartScreen(
+          make: (start, onProgress) => _tryAutoCut(() async {
+            await _makeAutoCut(
+              start,
+              onProgress: onProgress,
+              onShown: leavePage,
+            );
+            leavePage();
+          }),
+        ),
+      );
+      await navigator.push(page);
+    } finally {
+      _picking = false;
+      _autoCutDone();
+    }
+  }
+
+  void _autoCutDone() {
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _autoCutting = false;
+      _convertProgress = null;
+    });
+  }
+
+  /// Says so when [run] fails.
+  Future<void> _tryAutoCut(Future<void> Function() run) async {
+    final analytics = AnalyticsService.instance;
+    try {
+      await run();
     } on AutoCutNoFootage {
       analytics.log('auto_cut_failed', {'reason': 'no_footage'});
       if (mounted) {
@@ -328,18 +388,18 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       analytics.log('auto_cut_failed', {...errorProps(e)});
       if (mounted) _showPickError(e, st);
     } finally {
-      _picking = false;
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _autoCutting = false;
-          _convertProgress = null;
-        });
-      }
+      _autoCutDone();
     }
   }
 
-  Future<void> _makeAutoCut(MediaPickBatch batch) async {
+  /// [onShown]: the finished video is on screen.
+  Future<void> _makeAutoCut(
+    AutoCutStart start, {
+    ValueChanged<double>? onProgress,
+    VoidCallback? onShown,
+  }) async {
+    if (!mounted) return;
+    final (:batch, :themeId) = start;
     setState(() {
       _loading = true;
       _autoCutting = true;
@@ -349,7 +409,11 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     final result = await AutoCutService().create(
       batch,
       AutoCutThemeService.shared.themes,
-      onProgress: _onConvertProgress,
+      themeId: themeId,
+      onProgress: (value) {
+        _onConvertProgress(value);
+        onProgress?.call(value);
+      },
     );
     AnalyticsService.instance.log('auto_cut_created', {
       'theme': result.first.themeId,
@@ -357,7 +421,13 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       'music': result.first.music != null,
       'make_ms': DateTime.now().difference(started).inMilliseconds,
     });
-    await _openEditor(result.projectId, autoCut: result);
+    await _openEditor(
+      result.projectId,
+      autoCut: result,
+      isNew: true,
+      startWithAiCut: themeId == AutoCut.aiId,
+      onShown: onShown,
+    );
   }
 
   Future<void> _pickFiles() async {
@@ -526,7 +596,11 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         'import_ms': DateTime.now().difference(importStarted).inMilliseconds,
         if (startWithCaptions) 'from': 'showcase',
       });
-      await _openEditor(projectId, startWithCaptions: startWithCaptions);
+      await _openEditor(
+        projectId,
+        startWithCaptions: startWithCaptions,
+        isNew: true,
+      );
     } catch (e, st) {
       AnalyticsService.instance.log('project_create_failed', {
         ...errorProps(e),
@@ -718,7 +792,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           label: l10n.autoCut,
           tooltip: l10n.autoCutHint,
           magic: true,
-          onPressed: _startAutoCut,
+          onPressed: _openAutoCut,
         ),
       if (PlatformHelper.supportsFilePicker)
         _StartTool(
@@ -765,7 +839,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
                     hint: l10n.homeNewVideoHint,
                     tooltip: l10n.pickFromGallery,
                     color: AppTheme.accent,
-                    onPressed: _pickGallery,
+                    onPressed: _openNewVideo,
                   ),
                 ),
                 const SizedBox(width: AppSpace.m),

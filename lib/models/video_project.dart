@@ -155,6 +155,14 @@ class VideoProject {
     return null;
   }
 
+  /// Nothing to see or hear on the timeline.
+  bool get hasEmptyTimeline =>
+      segments.isEmpty && overlays.isEmpty && musicTracks.isEmpty;
+
+  /// Opened without a video and left as it was: nothing worth keeping.
+  bool get isBlank =>
+      hasEmptyTimeline && mediaAssets.isEmpty && (name?.trim() ?? '').isEmpty;
+
   /// The last clip is the bundled EasyCut ending.
   bool get endsWithEnding =>
       segments.isNotEmpty &&
@@ -392,8 +400,9 @@ class VideoProject {
               .map((e) => MediaAsset.fromJson(e as Map<String, dynamic>))
               .toList();
 
-    // v1 → v2: one legacy master file becomes a single MediaAsset.
-    if (mediaAssets.isEmpty) {
+    // v1 → v2: one legacy master file becomes a single MediaAsset. A newer
+    // project without media is one whose first video is still to come.
+    if (mediaAssets.isEmpty && (version < 2 || segments.isNotEmpty)) {
       final legacyId = const Uuid().v4();
       final fileName =
           json['sourceFileName'] as String? ?? p.basename(sourcePath);

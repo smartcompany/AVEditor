@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/utils/error_props.dart';
+import 'package:aveditor/models/auto_cut_example.dart';
 import 'package:aveditor/models/auto_cut_theme.dart';
 import 'package:aveditor/models/beat_hit.dart';
 import 'package:aveditor/models/video_effect.dart';
@@ -29,6 +30,7 @@ class AutoCutThemeService extends ChangeNotifier {
   List<VideoLook> _looks = const [];
   List<VideoEffect> _effects = const [];
   List<BeatMotionShape> _motions = const [];
+  AutoCutExample? _example;
 
   List<VideoLook> get looks => _looks;
   List<VideoEffect> get effects => _effects;
@@ -46,6 +48,10 @@ class AutoCutThemeService extends ChangeNotifier {
   /// other; saving the video asks for the plan or an ad.
   VideoLook? lookOf(AutoCutTheme theme) => lookById(theme.lookId);
   VideoEffect? effectOf(AutoCutTheme theme) => effectById(theme.effectId);
+
+  /// Played on the auto cut page before anything is added; null = the server
+  /// has none.
+  AutoCutExample? get example => _example;
 
   /// In the order the server lists them.
   List<AutoCutTheme> get themes => _themes;
@@ -76,15 +82,17 @@ class AutoCutThemeService extends ChangeNotifier {
     });
   }
 
-  Future<String?> _fetch() async {
-    final service = TextTemplatePackService.instance;
-    final remote = service.remoteBaseUrl.trim();
-    final base = Uri.parse(
+  static Uri get _server {
+    final remote = TextTemplatePackService.instance.remoteBaseUrl.trim();
+    return Uri.parse(
       remote.isEmpty ? TextTemplatePackService.defaultRemoteBaseUrl : remote,
     );
+  }
+
+  Future<String?> _fetch() async {
     try {
       final response = await _http
-          .get(base.resolve('/api/auto-cut/themes'))
+          .get(_server.resolve('/api/auto-cut/themes'))
           .timeout(const Duration(seconds: 12));
       if (response.statusCode != 200) {
         throw StateError('HTTP ${response.statusCode}');
@@ -120,6 +128,7 @@ class AutoCutThemeService extends ChangeNotifier {
     _looks = _parse(json['looks'], VideoLook.tryParse);
     _effects = _parse(json['effects'], VideoEffect.tryParse);
     _motions = _parse(json['beatMotions'], BeatMotionShape.tryParse);
+    _example = AutoCutExample.tryParse(json['example'], server: _server);
     notifyListeners();
     return true;
   }

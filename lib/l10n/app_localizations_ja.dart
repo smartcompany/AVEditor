@@ -1832,7 +1832,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get editorExitConfirm => '編集を終了しますか？';
 
   @override
-  String get editorExitConfirmOk => 'OK';
+  String get editorExitConfirmOk => '終了';
 
   @override
   String get addMediaSourceTitle => '追加';
@@ -2653,6 +2653,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoCutAgain => '作り直す';
 
   @override
+  String get autoCutChangeVideo => '動画を変更';
+
+  @override
+  String get projectSave => 'プロジェクトを保存';
+
+  @override
+  String get projectSaved => '保存しました。ホームからいつでも開けます。';
+
+  @override
+  String get projectUnsavedExit => '保存せずに終了すると、このプロジェクトは消えます。';
+
+  @override
   String get autoCutPlay => '再生';
 
   @override
@@ -2732,6 +2744,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get homeCutVideoHint => 'カット・分割・音声抽出';
+
+  @override
+  String get videoCutAdd => '動画を追加';
+
+  @override
+  String get videoCutExample => '例';
+
+  @override
+  String get videoCutExampleResult => '保存される動画';
 
   @override
   String get videoCutSave => '動画を保存';

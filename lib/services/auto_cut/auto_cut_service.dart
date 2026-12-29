@@ -174,10 +174,12 @@ class AutoCutService {
   static const _tracksPerTheme = 8;
   static const _musicFadeOut = Duration(milliseconds: 1500);
 
-  /// Imports [batch] as a project cut in the first of [themes].
+  /// Imports [batch] as a project cut in the theme [themeId], or in the first
+  /// of [themes] when that is none of them.
   Future<AutoCutResult> create(
     MediaPickBatch batch,
     List<AutoCutTheme> themes, {
+    String? themeId,
     void Function(double progress)? onProgress,
   }) async {
     final id = await _storage.createFromImports(
@@ -190,7 +192,14 @@ class AutoCutService {
         project,
         onProgress: (p) => onProgress?.call(0.3 + p * 0.5),
       );
-      final first = await cut(project, footage, themes.first);
+      final first = await cut(
+        project,
+        footage,
+        themes.firstWhere(
+          (theme) => theme.id == themeId,
+          orElse: () => themes.first,
+        ),
+      );
       first.applyTo(project);
       project.canvasMediaId =
           await _canvasMedia(project) ?? project.canvasMediaId;

@@ -9,29 +9,81 @@ import 'package:aveditor/services/export_share_service.dart';
 import 'package:aveditor/services/save_to_file_service.dart';
 import 'package:aveditor/services/sound_save_service.dart';
 import 'package:aveditor/services/video_cut_service.dart';
+import 'package:aveditor/services/video_import_service.dart';
 import 'package:aveditor/services/video_probe_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/duration_format.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
+import 'package:aveditor/utils/pick_error_message.dart';
 import 'package:aveditor/utils/video_cut_plan.dart';
+import 'package:aveditor/widgets/add_media_card.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/repeat_icon_button.dart';
+import 'package:aveditor/widgets/video_cut_demo.dart';
 import 'package:aveditor/widgets/video_split_panel.dart';
 import 'package:aveditor/widgets/video_trim_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 /// Home "cut video": keep a part of one video, take a part out of it, or
-/// split it into several. Saves videos, or only the sound, as files of their
+/// split it into several. Opens without a video, so what it can do is seen
+/// before anything is picked. Saves videos, or only the sound, as files of their
 /// own and stays open, so the same video can be cut again.
 class VideoCutScreen extends StatefulWidget {
-  const VideoCutScreen({super.key, required this.path, this.service});
+  const VideoCutScreen({super.key, this.path, this.pick, this.service});
 
-  final String path;
+  /// Video picked before the page opened; null = it is added here.
+  final String? path;
+
+  /// Asks for the video; null = the gallery. Tests pass their own.
+  final Future<String?> Function(BuildContext context)? pick;
 
   /// Tests pass their own.
   final VideoCutService? service;
+
+  /// Asks for one video ([pick], else the gallery) and says so when that
+  /// fails; null when none was picked.
+  static Future<String?> pickVideo(
+    BuildContext context, {
+    Future<String?> Function(BuildContext context)? pick,
+  }) async {
+    final analytics = AnalyticsService.instance;
+    analytics.log('media_pick_open', {'source': 'cut'});
+    try {
+      final path = await (pick ?? _pickFromGallery)(context);
+      if (path == null) {
+        analytics.log('media_pick_cancel', {'source': 'cut'});
+        return null;
+      }
+      analytics.log('media_pick_done', {
+        'source': 'cut',
+        'count': 1,
+        'kind': 'video',
+      });
+      return path;
+    } catch (error, stack) {
+      analytics.log('media_pick_failed', {
+        'source': 'cut',
+        ...errorProps(error),
+      });
+      if (!context.mounted) return null;
+      showLoggedSnackBar(
+        context,
+        pickErrorMessage(context.l10n, error),
+        error: error,
+        stackTrace: stack,
+      );
+      return null;
+    }
+  }
+
+  static Future<String?> _pickFromGallery(BuildContext context) async {
+    final picked = await VideoImportService().pickSingleVideoFromGallery(
+      context,
+    );
+    return picked?.path;
+  }
 
   @override
   State<VideoCutScreen> createState() => _VideoCutScreenState();
@@ -47,7 +99,12 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
   final _progress = ValueNotifier<double>(0);
 
   VideoPlayerController? _player;
-  var _failed = false;
+
+  /// Of the video in [_player].
+  var _path = '';
+
+  /// The gallery is open, or the picked video is still on its way.
+  var _adding = false;
   var _hasSound = false;
   var _playing = false;
   var _trimming = false;
@@ -78,12 +135,6 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
   String? _written;
 
   @override
-  void initState() {
-    super.initState();
-    unawaited(_load());
-  }
-
-  @override
   void dispose() {
     _logClosed();
     if (_saving != null) unawaited(_service.cancel());
@@ -106,17 +157,37 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
     });
   }
 
-  Future<void> _load() async {
-    final player = VideoPlayerController.file(File(widget.path));
+  @override
+  void initState() {
+    super.initState();
+    final path = widget.path;
+    if (path == null) return;
+    _adding = true;
+    unawaited(_load(path).whenComplete(_added));
+  }
+
+  void _added() {
+    if (mounted) setState(() => _adding = false);
+  }
+
+  Future<void> _add() async {
+    if (_adding) return;
+    setState(() => _adding = true);
+    final path = await VideoCutScreen.pickVideo(context, pick: widget.pick);
+    if (path != null && mounted) await _load(path);
+    _added();
+  }
+
+  Future<void> _load(String path) async {
+    final player = VideoPlayerController.file(File(path));
     try {
       await player.initialize();
-      final hasSound = await const VideoProbeService().hasAudioStream(
-        widget.path,
-      );
+      final hasSound = await const VideoProbeService().hasAudioStream(path);
       if (!mounted) return unawaited(player.dispose());
       player.addListener(_onTick);
       setState(() {
         _player = player;
+        _path = path;
         _hasSound = hasSound;
         final whole = player.value.duration;
         _kept = (start: Duration.zero, end: whole);
@@ -126,7 +197,6 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
     } catch (error, stack) {
       unawaited(player.dispose());
       if (!mounted) return;
-      setState(() => _failed = true);
       showLoggedSnackBar(
         context,
         context.l10n.videoLoadError,
@@ -290,7 +360,7 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
         setState(() => _savingPart = i);
         final path = await _service.cut(
           kind,
-          path: widget.path,
+          path: _path,
           parts: parts,
           baseName: names[i],
           onProgress: (value) {
@@ -405,21 +475,26 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
         title: Text(l10n.homeCutVideo),
       ),
       body: SafeArea(
-        child: _failed
-            ? Center(child: Text(l10n.videoLoadError, style: AppType.body))
-            : player == null
-            ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
-            : Column(
-                children: [
-                  Expanded(child: _buildPicture(player)),
-                  Padding(
-                    padding: const EdgeInsets.all(AppSpace.l),
-                    child: _saving == null
-                        ? _buildControls(player)
-                        : _buildProgress(),
-                  ),
-                ],
-              ),
+        child: Column(
+          children: [
+            Expanded(
+              child: player == null
+                  ? AddMediaCard(
+                      key: const Key('video-cut-add'),
+                      label: l10n.videoCutAdd,
+                      busy: _adding,
+                      onTap: _add,
+                    )
+                  : _buildPicture(player),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpace.l),
+              child: _saving == null
+                  ? _buildControls(player)
+                  : _buildProgress(),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -457,7 +532,9 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
     );
   }
 
-  Widget _buildControls(VideoPlayerController player) {
+  /// Without a video the ways to cut can be looked through, each with an
+  /// example, nothing else.
+  Widget _buildControls(VideoPlayerController? player) {
     final l10n = context.l10n;
     final split = _mode == VideoCutMode.split;
     return Column(
@@ -475,7 +552,7 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
           ],
           selected: {_mode},
           onSelectionChanged: (picked) {
-            unawaited(player.pause());
+            unawaited(player?.pause());
             setState(() => _mode = picked.single);
             _triedModes.add(_mode);
             // Right away: closing the whole app skips `video_cut_closed`.
@@ -495,10 +572,15 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
           style: AppType.caption,
         ),
         const SizedBox(height: AppSpace.m),
-        if (split)
+        if (player == null)
+          // A video picked before is about to be here.
+          _adding && widget.path != null
+              ? _buildEmptyBar()
+              : VideoCutDemo(mode: _mode)
+        else if (split)
           VideoSplitPanel(
             player: player,
-            videoPath: widget.path,
+            videoPath: _path,
             points: _points,
             onChanged: (points) => setState(() {
               _changed = true;
@@ -515,7 +597,9 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
               Expanded(
                 child: OutlinedButton.icon(
                   key: const Key('video-cut-sound'),
-                  onPressed: () => _save(VideoCutKind.sound),
+                  onPressed: player == null
+                      ? null
+                      : () => _save(VideoCutKind.sound),
                   icon: const Icon(Icons.music_note_rounded, size: 20),
                   label: OneLineText(l10n.videoCutSound),
                 ),
@@ -525,7 +609,7 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
             Expanded(
               child: FilledButton.icon(
                 key: const Key('video-cut-save'),
-                onPressed: split && _points.isEmpty
+                onPressed: player == null || (split && _points.isEmpty)
                     ? null
                     : () => _save(VideoCutKind.video),
                 icon: const Icon(Icons.content_cut_rounded, size: 20),
@@ -542,6 +626,15 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
     );
   }
 
+  /// Place of the bar until the video is loaded.
+  Widget _buildEmptyBar() => Container(
+    height: 56,
+    decoration: BoxDecoration(
+      color: AppTheme.surface,
+      borderRadius: BorderRadius.circular(AppRadius.s),
+    ),
+  );
+
   /// The bar with the picked range, and its ends to the tenth of a second.
   List<Widget> _buildRange(VideoPlayerController player) {
     final l10n = context.l10n;
@@ -550,7 +643,7 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
       VideoTrimBar(
         key: const Key('video-cut-trim'),
         player: player,
-        videoPath: widget.path,
+        videoPath: _path,
         start: _range.start,
         end: _range.end,
         removes: _mode == VideoCutMode.remove,

@@ -7,6 +7,7 @@ import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/duration_format.dart';
 import 'package:aveditor/utils/video_cut_plan.dart';
 import 'package:aveditor/widgets/trim_range_frame.dart';
+import 'package:aveditor/widgets/video_cut_demo.dart';
 import 'package:aveditor/widgets/video_trim_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -57,10 +58,16 @@ class _FakePlayer extends VideoPlayerPlatform {
   final seeks = <Duration>[];
 }
 
-Future<_FakePlayer> _open(WidgetTester tester) async {
+Future<_FakePlayer> _open(
+  WidgetTester tester, {
+  List<String?> picks = const ['/v.mp4'],
+  bool add = true,
+  String? path,
+}) async {
   tester.view.physicalSize = const Size(320, 640);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  final left = [...picks];
   final player = _FakePlayer();
   VideoPlayerPlatform.instance = player;
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -74,9 +81,11 @@ Future<_FakePlayer> _open(WidgetTester tester) async {
       theme: AppTheme.dark(),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const VideoCutScreen(path: '/v.mp4'),
+      home: VideoCutScreen(path: path, pick: (_) async => left.removeAt(0)),
     ),
   );
+  if (!add && path == null) return player;
+  if (add) await tester.tap(find.byKey(const Key('video-cut-add')));
   for (var i = 0; i < 5; i++) {
     await tester.pump(const Duration(milliseconds: 50));
   }
@@ -149,6 +158,71 @@ void main() {
       formatDurationTenths(const Duration(milliseconds: 65250)),
       '01:05.2',
     );
+  });
+
+  testWidgets('opens without a video: the ways to cut, then add one', (
+    tester,
+  ) async {
+    await _open(tester, picks: [null, '/v.mp4'], add: false);
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final add = find.byKey(const Key('video-cut-add'));
+    FilledButton save() =>
+        tester.widget(find.byKey(const Key('video-cut-save')));
+    for (final (mode, hint) in [
+      (l10n.videoCutSplit, l10n.videoCutSplitHint),
+      (l10n.videoCutRemove, l10n.videoCutRemoveHint),
+    ]) {
+      await tester.tap(find.text(mode));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(VideoCutDemo), findsOneWidget);
+      expect(find.text(hint), findsOneWidget);
+      expect(save().onPressed, isNull);
+    }
+    expect(find.byType(VideoTrimBar), findsNothing);
+
+    // The gallery closed without a pick: the button is still there.
+    await tester.tap(add);
+    await tester.pump(const Duration(seconds: 1));
+    expect(add, findsOneWidget);
+
+    // The way to cut that was looked at stays.
+    await tester.tap(add);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(add, findsNothing);
+    expect(find.byType(VideoCutDemo), findsNothing);
+    expect(find.byType(VideoTrimBar), findsOneWidget);
+    expect(find.text(l10n.videoCutRemoveHint), findsOneWidget);
+    expect(save().onPressed, isNotNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('the example comes out as each way to cut saves it', (
+    tester,
+  ) async {
+    // Motion off: the finished cut stands still.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await _open(tester, picks: const [], add: false);
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    for (final (mode, saved) in [
+      (l10n.videoCutKeep, ['2', '3', '4']),
+      (l10n.videoCutRemove, ['1', '2', '5', '6']),
+      (l10n.videoCutSplit, ['1', '2', '3', '4', '5', '6']),
+    ]) {
+      await tester.tap(find.text(mode));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      for (var scene = 1; scene <= 6; scene++) {
+        expect(
+          find.text('$scene'),
+          findsNWidgets(saved.contains('$scene') ? 2 : 1),
+        );
+      }
+    }
   });
 
   testWidgets('remove shows what is left; split names its files', (
@@ -277,5 +351,13 @@ void main() {
     expect(find.text(l10n.videoCutNoSound), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a video picked before the page opened is there at once', (
+    tester,
+  ) async {
+    await _open(tester, picks: const [], add: false, path: '/v.mp4');
+    expect(find.byKey(const Key('video-cut-add')), findsNothing);
+    expect(find.byType(VideoTrimBar), findsOneWidget);
   });
 }

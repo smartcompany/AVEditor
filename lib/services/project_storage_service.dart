@@ -80,6 +80,27 @@ class ProjectStorageService {
     );
   }
 
+  /// Creates a project without any media; [appendImports] adds the first.
+  Future<String> createBlank() async {
+    final id = const Uuid().v4();
+    final dir = await _projectDir(id);
+    await Directory(
+      p.join(dir.path, kProjectMediaDirName),
+    ).create(recursive: true);
+    await save(
+      VideoProject(
+        id: id,
+        sourcePath: await _anchorSourcePath(dir, mediaAssets: const []),
+        duration: Duration.zero,
+        segments: [],
+      ),
+    );
+    return id;
+  }
+
+  static bool _isAnchor(String path) =>
+      p.basename(path) == kProjectAnchorFileName;
+
   /// Creates a project from one or more videos/images in pick order.
   ///
   /// Gallery library picks ([MediaPickItem.copyIntoProject] false) store a
@@ -374,6 +395,7 @@ class ProjectStorageService {
   }) async {
     final converter = transcoder ?? const PlaybackFallbackTranscoder();
     if (project.mediaAssets.isEmpty) {
+      if (_isAnchor(project.sourcePath)) return project;
       if (!await converter.shouldReplace(project.sourcePath)) return project;
       avEditorLog('store playable source ${project.sourcePath}');
       final output = await converter.transcode(
@@ -542,10 +564,12 @@ class ProjectStorageService {
     if (project == null) return null;
 
     final primary = project.primaryVideoPath;
-    final sourceExists =
-        await File(primary).exists() &&
-        await File(primary).length() > 0 &&
-        p.basename(primary) != kProjectAnchorFileName;
+    // Without media there is no source to miss: texts or music are enough.
+    final sourceExists = project.mediaAssets.isEmpty && _isAnchor(primary)
+        ? !project.isBlank
+        : await File(primary).exists() &&
+              await File(primary).length() > 0 &&
+              !_isAnchor(primary);
 
     return ProjectSummary(
       id: project.id,
@@ -591,6 +615,7 @@ class ProjectStorageService {
         ? project.primaryVideoPath
         : (project.pathForSegment(project.segments.first) ??
               project.primaryVideoPath);
+    if (_isAnchor(coverPath)) return null;
     final source = File(coverPath);
     if (!await source.exists()) return null;
     final sourceSize = await source.length();

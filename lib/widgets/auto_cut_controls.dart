@@ -10,8 +10,18 @@ import 'package:aveditor/widgets/access_badge.dart';
 import 'package:aveditor/widgets/video_effect_paint.dart';
 import 'package:flutter/material.dart';
 
+/// What can be done with a finished cut. [onAgain]: same theme (or the AI
+/// again), other scenes and music.
+typedef AutoCutVideoActions = ({
+  VoidCallback onTogglePlay,
+  VoidCallback onAgain,
+  VoidCallback onEdit,
+  VoidCallback onExport,
+});
+
 /// Under the preview of a fresh auto cut: the themes to try on it, then on to
-/// the timeline or straight to the export.
+/// the timeline or straight to the export. Before there is a video, only the
+/// themes work.
 class AutoCutThemePanel extends StatelessWidget {
   const AutoCutThemePanel({
     super.key,
@@ -26,14 +36,11 @@ class AutoCutThemePanel extends StatelessWidget {
     required this.playing,
     required this.position,
     required this.duration,
-    required this.onTogglePlay,
     required this.onSelect,
     required this.aiRunning,
     required this.aiFree,
     required this.onAi,
-    required this.onAgain,
-    required this.onEdit,
-    required this.onExport,
+    required this.video,
   });
 
   final List<AutoCutTheme> themes;
@@ -57,8 +64,6 @@ class AutoCutThemePanel extends StatelessWidget {
   final bool playing;
   final Duration position;
   final Duration duration;
-  final VoidCallback onTogglePlay;
-
   final ValueChanged<AutoCutTheme> onSelect;
 
   /// The AI is making its cut, also while another theme plays.
@@ -70,10 +75,8 @@ class AutoCutThemePanel extends StatelessWidget {
   /// The AI tile: make its cut, or play the one it made.
   final VoidCallback onAi;
 
-  /// Same theme (or the AI again), other scenes and music.
-  final VoidCallback onAgain;
-  final VoidCallback onEdit;
-  final VoidCallback onExport;
+  /// Null while there is no video.
+  final AutoCutVideoActions? video;
 
   String? _length(AppLocalizations l10n, String themeId) {
     if (made[themeId] case final exact?) {
@@ -104,6 +107,7 @@ class AutoCutThemePanel extends StatelessWidget {
       ),
       selected: theme.id == (loadingId ?? selectedId),
       loading: theme.id == loadingId,
+      editable: video != null,
       tried: made.containsKey(theme.id),
       length: length,
       badge: tier.isPaid ? AccessBadge(tier) : null,
@@ -117,6 +121,10 @@ class AutoCutThemePanel extends StatelessWidget {
     final l10n = context.l10n;
     // What plays is not what was just picked: wait before going on with it.
     final waiting = loadingId != null;
+    final video = this.video;
+    // The one that plays: tapped again, on to its timeline.
+    VoidCallback? editOf(String id) =>
+        !waiting && id == selectedId ? video?.onEdit : null;
     return ColoredBox(
       color: AppTheme.background,
       child: SafeArea(
@@ -140,7 +148,7 @@ class AutoCutThemePanel extends StatelessWidget {
                 children: [
                   IconButton(
                     key: const Key('auto-cut-play'),
-                    onPressed: onTogglePlay,
+                    onPressed: video?.onTogglePlay,
                     icon: Icon(
                       playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                       size: 28,
@@ -150,7 +158,9 @@ class AutoCutThemePanel extends StatelessWidget {
                   ),
                   Expanded(
                     child: Text(
-                      loadingId == AutoCut.aiId
+                      video == null
+                          ? l10n.autoCutThemeTitle
+                          : loadingId == AutoCut.aiId
                           ? l10n.autoCutAiMaking
                           : waiting
                           ? l10n.autoCutMaking
@@ -166,7 +176,7 @@ class AutoCutThemePanel extends StatelessWidget {
                   ),
                   TextButton.icon(
                     key: const Key('auto-cut-again'),
-                    onPressed: waiting ? null : onAgain,
+                    onPressed: waiting ? null : video?.onAgain,
                     icon: const Icon(Icons.refresh_rounded, size: 18),
                     label: Text(l10n.autoCutAgain),
                   ),
@@ -185,25 +195,21 @@ class AutoCutThemePanel extends StatelessWidget {
                     scene: const _AiScene(),
                     selected: AutoCut.aiId == (loadingId ?? selectedId),
                     loading: aiRunning,
+                    editable: video != null,
                     tried: made.containsKey(AutoCut.aiId),
                     length: _length(l10n, AutoCut.aiId),
                     badge: aiFree && !made.containsKey(AutoCut.aiId)
                         ? _Pill(l10n.autoCutAiFree)
                         : null,
                     badgeLabel: aiFree ? l10n.autoCutAiFree : null,
-                    onTap: !waiting && selectedId == AutoCut.aiId
-                        ? onEdit
-                        : onAi,
+                    onTap: editOf(AutoCut.aiId) ?? onAi,
                   ),
                   for (final theme in themes)
                     _themeTile(
                       context,
                       theme,
                       length: _length(l10n, theme.id),
-                      // The one that plays: tapped again, on to its timeline.
-                      onTap: !waiting && theme.id == selectedId
-                          ? onEdit
-                          : () => onSelect(theme),
+                      onTap: editOf(theme.id) ?? () => onSelect(theme),
                     ),
                 ],
               ),
@@ -215,7 +221,7 @@ class AutoCutThemePanel extends StatelessWidget {
                   Expanded(
                     child: OutlinedButton(
                       key: const Key('auto-cut-edit'),
-                      onPressed: waiting ? null : onEdit,
+                      onPressed: waiting ? null : video?.onEdit,
                       child: Text(l10n.autoCutEdit, maxLines: 1),
                     ),
                   ),
@@ -223,7 +229,7 @@ class AutoCutThemePanel extends StatelessWidget {
                   Expanded(
                     child: FilledButton(
                       key: const Key('auto-cut-export'),
-                      onPressed: waiting ? null : onExport,
+                      onPressed: waiting ? null : video?.onExport,
                       child: Text(l10n.export, maxLines: 1),
                     ),
                   ),
@@ -244,6 +250,7 @@ class _Tile extends StatelessWidget {
     required this.scene,
     required this.selected,
     required this.loading,
+    required this.editable,
     required this.tried,
     required this.length,
     required this.badge,
@@ -258,6 +265,9 @@ class _Tile extends StatelessWidget {
   final Widget scene;
   final bool selected;
   final bool loading;
+
+  /// There is a video to edit once this one is selected.
+  final bool editable;
   final bool tried;
   final String? length;
 
@@ -272,7 +282,7 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final editable = selected && !loading;
+    final editable = this.editable && selected && !loading;
     return Semantics(
       button: true,
       selected: selected,
@@ -322,7 +332,7 @@ class _Tile extends StatelessWidget {
                             ),
                           ),
                         )
-                      else if (selected)
+                      else if (editable)
                         _EditCover(label: l10n.editorToolEdit)
                       else if (tried)
                         const Positioned(
