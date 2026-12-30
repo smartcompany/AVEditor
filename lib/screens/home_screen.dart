@@ -766,24 +766,24 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         ),
       );
     }
-    final tools = [
+    final magicTools = [
       if (PlatformHelper.supportsGallery &&
           AutoCutThemeService.shared.themes.isNotEmpty)
-        _StartTool(
+        _MagicTool(
           icon: Icons.auto_awesome_rounded,
           label: l10n.autoCut,
           tooltip: l10n.autoCutHint,
-          magic: true,
           onPressed: _openAutoCut,
         ),
       if (PlatformHelper.supportsGallery && allInOneAvailable)
-        _StartTool(
+        _MagicTool(
           icon: Icons.movie_filter_rounded,
           label: l10n.allInOne,
           tooltip: l10n.allInOneHint,
-          magic: true,
           onPressed: _openAllInOne,
         ),
+    ];
+    final tools = [
       if (PlatformHelper.supportsFilePicker)
         _StartTool(
           icon: Icons.folder_open_rounded,
@@ -847,17 +847,16 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
               ],
             ),
           ),
-        if (tools.isNotEmpty) ...[
+        if (magicTools.isNotEmpty) ...[
           const SizedBox(height: AppSpace.m),
           Row(
-            children: [
-              for (var i = 0; i < tools.length; i++) ...[
-                if (i > 0)
-                  SizedBox(width: tools.length > 5 ? AppSpace.s : AppSpace.m),
-                Expanded(child: tools[i]),
-              ],
-            ],
+            spacing: AppSpace.m,
+            children: [for (final tool in magicTools) Expanded(child: tool)],
           ),
+        ],
+        if (tools.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.m),
+          Row(children: [for (final tool in tools) Expanded(child: tool)]),
         ],
       ],
     );
@@ -1257,13 +1256,14 @@ class _StartButton extends StatelessWidget {
   }
 }
 
-class _StartTool extends StatelessWidget {
-  const _StartTool({
+/// A way to let the app make the video: half as wide as the row, tinted with
+/// [AppTheme.magic].
+class _MagicTool extends StatelessWidget {
+  const _MagicTool({
     required this.icon,
     required this.label,
     required this.tooltip,
     required this.onPressed,
-    this.magic = false,
   });
 
   final IconData icon;
@@ -1271,12 +1271,8 @@ class _StartTool extends StatelessWidget {
   final String tooltip;
   final VoidCallback onPressed;
 
-  /// Tinted with [AppTheme.magic] to stand out from the others.
-  final bool magic;
-
   @override
   Widget build(BuildContext context) {
-    final picture = Icon(icon, size: 24, color: AppTheme.ink);
     final radius = BorderRadius.circular(AppRadius.l);
     return Tooltip(
       message: tooltip,
@@ -1287,36 +1283,76 @@ class _StartTool extends StatelessWidget {
           onTap: onPressed,
           borderRadius: radius,
           child: Ink(
-            decoration: magic
-                ? BoxDecoration(
-                    gradient: AppTheme.magic.withOpacity(0.24),
-                    borderRadius: radius,
-                  )
-                : null,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.xs,
-              vertical: AppSpace.l,
+            decoration: BoxDecoration(
+              gradient: AppTheme.magic.withOpacity(0.24),
+              borderRadius: radius,
             ),
-            child: Column(
+            padding: const EdgeInsets.all(AppSpace.l),
+            child: Row(
               children: [
-                if (magic)
-                  ShaderMask(
-                    blendMode: BlendMode.srcIn,
-                    shaderCallback: AppTheme.magic.createShader,
-                    child: picture,
-                  )
-                else
-                  picture,
-                const SizedBox(height: AppSpace.s),
-                OneLineText(
-                  label,
-                  style: AppType.caption.copyWith(
-                    color: AppTheme.ink,
-                    fontWeight: FontWeight.w500,
+                ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: AppTheme.magic.createShader,
+                  child: Icon(icon, size: 24, color: AppTheme.ink),
+                ),
+                const SizedBox(width: AppSpace.m),
+                Expanded(
+                  child: OneLineText(
+                    label,
+                    alignment: Alignment.centerLeft,
+                    style: AppType.body.copyWith(
+                      color: AppTheme.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A quiet extra: icon and name, no box around them.
+class _StartTool extends StatelessWidget {
+  const _StartTool({
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(AppRadius.l),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.xs,
+            vertical: AppSpace.m,
+          ),
+          child: Column(
+            children: [
+              Icon(icon, size: 24, color: AppTheme.ink),
+              const SizedBox(height: AppSpace.s),
+              OneLineText(
+                label,
+                style: AppType.caption.copyWith(
+                  color: AppTheme.ink,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ),
         ),
       ),
