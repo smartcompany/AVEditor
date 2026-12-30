@@ -4,6 +4,7 @@ import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/export_quality_profile.dart';
 import 'package:aveditor/models/push_notification_category.dart';
 import 'package:aveditor/screens/debug_experiments_screen.dart';
+import 'package:aveditor/services/experiment_service.dart';
 import 'package:aveditor/screens/paywall_screen.dart';
 import 'package:aveditor/services/app_settings_service.dart';
 import 'package:aveditor/services/credit_service.dart';
@@ -259,7 +260,7 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
                   ),
                 ),
                 // Never in a store build, so not translated.
-                if (kDebugMode)
+                if (kDebugMode && ExperimentService.variants.isNotEmpty)
                   _section(
                     '디버그',
                     AppGroup(

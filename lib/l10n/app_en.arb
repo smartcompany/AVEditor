@@ -1730,7 +1730,7 @@
   "@autoCutAboutSeconds": {
     "placeholders": {"seconds": {"type": "int"}}
   },
-  "homeCutVideo": "Cut video",
+  "homeCutVideo": "Cut media",
   "homeCutVideoHint": "Trim, split, get audio",
   "videoCutAdd": "Add video",
   "videoCutExample": "Example",

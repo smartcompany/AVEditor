@@ -8,9 +8,11 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+const _test = 'some_test';
+
 String _body(Map<String, Object?> item) => jsonEncode({
   'items': [
-    {'id': ExperimentService.newVideoIntro, ...item},
+    {'id': _test, ...item},
   ],
 });
 
@@ -26,7 +28,7 @@ void main() {
 
   String? enter(String body, String? installId) => (ExperimentService(
     installId: () => installId,
-  )..useForTest(body)).enter(ExperimentService.newVideoIntro);
+  )..useForTest(body)).enter(_test);
 
   test('fixed: everyone gets that screen', () {
     expect(enter(_body({'fixed': 'album'}), 'x'), 'album');
@@ -72,13 +74,13 @@ void main() {
       }),
     );
     await online.start();
-    expect(online.enter(ExperimentService.newVideoIntro), 'album');
+    expect(online.enter(_test), 'album');
 
     final offline = ExperimentService(
       installId: () => 'x',
       httpClient: MockClient((_) async => http.Response('', 503)),
     );
     await offline.start();
-    expect(offline.enter(ExperimentService.newVideoIntro), 'album');
+    expect(offline.enter(_test), 'album');
   });
 }

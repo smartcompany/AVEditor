@@ -5319,7 +5319,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeCutVideo.
   ///
   /// In en, this message translates to:
-  /// **'Cut video'**
+  /// **'Cut media'**
   String get homeCutVideo;
 
   /// No description provided for @homeCutVideoHint.

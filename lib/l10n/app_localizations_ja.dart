@@ -2876,7 +2876,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get homeCutVideo => '動画をカット';
+  String get homeCutVideo => 'メディアをカット';
 
   @override
   String get homeCutVideoHint => 'カット・分割・音声抽出';

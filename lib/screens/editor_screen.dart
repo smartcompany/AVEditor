@@ -143,7 +143,6 @@ class EditorScreen extends StatefulWidget {
     this.autoCut,
     this.startWithAiCut = false,
     this.onAutoCutReplaced,
-    this.startEmpty = false,
     this.isNew = false,
     this.importService,
   });
@@ -179,9 +178,6 @@ class EditorScreen extends StatefulWidget {
 
   /// Takes the cut made of other files, to be shown instead of this one.
   final ValueChanged<AutoCutResult>? onAutoCutReplaced;
-
-  /// A new project whose first video is added here.
-  final bool startEmpty;
 
   /// Made just now, not opened from the saved ones: left without a name, it
   /// is not kept.
@@ -683,9 +679,7 @@ class _EditorScreenState extends State<EditorScreen>
     EditorScreen._openProjectId = widget.projectId;
     WidgetsBinding.instance.addObserver(this);
     _engineClaim = NativeVideoEngine.instance.claim();
-    AnalyticsService.instance.log('editor_open', {
-      if (widget.startEmpty) 'empty': true,
-    });
+    AnalyticsService.instance.log('editor_open');
     // User opened the draft — drop pending abandon reminders.
     unawaited(RetentionNotificationService.instance.cancelDraftAbandon());
     FocusManager.instance.addListener(_pauseWhenTyping);

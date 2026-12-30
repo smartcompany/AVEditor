@@ -1093,7 +1093,7 @@
   "effectNone": "无",
   "autoCutSeconds": "{seconds}秒",
   "autoCutAboutSeconds": "约{seconds}秒",
-  "homeCutVideo": "截取视频",
+  "homeCutVideo": "音视频截取",
   "homeCutVideoHint": "截取 · 分割 · 提取音乐",
   "videoCutAdd": "添加视频",
   "videoCutExample": "示例",

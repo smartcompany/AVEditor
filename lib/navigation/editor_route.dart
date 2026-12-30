@@ -13,7 +13,6 @@ Route<void> editorRoute(
   bool startWithAllInOne = false,
   AutoCutResult? autoCut,
   bool startWithAiCut = false,
-  bool startEmpty = false,
   bool isNew = false,
 }) {
   return PageRouteBuilder<void>(
@@ -32,7 +31,6 @@ Route<void> editorRoute(
         onReady: onReady,
         startWithCaptions: startWithCaptions,
         startWithAllInOne: startWithAllInOne,
-        startEmpty: startEmpty,
         isNew: isNew,
       );
     },

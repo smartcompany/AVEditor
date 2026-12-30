@@ -3007,7 +3007,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get homeCutVideo => 'Cut video';
+  String get homeCutVideo => 'Cut media';
 
   @override
   String get homeCutVideoHint => 'Trim, split, get audio';

@@ -2836,7 +2836,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get homeCutVideo => '截取视频';
+  String get homeCutVideo => '音视频截取';
 
   @override
   String get homeCutVideoHint => '截取 · 分割 · 提取音乐';

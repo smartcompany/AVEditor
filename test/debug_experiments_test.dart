@@ -8,7 +8,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  const test = ExperimentService.newVideoIntro;
+  const test = 'some_test';
   const body = '{"items":[{"id":"$test","fixed":"empty"}]}';
 
   testWidgets('the choice on the phone wins, is kept, and can be undone', (
@@ -17,7 +17,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final service = ExperimentService.shared..useForTest(body);
     await tester.pumpWidget(
-      MaterialApp(theme: AppTheme.dark(), home: const DebugExperimentsScreen()),
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: const DebugExperimentsScreen(tests: {test: ('album', 'empty')}),
+      ),
     );
     expect(service.enter(test), 'empty');
 

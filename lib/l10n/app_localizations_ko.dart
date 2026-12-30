@@ -2885,7 +2885,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get homeCutVideo => '영상 자르기';
+  String get homeCutVideo => '미디어 자르기';
 
   @override
   String get homeCutVideoHint => '자르기 · 나누기 · 음악 추출';

@@ -1093,7 +1093,7 @@
   "effectNone": "없음",
   "autoCutSeconds": "{seconds}초",
   "autoCutAboutSeconds": "약 {seconds}초",
-  "homeCutVideo": "영상 자르기",
+  "homeCutVideo": "미디어 자르기",
   "homeCutVideoHint": "자르기 · 나누기 · 음악 추출",
   "videoCutAdd": "영상 추가",
   "videoCutExample": "예시",

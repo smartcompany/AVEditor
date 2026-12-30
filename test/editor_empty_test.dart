@@ -57,7 +57,6 @@ Future<_Gallery> _open(
               builder: (_) => EditorScreen(
                 projectId: id,
                 importService: gallery,
-                startEmpty: true,
                 isNew: isNew,
               ),
             ),

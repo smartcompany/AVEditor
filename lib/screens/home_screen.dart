@@ -19,7 +19,6 @@ import 'package:aveditor/screens/auto_cut_start_screen.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/pick_error_message.dart';
 import 'package:aveditor/services/credit_service.dart';
-import 'package:aveditor/services/experiment_service.dart';
 import 'package:aveditor/services/export_share_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/services/project_storage_service.dart';
@@ -144,7 +143,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     bool startWithAllInOne = false,
     AutoCutResult? autoCut,
     bool startWithAiCut = false,
-    bool startEmpty = false,
     bool isNew = false,
     VoidCallback? onShown,
   }) async {
@@ -158,7 +156,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           startWithAllInOne: startWithAllInOne,
           autoCut: autoCut,
           startWithAiCut: startWithAiCut,
-          startEmpty: startEmpty,
           isNew: isNew,
           onReady: () {
             onShown?.call();
@@ -210,29 +207,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     if (_loading) return;
     AnalyticsService.instance.log('showcase_caption_tap');
     await _pickGallery(startWithCaptions: true);
-  }
-
-  /// Home new video: the gallery first, or an empty project where the video
-  /// is added, as the A/B test says.
-  Future<void> _openNewVideo() async {
-    if (!mounted || _picking || _loading || _openingProjectId != null) return;
-    if (ExperimentService.shared.enter(ExperimentService.newVideoIntro) !=
-        ExperimentService.empty) {
-      await _pickGallery();
-      return;
-    }
-    _picking = true;
-    final String projectId;
-    try {
-      projectId = await _projectStorage.createBlank();
-    } catch (e, st) {
-      AnalyticsService.instance.log('project_create_failed', errorProps(e));
-      if (mounted) _showPickError(e, st);
-      return;
-    } finally {
-      _picking = false;
-    }
-    await _openEditor(projectId, startEmpty: true, isNew: true);
   }
 
   /// AI all-in-one: the user's own files, then the editor with its options
@@ -829,7 +803,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
                     hint: l10n.homeNewVideoHint,
                     tooltip: l10n.pickFromGallery,
                     color: AppTheme.accent,
-                    onPressed: _openNewVideo,
+                    onPressed: _pickGallery,
                   ),
                 ),
                 const SizedBox(width: AppSpace.m),

@@ -8,7 +8,6 @@ import 'package:aveditor/screens/editor_screen.dart';
 import 'package:aveditor/screens/home_screen.dart';
 import 'package:aveditor/screens/video_cut_screen.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_theme_service.dart';
-import 'package:aveditor/services/experiment_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,26 +46,18 @@ void main() {
     await _leave(tester);
   });
 
-  for (final (variant, emptyFirst) in [('empty', true), ('album', false)]) {
-    testWidgets('new video, $variant', (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final docs = Directory.systemTemp.createTempSync('home_new_video');
-      addTearDown(() => docs.deleteSync(recursive: true));
-      mockEditorChannels(docs);
-      ExperimentService.shared.useForTest(
-        jsonEncode({
-          'items': [
-            {'id': ExperimentService.newVideoIntro, 'fixed': variant},
-          ],
-        }),
-      );
-      await _tapOnHome(tester, find.byKey(const Key('home-new-video')));
-      final editor = find.byType(EditorScreen, skipOffstage: false);
-      await settleWithFiles(tester, until: emptyFirst ? editor : null);
-      expect(editor, emptyFirst ? findsOneWidget : findsNothing);
-      await _leave(tester);
-    });
-  }
+  testWidgets('new video goes to the files, not to an empty project', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final docs = Directory.systemTemp.createTempSync('home_new_video');
+    addTearDown(() => docs.deleteSync(recursive: true));
+    mockEditorChannels(docs);
+    await _tapOnHome(tester, find.byKey(const Key('home-new-video')));
+    await settleWithFiles(tester);
+    expect(find.byType(EditorScreen, skipOffstage: false), findsNothing);
+    await _leave(tester);
+  });
 
   testWidgets('auto cut opens its page', (tester) async {
     SharedPreferences.setMockInitialValues({});

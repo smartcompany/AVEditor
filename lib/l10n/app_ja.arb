@@ -1093,7 +1093,7 @@
   "effectNone": "なし",
   "autoCutSeconds": "{seconds}秒",
   "autoCutAboutSeconds": "約{seconds}秒",
-  "homeCutVideo": "動画をカット",
+  "homeCutVideo": "メディアをカット",
   "homeCutVideoHint": "カット・分割・音声抽出",
   "videoCutAdd": "動画を追加",
   "videoCutExample": "例",

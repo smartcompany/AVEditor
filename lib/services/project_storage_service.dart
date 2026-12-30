@@ -81,6 +81,7 @@ class ProjectStorageService {
   }
 
   /// Creates a project without any media; [appendImports] adds the first.
+  @visibleForTesting
   Future<String> createBlank() async {
     final id = const Uuid().v4();
     final dir = await _projectDir(id);

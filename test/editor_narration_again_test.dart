@@ -115,9 +115,7 @@ void main() {
     );
     unawaited(
       navigator.currentState!.push(
-        MaterialPageRoute<void>(
-          builder: (_) => EditorScreen(projectId: id, startEmpty: true),
-        ),
+        MaterialPageRoute<void>(builder: (_) => EditorScreen(projectId: id)),
       ),
     );
     await settleWithFiles(tester, until: find.byType(TimelineWidget));

@@ -117,7 +117,9 @@ Future<void> main() async {
     unawaited(BackgroundCatalogService.instance.ensureInitialized());
     unawaited(AutoCutThemeService.shared.load());
     unawaited(NoticeService.shared.start());
-    unawaited(ExperimentService.shared.start());
+    if (ExperimentService.variants.isNotEmpty) {
+      unawaited(ExperimentService.shared.start());
+    }
     ShortsThumbnailService.shared.start();
     unawaited(_initRetentionPush());
     unawaited(_initMonetization());

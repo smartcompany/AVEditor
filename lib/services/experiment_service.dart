@@ -17,18 +17,8 @@ class ExperimentService {
 
   static final ExperimentService shared = ExperimentService();
 
-  /// What the home button "new video" opens: `album` or `empty`, a project
-  /// without a video.
-  static const newVideoIntro = 'new_video_intro';
-
-  /// The variant of [newVideoIntro] that goes straight to the files.
-  static const album = 'album';
-
-  /// The variant of [newVideoIntro] that opens the editor at once.
-  static const empty = 'empty';
-
-  /// Every test of the app, with its two screens (A, B).
-  static const variants = {newVideoIntro: (album, empty)};
+  /// Every test of the app, with its two screens (A, B). None now.
+  static const variants = <String, (String, String)>{};
 
   static const _cacheKey = 'experiments';
   static const _forcedKey = 'experiments_forced';

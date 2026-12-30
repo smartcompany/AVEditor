@@ -9,19 +9,18 @@ import 'package:flutter/material.dart';
 /// test on this phone, whatever the dashboard says. Not translated: users
 /// never see it.
 class DebugExperimentsScreen extends StatefulWidget {
-  const DebugExperimentsScreen({super.key});
+  const DebugExperimentsScreen({
+    super.key,
+    this.tests = ExperimentService.variants,
+  });
+
+  final Map<String, (String, String)> tests;
 
   @override
   State<DebugExperimentsScreen> createState() => _DebugExperimentsScreenState();
 }
 
 class _DebugExperimentsScreenState extends State<DebugExperimentsScreen> {
-  static const _titles = {ExperimentService.newVideoIntro: '새 영상'};
-  static const _labels = {
-    ExperimentService.album: '앨범 바로 열기',
-    ExperimentService.empty: '빈 프로젝트 먼저 열기',
-  };
-
   void _force(String test, String? variant) {
     // The choice counts at once; only keeping it takes a moment.
     unawaited(ExperimentService.shared.force(test, variant));
@@ -40,16 +39,16 @@ class _DebugExperimentsScreenState extends State<DebugExperimentsScreen> {
             style: AppType.caption.copyWith(color: AppTheme.muted),
           ),
           for (final MapEntry(key: test, value: (a, b))
-              in ExperimentService.variants.entries) ...[
+              in widget.tests.entries) ...[
             const SizedBox(height: AppSpace.xl),
-            AppSectionLabel(_titles[test] ?? test),
+            AppSectionLabel(test),
             const SizedBox(height: AppSpace.s),
             AppGroup(
               children: [
                 for (final (variant, title) in [
                   (null, '대시보드 설정대로'),
-                  (a, 'A · ${_labels[a] ?? a}'),
-                  (b, 'B · ${_labels[b] ?? b}'),
+                  (a, 'A · $a'),
+                  (b, 'B · $b'),
                 ])
                   AppRow(
                     key: Key('ab-$test-${variant ?? 'server'}'),
