@@ -418,6 +418,30 @@ void main() {
     );
   });
 
+  test('a text to the very end stays when the video has stopped there', () {
+    final segments = [
+      ClipSegment(
+        mediaId: 'a',
+        start: Duration.zero,
+        end: const Duration(seconds: 10),
+      ),
+    ];
+    TextOverlay until(int seconds) => TextOverlay(
+      text: 'x',
+      start: const Duration(seconds: 2),
+      end: Duration(seconds: seconds),
+    );
+    bool shows(int endsAt, Duration position) =>
+        isOverlayVisibleAt(until(endsAt), segments, position);
+    expect(shows(10, const Duration(seconds: 10)), isTrue);
+    expect(shows(10, const Duration(milliseconds: 10020)), isTrue);
+    // Music goes on without the picture: the text is over.
+    expect(shows(10, const Duration(milliseconds: 10500)), isFalse);
+    // Ends before the video does: gone at its end.
+    expect(shows(8, const Duration(seconds: 8)), isFalse);
+    expect(shows(8, const Duration(seconds: 10)), isFalse);
+  });
+
   test('isOverlayVisibleAt uses sequence clock for packed media segments', () {
     final overlay = TextOverlay(
       text: 'hello',

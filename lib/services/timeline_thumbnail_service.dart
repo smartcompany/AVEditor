@@ -34,14 +34,18 @@ class TimelineThumbnailService {
   /// How often a paused fill looks whether it may go on.
   static const _busyPoll = Duration(milliseconds: 300);
 
+  static const _showEvery = Duration(seconds: 1);
+
   /// Reads frames for every media asset the timeline uses.
   ///
-  /// The first [onFrames] call has the whole sparse strip (maybe empty); later
-  /// ones add to it. The receiver owns the images. Filling waits while [busy]
-  /// and everything stops once [cancelled].
+  /// The first [onFrames] call has the whole sparse strip (maybe empty), or
+  /// with [asTheyCome] only its beginning: a slow phone reads a long video for
+  /// half a minute. Later calls add to it. The receiver owns the images.
+  /// Filling waits while [busy] and everything stops once [cancelled].
   Future<void> loadProjectFilmstrip(
     VideoProject project, {
     required void Function(List<TimelineFilmstripFrame> frames) onFrames,
+    required bool asTheyCome,
     required bool Function() cancelled,
     required bool Function() busy,
   }) async {
@@ -49,17 +53,32 @@ class TimelineThumbnailService {
     final videos = <_VideoPart>[];
     await _collect(project, stills, videos);
 
-    final first = stills;
+    var added = stills;
+    final sinceShown = Stopwatch()..start();
+    void show() {
+      onFrames(added);
+      added = [];
+      sinceShown.reset();
+    }
+
+    // Every hand-over rebuilds the timeline.
+    void showNowAndThen() {
+      if (sinceShown.elapsed >= _showEvery) show();
+    }
+
     for (final video in videos) {
       await _read(
         video,
         video.times.first,
-        onFrame: first.add,
+        onFrame: (frame) {
+          added.add(frame);
+          if (asTheyCome) showNowAndThen();
+        },
         cancelled: cancelled,
       );
     }
     // Always handed over, also when cancelled: the images need an owner.
-    onFrames(first);
+    show();
 
     Future<void> whileBusy() async {
       while (busy() && !cancelled()) {
@@ -70,29 +89,19 @@ class TimelineThumbnailService {
     for (final video in videos) {
       if (cancelled()) return;
       if (video.times.rest.isEmpty) continue;
-      var added = <TimelineFilmstripFrame>[];
-      final sinceShown = Stopwatch()..start();
-      void show() {
-        if (added.isEmpty) return;
-        onFrames(added);
-        added = [];
-        sinceShown.reset();
-      }
-
       await _read(
         video,
         video.times.rest,
         onFrame: (frame) {
           added.add(frame);
-          // Every hand-over rebuilds the timeline.
-          if (sinceShown.elapsedMilliseconds >= 1000) show();
+          showNowAndThen();
         },
         cancelled: cancelled,
         beforeChunk: whileBusy,
         // Files only ffmpeg can read keep the sparse strip.
         oneByOne: false,
       );
-      show();
+      if (added.isNotEmpty) show();
     }
   }
 

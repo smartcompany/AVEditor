@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/services/video_import_service.dart';
@@ -16,6 +18,10 @@ void main() {
   testWidgets('I1 preview trims a library video into the import', (
     tester,
   ) async {
+    if (Platform.isAndroid) {
+      markTestSkipped('Android picks in the system photo picker');
+      return;
+    }
     await ensureFirebase();
     MediaPickBatch? picked;
     await tester.pumpWidget(

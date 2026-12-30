@@ -27,8 +27,6 @@ import 'package:uuid/uuid.dart';
 const aiNarrationFeatureId = 'ai_narration';
 
 const _prefEngine = 'narration_engine';
-const _prefGender = 'narration_gender';
-const _prefTone = 'narration_tone';
 
 /// Languages the AI voice samples exist in (`server/public/narration`).
 const _sampleLanguages = {'ko', 'en', 'ja', 'zh'};
@@ -289,6 +287,7 @@ Future<NarrationRequest?> showNarrationSheet(
   final credits = CreditService.instance;
   unawaited(credits.refresh());
   final prefs = await SharedPreferences.getInstance();
+  final voice = await NarrationVoice.load();
   if (PlatformHelper.supportsAds) preloadAutoCaptionAd();
   if (!context.mounted) return null;
   final result = await showModalBottomSheet<NarrationRequest>(
@@ -301,18 +300,13 @@ Future<NarrationRequest?> showNarrationSheet(
       engine:
           NarrationEngine.values.asNameMap()[prefs.getString(_prefEngine)] ??
           NarrationEngine.device,
-      gender:
-          NarrationGender.values.asNameMap()[prefs.getString(_prefGender)] ??
-          NarrationGender.female,
-      tone:
-          NarrationTone.values.asNameMap()[prefs.getString(_prefTone)] ??
-          NarrationTone.calm,
+      gender: voice.gender,
+      tone: voice.tone,
     ),
   );
   if (result != null) {
     await prefs.setString(_prefEngine, result.engine.name);
-    await prefs.setString(_prefGender, result.voice.gender.name);
-    await prefs.setString(_prefTone, result.voice.tone.name);
+    await result.voice.save();
   }
   return result;
 }

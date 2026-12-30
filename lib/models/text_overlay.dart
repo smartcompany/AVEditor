@@ -469,6 +469,28 @@ List<TextOverlay> resolveOverlayLanes(
   ]);
 }
 
+/// [effect] over the whole picture for a while.
+TextOverlay effectOverlay(
+  VideoEffect effect, {
+  required Duration start,
+  required Duration end,
+}) => TextOverlay(
+  text: '',
+  kind: OverlayKind.effect,
+  effect: effect,
+  start: start,
+  end: end,
+);
+
+/// All [hits] of a video of [length], as one bar on the timeline.
+TextOverlay beatHitsOverlay(List<BeatHit> hits, Duration length) => TextOverlay(
+  text: '',
+  kind: OverlayKind.effect,
+  beatHits: hits,
+  start: Duration.zero,
+  end: length,
+);
+
 /// The hits of [overlays] that are within their bar on the timeline.
 List<BeatHit> beatHitsIn(List<TextOverlay> overlays) => [
   for (final overlay in overlays)

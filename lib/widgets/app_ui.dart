@@ -218,6 +218,22 @@ class AppPillButton extends StatelessWidget {
   }
 }
 
+/// Keeps a page readable on a tablet or a Mac window.
+class AppPageWidth extends StatelessWidget {
+  const AppPageWidth({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    heightFactor: 1,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: child,
+    ),
+  );
+}
+
 /// Short label on one line. Where a language needs more room than there is,
 /// the text shrinks instead of being cut ("Photo e…").
 class OneLineText extends StatelessWidget {

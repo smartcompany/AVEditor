@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 /// Who speaks: the phone's own voices (free) or the AI voices on our server
@@ -24,6 +25,26 @@ class NarrationVoice {
 
   final NarrationGender gender;
   final NarrationTone tone;
+
+  static const _prefGender = 'narration_gender';
+  static const _prefTone = 'narration_tone';
+
+  /// The one used last, in any feature.
+  static Future<NarrationVoice> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    return NarrationVoice(
+      NarrationGender.values.asNameMap()[prefs.getString(_prefGender)] ??
+          NarrationGender.female,
+      NarrationTone.values.asNameMap()[prefs.getString(_prefTone)] ??
+          NarrationTone.calm,
+    );
+  }
+
+  Future<void> save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefGender, gender.name);
+    await prefs.setString(_prefTone, tone.name);
+  }
 
   /// The server's voice id (`server/lib/narration.ts` VOICES).
   String get cloudId => '${gender.name}_${tone.name}';
@@ -219,12 +240,14 @@ class NarrationService {
   }
 
   /// Speaks every line into [outDir]. [payment] (`ad` / `credits`) is how
-  /// the AI run was paid; ignored for the device.
+  /// the AI run was paid; ignored for the device. [token] of an earlier paid
+  /// run covers these lines: nothing is paid again.
   Future<List<NarrationAudio>> generate({
     required NarrationEngine engine,
     required NarrationVoice voice,
     required List<NarrationLine> lines,
     required String payment,
+    String? token,
     required Directory outDir,
     required void Function(NarrationProgress progress) onProgress,
   }) async {
@@ -241,6 +264,7 @@ class NarrationService {
         voice,
         lines,
         payment,
+        token,
         outDir,
         onProgress,
       ),
@@ -356,6 +380,7 @@ class NarrationService {
     NarrationVoice voice,
     List<NarrationLine> lines,
     String payment,
+    String? paidToken,
     Directory outDir,
     void Function(NarrationProgress progress) onProgress,
   ) async {
@@ -364,7 +389,7 @@ class NarrationService {
     final texts = [for (final l in lines) l.text];
     final out = <NarrationAudio>[];
     onProgress((done: 0, total: lines.length, waiting: false));
-    String? token;
+    var token = paidToken;
     // One chunk at a time: the TTS model takes few calls a minute.
     for (final (from, to) in cloudChunks(lines)) {
       _checkCancel();
@@ -381,7 +406,8 @@ class NarrationService {
           waiting: waiting,
         )),
       );
-      // The first call is the paid one and returns the run's token.
+      // The first call is the paid one, if none was, and returns the run's
+      // token.
       if (token == null) {
         final t = data['token'];
         if (t is! String) throw const NarrationException('failed');

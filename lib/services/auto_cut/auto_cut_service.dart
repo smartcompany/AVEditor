@@ -86,21 +86,8 @@ class AutoCut {
       ..addAll([
         ...placeOnNewOverlayLanes(const [], [
           for (final (:effect, :start, :end) in effects)
-            TextOverlay(
-              text: '',
-              kind: OverlayKind.effect,
-              effect: effect,
-              start: start,
-              end: end,
-            ),
-          if (hits.isNotEmpty)
-            TextOverlay(
-              text: '',
-              kind: OverlayKind.effect,
-              beatHits: hits,
-              start: Duration.zero,
-              end: length,
-            ),
+            effectOverlay(effect, start: start, end: end),
+          if (hits.isNotEmpty) beatHitsOverlay(hits, length),
           for (final text in texts) text.duplicate(),
         ]),
       ]);
@@ -202,7 +189,7 @@ class AutoCutService {
       );
       first.applyTo(project);
       project.canvasMediaId =
-          await _canvasMedia(project) ?? project.canvasMediaId;
+          await canvasMedia(project) ?? project.canvasMediaId;
       await _storage.save(project);
       onProgress?.call(1);
       return AutoCutResult(
@@ -504,7 +491,7 @@ class AutoCutService {
         ? await _joinShots(project, footage, theme, shots, heard)
         : await _followTimeline(project, footage, timeline, picked: shots);
     final segments = edit.segments;
-    final titlePack = await _titlePack(plan.titlePackId);
+    final titlePack = await freeTextPack(plan.titlePackId);
     await OverlayFonts.waitFor(
       OverlayFonts.ensureLoaded(plan.fontId ?? OverlayFonts.defaultId),
     );
@@ -564,9 +551,9 @@ class AutoCutService {
     );
   }
 
-  /// Null for one this phone does not have or that needs a plan: the title
-  /// must not ask for anything when the video is saved.
-  Future<TextTemplatePackItem?> _titlePack(String? id) async {
+  /// Null for one this phone does not have or that needs a plan: a text the
+  /// app put there must not ask for anything when the video is saved.
+  Future<TextTemplatePackItem?> freeTextPack(String? id) async {
     if (id == null) return null;
     final packs = TextTemplatePackService.instance;
     await packs.ensureInitialized();
@@ -623,9 +610,53 @@ class AutoCutService {
     }
   }
 
-  /// A random track of the theme's genre and its beat. Tracks in [heard]
-  /// (genres share some) come last. Null when offline.
+  /// A song that goes with [theme], and where in it a video begins. For a
+  /// video that is not cut on its beat. Null when offline.
+  Future<({ProjectMusic track, Duration start})?> musicFor(
+    VideoProject project,
+    AutoCutTheme theme,
+  ) async {
+    final timeline = theme.timeline;
+    final track = timeline == null
+        ? await _findTrack(project.projectDir, theme, const {})
+        : await _import(project.projectDir, timeline.music);
+    if (track == null) return null;
+    return (track: track, start: timeline?.musicStart ?? Duration.zero);
+  }
+
+  /// The transitions of [theme], each once, as far as they are free.
+  Future<List<AppliedTransition>> transitionsOf(AutoCutTheme theme) async {
+    final timeline = theme.timeline;
+    if (timeline == null) return _freeTransitions(theme);
+    await _transitions.ensureInitialized();
+    final seen = <String>{};
+    return [
+      for (final scene in timeline.scenes)
+        if (scene.transitionId case final id? when seen.add(id))
+          ?_freeTransition(id, scene.transitionLength),
+    ];
+  }
+
+  /// Null for one this app does not have for free.
+  Future<AppliedTransition?> transitionById(String? id) async {
+    await _transitions.ensureInitialized();
+    return _freeTransition(id, null);
+  }
+
   Future<_CutMusic?> _findMusic(
+    String projectDir,
+    AutoCutTheme theme,
+    Set<String> heard,
+  ) async {
+    final track = await _findTrack(projectDir, theme, heard);
+    if (track == null) return null;
+    final path = MusicStorageService.musicPath(projectDir, track);
+    return _CutMusic(track, await _beatsOf(path));
+  }
+
+  /// A random track of the theme's genre. Tracks in [heard] (genres share
+  /// some) come last. Null when offline.
+  Future<ProjectMusic?> _findTrack(
     String projectDir,
     AutoCutTheme theme,
     Set<String> heard,
@@ -649,9 +680,7 @@ class AutoCutService {
     // A single dead download link must not cost the video its music.
     for (final candidate in tracks.take(2)) {
       final track = await _import(projectDir, candidate);
-      if (track == null) continue;
-      final path = MusicStorageService.musicPath(projectDir, track);
-      return _CutMusic(track, await _beatsOf(path));
+      if (track != null) return track;
     }
     return null;
   }
@@ -691,7 +720,7 @@ class AutoCutService {
 
   /// First file in the orientation most files have: one sideways clip at the
   /// start must not put bars around all the others.
-  Future<String?> _canvasMedia(VideoProject project) async {
+  static Future<String?> canvasMedia(VideoProject project) async {
     final upright = <String>[];
     final wide = <String>[];
     for (final asset in project.mediaAssets) {

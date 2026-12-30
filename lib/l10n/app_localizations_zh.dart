@@ -2679,6 +2679,141 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCutAiFreeUsed => '这部手机已用过免费的 AI 自动剪辑。请再点一次，用其他方式制作。';
 
   @override
+  String get allInOne => 'AI 一键成片';
+
+  @override
+  String get allInOneHint => '只需选择视频和照片，AI 就能做出成片';
+
+  @override
+  String get allInOneIntro => 'AI 会观看视频、挑选画面，并加上标题、字幕、旁白和音乐。完成后可以随意修改。';
+
+  @override
+  String get allInOneEditorIntro => '用当前时间线上的视频完成成片。你添加的文字和音乐会保留，撤销一次即可恢复。';
+
+  @override
+  String get allInOneLength => '成片时长';
+
+  @override
+  String get allInOneTitleSection => '标题';
+
+  @override
+  String get allInOneTitleStays => '一直显示在上方';
+
+  @override
+  String get allInOneTitleStart => '仅前 5 秒';
+
+  @override
+  String get allInOneCaptionPlace => '字幕位置';
+
+  @override
+  String get allInOnePlaceTop => '上';
+
+  @override
+  String get allInOnePlaceCenter => '中';
+
+  @override
+  String get allInOnePlaceBottom => '下';
+
+  @override
+  String get allInOneAdd => '添加内容';
+
+  @override
+  String get allInOneNarration => 'AI 旁白';
+
+  @override
+  String get allInOneNarrationBody => '只在没有人说话的部分朗读';
+
+  @override
+  String get allInOneSoundWords => '拟声词';
+
+  @override
+  String get allInOneSoundWordsBody => '在画面旁弹出“哗啦”“扑通”这样的词';
+
+  @override
+  String get allInOneSpeechBody => '把人说的话显示为字幕';
+
+  @override
+  String get allInOneMusic => '合适的音乐';
+
+  @override
+  String get allInOneClosing => '结尾寄语';
+
+  @override
+  String get allInOneClosingBody => '视频结束时在背景上显示结束语，音乐渐弱';
+
+  @override
+  String allInOneShortNote(String length) {
+    return '素材总长为$length，成片也差不多这么长。';
+  }
+
+  @override
+  String allInOneLongNote(String length) {
+    return '超过$length的视频，AI 会先浏览全部内容，再挑选精彩部分制作。';
+  }
+
+  @override
+  String allInOneTooLong(String length) {
+    return '视频总长超过$length，无法制作。请缩短后再试。';
+  }
+
+  @override
+  String get allInOneFirstFree => '免费制作';
+
+  @override
+  String get allInOneFirstFreeNote => '首次使用 AI 一键成片免费。';
+
+  @override
+  String get allInOneRetryFree => '免费重新制作';
+
+  @override
+  String get allInOneRetryFreeNote => '上次没有完成，所以这次免费。';
+
+  @override
+  String get allInOneSubscribeToUse => '订阅后使用 AI 一键成片';
+
+  @override
+  String get allInOneSubscribersOnly => 'AI 一键成片仅限订阅用户。订阅后每月会获得积分。';
+
+  @override
+  String get allInOneLooking => '正在浏览视频';
+
+  @override
+  String get allInOneListening => '正在识别说话声';
+
+  @override
+  String get allInOnePlanning => 'AI 正在编排视频';
+
+  @override
+  String get allInOneSpeaking => '正在制作旁白';
+
+  @override
+  String get allInOneFinishing => '正在收尾';
+
+  @override
+  String get allInOneDone => '视频已完成。AI 可能出错，请检查字幕。';
+
+  @override
+  String get allInOneNoMusic => '视频已完成，但未能获取音乐。';
+
+  @override
+  String get allInOneNoVoice => '视频已完成，但未能制作旁白。';
+
+  @override
+  String get allInOneNoSpeech => '视频已完成，但未能识别说话声，因此没有语音字幕和旁白。';
+
+  @override
+  String get allInOneFailed => 'AI 未能完成视频，请再试一次。';
+
+  @override
+  String get allInOneFailedSaved => '未能完成视频。下一次可以免费制作。';
+
+  @override
+  String get allInOneOffline => '无法连接 AI。请检查网络后重试。';
+
+  @override
+  String get allInOneFreeUsed => '这部手机已用过免费的 AI 一键成片。';
+
+  @override
   String get editorToolEffect => '特效';
 
   @override

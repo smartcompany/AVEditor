@@ -2726,6 +2726,143 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 폰에서는 무료 AI 자동 컷을 이미 사용했어요. 다시 눌러 다른 방법으로 만들어 주세요.';
 
   @override
+  String get allInOne => 'AI 뚝딱';
+
+  @override
+  String get allInOneHint => '영상과 사진만 고르면 AI가 완성본을 만들어 줘요';
+
+  @override
+  String get allInOneIntro =>
+      'AI가 영상을 보고 장면을 고르고 제목, 자막, 나레이션, 음악까지 넣어 완성해요. 만든 뒤에는 자유롭게 고칠 수 있어요.';
+
+  @override
+  String get allInOneEditorIntro =>
+      '지금 타임라인에 있는 영상으로 완성해요. 직접 넣은 텍스트와 음악은 그대로 두고, 실행 취소 한 번이면 되돌아와요.';
+
+  @override
+  String get allInOneLength => '완성 길이';
+
+  @override
+  String get allInOneTitleSection => '제목';
+
+  @override
+  String get allInOneTitleStays => '계속 위에 두기';
+
+  @override
+  String get allInOneTitleStart => '처음 5초만';
+
+  @override
+  String get allInOneCaptionPlace => '자막 위치';
+
+  @override
+  String get allInOnePlaceTop => '위';
+
+  @override
+  String get allInOnePlaceCenter => '가운데';
+
+  @override
+  String get allInOnePlaceBottom => '아래';
+
+  @override
+  String get allInOneAdd => '넣을 것';
+
+  @override
+  String get allInOneNarration => 'AI 나레이션';
+
+  @override
+  String get allInOneNarrationBody => '사람이 말하지 않는 구간만 읽어 줘요';
+
+  @override
+  String get allInOneSoundWords => '의성어·의태어';
+
+  @override
+  String get allInOneSoundWordsBody => '‘철썩’, ‘두근두근’ 같은 말을 화면 옆에 띄워요';
+
+  @override
+  String get allInOneSpeechBody => '사람이 하는 말을 자막으로 보여줘요';
+
+  @override
+  String get allInOneMusic => '어울리는 음악';
+
+  @override
+  String get allInOneClosing => '마무리 넣기';
+
+  @override
+  String get allInOneClosingBody => '영상이 끝나면 배경에 마무리 말을 띄우고 음악을 줄여요';
+
+  @override
+  String allInOneShortNote(String length) {
+    return '넣은 영상이 모두 $length라서 완성본도 그 정도 길이예요.';
+  }
+
+  @override
+  String allInOneLongNote(String length) {
+    return '$length이 넘는 영상은 AI가 전체를 훑어본 뒤 좋은 부분을 골라 만들어요.';
+  }
+
+  @override
+  String allInOneTooLong(String length) {
+    return '영상이 모두 합쳐 $length을 넘어서 만들 수 없어요. 영상을 줄인 뒤 다시 해 주세요.';
+  }
+
+  @override
+  String get allInOneFirstFree => '무료로 만들기';
+
+  @override
+  String get allInOneFirstFreeNote => '첫 AI 뚝딱은 무료예요.';
+
+  @override
+  String get allInOneRetryFree => '무료로 다시 만들기';
+
+  @override
+  String get allInOneRetryFreeNote => '지난번에 완성하지 못해서 이번에는 무료예요.';
+
+  @override
+  String get allInOneSubscribeToUse => '구독하고 AI 뚝딱 쓰기';
+
+  @override
+  String get allInOneSubscribersOnly => 'AI 뚝딱은 구독자 전용이에요. 구독하면 매달 크레딧이 들어와요.';
+
+  @override
+  String get allInOneLooking => '영상을 살펴보는 중';
+
+  @override
+  String get allInOneListening => '말소리를 듣는 중';
+
+  @override
+  String get allInOnePlanning => 'AI가 영상을 구성하는 중';
+
+  @override
+  String get allInOneSpeaking => '나레이션을 만드는 중';
+
+  @override
+  String get allInOneFinishing => '마무리하는 중';
+
+  @override
+  String get allInOneDone => '영상이 완성됐어요. AI가 틀릴 수 있으니 자막을 확인해 주세요.';
+
+  @override
+  String get allInOneNoMusic => '영상이 완성됐어요. 음악은 가져오지 못했어요.';
+
+  @override
+  String get allInOneNoVoice => '영상이 완성됐어요. 나레이션은 만들지 못했어요.';
+
+  @override
+  String get allInOneNoSpeech => '영상이 완성됐어요. 말소리를 알아듣지 못해 말 자막과 나레이션은 넣지 않았어요.';
+
+  @override
+  String get allInOneFailed => 'AI가 영상을 완성하지 못했어요. 한 번 더 시도해 주세요.';
+
+  @override
+  String get allInOneFailedSaved => '영상을 완성하지 못했어요. 다음 한 번은 무료로 만들 수 있어요.';
+
+  @override
+  String get allInOneOffline => 'AI에 연결하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get allInOneFreeUsed => '이 폰에서는 무료 AI 뚝딱을 이미 사용했어요.';
+
+  @override
   String get editorToolEffect => '효과';
 
   @override

@@ -205,6 +205,10 @@ void main() {
   testWidgets('P6 hub → canvas picks one photo from the library', (
     tester,
   ) async {
+    if (Platform.isAndroid) {
+      markTestSkipped('Android picks in the system photo picker');
+      return;
+    }
     await tester.pumpWidget(app(const PhotoHubScreen()));
     await settle(tester, const Duration(milliseconds: 400));
     await screenshot(tester, 'P6_hub');

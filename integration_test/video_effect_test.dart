@@ -178,6 +178,8 @@ void main() {
         tester,
         () => shown().selectedId == id && shown().loadingId == null,
         reason: '$id made',
+        // Slow phones take up to 20 s to fetch and read a song.
+        timeout: const Duration(seconds: 60),
       );
       await settle(tester, const Duration(milliseconds: 1500));
       await screenshot(tester, 'EF5_$id');

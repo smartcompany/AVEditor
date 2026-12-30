@@ -16,6 +16,7 @@ class DeviceStore {
   static const installId = 'device_install_id';
   static const firstFreeTries = 'device_first_free_tries';
   static const firstFreeAutoCutTries = 'device_first_free_auto_cut_tries';
+  static const firstFreeAllInOneTries = 'device_first_free_all_in_one_tries';
 
   static const channel = MethodChannel('aveditor/device_id');
 

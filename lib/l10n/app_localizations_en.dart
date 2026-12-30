@@ -2835,6 +2835,156 @@ class AppLocalizationsEn extends AppLocalizations {
       'The free AI auto cut was already used on this phone. Tap again to make one another way.';
 
   @override
+  String get allInOne => 'AI Magic Edit';
+
+  @override
+  String get allInOneHint =>
+      'Just pick videos and photos, AI makes the finished video';
+
+  @override
+  String get allInOneIntro =>
+      'AI watches your clips, picks the scenes and adds a title, captions, narration and music. You can change anything afterwards.';
+
+  @override
+  String get allInOneEditorIntro =>
+      'Finishes the video on your timeline. Texts and music you added stay, and one undo brings everything back.';
+
+  @override
+  String get allInOneLength => 'Finished length';
+
+  @override
+  String get allInOneTitleSection => 'Title';
+
+  @override
+  String get allInOneTitleStays => 'Keep on top';
+
+  @override
+  String get allInOneTitleStart => 'First 5 seconds only';
+
+  @override
+  String get allInOneCaptionPlace => 'Caption position';
+
+  @override
+  String get allInOnePlaceTop => 'Top';
+
+  @override
+  String get allInOnePlaceCenter => 'Middle';
+
+  @override
+  String get allInOnePlaceBottom => 'Bottom';
+
+  @override
+  String get allInOneAdd => 'What to add';
+
+  @override
+  String get allInOneNarration => 'AI narration';
+
+  @override
+  String get allInOneNarrationBody => 'Reads only where nobody is speaking';
+
+  @override
+  String get allInOneSoundWords => 'Sound words';
+
+  @override
+  String get allInOneSoundWordsBody =>
+      'Words like “splash” or “thump” pop up beside the scene';
+
+  @override
+  String get allInOneSpeechBody => 'Shows what people say as captions';
+
+  @override
+  String get allInOneMusic => 'Matching music';
+
+  @override
+  String get allInOneClosing => 'Closing words';
+
+  @override
+  String get allInOneClosingBody =>
+      'Ends on a background with a closing line while the music fades out';
+
+  @override
+  String allInOneShortNote(String length) {
+    return 'Your clips are $length together, so the video will be about that long.';
+  }
+
+  @override
+  String allInOneLongNote(String length) {
+    return 'For videos over $length, AI looks through all of it first and uses the best parts.';
+  }
+
+  @override
+  String allInOneTooLong(String length) {
+    return 'Your clips add up to more than $length. Shorten them and try again.';
+  }
+
+  @override
+  String get allInOneFirstFree => 'Make it for free';
+
+  @override
+  String get allInOneFirstFreeNote => 'Your first AI Magic Edit is free.';
+
+  @override
+  String get allInOneRetryFree => 'Make it again for free';
+
+  @override
+  String get allInOneRetryFreeNote =>
+      'The last one was not finished, so this one is free.';
+
+  @override
+  String get allInOneSubscribeToUse => 'Subscribe to use AI Magic Edit';
+
+  @override
+  String get allInOneSubscribersOnly =>
+      'AI Magic Edit is for subscribers. Your plan includes monthly credits.';
+
+  @override
+  String get allInOneLooking => 'Looking through your video';
+
+  @override
+  String get allInOneListening => 'Listening for speech';
+
+  @override
+  String get allInOnePlanning => 'AI is putting the video together';
+
+  @override
+  String get allInOneSpeaking => 'Making the narration';
+
+  @override
+  String get allInOneFinishing => 'Finishing up';
+
+  @override
+  String get allInOneDone =>
+      'Your video is ready. AI can be wrong, so please check the captions.';
+
+  @override
+  String get allInOneNoMusic =>
+      'Your video is ready, but the music could not be loaded.';
+
+  @override
+  String get allInOneNoVoice =>
+      'Your video is ready, but the narration could not be made.';
+
+  @override
+  String get allInOneNoSpeech =>
+      'Your video is ready, but the speech could not be made out, so it has no speech captions or narration.';
+
+  @override
+  String get allInOneFailed =>
+      'AI could not finish the video. Please try again.';
+
+  @override
+  String get allInOneFailedSaved =>
+      'The video could not be finished. Your next one is free.';
+
+  @override
+  String get allInOneOffline =>
+      'Could not reach the AI. Check your network and try again.';
+
+  @override
+  String get allInOneFreeUsed =>
+      'The free AI Magic Edit was already used on this phone.';
+
+  @override
   String get editorToolEffect => 'Effects';
 
   @override

@@ -81,7 +81,8 @@ class _EffectPanelState extends State<EffectPanel>
               ],
             ),
             SizedBox(
-              height: 128,
+              // Two lines of names, which grow with the phone's text size.
+              height: 94 + MediaQuery.textScalerOf(context).scale(34),
               child: TabBarView(
                 controller: _tabs,
                 children: [

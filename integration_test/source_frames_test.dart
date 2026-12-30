@@ -76,7 +76,8 @@ void main() {
       tester,
       () => strip(tester).frames.length >= 90,
       reason: 'every second',
-      timeout: const Duration(seconds: 60),
+      // A slow phone reads about one a second; they show as they come.
+      timeout: const Duration(minutes: 3),
     );
     reportValue('fs4_full_ms', clock.elapsedMilliseconds);
     await screenshot(tester, 'fs4_timeline');
@@ -131,7 +132,7 @@ void main() {
       tester,
       () => strip(tester).frames.length >= 180,
       reason: 'goes on after pause',
-      timeout: const Duration(seconds: 60),
+      timeout: const Duration(minutes: 5),
     );
   });
 

@@ -18,6 +18,10 @@ class FirstFreeRun {
     'auto_cut_ai_first_free_tries',
     DeviceStore.firstFreeAutoCutTries,
   );
+  static final FirstFreeRun allInOne = FirstFreeRun._(
+    'all_in_one_first_free_tries',
+    DeviceStore.firstFreeAllInOneTries,
+  );
 
   static const _maxTries = 3;
 

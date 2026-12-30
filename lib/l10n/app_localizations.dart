@@ -5022,6 +5022,264 @@ abstract class AppLocalizations {
   /// **'The free AI auto cut was already used on this phone. Tap again to make one another way.'**
   String get autoCutAiFreeUsed;
 
+  /// No description provided for @allInOne.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Magic Edit'**
+  String get allInOne;
+
+  /// No description provided for @allInOneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Just pick videos and photos, AI makes the finished video'**
+  String get allInOneHint;
+
+  /// No description provided for @allInOneIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'AI watches your clips, picks the scenes and adds a title, captions, narration and music. You can change anything afterwards.'**
+  String get allInOneIntro;
+
+  /// No description provided for @allInOneEditorIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Finishes the video on your timeline. Texts and music you added stay, and one undo brings everything back.'**
+  String get allInOneEditorIntro;
+
+  /// No description provided for @allInOneLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished length'**
+  String get allInOneLength;
+
+  /// No description provided for @allInOneTitleSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get allInOneTitleSection;
+
+  /// No description provided for @allInOneTitleStays.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep on top'**
+  String get allInOneTitleStays;
+
+  /// No description provided for @allInOneTitleStart.
+  ///
+  /// In en, this message translates to:
+  /// **'First 5 seconds only'**
+  String get allInOneTitleStart;
+
+  /// No description provided for @allInOneCaptionPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Caption position'**
+  String get allInOneCaptionPlace;
+
+  /// No description provided for @allInOnePlaceTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Top'**
+  String get allInOnePlaceTop;
+
+  /// No description provided for @allInOnePlaceCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Middle'**
+  String get allInOnePlaceCenter;
+
+  /// No description provided for @allInOnePlaceBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom'**
+  String get allInOnePlaceBottom;
+
+  /// No description provided for @allInOneAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'What to add'**
+  String get allInOneAdd;
+
+  /// No description provided for @allInOneNarration.
+  ///
+  /// In en, this message translates to:
+  /// **'AI narration'**
+  String get allInOneNarration;
+
+  /// No description provided for @allInOneNarrationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads only where nobody is speaking'**
+  String get allInOneNarrationBody;
+
+  /// No description provided for @allInOneSoundWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound words'**
+  String get allInOneSoundWords;
+
+  /// No description provided for @allInOneSoundWordsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Words like “splash” or “thump” pop up beside the scene'**
+  String get allInOneSoundWordsBody;
+
+  /// No description provided for @allInOneSpeechBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows what people say as captions'**
+  String get allInOneSpeechBody;
+
+  /// No description provided for @allInOneMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching music'**
+  String get allInOneMusic;
+
+  /// No description provided for @allInOneClosing.
+  ///
+  /// In en, this message translates to:
+  /// **'Closing words'**
+  String get allInOneClosing;
+
+  /// No description provided for @allInOneClosingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends on a background with a closing line while the music fades out'**
+  String get allInOneClosingBody;
+
+  /// No description provided for @allInOneShortNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your clips are {length} together, so the video will be about that long.'**
+  String allInOneShortNote(String length);
+
+  /// No description provided for @allInOneLongNote.
+  ///
+  /// In en, this message translates to:
+  /// **'For videos over {length}, AI looks through all of it first and uses the best parts.'**
+  String allInOneLongNote(String length);
+
+  /// No description provided for @allInOneTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Your clips add up to more than {length}. Shorten them and try again.'**
+  String allInOneTooLong(String length);
+
+  /// No description provided for @allInOneFirstFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Make it for free'**
+  String get allInOneFirstFree;
+
+  /// No description provided for @allInOneFirstFreeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your first AI Magic Edit is free.'**
+  String get allInOneFirstFreeNote;
+
+  /// No description provided for @allInOneRetryFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Make it again for free'**
+  String get allInOneRetryFree;
+
+  /// No description provided for @allInOneRetryFreeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The last one was not finished, so this one is free.'**
+  String get allInOneRetryFreeNote;
+
+  /// No description provided for @allInOneSubscribeToUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe to use AI Magic Edit'**
+  String get allInOneSubscribeToUse;
+
+  /// No description provided for @allInOneSubscribersOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Magic Edit is for subscribers. Your plan includes monthly credits.'**
+  String get allInOneSubscribersOnly;
+
+  /// No description provided for @allInOneLooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking through your video'**
+  String get allInOneLooking;
+
+  /// No description provided for @allInOneListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening for speech'**
+  String get allInOneListening;
+
+  /// No description provided for @allInOnePlanning.
+  ///
+  /// In en, this message translates to:
+  /// **'AI is putting the video together'**
+  String get allInOnePlanning;
+
+  /// No description provided for @allInOneSpeaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Making the narration'**
+  String get allInOneSpeaking;
+
+  /// No description provided for @allInOneFinishing.
+  ///
+  /// In en, this message translates to:
+  /// **'Finishing up'**
+  String get allInOneFinishing;
+
+  /// No description provided for @allInOneDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your video is ready. AI can be wrong, so please check the captions.'**
+  String get allInOneDone;
+
+  /// No description provided for @allInOneNoMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Your video is ready, but the music could not be loaded.'**
+  String get allInOneNoMusic;
+
+  /// No description provided for @allInOneNoVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Your video is ready, but the narration could not be made.'**
+  String get allInOneNoVoice;
+
+  /// No description provided for @allInOneNoSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'Your video is ready, but the speech could not be made out, so it has no speech captions or narration.'**
+  String get allInOneNoSpeech;
+
+  /// No description provided for @allInOneFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'AI could not finish the video. Please try again.'**
+  String get allInOneFailed;
+
+  /// No description provided for @allInOneFailedSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The video could not be finished. Your next one is free.'**
+  String get allInOneFailedSaved;
+
+  /// No description provided for @allInOneOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the AI. Check your network and try again.'**
+  String get allInOneOffline;
+
+  /// No description provided for @allInOneFreeUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'The free AI Magic Edit was already used on this phone.'**
+  String get allInOneFreeUsed;
+
   /// No description provided for @editorToolEffect.
   ///
   /// In en, this message translates to:

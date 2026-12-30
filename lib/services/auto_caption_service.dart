@@ -315,17 +315,19 @@ class AutoCaptionService {
   /// [paidWith] is how the user pays: `ad`, `credits` (the server charges
   /// them) or `pass` (a saved free run); the server logs it per call.
   /// [payLength] is what the sheet priced the run by.
+  /// [skipMuted] leaves out clips the user turned the sound off for.
   Future<List<CaptionCue>> generate(
     VideoProject project, {
     AutoCaptionSource source = AutoCaptionSource.video,
     CaptionRange? range,
+    bool skipMuted = false,
     required String language,
     String paidWith = 'ad',
     required Duration payLength,
     required void Function(AutoCaptionPhase phase, double progress) onProgress,
   }) async {
     _cancelled = false;
-    final work = _work(project, source, range);
+    final work = _work(project, source, range, skipMuted);
     if (work.isEmpty) throw const AutoCaptionException('no_speech');
     if (speechDuration(project, source, range) >
         maxAudio + const Duration(seconds: 1)) {

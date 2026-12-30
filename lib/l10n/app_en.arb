@@ -1654,6 +1654,70 @@
   "autoCutAiOffline": "Couldn't reach the AI. Check your connection and try again.",
   "autoCutAiAdNotFinished": "Watch the ad to the end to get the AI video.",
   "autoCutAiFreeUsed": "The free AI auto cut was already used on this phone. Tap again to make one another way.",
+  "allInOne": "AI Magic Edit",
+  "allInOneHint": "Just pick videos and photos, AI makes the finished video",
+  "allInOneIntro": "AI watches your clips, picks the scenes and adds a title, captions, narration and music. You can change anything afterwards.",
+  "allInOneEditorIntro": "Finishes the video on your timeline. Texts and music you added stay, and one undo brings everything back.",
+  "allInOneLength": "Finished length",
+  "allInOneTitleSection": "Title",
+  "allInOneTitleStays": "Keep on top",
+  "allInOneTitleStart": "First 5 seconds only",
+  "allInOneCaptionPlace": "Caption position",
+  "allInOnePlaceTop": "Top",
+  "allInOnePlaceCenter": "Middle",
+  "allInOnePlaceBottom": "Bottom",
+  "allInOneAdd": "What to add",
+  "allInOneNarration": "AI narration",
+  "allInOneNarrationBody": "Reads only where nobody is speaking",
+  "allInOneSoundWords": "Sound words",
+  "allInOneSoundWordsBody": "Words like “splash” or “thump” pop up beside the scene",
+  "allInOneSpeechBody": "Shows what people say as captions",
+  "allInOneMusic": "Matching music",
+  "allInOneClosing": "Closing words",
+  "allInOneClosingBody": "Ends on a background with a closing line while the music fades out",
+  "allInOneShortNote": "Your clips are {length} together, so the video will be about that long.",
+  "@allInOneShortNote": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      }
+    }
+  },
+  "allInOneLongNote": "For videos over {length}, AI looks through all of it first and uses the best parts.",
+  "@allInOneLongNote": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      }
+    }
+  },
+  "allInOneTooLong": "Your clips add up to more than {length}. Shorten them and try again.",
+  "@allInOneTooLong": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      }
+    }
+  },
+  "allInOneFirstFree": "Make it for free",
+  "allInOneFirstFreeNote": "Your first AI Magic Edit is free.",
+  "allInOneRetryFree": "Make it again for free",
+  "allInOneRetryFreeNote": "The last one was not finished, so this one is free.",
+  "allInOneSubscribeToUse": "Subscribe to use AI Magic Edit",
+  "allInOneSubscribersOnly": "AI Magic Edit is for subscribers. Your plan includes monthly credits.",
+  "allInOneLooking": "Looking through your video",
+  "allInOneListening": "Listening for speech",
+  "allInOnePlanning": "AI is putting the video together",
+  "allInOneSpeaking": "Making the narration",
+  "allInOneFinishing": "Finishing up",
+  "allInOneDone": "Your video is ready. AI can be wrong, so please check the captions.",
+  "allInOneNoMusic": "Your video is ready, but the music could not be loaded.",
+  "allInOneNoVoice": "Your video is ready, but the narration could not be made.",
+  "allInOneNoSpeech": "Your video is ready, but the speech could not be made out, so it has no speech captions or narration.",
+  "allInOneFailed": "AI could not finish the video. Please try again.",
+  "allInOneFailedSaved": "The video could not be finished. Your next one is free.",
+  "allInOneOffline": "Could not reach the AI. Check your network and try again.",
+  "allInOneFreeUsed": "The free AI Magic Edit was already used on this phone.",
   "editorToolEffect": "Effects",
   "beatEffects": "Beat effects",
   "effectTabLooks": "Colors",

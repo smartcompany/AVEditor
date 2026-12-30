@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/screens/gallery_picker_screen.dart';
 import 'package:aveditor/theme/app_theme.dart';
@@ -18,6 +20,10 @@ void main() {
   testWidgets('I2 tap picks, corner button and long press preview', (
     tester,
   ) async {
+    if (Platform.isAndroid) {
+      markTestSkipped('Android picks in the system photo picker');
+      return;
+    }
     await ensureFirebase();
     await tester.pumpWidget(
       MaterialApp(
@@ -117,6 +123,10 @@ void main() {
   testWidgets('I3 albums and media kinds are tabs, latest videos first', (
     tester,
   ) async {
+    if (Platform.isAndroid) {
+      markTestSkipped('Android picks in the system photo picker');
+      return;
+    }
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark(),

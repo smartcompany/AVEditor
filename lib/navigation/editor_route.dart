@@ -10,6 +10,7 @@ Route<void> editorRoute(
   String projectId, {
   VoidCallback? onReady,
   bool startWithCaptions = false,
+  bool startWithAllInOne = false,
   AutoCutResult? autoCut,
   bool startWithAiCut = false,
   bool startEmpty = false,
@@ -30,6 +31,7 @@ Route<void> editorRoute(
         projectId: projectId,
         onReady: onReady,
         startWithCaptions: startWithCaptions,
+        startWithAllInOne: startWithAllInOne,
         startEmpty: startEmpty,
         isNew: isNew,
       );

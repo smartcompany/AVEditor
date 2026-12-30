@@ -194,6 +194,7 @@ void main() {
     await name(save, 'trip');
     // Written down by then; until that the button waits.
     await settleWithFiles(tester, until: find.text(_l10n.projectSaved));
+    await settleWithFiles(tester, gone: save);
     expect(save, findsNothing);
     expect(find.text('trip'), findsOneWidget);
     await name(rename, 'a much longer name than the title has room for');

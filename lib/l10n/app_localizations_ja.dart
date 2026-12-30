@@ -2716,6 +2716,144 @@ class AppLocalizationsJa extends AppLocalizations {
       'このスマホでは無料のAI自動カットを使用済みです。もう一度タップして別の方法で作れます。';
 
   @override
+  String get allInOne => 'AIおまかせ';
+
+  @override
+  String get allInOneHint => '動画と写真を選ぶだけで、AIが完成動画を作ります';
+
+  @override
+  String get allInOneIntro =>
+      'AIが動画を見て場面を選び、タイトル・字幕・ナレーション・音楽まで入れて仕上げます。完成後は自由に直せます。';
+
+  @override
+  String get allInOneEditorIntro =>
+      '今のタイムラインの動画を仕上げます。自分で入れたテキストと音楽はそのまま残り、元に戻すを1回押せば元どおりです。';
+
+  @override
+  String get allInOneLength => '完成の長さ';
+
+  @override
+  String get allInOneTitleSection => 'タイトル';
+
+  @override
+  String get allInOneTitleStays => 'ずっと上に表示';
+
+  @override
+  String get allInOneTitleStart => '最初の5秒だけ';
+
+  @override
+  String get allInOneCaptionPlace => '字幕の位置';
+
+  @override
+  String get allInOnePlaceTop => '上';
+
+  @override
+  String get allInOnePlaceCenter => '中央';
+
+  @override
+  String get allInOnePlaceBottom => '下';
+
+  @override
+  String get allInOneAdd => '入れるもの';
+
+  @override
+  String get allInOneNarration => 'AIナレーション';
+
+  @override
+  String get allInOneNarrationBody => '人が話していない部分だけ読みます';
+
+  @override
+  String get allInOneSoundWords => '擬音語・擬態語';
+
+  @override
+  String get allInOneSoundWordsBody => '「ザブーン」「ドキドキ」などを画面の横に出します';
+
+  @override
+  String get allInOneSpeechBody => '人が話す言葉を字幕にします';
+
+  @override
+  String get allInOneMusic => '合う音楽';
+
+  @override
+  String get allInOneClosing => '締めの言葉';
+
+  @override
+  String get allInOneClosingBody => '最後に背景へ締めの一言を出し、音楽を小さくしていきます';
+
+  @override
+  String allInOneShortNote(String length) {
+    return '素材は合計$lengthなので、完成動画も同じくらいの長さになります。';
+  }
+
+  @override
+  String allInOneLongNote(String length) {
+    return '$lengthを超える動画は、AIが全体を見てから良い部分を選んで作ります。';
+  }
+
+  @override
+  String allInOneTooLong(String length) {
+    return '動画の合計が$lengthを超えているため作れません。短くしてからもう一度お試しください。';
+  }
+
+  @override
+  String get allInOneFirstFree => '無料で作る';
+
+  @override
+  String get allInOneFirstFreeNote => '最初のAIおまかせは無料です。';
+
+  @override
+  String get allInOneRetryFree => '無料でもう一度作る';
+
+  @override
+  String get allInOneRetryFreeNote => '前回は完成できなかったため、今回は無料です。';
+
+  @override
+  String get allInOneSubscribeToUse => '登録してAIおまかせを使う';
+
+  @override
+  String get allInOneSubscribersOnly => 'AIおまかせは登録者専用です。登録すると毎月クレジットが届きます。';
+
+  @override
+  String get allInOneLooking => '動画を確認しています';
+
+  @override
+  String get allInOneListening => '話し声を聞き取っています';
+
+  @override
+  String get allInOnePlanning => 'AIが動画を構成しています';
+
+  @override
+  String get allInOneSpeaking => 'ナレーションを作っています';
+
+  @override
+  String get allInOneFinishing => '仕上げています';
+
+  @override
+  String get allInOneDone => '動画が完成しました。AIは間違えることがあるので、字幕を確認してください。';
+
+  @override
+  String get allInOneNoMusic => '動画が完成しました。音楽は取得できませんでした。';
+
+  @override
+  String get allInOneNoVoice => '動画が完成しました。ナレーションは作れませんでした。';
+
+  @override
+  String get allInOneNoSpeech =>
+      '動画が完成しました。話し声を聞き取れなかったため、話し声の字幕とナレーションは入っていません。';
+
+  @override
+  String get allInOneFailed => 'AIが動画を完成できませんでした。もう一度お試しください。';
+
+  @override
+  String get allInOneFailedSaved => '動画を完成できませんでした。次の1回は無料で作れます。';
+
+  @override
+  String get allInOneOffline => 'AIに接続できませんでした。ネットワークを確認してもう一度お試しください。';
+
+  @override
+  String get allInOneFreeUsed => 'このスマホでは無料のAIおまかせを使用済みです。';
+
+  @override
   String get editorToolEffect => 'エフェクト';
 
   @override

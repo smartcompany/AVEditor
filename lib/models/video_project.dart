@@ -55,6 +55,7 @@ class VideoProject {
     this.canvasMediaId,
     this.canvasFrame = ClipFrame.none,
     this.look,
+    Set<String>? allInOneIds,
   }) : mediaAssets = mediaAssets ?? [],
        segments =
            segments ??
@@ -63,6 +64,7 @@ class VideoProject {
              end: trim?.end ?? duration,
            ),
        overlays = overlays ?? [],
+       allInOneIds = {...?allInOneIds},
        musicTracks =
            musicTracks ??
            (backgroundMusic == null ? <ProjectMusic>[] : [backgroundMusic]),
@@ -107,6 +109,10 @@ class VideoProject {
 
   /// Colour grade of the whole video; null leaves the colours alone.
   VideoLook? look;
+
+  /// Clips, texts, audio and the look (its id) the AI all-in-one put here, so
+  /// that asking it again replaces them and leaves what the user added alone.
+  final Set<String> allInOneIds;
 
   DateTime updatedAt;
 
@@ -304,6 +310,7 @@ class VideoProject {
       canvasMediaId: canvasMediaId,
       canvasFrame: canvasFrame,
       look: look,
+      allInOneIds: allInOneIds,
     );
   }
 
@@ -342,6 +349,7 @@ class VideoProject {
       canvasMediaId: canvasMediaId,
       canvasFrame: canvasFrame,
       look: look,
+      allInOneIds: allInOneIds,
     );
   }
 
@@ -367,6 +375,7 @@ class VideoProject {
     if (look != null) 'look': look!.toJson(),
     'overlays': overlays.map((overlay) => overlay.toJson()).toList(),
     'musicTracks': musicTracks.map((m) => m.toJson()).toList(),
+    if (allInOneIds.isNotEmpty) 'allInOneIds': allInOneIds.toList(),
   };
 
   factory VideoProject.fromJson(
@@ -484,6 +493,9 @@ class VideoProject {
       canvasMediaId: json['canvasMediaId'] as String?,
       canvasFrame: ClipFrame.fromJson(json['canvasFrame']),
       look: VideoLook.tryParse(json['look']),
+      allInOneIds: {
+        ...?(json['allInOneIds'] as List<dynamic>?)?.whereType<String>(),
+      },
     );
   }
 }

@@ -1076,12 +1076,22 @@ Duration? overlayExportTimeForEnd(
   return (start: exportStart, end: exportEnd);
 }
 
+/// The player stops on the end of the last frame, give or take one.
+const _parkedSlack = Duration(milliseconds: 40);
+
 bool isOverlayVisibleAt(
   TextOverlay overlay,
   List<ClipSegment> segments,
   Duration position,
 ) {
-  if (!overlay.isVisibleAt(position)) return false;
+  if (!overlay.isVisibleAt(position)) {
+    // What lasts to the end of the video belongs to its last picture, which
+    // stays when the video has stopped there.
+    return position >= overlay.end &&
+        position - overlay.end < _parkedSlack &&
+        segments.isNotEmpty &&
+        overlay.end >= exportTimelineDuration(segments);
+  }
   if (segments.isEmpty) return true;
   // Packed / multi-source: overlay + playhead share the sequence clock.
   // Source-space [isInKeptRegion] treats t=0 as a gap and hides front text.

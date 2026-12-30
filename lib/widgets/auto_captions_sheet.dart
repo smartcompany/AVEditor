@@ -19,6 +19,7 @@ import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/widgets/caption_kind_dialog.dart';
 import 'package:aveditor/utils/caption_range.dart';
 import 'package:aveditor/utils/duration_format.dart';
+import 'package:aveditor/widgets/ai_request_field.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/caption_setup_screen.dart';
 import 'package:flutter/material.dart';
@@ -93,9 +94,6 @@ const autoCaptionLanguages = <(String, String)>[
 const _prefLegacyLanguage = 'auto_captions_language';
 const _prefPack = 'auto_captions_pack';
 const _prefTone = 'scene_captions_tone';
-
-/// Longest request typed for scene captions (the server keeps as much).
-const sceneFocusMaxChars = 100;
 
 /// Scene captions on the sheet (video clips only, not voice recordings).
 class SceneCaptionChoice {
@@ -239,7 +237,7 @@ Future<AutoCaptionOptions?> showAutoCaptionOptions(
                   ? null
                   : SafeArea(
                       minimum: const EdgeInsets.only(bottom: AppSpace.l),
-                      child: _PageWidth(
+                      child: AppPageWidth(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(
                             AppSpace.page,
@@ -331,7 +329,7 @@ Future<AutoCaptionOptions?> showAutoCaptionOptions(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 children: [
-                  _PageWidth(
+                  AppPageWidth(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -364,7 +362,8 @@ Future<AutoCaptionOptions?> showAutoCaptionOptions(
                           gap,
                           AppSectionLabel(l10n.sceneCaptionsFocus),
                           labelGap,
-                          _SceneFocusInput(
+                          AiRequestField(
+                            key: const Key('scene-focus'),
                             initial: focus,
                             onChanged: (v) => focus = v,
                           ),
@@ -531,7 +530,13 @@ class AiPayLabels {
     required this.watchAd,
     required this.subscribeToUse,
     required this.subscribersOnly,
+    this.free,
   });
+
+  /// The free run's buttons and the notes under them, for a feature without
+  /// ads; null = those that speak of no ad.
+  final ({String first, String firstNote, String retry, String retryNote})?
+  free;
 
   /// The ad button.
   final String watchAd;
@@ -579,15 +584,15 @@ List<Widget> aiPayButtons(
         '$keyPrefix-start-pass',
         Icons.replay,
         AutoCaptionPayment.pass,
-        l10n.autoCaptionsRetryFree,
-        l10n.autoCaptionsRetryFreeNote,
+        labels.free?.retry ?? l10n.autoCaptionsRetryFree,
+        labels.free?.retryNote ?? l10n.autoCaptionsRetryFreeNote,
       ),
       FreeAiRun.first => (
         '$keyPrefix-start-free',
         Icons.auto_awesome_rounded,
         AutoCaptionPayment.free,
-        l10n.autoCaptionsFirstFree,
-        l10n.autoCaptionsFirstFreeNote,
+        labels.free?.first ?? l10n.autoCaptionsFirstFree,
+        labels.free?.firstNote ?? l10n.autoCaptionsFirstFreeNote,
       ),
     };
     return [
@@ -734,22 +739,6 @@ List<Widget> aiPayButtons(
       : [adButton, const SizedBox(height: 8), creditsButton];
 }
 
-/// Keeps the page readable on a tablet or a Mac window.
-class _PageWidth extends StatelessWidget {
-  const _PageWidth({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    heightFactor: 1,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560),
-      child: child,
-    ),
-  );
-}
-
 class _SetupLine extends StatelessWidget {
   const _SetupLine({required this.icon, required this.text});
 
@@ -764,49 +753,4 @@ class _SetupLine extends StatelessWidget {
       Expanded(child: Text(text, overflow: TextOverflow.ellipsis)),
     ],
   );
-}
-
-class _SceneFocusInput extends StatefulWidget {
-  const _SceneFocusInput({required this.initial, required this.onChanged});
-
-  final String initial;
-
-  final ValueChanged<String> onChanged;
-
-  @override
-  State<_SceneFocusInput> createState() => _SceneFocusInputState();
-}
-
-class _SceneFocusInputState extends State<_SceneFocusInput> {
-  late final _controller = TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return TextField(
-      key: const Key('scene-focus'),
-      controller: _controller,
-      maxLength: sceneFocusMaxChars,
-      minLines: 1,
-      maxLines: 3,
-      textInputAction: TextInputAction.done,
-      onChanged: widget.onChanged,
-      decoration: InputDecoration(
-        isDense: true,
-        filled: true,
-        fillColor: AppTheme.surface,
-        hintText: l10n.sceneCaptionsFocusHint,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.m),
-          borderSide: BorderSide.none,
-        ),
-      ),
-    );
-  }
 }

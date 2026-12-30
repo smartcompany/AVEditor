@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:aveditor/main.dart';
 import 'package:aveditor/navigation/app_navigator.dart';
 import 'package:aveditor/screens/export_share_screen.dart';
@@ -18,10 +20,8 @@ void main() {
     await tester.tap(find.text('공유').first);
     await pumpUntil(
       tester,
-      () => find
-          .byKey(const ValueKey('gallery-preview-0'))
-          .evaluate()
-          .isNotEmpty,
+      () =>
+          find.byKey(const ValueKey('gallery-preview-0')).evaluate().isNotEmpty,
       reason: 'library grid',
     );
     await settle(tester, const Duration(seconds: 1));
@@ -33,6 +33,10 @@ void main() {
   }
 
   testWidgets('H1 home share routes a photo and a video', (tester) async {
+    if (Platform.isAndroid) {
+      markTestSkipped('Android picks in the system photo picker');
+      return;
+    }
     await ensureFirebase();
     await skipCoachMarks();
     await tester.pumpWidget(const AveditorApp());
@@ -47,9 +51,7 @@ void main() {
     final corner = tester.getRect(
       find.byKey(const ValueKey('gallery-preview-0')),
     );
-    await tester.tapAt(
-      Offset(corner.right - side / 2, corner.top + side / 2),
-    );
+    await tester.tapAt(Offset(corner.right - side / 2, corner.top + side / 2));
     await tapAdd(tester);
     await pumpUntil(
       tester,

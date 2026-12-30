@@ -89,10 +89,12 @@ class BackgroundCatalogService extends ChangeNotifier {
 
   /// Local file for [item] that fills a project frame [frameAspect] wide
   /// (null: 9:16). Downloads the square master once, then center-crops it
-  /// with ffmpeg; both are cached in temp.
+  /// with ffmpeg; both are cached in temp. [length] of a motion one is enough
+  /// when it will not be shown longer: a slow phone takes a while for it all.
   Future<String> materializeFile(
     BackgroundTemplate item, {
     double? frameAspect,
+    Duration? length,
   }) async {
     final url = _catalog.resolveUrl(item.imageUrl);
     if (url.isEmpty || !url.startsWith('http')) {
@@ -107,6 +109,7 @@ class BackgroundCatalogService extends ChangeNotifier {
       p.join(
         dir.path,
         'bg_${item.id}_v${_catalog.version}_${size.width}x${size.height}'
+        '${isVideo && length != null ? '_${length.inMilliseconds}' : ''}'
         '${isVideo ? '.mp4' : '.jpg'}',
       ),
     );
@@ -132,6 +135,10 @@ class BackgroundCatalogService extends ChangeNotifier {
     final tmp = '${out.path}.part${isVideo ? '.mp4' : '.jpg'}';
     final args = <String>[
       '-y',
+      if (isVideo && length != null) ...[
+        '-t',
+        '${length.inMilliseconds / 1000}',
+      ],
       '-i',
       master.path,
       '-vf',

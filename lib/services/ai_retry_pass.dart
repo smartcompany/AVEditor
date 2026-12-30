@@ -16,6 +16,7 @@ class AiRetryPass {
     legacyKey: 'auto_captions_free_pass',
   );
   static final AiRetryPass autoCut = AiRetryPass._('auto_cut_ai_pass_tries');
+  static final AiRetryPass allInOne = AiRetryPass._('all_in_one_pass_tries');
 
   static const _maxTries = 2;
   final String _triesKey;

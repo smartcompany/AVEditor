@@ -174,6 +174,9 @@ class CreditService extends ChangeNotifier {
         if (data case {'freeAutoCutUsed': true}) {
           await FirstFreeRun.autoCut.use();
         }
+        if (data case {'freeAllInOneUsed': true}) {
+          await FirstFreeRun.allInOne.use();
+        }
         _applyPayload(data);
         _ready = true;
         notifyListeners();
@@ -190,7 +193,9 @@ class CreditService extends ChangeNotifier {
 
   Future<void> refresh() async {
     _refreshes++;
-    notifyListeners();
+    // Screens ask for this while they are being built, when their listeners
+    // must not be rebuilt yet.
+    scheduleMicrotask(notifyListeners);
     try {
       final key = await deviceKey();
       final res = await http

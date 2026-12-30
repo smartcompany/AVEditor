@@ -103,7 +103,9 @@ import 'package:aveditor/services/transition_engine.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/services/composition_segments.dart';
 import 'package:aveditor/services/native_video_engine.dart';
+import 'package:aveditor/screens/all_in_one_screen.dart';
 import 'package:aveditor/screens/auto_cut_editor.dart';
+import 'package:aveditor/services/all_in_one/all_in_one_service.dart';
 import 'package:aveditor/screens/auto_cut_start_screen.dart';
 import 'package:aveditor/widgets/add_media_card.dart';
 import 'package:aveditor/widgets/app_ui.dart';
@@ -137,6 +139,7 @@ class EditorScreen extends StatefulWidget {
     required this.projectId,
     this.onReady,
     this.startWithCaptions = false,
+    this.startWithAllInOne = false,
     this.autoCut,
     this.startWithAiCut = false,
     this.onAutoCutReplaced,
@@ -162,6 +165,10 @@ class EditorScreen extends StatefulWidget {
   /// Opens the AI captions sheet once the editor is ready (the user came from
   /// the home card's "caption my video").
   final bool startWithCaptions;
+
+  /// Opens the AI all-in-one once the editor is ready: the files were picked
+  /// for it on Home.
+  final bool startWithAllInOne;
 
   /// The auto cut this project was just made by: plays it at once with the
   /// themes to choose from. The timeline comes when the user asks for it.
@@ -1438,6 +1445,8 @@ class _EditorScreenState extends State<EditorScreen>
     try {
       await _thumbnailService.loadProjectFilmstrip(
         project,
+        // A strip that is there already is only replaced by a whole one.
+        asTheyCome: _filmstrip.frames.isEmpty,
         cancelled: stale,
         // Reading frames must not cost the preview or an export any.
         busy: () => _transportPlaying || _exporting,
@@ -6060,10 +6069,8 @@ class _EditorScreenState extends State<EditorScreen>
         return;
       }
       final added = placeOnNewOverlayLanes(p.overlays, [
-        TextOverlay(
-          text: '',
-          kind: OverlayKind.effect,
-          effect: effect,
+        effectOverlay(
+          effect,
           start: Duration.zero,
           end: exportTimelineDuration(p.segments),
         ),
@@ -7585,7 +7592,8 @@ class _EditorScreenState extends State<EditorScreen>
                                             child: child,
                                           );
                                         },
-                                        child: _CanvasRatioButton(
+                                        child: _PreviewChip(
+                                          icon: Icons.aspect_ratio_rounded,
                                           label:
                                               project.canvas ==
                                                   CanvasRatio.original
@@ -7594,6 +7602,33 @@ class _EditorScreenState extends State<EditorScreen>
                                           onPressed: _exporting
                                               ? null
                                               : _openCanvasRatioMenu,
+                                        ),
+                                      ),
+                                    ),
+                                  if (_showsAllInOne(project))
+                                    Positioned(
+                                      top: 8,
+                                      left: 8,
+                                      child: TweenAnimationBuilder<double>(
+                                        tween: Tween<double>(end: lift),
+                                        duration: const Duration(
+                                          milliseconds: 220,
+                                        ),
+                                        curve: Curves.easeOutCubic,
+                                        builder: (context, value, child) {
+                                          return Transform.translate(
+                                            offset: Offset(0, -value),
+                                            child: child,
+                                          );
+                                        },
+                                        child: _PreviewChip(
+                                          key: const Key('editor-all-in-one'),
+                                          icon: Icons.movie_filter_rounded,
+                                          label: l10n.allInOne,
+                                          magic: true,
+                                          onPressed: () => unawaited(
+                                            _openAllInOne(from: 'editor'),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -8272,7 +8307,58 @@ class _EditorScreenState extends State<EditorScreen>
       );
       if (!mounted) return;
     }
+    if (widget.startWithAllInOne) {
+      // Its video plays right away: no tour on top of it.
+      if (await _openAllInOne(from: 'home')) return;
+      if (!mounted) return;
+    }
     await _maybeStartOnboarding();
+  }
+
+  /// The AI all-in-one makes a finished video of what is on the timeline, as
+  /// one step to undo. Whether it did. [from]: `home` or `editor`.
+  Future<bool> _openAllInOne({required String from}) async {
+    final project = _project;
+    if (project == null || _exporting) return false;
+    _track('all_in_one_open', {'from': from});
+    _pauseIfPlaying();
+    final edit = await Navigator.of(context).push(
+      MaterialPageRoute<AllInOneEdit>(
+        builder: (_) => AllInOneScreen(
+          project: project,
+          frameHeight: _overlayFrameHeight(project),
+          edited: from == 'editor',
+        ),
+      ),
+    );
+    if (edit == null || !mounted) return false;
+    _scrubPlayhead = null;
+    _pendingTimelineSeek = null;
+    _mutate((p) {
+      edit.applyTo(p);
+      _selectedSegmentId = null;
+      _selectedOverlayId = null;
+      _selectedMusicId = null;
+      _selectedTransitionAfterIndex = null;
+    });
+    await _attachTimelineCompositor(resume: false, seekTo: Duration.zero);
+    if (!mounted) return true;
+    unawaited(_loadFilmstrip(project));
+    unawaited(_loadMusicWaveforms(project));
+    unawaited(_loadSourceAudioWaveforms(project));
+    unawaited(_syncMusicPlayback());
+    final l10n = context.l10n;
+    _showSnack(
+      edit.missesSpeech
+          ? l10n.allInOneNoSpeech
+          : edit.missesMusic
+          ? l10n.allInOneNoMusic
+          : edit.missesVoice
+          ? l10n.allInOneNoVoice
+          : l10n.allInOneDone,
+    );
+    if (!_transportPlaying) _togglePlay(byUser: false);
+    return true;
   }
 
   /// Other files in place of the picked ones, cut in the same theme. This cut
@@ -8929,6 +9015,25 @@ class _EditorScreenState extends State<EditorScreen>
     );
   }
 
+  /// The AI all-in-one, while the video is looked at and nothing else is being
+  /// done on it.
+  bool _showsAllInOne(VideoProject project) =>
+      allInOneAvailable &&
+      project.segments.isNotEmpty &&
+      !_canvasRatioOpen &&
+      !_autoCutChoosing &&
+      !_captionSetupOpen &&
+      !_effectPanelOpen &&
+      !_exporting &&
+      !_appendingMedia &&
+      !_inTextStudio &&
+      !_inStickerStudio &&
+      _editingOverlayId == null &&
+      _transitionStudioCutIndex == null &&
+      _voicePhase == _VoiceRecordPhase.idle &&
+      // The selected item's buttons are up there then.
+      !(_selectionBarOnTop && _selectionActions(context.l10n).isNotEmpty);
+
   /// Without a clip there is nothing to watch: the way to add one is where
   /// the video will be, unless something else is being done there.
   bool _showsAddVideo(VideoProject project) =>
@@ -9125,14 +9230,26 @@ enum _EditorCoachKind {
   textChrome,
 }
 
-class _CanvasRatioButton extends StatelessWidget {
-  const _CanvasRatioButton({required this.label, required this.onPressed});
+/// A small button in a corner of the preview.
+class _PreviewChip extends StatelessWidget {
+  const _PreviewChip({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.magic = false,
+  });
 
+  final IconData icon;
   final String label;
   final VoidCallback? onPressed;
 
+  /// Its icon in [AppTheme.magic], for what the AI does.
+  final bool magic;
+
   @override
   Widget build(BuildContext context) {
+    final picture = Icon(icon, size: 16, color: AppTheme.ink);
     return Material(
       color: AppTheme.background.withValues(alpha: 0.72),
       shape: const StadiumBorder(),
@@ -9144,11 +9261,14 @@ class _CanvasRatioButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.aspect_ratio_rounded,
-                size: 16,
-                color: AppTheme.ink,
-              ),
+              if (magic)
+                ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: AppTheme.magic.createShader,
+                  child: picture,
+                )
+              else
+                picture,
               const SizedBox(width: 6),
               Text(
                 label,

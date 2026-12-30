@@ -207,11 +207,15 @@ void main() {
       await tester.pump();
       panel.onPackPicked!(overlay.id);
       var sawPlaying = false;
-      final until = DateTime.now().add(const Duration(milliseconds: 3000));
+      // Slow phones start late; the app itself gives up after a while.
+      final until = DateTime.now().add(const Duration(seconds: 8));
       while (DateTime.now().isBefore(until)) {
         await tester.pump(const Duration(milliseconds: 50));
-        sawPlaying |= NativeVideoEngine.instance.isPlaying;
+        final playing = NativeVideoEngine.instance.isPlaying;
+        if (sawPlaying && !playing) break;
+        sawPlaying |= playing;
       }
+      await settle(tester, const Duration(milliseconds: 500));
       final now = preview(tester);
       final text = now.overlays.single;
       final visible = text.isVisibleAt(now.position);
@@ -224,8 +228,17 @@ void main() {
       expect(text.packItemId, item.id);
       expect(sawPlaying, isTrue, reason: item.id);
       expect(now.isPlaying, isFalse, reason: '${item.id} kept playing');
-      // Its own outro takes the text away: meant to be gone.
-      expect(visible, item.fx?.outro == null, reason: item.id);
+      if (item.fx?.outro == null) {
+        expect(visible, isTrue, reason: item.id);
+      } else {
+        // Its own outro takes the text away: stops where that is over, give
+        // or take a frame.
+        expect(
+          now.position,
+          greaterThan(text.end - const Duration(milliseconds: 34)),
+          reason: item.id,
+        );
+      }
     }
     await screenshot(tester, 'TP6_after_preview');
   });

@@ -45,6 +45,12 @@ void main() {
         reason: '$name cover',
       );
       await settle(tester, const Duration(milliseconds: 500));
+      // The full-size cover takes the quick one's place meanwhile.
+      await pumpUntil(
+        tester,
+        () => inCard.evaluate().length == 1,
+        reason: '$name final cover',
+      );
       expect(
         tester.getSize(inCard).aspectRatio,
         closeTo(aspect, 0.02),

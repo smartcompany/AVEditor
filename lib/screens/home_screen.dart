@@ -14,9 +14,11 @@ import 'package:aveditor/screens/settings_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_theme_service.dart';
+import 'package:aveditor/screens/all_in_one_screen.dart';
 import 'package:aveditor/screens/auto_cut_start_screen.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/pick_error_message.dart';
+import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/experiment_service.dart';
 import 'package:aveditor/services/export_share_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
@@ -87,17 +89,20 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   @override
   void initState() {
     super.initState();
-    AutoCutThemeService.shared.addListener(_onAutoCutThemes);
+    AutoCutThemeService.shared.addListener(_onToolsChanged);
+    CreditService.instance.addListener(_onToolsChanged);
     _loadProjects();
   }
 
   @override
   void dispose() {
-    AutoCutThemeService.shared.removeListener(_onAutoCutThemes);
+    AutoCutThemeService.shared.removeListener(_onToolsChanged);
+    CreditService.instance.removeListener(_onToolsChanged);
     super.dispose();
   }
 
-  void _onAutoCutThemes() {
+  /// The server's themes and prices decide which tools there are.
+  void _onToolsChanged() {
     setState(() {});
   }
 
@@ -136,6 +141,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   Future<void> _openEditor(
     String projectId, {
     bool startWithCaptions = false,
+    bool startWithAllInOne = false,
     AutoCutResult? autoCut,
     bool startWithAiCut = false,
     bool startEmpty = false,
@@ -149,6 +155,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         editorRoute(
           projectId,
           startWithCaptions: startWithCaptions,
+          startWithAllInOne: startWithAllInOne,
           autoCut: autoCut,
           startWithAiCut: startWithAiCut,
           startEmpty: startEmpty,
@@ -228,7 +235,17 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     await _openEditor(projectId, startEmpty: true, isNew: true);
   }
 
-  Future<void> _pickGallery({bool startWithCaptions = false}) async {
+  /// AI all-in-one: the user's own files, then the editor with its options
+  /// open (nothing runs until they start it there).
+  Future<void> _openAllInOne() async {
+    if (_loading) return;
+    await _pickGallery(startWithAllInOne: true);
+  }
+
+  Future<void> _pickGallery({
+    bool startWithCaptions = false,
+    bool startWithAllInOne = false,
+  }) async {
     await _runPickBatch(
       'gallery',
       () => _import.pickFromGallery(
@@ -245,6 +262,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         onSystemPicker: _showOpeningForSystemPicker,
       ),
       startWithCaptions: startWithCaptions,
+      startWithAllInOne: startWithAllInOne,
     );
   }
 
@@ -398,12 +416,14 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     String source,
     Future<MediaPickBatch> Function() pick, {
     bool startWithCaptions = false,
+    bool startWithAllInOne = false,
   }) async {
     if (!_beginPick()) return;
     final analytics = AnalyticsService.instance;
     analytics.log('media_pick_open', {
       'source': source,
       if (startWithCaptions) 'from': 'showcase',
+      if (startWithAllInOne) 'from': 'all_in_one',
     });
     try {
       final batch = await pick();
@@ -418,6 +438,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       await _createProjectFromBatch(
         batch,
         startWithCaptions: startWithCaptions,
+        startWithAllInOne: startWithAllInOne,
       );
     } catch (e, st) {
       analytics.log('media_pick_failed', {'source': source, ...errorProps(e)});
@@ -521,6 +542,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   Future<void> _createProjectFromBatch(
     MediaPickBatch batch, {
     bool startWithCaptions = false,
+    bool startWithAllInOne = false,
   }) async {
     try {
       for (final item in batch.items) {
@@ -543,10 +565,13 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         'count': batch.items.length,
         'import_ms': DateTime.now().difference(importStarted).inMilliseconds,
         if (startWithCaptions) 'from': 'showcase',
+        if (startWithAllInOne) 'from': 'all_in_one',
       });
+      if (startWithAllInOne) await _fitFrameToMost(projectId);
       await _openEditor(
         projectId,
         startWithCaptions: startWithCaptions,
+        startWithAllInOne: startWithAllInOne,
         isNew: true,
       );
     } catch (e, st) {
@@ -563,6 +588,17 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         });
       }
     }
+  }
+
+  /// The finished video takes the shape most of its files have, not that of
+  /// the first one.
+  Future<void> _fitFrameToMost(String projectId) async {
+    final project = await _projectStorage.load(projectId);
+    if (project == null) return;
+    final media = await AutoCutService.canvasMedia(project);
+    if (media == null || media == project.canvasMediaId) return;
+    project.canvasMediaId = media;
+    await _projectStorage.save(project);
   }
 
   Future<bool> _confirmDelete({required int count}) async {
@@ -740,6 +776,14 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           magic: true,
           onPressed: _openAutoCut,
         ),
+      if (PlatformHelper.supportsGallery && allInOneAvailable)
+        _StartTool(
+          icon: Icons.movie_filter_rounded,
+          label: l10n.allInOne,
+          tooltip: l10n.allInOneHint,
+          magic: true,
+          onPressed: _openAllInOne,
+        ),
       if (PlatformHelper.supportsFilePicker)
         _StartTool(
           icon: Icons.folder_open_rounded,
@@ -808,7 +852,8 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           Row(
             children: [
               for (var i = 0; i < tools.length; i++) ...[
-                if (i > 0) const SizedBox(width: AppSpace.m),
+                if (i > 0)
+                  SizedBox(width: tools.length > 5 ? AppSpace.s : AppSpace.m),
                 Expanded(child: tools[i]),
               ],
             ],
