@@ -125,6 +125,13 @@ void main() {
       title: '첫 번째 자막',
       duration: const Duration(milliseconds: 500),
       timelineStart: const Duration(seconds: 3),
+      overlayId: 'caption-1',
+    );
+    expect(clip.narratedOverlayId, 'caption-1');
+    expect(
+      ProjectMusic.fromJson(clip.toJson()).copyWith(lane: 2).narratedOverlayId,
+      'caption-1',
+      reason: 'kept when saved and moved',
     );
     expect(spoken.existsSync(), false, reason: 'moved, not copied');
     expect(File('${project.path}/${clip.fileName}').existsSync(), true);

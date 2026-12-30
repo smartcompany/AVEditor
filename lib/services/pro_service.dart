@@ -1151,6 +1151,7 @@ class ProService extends ChangeNotifier {
     await prefs.setString(_debugTierKey, tier.name);
     await prefs.setBool(_debugAnnualKey, annual);
     notifyListeners();
+    await CreditService.instance.setDebugPlan(tier.name);
   }
 
   Future<void> clearDebugSubscription() async {
@@ -1162,5 +1163,6 @@ class ProService extends ChangeNotifier {
     await prefs.setString(_debugTierKey, PlanTier.free.name);
     await prefs.remove(_debugAnnualKey);
     notifyListeners();
+    await CreditService.instance.setDebugPlan(null);
   }
 }

@@ -231,10 +231,6 @@ class TextStudioPanelState extends State<TextStudioPanel> {
       }
     }
     if (!mounted) return;
-    // Load pack font before fitting so Hangul is not measured with a missing
-    // face (zero-width → ultra-narrow box → vertical wrap).
-    await ensureOverlayFonts(withPackLook(widget.overlay, item));
-    if (!mounted) return;
     final current = widget.overlay;
     var nextEnd = current.end;
     if (item.animation.isContinuous) {
@@ -263,6 +259,14 @@ class TextStudioPanelState extends State<TextStudioPanel> {
       ).copyWith(end: nextEnd, text: seededText ?? current.text),
     );
     widget.onPackPicked?.call(widget.overlay.id);
+    // The tap shows at once; the pack's face may still have to be downloaded,
+    // and a box measured without it comes out in the wrong size.
+    await ensureOverlayFonts(withPackLook(current, item));
+    if (!mounted) return;
+    final shown = widget.overlay;
+    if (shown.id == current.id && shown.packItemId == item.id) {
+      _emitOverlay(shown);
+    }
   }
 
   @override

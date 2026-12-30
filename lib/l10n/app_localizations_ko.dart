@@ -1973,17 +1973,17 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCaptionsWorking => '자막 만드는 중…';
 
   @override
-  String get timelineEditAllTexts => '텍스트 목록 편집';
+  String get timelineEditAllTexts => '텍스트 편집·음성';
 
   @override
-  String get textBatchEditTitle => '텍스트 목록 편집';
+  String get textBatchEditTitle => '텍스트 편집·음성';
 
   @override
   String get textBatchEditSave => '저장';
 
   @override
   String get textBatchHint =>
-      '글은 눌러서 바로 고칠 수 있어요. 오른쪽 \'위치·스타일\' 버튼을 누르면 영상 위에서 위치, 크기, 스타일을 바꾸고 모든 자막에 똑같이 적용할 수 있어요.';
+      '글은 눌러서 바로 고칠 수 있어요. 오른쪽 \'위치·스타일\' 버튼을 누르면 영상 위에서 위치, 크기, 스타일을 바꾸고 모든 텍스트에 똑같이 적용할 수 있어요.';
 
   @override
   String get textBatchStyleButton => '위치·스타일';
@@ -2077,17 +2077,34 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCaptionsCreditsShortTitle => '크레딧이 부족해요';
 
   @override
-  String get captionModeSpeech => '음성 자막';
+  String get captionKindTitle => '어떤 자막을 만들까요?';
 
   @override
-  String get captionModeScene => 'AI 장면 자막';
+  String get captionKindScene => 'AI가 자막 써 주기';
 
   @override
-  String get sceneCaptionsNoAudio => '소리가 없는 영상이라 AI 장면 자막만 만들 수 있어요.';
+  String get captionKindSceneBody => '화면을 보고 써요';
 
   @override
-  String get sceneCaptionsIntro =>
-      '말이 없어도 AI가 화면을 보고 어디인지 파악해서 어울리는 자막을 써 드려요.';
+  String get captionKindSpeech => '말소리 받아 적기';
+
+  @override
+  String get captionKindSpeechBody => '말한 그대로 옮겨요';
+
+  @override
+  String get captionKindSpeechSample => '오늘은 여행 첫날!';
+
+  @override
+  String get captionReviewTitle => '자막 확인';
+
+  @override
+  String get captionReviewFinish => '여기서 마치기';
+
+  @override
+  String get captionReviewDone => '완료';
+
+  @override
+  String get sceneCaptionsNoAudio => '소리가 없는 영상이라 AI가 화면을 보고 자막을 써 드려요.';
 
   @override
   String get sceneCaptionsPrivacy =>
@@ -2120,9 +2137,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get sceneCaptionsTryInstead => 'AI 장면 자막 만들기';
-
-  @override
   String get editorToolText => '텍스트';
 
   @override
@@ -2151,6 +2165,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get editorToolDuck => '말할 때 줄이기';
+
+  @override
+  String get editorToolReadAloud => '음성으로';
 
   @override
   String get homeNewVideo => '새 영상 편집';
@@ -2389,17 +2406,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get photoShareTitle => '사진 공유';
 
   @override
-  String get textBatchNarration => '자막을 음성으로 만들기';
+  String get textBatchNarration => '음성으로 만들기';
 
   @override
-  String get textBatchNarrationHint => '목소리가 자막을 읽어서 오디오 트랙에 넣어줘요';
+  String get textBatchNarrationHint =>
+      '글을 다 고친 뒤 눌러 주세요. 목소리가 글을 읽어서 오디오 트랙에 넣어줘요.';
 
   @override
-  String get narrationSheetTitle => '자막을 음성으로 만들기';
+  String get narrationSheetTitle => '음성으로 만들기';
 
   @override
   String narrationSheetIntro(int count) {
-    return '자막 $count개를 목소리로 읽어서 오디오 트랙에 넣어요. 각 자막이 나오는 시점에 맞춰져요.';
+    return '텍스트 $count개를 목소리로 읽어서 오디오 트랙에 넣어요. 각 텍스트가 나오는 시점에 맞춰져요.';
   }
 
   @override
@@ -2465,10 +2483,10 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get narrationNoTexts => '읽을 자막이 없어요';
+  String get narrationNoTexts => '읽을 텍스트가 없어요';
 
   @override
-  String get narrationProgressTitle => '자막 음성 만드는 중';
+  String get narrationProgressTitle => '음성 만드는 중';
 
   @override
   String narrationProgress(int done, int total) {
@@ -2480,7 +2498,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String narrationDone(int count) {
-    return '자막 음성 $count개를 오디오 트랙에 넣었어요';
+    return '음성 $count개를 오디오 트랙에 넣었어요';
   }
 
   @override
@@ -2498,18 +2516,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get narrationOffline => '네트워크에 연결되어 있지 않아 음성을 만들 수 없어요.';
-
-  @override
-  String get narrationOfferTitle => '완성된 자막을 음성으로도 만들까요?';
-
-  @override
-  String get captionPlaceHint => '자막 위치가 안 맞으면 \'텍스트 목록 편집\'에서 수정해 보세요.';
-
-  @override
-  String get narrationOfferYes => '예';
-
-  @override
-  String get narrationOfferNo => '아니요';
 
   @override
   String narrationLengthMinSec(int minutes, int seconds) {
@@ -2631,7 +2637,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String textBatchLayoutApplied(int count) {
-    return '자막 $count개에 같은 위치, 크기, 스타일을 적용했어요';
+    return '텍스트 $count개에 같은 위치, 크기, 스타일을 적용했어요';
   }
 
   @override

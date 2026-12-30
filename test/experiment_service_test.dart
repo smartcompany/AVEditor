@@ -10,12 +10,12 @@ import 'package:uuid/uuid.dart';
 
 String _body(Map<String, Object?> item) => jsonEncode({
   'items': [
-    {'id': ExperimentService.autoCutIntro, ...item},
+    {'id': ExperimentService.newVideoIntro, ...item},
   ],
 });
 
 String _running({int run = 1, int share = 50}) =>
-    _body({'run': run, 'a': 'album', 'b': 'menu', 'share': share});
+    _body({'run': run, 'a': 'album', 'b': 'empty', 'share': share});
 
 void main() {
   // Every tap is printed otherwise: tens of thousands of lines.
@@ -26,11 +26,11 @@ void main() {
 
   String? enter(String body, String? installId) => (ExperimentService(
     installId: () => installId,
-  )..useForTest(body)).enter(ExperimentService.autoCutIntro);
+  )..useForTest(body)).enter(ExperimentService.newVideoIntro);
 
   test('fixed: everyone gets that screen', () {
     expect(enter(_body({'fixed': 'album'}), 'x'), 'album');
-    expect(enter(_body({'fixed': 'menu'}), null), 'menu');
+    expect(enter(_body({'fixed': 'empty'}), null), 'empty');
   });
 
   test('nothing from the server, or no install id yet: no answer', () {
@@ -48,7 +48,7 @@ void main() {
     ]) {
       double partOfB(int share) =>
           ids
-              .where((id) => enter(_running(share: share), id) == 'menu')
+              .where((id) => enter(_running(share: share), id) == 'empty')
               .length /
           ids.length;
       expect(partOfB(50), closeTo(0.5, 0.015));
@@ -72,13 +72,13 @@ void main() {
       }),
     );
     await online.start();
-    expect(online.enter(ExperimentService.autoCutIntro), 'album');
+    expect(online.enter(ExperimentService.newVideoIntro), 'album');
 
     final offline = ExperimentService(
       installId: () => 'x',
       httpClient: MockClient((_) async => http.Response('', 503)),
     );
     await offline.start();
-    expect(offline.enter(ExperimentService.autoCutIntro), 'album');
+    expect(offline.enter(ExperimentService.newVideoIntro), 'album');
   });
 }

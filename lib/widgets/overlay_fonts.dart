@@ -158,6 +158,7 @@ class OverlayFonts {
   // one an uncaught error. It kept the editor's main thread busy enough that
   // the keyboard took seconds to open. Back off after a failure instead.
   static const _retryAfter = Duration(seconds: 30);
+
   static final Map<String, DateTime> _failedUntil = {};
   static final Set<String> _loaded = {};
   static final Set<String> _probing = {};
@@ -192,6 +193,16 @@ class OverlayFonts {
     return style;
   }
 
+  /// Waits for [faces] ([ensureLoaded]) before something the user is waiting
+  /// for. google_fonts waits forever on a stalled network: after a while that
+  /// goes on with the fallback instead.
+  static Future<void> waitFor(Future<void> faces) async {
+    // On a future of its own: [faces] may be of a list, and then `timeout`
+    // takes no empty answer.
+    Future<void> wait() async => faces;
+    await wait().timeout(const Duration(seconds: 15), onTimeout: () {});
+  }
+
   /// Never throws: offline (or a failed fetch) leaves the platform fallback
   /// face in place, and callers such as pack selection carry on applying the
   /// rest of the style instead of aborting.
@@ -208,9 +219,7 @@ class OverlayFonts {
         // Register Noto Sans KR so the CJK fallback chain resolves in export
         // when the OS face is missing (some Android / simulator images).
         for (final weight in weights) {
-          byId(
-            'notoSansKr',
-          ).apply(TextStyle(fontSize: 16, fontWeight: weight));
+          byId('notoSansKr').apply(TextStyle(fontSize: 16, fontWeight: weight));
         }
         await GoogleFonts.pendingFonts();
         return;

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/main.dart';
 import 'package:aveditor/models/showcase_clip.dart';
@@ -78,6 +80,10 @@ void main() {
   testWidgets('S2 card, own gallery, editor with the captions sheet open', (
     tester,
   ) async {
+    if (Platform.isAndroid) {
+      markTestSkipped('Android picks in the system photo picker');
+      return;
+    }
     expect(
       await storage.listSummaries(),
       isEmpty,

@@ -424,7 +424,7 @@ class TimelineWidget extends StatefulWidget {
   final VoidCallback? onAutoCaptionsRecording;
   final String? autoCaptionsLabel;
 
-  /// "텍스트 목록" chip left of each text lane (same column as auto captions);
+  /// "텍스트 편집·음성" chip left of each text lane (same column as auto captions);
   /// opens that lane's clips only. Gets the lane index.
   final ValueChanged<int>? onEditLaneTexts;
   final String? editLaneTextsLabel;
@@ -3618,7 +3618,7 @@ class TimelineWidgetState extends State<TimelineWidget>
           lane == 0 ? 'timeline-edit-all-texts' : 'timeline-edit-texts-$lane',
         ),
         label: widget.editLaneTextsLabel ?? 'Text list',
-        icon: Icons.edit_note,
+        icon: Icons.record_voice_over_outlined,
         top: top,
         height: _laneHeight,
         handleShift: selectedAtStart,

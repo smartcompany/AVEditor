@@ -1966,17 +1966,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoCaptionsWorking => '字幕を作成中…';
 
   @override
-  String get timelineEditAllTexts => 'テキスト一覧編集';
+  String get timelineEditAllTexts => 'テキスト編集・音声';
 
   @override
-  String get textBatchEditTitle => 'テキスト一覧編集';
+  String get textBatchEditTitle => 'テキスト編集・音声';
 
   @override
   String get textBatchEditSave => '保存';
 
   @override
   String get textBatchHint =>
-      '文字はタップしてすぐに直せます。右の「位置・スタイル」をタップすると、動画の上で位置、サイズ、スタイルを変えて、すべての字幕に同じ設定を適用できます。';
+      '文字はタップしてすぐに直せます。右の「位置・スタイル」をタップすると、動画の上で位置、サイズ、スタイルを変えて、すべてのテキストに同じ設定を適用できます。';
 
   @override
   String get textBatchStyleButton => '位置・スタイル';
@@ -2070,16 +2070,34 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoCaptionsCreditsShortTitle => 'クレジットが足りません';
 
   @override
-  String get captionModeSpeech => '音声字幕';
+  String get captionKindTitle => 'どんな字幕を作りますか？';
 
   @override
-  String get captionModeScene => 'AIシーン字幕';
+  String get captionKindScene => 'AIが字幕を書く';
 
   @override
-  String get sceneCaptionsNoAudio => '音声のない動画のため、AIシーン字幕のみ作成できます。';
+  String get captionKindSceneBody => '映像を見て書きます';
 
   @override
-  String get sceneCaptionsIntro => '話し声がなくても、AIが映像から場所を読み取り、ぴったりの字幕を書きます。';
+  String get captionKindSpeech => '声を字幕にする';
+
+  @override
+  String get captionKindSpeechBody => '話した言葉のまま';
+
+  @override
+  String get captionKindSpeechSample => '今日は旅の初日';
+
+  @override
+  String get captionReviewTitle => '字幕の確認';
+
+  @override
+  String get captionReviewFinish => 'ここで終わる';
+
+  @override
+  String get captionReviewDone => '完了';
+
+  @override
+  String get sceneCaptionsNoAudio => '音声のない動画のため、AIが映像を見て字幕を書きます。';
 
   @override
   String get sceneCaptionsPrivacy => '映像の画面と音声をGoogle AIに送信することがあります。保存はしません。';
@@ -2111,9 +2129,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get sceneCaptionsTryInstead => 'AIシーン字幕を作成';
-
-  @override
   String get editorToolText => 'テキスト';
 
   @override
@@ -2142,6 +2157,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get editorToolDuck => '声の間は音を下げる';
+
+  @override
+  String get editorToolReadAloud => '音声にする';
 
   @override
   String get homeNewVideo => '動画を編集';
@@ -2378,17 +2396,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get photoShareTitle => '写真を共有';
 
   @override
-  String get textBatchNarration => '字幕を音声にする';
+  String get textBatchNarration => '音声にする';
 
   @override
-  String get textBatchNarrationHint => '音声が字幕を読み上げてオーディオに追加します';
+  String get textBatchNarrationHint =>
+      'テキストを直し終わったらタップしてください。音声が読み上げてオーディオに追加します。';
 
   @override
-  String get narrationSheetTitle => '字幕を音声にする';
+  String get narrationSheetTitle => '音声にする';
 
   @override
   String narrationSheetIntro(int count) {
-    return '$count件の字幕を音声で読み上げてオーディオトラックに追加します。各字幕の表示に合わせます。';
+    return '$count件のテキストを音声で読み上げてオーディオトラックに追加します。各テキストの表示に合わせます。';
   }
 
   @override
@@ -2456,7 +2475,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get narrationNoTexts => '読み上げる字幕がありません';
+  String get narrationNoTexts => '読み上げるテキストがありません';
 
   @override
   String get narrationProgressTitle => '音声を作成中';
@@ -2488,18 +2507,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get narrationOffline => 'ネットワークに接続されていないため、音声を作成できません。';
-
-  @override
-  String get narrationOfferTitle => 'できた字幕を音声にもしますか？';
-
-  @override
-  String get captionPlaceHint => '字幕の位置が合わないときは「テキスト一覧編集」で直してみてください。';
-
-  @override
-  String get narrationOfferYes => 'はい';
-
-  @override
-  String get narrationOfferNo => 'いいえ';
 
   @override
   String narrationLengthMinSec(int minutes, int seconds) {
@@ -2622,7 +2629,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String textBatchLayoutApplied(int count) {
-    return '字幕$count個に同じ位置・サイズ・スタイルを適用しました';
+    return 'テキスト$count個に同じ位置・サイズ・スタイルを適用しました';
   }
 
   @override

@@ -60,7 +60,11 @@ void main() {
 
   final chip = find.byKey(const Key('timeline-auto-captions'));
   final pinned = find.byKey(const Key('timeline-auto-captions-pinned'));
-  final sheet = find.byKey(const Key('auto-captions-sheet'));
+  final sheet = find.byWidgetPredicate(
+    (w) =>
+        w.key == const Key('auto-captions-sheet') ||
+        w.key == const Key('caption-kinds'),
+  );
 
   testWidgets('AC1 chip before first clip, opens sheet, hides on scroll', (
     tester,
@@ -389,11 +393,11 @@ void main() {
       reason: 'sheet from the recording chip',
     );
     expect(
-      find.byKey(const Key('caption-mode')),
+      find.byKey(const Key('caption-kind-scene')),
       findsNothing,
       reason: 'recordings are speech only',
     );
-    await tester.tapAt(const Offset(20, 120));
+    await tester.tap(find.byType(BackButton));
     await settle(tester, const Duration(milliseconds: 600));
   });
 
@@ -506,6 +510,8 @@ void main() {
     expect(styleLabel(), isNot(before), reason: 'picked look on the button');
     await screenshot(tester, 'ac6_sheet');
     // Dismiss without starting (choices are saved only on start).
+    await tester.tap(find.byType(BackButton));
+    await settle(tester, const Duration(milliseconds: 600));
     await tester.tapAt(const Offset(20, 120));
     await settle(tester, const Duration(milliseconds: 600));
   });
@@ -652,8 +658,8 @@ void main() {
             'segs ${saved.segments.map((s) => '${s.start.inMilliseconds}-${s.end.inMilliseconds}').join(' ')}',
       );
     }
-    await screenshot(tester, 'ac3_narration_offer');
-    await declineNarration(tester);
+    await screenshot(tester, 'ac3_review');
+    await finishCaptionReview(tester);
     await panPlayheadTo(tester, captions.first.start.inMilliseconds + 300);
     await screenshot(tester, 'ac3_caption');
   });

@@ -1817,6 +1817,9 @@ private object WaveformDecoder {
     var sampleRate = inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
     var channels = inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
     var chunk = ShortArray(0)
+    // An mp3 frame says where it ends, so many fit in one buffer. Handing them
+    // over one by one (26 ms each) took 12 s for 100 s of music on a slow phone.
+    val packed = inputFormat.getString(MediaFormat.KEY_MIME) == MimeTypes.AUDIO_MPEG
     val info = android.media.MediaCodec.BufferInfo()
     var inputDone = false
     var idleRounds = 0
@@ -1826,15 +1829,21 @@ private object WaveformDecoder {
         val inIndex = codec.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
         if (inIndex >= 0) {
           idleRounds = 0
-          val size = extractor.readSampleData(codec.getInputBuffer(inIndex)!!, 0)
+          val input = codec.getInputBuffer(inIndex)!!
+          var size = extractor.readSampleData(input, 0)
           if (size < 0) {
             codec.queueInputBuffer(
               inIndex, 0, 0, 0, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM,
             )
             inputDone = true
           } else {
-            codec.queueInputBuffer(inIndex, 0, size, extractor.sampleTime, 0)
+            val timeUs = extractor.sampleTime
             extractor.advance()
+            while (packed && extractor.sampleSize in 1..(input.capacity() - size).toLong()) {
+              size += extractor.readSampleData(input, size)
+              extractor.advance()
+            }
+            codec.queueInputBuffer(inIndex, 0, size, timeUs, 0)
           }
         }
       }

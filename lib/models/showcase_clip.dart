@@ -12,6 +12,9 @@ class ShowcaseCue {
 abstract final class ShowcaseClip {
   static const assetPath = 'assets/showcase/garni.mp4';
 
+  /// A frame of it (3:4), while its first caption shows.
+  static const stillPath = 'assets/showcase/garni_still.jpg';
+
   /// Portrait clip (width / height).
   static const frameAspect = 9 / 16;
 

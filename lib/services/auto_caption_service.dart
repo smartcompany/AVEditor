@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/video_project.dart';
+import 'package:aveditor/services/ai_run_payment.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/export_audio_mixdown.dart';
@@ -688,6 +689,10 @@ class AutoCaptionService {
           'x-app-version': AnalyticsService.instance.appVersion,
           if (kDebugMode) 'x-app-debug': '1',
           ...headers,
+          // The server has no simulated credits to take.
+          if (headers['x-pay'] == AutoCaptionPayment.credits.name &&
+              CreditService.instance.hasDebugCredits)
+            'x-pay': AutoCaptionPayment.pass.name,
         })
         ..bodyBytes = body;
       final res = await client

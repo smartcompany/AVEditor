@@ -16,14 +16,9 @@ class DebugExperimentsScreen extends StatefulWidget {
 }
 
 class _DebugExperimentsScreenState extends State<DebugExperimentsScreen> {
-  static const _titles = {
-    ExperimentService.autoCutIntro: '자동 컷',
-    ExperimentService.videoCutIntro: '영상 자르기',
-    ExperimentService.newVideoIntro: '새 영상',
-  };
+  static const _titles = {ExperimentService.newVideoIntro: '새 영상'};
   static const _labels = {
     ExperimentService.album: '앨범 바로 열기',
-    'menu': '기능 화면 먼저 보기',
     ExperimentService.empty: '빈 프로젝트 먼저 열기',
   };
 

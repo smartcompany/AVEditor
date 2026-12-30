@@ -18,6 +18,7 @@ import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/utils/photo_filters.dart';
 import 'package:aveditor/widgets/basic_text_edit_toolbar.dart';
+import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/widgets/video_preview.dart';
 import 'package:flutter/foundation.dart';
@@ -385,7 +386,7 @@ class _ThumbnailEditorScreenState extends State<ThumbnailEditorScreen>
       for (final overlay in _overlays)
         if (overlay.text.trim().isNotEmpty) overlay,
     ];
-    await Future.wait(texts.map(ensureOverlayFonts));
+    await OverlayFonts.waitFor(Future.wait(texts.map(ensureOverlayFonts)));
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)
       ..drawRect(Offset.zero & _outSize, Paint()..color = Colors.black);

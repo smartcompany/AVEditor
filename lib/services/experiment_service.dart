@@ -17,28 +17,18 @@ class ExperimentService {
 
   static final ExperimentService shared = ExperimentService();
 
-  /// What the home button "auto cut" opens: `album` or `menu`.
-  static const autoCutIntro = 'auto_cut_intro';
-
-  /// What the home button "cut video" opens: `album` or `menu`.
-  static const videoCutIntro = 'video_cut_intro';
-
   /// What the home button "new video" opens: `album` or `empty`, a project
   /// without a video.
   static const newVideoIntro = 'new_video_intro';
 
-  /// The variant of all that goes straight to the files.
+  /// The variant of [newVideoIntro] that goes straight to the files.
   static const album = 'album';
 
   /// The variant of [newVideoIntro] that opens the editor at once.
   static const empty = 'empty';
 
   /// Every test of the app, with its two screens (A, B).
-  static const variants = {
-    autoCutIntro: (album, 'menu'),
-    videoCutIntro: (album, 'menu'),
-    newVideoIntro: (album, empty),
-  };
+  static const variants = {newVideoIntro: (album, empty)};
 
   static const _cacheKey = 'experiments';
   static const _forcedKey = 'experiments_forced';

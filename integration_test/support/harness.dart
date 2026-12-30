@@ -442,25 +442,20 @@ Future<void> openSavedProject(
   bool waitForPreview = true,
 }) => pushEditor(tester, id, waitForPreview: waitForPreview);
 
-/// "Voice too?" after AI captions: no.
-Future<void> declineNarration(WidgetTester tester) async {
-  final no = find.byKey(const Key('narration-offer-no'));
+/// The text list that opens after AI captions: done, without a voice.
+Future<void> finishCaptionReview(WidgetTester tester) async {
+  final finish = find.byKey(const Key('text-batch-finish'));
   await pumpUntil(
     tester,
-    () => no.evaluate().isNotEmpty,
-    reason: 'narration question after captions',
+    () => finish.evaluate().isNotEmpty,
+    reason: 'text list after captions',
   );
-  await tester.tap(no);
+  await tester.tap(finish);
   await settle(tester, const Duration(milliseconds: 500));
 }
 
-/// Switches the open captions sheet from scene captions to speech.
+/// Picks captions of what is said on the open captions sheet.
 Future<void> pickSpeechCaptions(WidgetTester tester) async {
-  await tester.tap(
-    find.descendant(
-      of: find.byKey(const Key('caption-mode')),
-      matching: find.byIcon(Icons.mic_none),
-    ),
-  );
+  await tester.tap(find.byKey(const Key('caption-kind-speech')));
   await settle(tester, const Duration(milliseconds: 400));
 }

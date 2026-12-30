@@ -66,7 +66,6 @@ import 'package:aveditor/services/music_preview_player.dart';
 import 'package:aveditor/models/voice_ducking.dart';
 import 'package:aveditor/services/music_storage_service.dart';
 import 'package:aveditor/services/narration_service.dart';
-import 'package:aveditor/widgets/narration_sheet.dart';
 import 'package:aveditor/services/project_storage_service.dart';
 import 'package:aveditor/services/video_frame_grab.dart';
 import 'package:aveditor/services/video_import_service.dart';
@@ -319,6 +318,9 @@ class _EditorScreenState extends State<EditorScreen>
   /// The text studio was opened from the text list ([_openTextBatchEdit]):
   /// the clips of that list. Closing the studio opens the list again.
   Set<String>? _batchEditIds;
+
+  /// AI captions being checked in the text list; null otherwise.
+  _CaptionReview? _captionReview;
 
   /// "Apply to all texts" in that studio: on close, the list's other clips
   /// get this clip's position, size and look.
@@ -1538,8 +1540,10 @@ class _EditorScreenState extends State<EditorScreen>
     TextTemplatePackItem? pack,
   ) async {
     // Fit with the real face loaded, or Hangul measures too narrow.
-    await OverlayFonts.ensureLoaded(
-      pack?.style.preferredFontId ?? OverlayFonts.defaultId,
+    await OverlayFonts.waitFor(
+      OverlayFonts.ensureLoaded(
+        pack?.style.preferredFontId ?? OverlayFonts.defaultId,
+      ),
     );
     return captionSample(
       text: mounted ? context.l10n.autoCaptionsStylePreview : '',
@@ -1595,7 +1599,12 @@ class _EditorScreenState extends State<EditorScreen>
   /// Auto captions (timeline chip): confirm → clips' audio, or small frames
   /// for AI scene captions, to our server (Gemini) while a rewarded ad plays
   /// (free plan) → text clips at the bottom.
-  Future<void> _openAutoCaptions(AutoCaptionSource source) async {
+  /// [startMode] skips the choice of caption kind. Ends once the new captions
+  /// were checked in the text list.
+  Future<void> _openAutoCaptions(
+    AutoCaptionSource source, {
+    CaptionMode? startMode,
+  }) async {
     final project = _project;
     if (project == null || _exporting) return;
     _track('auto_captions_open', {'source': source.name});
@@ -1640,7 +1649,7 @@ class _EditorScreenState extends State<EditorScreen>
         : AutoCaptionService.recordingsEnd(project);
     if (total <= Duration.zero) return;
     if (here > total) here = total;
-    final options = await showAutoCaptionsSheet(
+    final options = await showAutoCaptionOptions(
       context,
       range: CaptionRangeChoice(
         total: total,
@@ -1682,6 +1691,7 @@ class _EditorScreenState extends State<EditorScreen>
       scene: source != AutoCaptionSource.video || sceneLength <= Duration.zero
           ? null
           : SceneCaptionChoice(canUseSpeech: canUseSpeech),
+      startMode: startMode,
     );
     if (options == null) {
       _track('auto_captions_dismissed');
@@ -1753,7 +1763,7 @@ class _EditorScreenState extends State<EditorScreen>
             child: AlertDialog(
               key: const Key('auto-captions-progress'),
               title: Text(
-                sceneMode ? l10n.captionModeScene : l10n.autoCaptionsTitle,
+                sceneMode ? l10n.captionKindScene : l10n.autoCaptionsTitle,
               ),
               content: ValueListenableBuilder<(AutoCaptionPhase, double)>(
                 valueListenable: phase,
@@ -1831,6 +1841,7 @@ class _EditorScreenState extends State<EditorScreen>
 
     final language = options.language;
     final started = DateTime.now();
+    _CaptionReview? review;
     try {
       void onProgress(AutoCaptionPhase ph, double v) => phase.value = (ph, v);
       final cues = sceneMode
@@ -1915,7 +1926,11 @@ class _EditorScreenState extends State<EditorScreen>
         _showSnack(doneText);
         return;
       }
-      unawaited(_offerNarration(doneText, placed.ids));
+      review = _CaptionReview(
+        ids: placed.ids,
+        // What is said is heard already: no voice on top of it.
+        content: CaptionReview(doneText: doneText, offerNarration: sceneMode),
+      );
     } on AutoCaptionCancelled {
       closeDialog();
     } on AutoCaptionException catch (e) {
@@ -1949,8 +1964,10 @@ class _EditorScreenState extends State<EditorScreen>
         },
         action: suggestScene
             ? (
-                label: l10n.sceneCaptionsTryInstead,
-                onPressed: () => unawaited(_openAutoCaptions(source)),
+                label: l10n.captionKindScene,
+                onPressed: () => unawaited(
+                  _openAutoCaptions(source, startMode: CaptionMode.scene),
+                ),
               )
             : null,
       );
@@ -1974,24 +1991,40 @@ class _EditorScreenState extends State<EditorScreen>
     } finally {
       phase.dispose();
     }
+    if (review != null && mounted) await _reviewCaptions(review);
   }
 
-  /// The only question after AI captions: read them aloud too? "예" opens the
-  /// narration sheet for the captions just made ([ids]), "아니요" just closes.
-  Future<void> _offerNarration(String doneText, Set<String> ids) async {
-    final yes = await askForNarration(context, doneText);
-    _track('narration_offer', {'yes': yes});
-    final project = _project;
-    if (!yes || !mounted || project == null) return;
-    await narrateOverlays(
-      context,
-      project.overlays.where((o) => ids.contains(o.id)),
-      place: _addNarration,
-    );
+  /// The new captions in the text list: words and look first, the voice last.
+  /// Ends when the list is left, also after trips to the video for the look.
+  Future<void> _reviewCaptions(_CaptionReview review) async {
+    final lane = _project?.overlays
+        .where((o) => review.ids.contains(o.id))
+        .firstOrNull
+        ?.lane;
+    if (lane == null) return;
+    _endCaptionReview('left');
+    _captionReview = review;
+    _track('caption_review_shown', {
+      'count': review.ids.length,
+      'narration': review.content.offerNarration,
+    });
+    unawaited(_openTextBatchEdit(lane));
+    await review.done.future;
+  }
+
+  /// [how]: `narration`, `finish`, `back`, `left` (went on in
+  /// the editor) or `gone` (no caption left).
+  void _endCaptionReview(String how) {
+    final review = _captionReview;
+    if (review == null) return;
+    _captionReview = null;
+    _track('caption_review_done', {'how': how});
+    review.done.complete();
   }
 
   /// Puts spoken texts (new captions or the text list) on the audio track, each where
-  /// its text starts, as one undo step. Returns how many were placed.
+  /// its text starts, as one undo step. An earlier narration of the same text
+  /// makes way. Returns how many were placed.
   Future<int> _addNarration(List<NarrationAudio> audios) async {
     final project = _project;
     if (project == null || audios.isEmpty) return 0;
@@ -2005,12 +2038,21 @@ class _EditorScreenState extends State<EditorScreen>
           title: a.line.text,
           duration: a.duration,
           timelineStart: a.line.start,
+          overlayId: a.line.overlayId,
         ),
       );
     }
     if (!mounted) return 0;
+    final read = {for (final a in audios) a.line.overlayId};
+    bool isReplaced(ProjectMusic m) => read.contains(m.narratedOverlayId);
+    final selected = _selectedMusicId;
+    if (_project?.musicTracks.any((m) => m.id == selected && isReplaced(m)) ??
+        false) {
+      setState(() => _selectedMusicId = null);
+    }
     _mutate((p) {
       duckMusicForFirstVoice(p.musicTracks);
+      p.musicTracks.removeWhere(isReplaced);
       for (final clip in clips) {
         p.musicTracks.add(assignMusicLane(p.musicTracks, clip));
       }
@@ -2027,17 +2069,29 @@ class _EditorScreenState extends State<EditorScreen>
     return clips.length;
   }
 
-  /// "텍스트 목록" of one timeline text lane: rewrite the words of its text
+  /// The text list, asked for by the user ([from]: `timeline` or `selection`).
+  void _openTextList(int lane, {required String from}) {
+    // A review left half way (another clip was tapped) is over.
+    _endCaptionReview('left');
+    _track('text_list_open', {'from': from});
+    unawaited(_openTextBatchEdit(lane));
+  }
+
+  /// "텍스트 편집·음성" of one timeline text lane: rewrite the words of its text
   /// clips on one page (time | text). Styles stay; each box refits its new
-  /// text. One undo step. Its "자막을 음성으로 만들기" adds spoken texts ([_addNarration]).
+  /// text. One undo step. Its "음성으로 만들기" adds spoken texts ([_addNarration]).
   Future<void> _openTextBatchEdit(int lane) async {
     final project = _project;
     if (project == null) return;
-    final laneOverlays = [
+    final review = _captionReview;
+    final listed = [
       for (final o in project.overlays)
-        if (o.lane == lane) o,
+        if (review == null ? o.lane == lane : review.ids.contains(o.id)) o,
     ];
-    if (!laneOverlays.any((o) => o.isText)) return;
+    if (!listed.any((o) => o.isText)) {
+      _endCaptionReview('gone');
+      return;
+    }
     if (_transportPlaying) {
       if (NativeVideoEngine.instance.isTimelineActive) {
         unawaited(NativeVideoEngine.instance.pause());
@@ -2048,31 +2102,38 @@ class _EditorScreenState extends State<EditorScreen>
     final result = await Navigator.of(context).push<TextBatchEditResult>(
       MaterialPageRoute(
         builder: (_) => TextBatchEditScreen(
-          overlays: laneOverlays,
-          onNarration: _addNarration,
+          overlays: listed,
+          onNarration: (audios, changes) async {
+            _applyTextBatchChanges(lane, changes, announce: false);
+            return _addNarration(audios);
+          },
+          review: review?.content,
         ),
       ),
     );
-    if (result == null || !mounted) return;
+    if (!mounted) return;
+    if (result?.editId == null) {
+      _endCaptionReview(switch (result) {
+        null => 'back',
+        TextBatchEditResult(narrated: true) => 'narration',
+        _ => 'finish',
+      });
+    }
+    if (result == null) return;
     final editId = result.editId;
-    await _applyTextBatchChanges(
-      lane,
-      result.changes,
-      announce: editId == null,
-    );
-    if (editId == null || !mounted) return;
-    _editTextOnVideo(editId, listIds: {for (final o in laneOverlays) o.id});
+    _applyTextBatchChanges(lane, result.changes, announce: editId == null);
+    if (editId == null) return;
+    _editTextOnVideo(editId, listIds: {for (final o in listed) o.id});
   }
 
-  Future<void> _applyTextBatchChanges(
+  /// The words count at once: a face may take long to download, and leaving
+  /// the editor meanwhile would lose them.
+  void _applyTextBatchChanges(
     int lane,
     Map<String, TextOverlay> changes, {
     required bool announce,
-  }) async {
+  }) {
     if (changes.isEmpty) return;
-    // Fit with each clip's real face loaded, or the box measures too narrow.
-    await Future.wait(changes.values.map(ensureOverlayFonts));
-    if (!mounted) return;
     var restyled = 0;
     _mutate((p) {
       for (var i = 0; i < p.overlays.length; i++) {
@@ -2092,6 +2153,19 @@ class _EditorScreenState extends State<EditorScreen>
       'restyled': restyled,
     });
     if (announce) _showSnack(context.l10n.textBatchEditDone(changes.length));
+    unawaited(_refitTexts(changes));
+  }
+
+  /// Boxes measured before the real face was there come out too narrow.
+  Future<void> _refitTexts(Map<String, TextOverlay> changes) async {
+    await Future.wait(changes.values.map(ensureOverlayFonts));
+    if (!mounted) return;
+    for (final MapEntry(key: id, value: edited) in changes.entries) {
+      _patchOverlay(
+        id,
+        (o) => o.text == edited.text ? fitOverlayBoxToText(o) : o,
+      );
+    }
   }
 
   /// From the text list's style button: the clip on the video, playhead in
@@ -2133,7 +2207,10 @@ class _EditorScreenState extends State<EditorScreen>
     final lane =
         source?.lane ??
         project.overlays.where((o) => ids.contains(o.id)).firstOrNull?.lane;
-    if (lane == null) return;
+    if (lane == null) {
+      _endCaptionReview('gone');
+      return;
+    }
     unawaited(_openTextBatchEdit(lane));
   }
 
@@ -2170,8 +2247,8 @@ class _EditorScreenState extends State<EditorScreen>
     bool sequenceTime = true,
   }) async {
     // Fit with the real face loaded, or Hangul measures too narrow.
-    await OverlayFonts.ensureLoaded(
-      sample.fontFamily ?? OverlayFonts.defaultId,
+    await OverlayFonts.waitFor(
+      OverlayFonts.ensureLoaded(sample.fontFamily ?? OverlayFonts.defaultId),
     );
     if (!mounted) return (count: 0, ids: const <String>{});
     final frameHeight = _overlayFrameHeight(project);
@@ -5896,6 +5973,10 @@ class _EditorScreenState extends State<EditorScreen>
     if (overlay != null && overlay.text != overlay.text.trim()) {
       _updateOverlay(overlay.copyWith(text: overlay.text.trim()));
     }
+    if (overlay != null) {
+      // The studio no longer does it when a face arrives after it closed.
+      unawaited(_refitTexts({id: overlay.copyWith(text: overlay.text.trim())}));
+    }
 
     unawaited(
       _dismissStudioDock(() {
@@ -7596,8 +7677,9 @@ class _EditorScreenState extends State<EditorScreen>
                                     ),
                                   Positioned(
                                     left: 0,
-                                    right: 0,
-                                    bottom: 0,
+                                    right: _selectionBarOnTop ? null : 0,
+                                    top: _selectionBarOnTop ? 0 : null,
+                                    bottom: _selectionBarOnTop ? null : 0,
                                     child: _buildSelectionBar(l10n),
                                   ),
                                   ?_buildVoiceRecordOverlay(l10n),
@@ -7981,7 +8063,7 @@ class _EditorScreenState extends State<EditorScreen>
         autoCaptionsLabel: context.l10n.timelineAutoCaptions,
         onEditLaneTexts: _exporting || _appendingMedia
             ? null
-            : _openTextBatchEdit,
+            : (lane) => _openTextList(lane, from: 'timeline'),
         editLaneTextsLabel: context.l10n.timelineEditAllTexts,
         selectedOverlayId: _selectedOverlayId,
         selectedSegmentId: _selectedSegmentId,
@@ -8183,7 +8265,11 @@ class _EditorScreenState extends State<EditorScreen>
     // Nothing to explain yet; this runs again with the first video.
     if (_project?.segments.isEmpty ?? true) return;
     if (widget.startWithCaptions) {
-      await _openAutoCaptions(AutoCaptionSource.video);
+      // The example on Home showed captions the AI writes.
+      await _openAutoCaptions(
+        AutoCaptionSource.video,
+        startMode: CaptionMode.scene,
+      );
       if (!mounted) return;
     }
     await _maybeStartOnboarding();
@@ -8749,9 +8835,19 @@ class _EditorScreenState extends State<EditorScreen>
           delete(() => _deleteOverlay(overlay.id)),
         ];
       }
-      // On screen it carries these buttons itself, and a bar would cover
-      // captions. While playing, the selection comes and goes by itself.
-      if (_transportPlaying || overlay.isVisibleAt(_playhead)) return const [];
+      // While playing, the selection comes and goes by itself.
+      if (_transportPlaying) return const [];
+      // Through the list, so the words are checked before they are spoken.
+      final readAloud = SelectionAction(
+        key: const ValueKey('selection-read-aloud'),
+        icon: Icons.record_voice_over_outlined,
+        label: l10n.editorToolReadAloud,
+        onPressed: () => _openTextList(overlay.lane, from: 'selection'),
+      );
+      // On screen it carries the other buttons itself.
+      if (overlay.isVisibleAt(_playhead)) {
+        return [if (overlay.isText) readAloud];
+      }
       return [
         SelectionAction(
           key: const ValueKey('selection-edit'),
@@ -8763,6 +8859,7 @@ class _EditorScreenState extends State<EditorScreen>
             _editSelectedOverlay();
           },
         ),
+        if (overlay.isText) readAloud,
         duplicate(() => _duplicateOverlay(overlay)),
         delete(() => _deleteOverlay(overlay.id)),
       ];
@@ -8787,8 +8884,17 @@ class _EditorScreenState extends State<EditorScreen>
     ];
   }
 
-  /// Over the bottom of the video: the selected item's actions, or the speed
-  /// choices opened from them.
+  /// A text shown in the lower half would be covered by a bar at the bottom.
+  bool get _selectionBarOnTop {
+    final overlay = _selectedOverlay;
+    return overlay != null &&
+        overlay.isText &&
+        overlay.isVisibleAt(_playhead) &&
+        overlay.offset.dy > 0;
+  }
+
+  /// Over the video ([_selectionBarOnTop]): the selected item's actions, or the
+  /// speed choices opened from them.
   Widget _buildSelectionBar(AppLocalizations l10n) {
     if (_exporting ||
         _autoCutChoosing ||
@@ -8998,6 +9104,15 @@ class _EditorScreenState extends State<EditorScreen>
         );
     }
   }
+}
+
+/// AI captions just added, being checked in the text list.
+class _CaptionReview {
+  _CaptionReview({required this.ids, required this.content});
+
+  final Set<String> ids;
+  final CaptionReview content;
+  final done = Completer<void>();
 }
 
 enum _VoiceRecordPhase { idle, armed, countdown, recording }

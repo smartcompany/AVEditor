@@ -31,52 +31,13 @@ import 'package:video_player/video_player.dart';
 /// before anything is picked. Saves videos, or only the sound, as files of their
 /// own and stays open, so the same video can be cut again.
 class VideoCutScreen extends StatefulWidget {
-  const VideoCutScreen({super.key, this.path, this.pick, this.service});
-
-  /// Video picked before the page opened; null = it is added here.
-  final String? path;
+  const VideoCutScreen({super.key, this.pick, this.service});
 
   /// Asks for the video; null = the gallery. Tests pass their own.
   final Future<String?> Function(BuildContext context)? pick;
 
   /// Tests pass their own.
   final VideoCutService? service;
-
-  /// Asks for one video ([pick], else the gallery) and says so when that
-  /// fails; null when none was picked.
-  static Future<String?> pickVideo(
-    BuildContext context, {
-    Future<String?> Function(BuildContext context)? pick,
-  }) async {
-    final analytics = AnalyticsService.instance;
-    analytics.log('media_pick_open', {'source': 'cut'});
-    try {
-      final path = await (pick ?? _pickFromGallery)(context);
-      if (path == null) {
-        analytics.log('media_pick_cancel', {'source': 'cut'});
-        return null;
-      }
-      analytics.log('media_pick_done', {
-        'source': 'cut',
-        'count': 1,
-        'kind': 'video',
-      });
-      return path;
-    } catch (error, stack) {
-      analytics.log('media_pick_failed', {
-        'source': 'cut',
-        ...errorProps(error),
-      });
-      if (!context.mounted) return null;
-      showLoggedSnackBar(
-        context,
-        pickErrorMessage(context.l10n, error),
-        error: error,
-        stackTrace: stack,
-      );
-      return null;
-    }
-  }
 
   static Future<String?> _pickFromGallery(BuildContext context) async {
     final picked = await VideoImportService().pickSingleVideoFromGallery(
@@ -157,25 +118,45 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
     });
   }
 
-  @override
-  void initState() {
-    super.initState();
-    final path = widget.path;
-    if (path == null) return;
-    _adding = true;
-    unawaited(_load(path).whenComplete(_added));
-  }
-
-  void _added() {
-    if (mounted) setState(() => _adding = false);
-  }
-
   Future<void> _add() async {
     if (_adding) return;
     setState(() => _adding = true);
-    final path = await VideoCutScreen.pickVideo(context, pick: widget.pick);
+    final path = await _pickVideo();
     if (path != null && mounted) await _load(path);
-    _added();
+    if (mounted) setState(() => _adding = false);
+  }
+
+  /// Says so when it fails; null when none was picked.
+  Future<String?> _pickVideo() async {
+    final analytics = AnalyticsService.instance;
+    analytics.log('media_pick_open', {'source': 'cut'});
+    try {
+      final pick = widget.pick ?? VideoCutScreen._pickFromGallery;
+      final path = await pick(context);
+      if (path == null) {
+        analytics.log('media_pick_cancel', {'source': 'cut'});
+        return null;
+      }
+      analytics.log('media_pick_done', {
+        'source': 'cut',
+        'count': 1,
+        'kind': 'video',
+      });
+      return path;
+    } catch (error, stack) {
+      analytics.log('media_pick_failed', {
+        'source': 'cut',
+        ...errorProps(error),
+      });
+      if (!mounted) return null;
+      showLoggedSnackBar(
+        context,
+        pickErrorMessage(context.l10n, error),
+        error: error,
+        stackTrace: stack,
+      );
+      return null;
+    }
   }
 
   Future<void> _load(String path) async {
@@ -573,10 +554,7 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
         ),
         const SizedBox(height: AppSpace.m),
         if (player == null)
-          // A video picked before is about to be here.
-          _adding && widget.path != null
-              ? _buildEmptyBar()
-              : VideoCutDemo(mode: _mode)
+          VideoCutDemo(mode: _mode)
         else if (split)
           VideoSplitPanel(
             player: player,
@@ -625,15 +603,6 @@ class _VideoCutScreenState extends State<VideoCutScreen> with AnalyticsScreen {
       ],
     );
   }
-
-  /// Place of the bar until the video is loaded.
-  Widget _buildEmptyBar() => Container(
-    height: 56,
-    decoration: BoxDecoration(
-      color: AppTheme.surface,
-      borderRadius: BorderRadius.circular(AppRadius.s),
-    ),
-  );
 
   /// The bar with the picked range, and its ends to the tenth of a second.
   List<Widget> _buildRange(VideoPlayerController player) {

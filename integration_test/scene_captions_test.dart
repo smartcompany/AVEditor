@@ -45,7 +45,12 @@ void main() {
     // The clip's sound is looked at in the background.
     await settle(tester, const Duration(seconds: 2));
     await tester.tap(chip);
-    await pumpUntil(tester, () => sheet.evaluate().isNotEmpty, reason: 'sheet');
+    final kinds = find.byKey(const Key('caption-kinds'));
+    await pumpUntil(
+      tester,
+      () => sheet.evaluate().isNotEmpty || kinds.evaluate().isNotEmpty,
+      reason: 'choice or options',
+    );
     await settle(tester, const Duration(milliseconds: 500));
   }
 
@@ -59,9 +64,7 @@ void main() {
     expect(tone, findsOneWidget);
     expect(language, findsNothing);
     await screenshot(tester, 'sc1_sheet');
-    await tester.tap(find.byIcon(Icons.mic_none).last, warnIfMissed: false);
-    await settle(tester, const Duration(milliseconds: 300));
-    expect(tone, findsOneWidget, reason: 'speech is disabled');
+    expect(find.byKey(const Key('caption-kinds')), findsNothing);
     await closeSheet(tester);
   });
 
@@ -71,7 +74,7 @@ void main() {
     await closeSheet(tester);
   });
 
-  testWidgets('SC3 video with sound: starts on scene, can switch', (
+  testWidgets('SC3 video with sound: the kind first, can switch', (
     tester,
   ) async {
     await openSheet(
@@ -83,6 +86,11 @@ void main() {
         height: 1280,
       ),
     );
+    expect(tone, findsNothing);
+    final scene = find.byKey(const Key('caption-kind-scene'));
+    final back = find.byType(BackButton);
+    await tester.tap(scene);
+    await settle(tester, const Duration(milliseconds: 300));
     expect(tone, findsOneWidget);
     expect(language, findsNothing);
     await tester.tap(tone);
@@ -90,18 +98,23 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'no overflow');
     await screenshot(tester, 'sc3_sheet');
     // Back and forth keeps the tone.
-    await tester.ensureVisible(find.byKey(const Key('caption-mode')));
+    await tester.tap(back);
+    await settle(tester, const Duration(milliseconds: 300));
     await pickSpeechCaptions(tester);
     expect(language, findsOneWidget);
     expect(tone, findsNothing);
-    await tester.tap(find.byIcon(Icons.landscape_outlined));
+    await tester.tap(back);
+    await settle(tester, const Duration(milliseconds: 300));
+    await tester.tap(scene);
     await settle(tester, const Duration(milliseconds: 300));
     expect(tester.widget<AppPill>(tone).selected, isTrue);
     expect(sceneCaptionsFeatureId, 'scene_captions');
     await closeSheet(tester);
   });
 
-  testWidgets('SC4 the clip sent is small, silent, 1 picture every 2 s', (tester) async {
+  testWidgets('SC4 the clip sent is small, silent, 1 picture every 2 s', (
+    tester,
+  ) async {
     const host = String.fromEnvironment('IT_SCENE_VIDEO');
     final String media;
     if (host.isEmpty) {

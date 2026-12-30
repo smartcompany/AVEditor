@@ -14,6 +14,7 @@ import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/utils/text_fx_eval.dart';
 import 'package:aveditor/widgets/overlay_ink_metrics.dart';
 import 'package:aveditor/widgets/overlay_geometry.dart';
+import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/widgets/text_entrance.dart';
 import 'package:aveditor/widgets/video_effect_paint.dart';
@@ -98,10 +99,12 @@ class OverlayRasterService {
     void Function(double done)? onProgress,
   }) async {
     // Warm faces (incl. Basic → Noto KR fallback) before measuring / painting.
-    await Future.wait([
-      for (final o in overlays)
-        if (o.isText && o.text.trim().isNotEmpty) ensureOverlayFonts(o),
-    ]);
+    await OverlayFonts.waitFor(
+      Future.wait([
+        for (final o in overlays)
+          if (o.isText && o.text.trim().isNotEmpty) ensureOverlayFonts(o),
+      ]),
+    );
 
     final rendered = <OverlayRaster>[];
     // The same effect used twice is drawn once.

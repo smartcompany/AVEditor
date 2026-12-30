@@ -121,8 +121,9 @@ void main() {
   Future<void> open(
     WidgetTester tester,
     List<TextOverlay> overlays,
-    Future<int> Function(List<NarrationAudio>) onNarration,
-  ) async {
+    Future<int> Function(List<NarrationAudio>) onNarration, {
+    void Function(Map<String, TextOverlay> changes)? onChanges,
+  }) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -132,7 +133,13 @@ void main() {
         theme: AppTheme.dark(),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: TextBatchEditScreen(overlays: overlays, onNarration: onNarration),
+        home: TextBatchEditScreen(
+          overlays: overlays,
+          onNarration: (audios, changes) {
+            onChanges?.call(changes);
+            return onNarration(audios);
+          },
+        ),
       ),
     );
     await tester.pump();
@@ -148,10 +155,11 @@ void main() {
     tester,
   ) async {
     List<NarrationAudio>? got;
+    Map<String, TextOverlay>? edits;
     await open(tester, [a, b, sticker], (audios) async {
       got = audios;
       return audios.length;
-    });
+    }, onChanges: (changes) => edits = changes);
     // Unsaved edits are read as typed.
     await tester.enterText(
       find.byKey(Key('text-batch-field-${b.id}')),
@@ -174,6 +182,7 @@ void main() {
 
     expect(got, isNotNull);
     expect(got!.map((x) => x.line.text), ['첫 번째 자막', '고친 자막']);
+    expect(edits!.keys, [b.id], reason: 'the new words are saved with it');
     expect(got!.map((x) => x.line.start), [a.start, b.start]);
     expect(got!.every((x) => x.duration == const Duration(seconds: 1)), true);
     expect(got!.every((x) => File(x.path).existsSync()), true);
@@ -182,47 +191,15 @@ void main() {
     expect((synth.first.arguments as Map)['voiceId'], 'male-1');
     expect((synth.first.arguments as Map)['lang'], 'ko');
     expect(find.byKey(const Key('narration-progress')), findsNothing);
-    expect(find.text('자막 음성 2개를 오디오 트랙에 넣었어요'), findsOneWidget);
+    expect(
+      find.byKey(const Key('text-batch-edit')),
+      findsNothing,
+      reason: 'the voice was the last step',
+    );
     // The choice is remembered.
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('narration_gender'), 'male');
   });
-
-  for (final (answer, expected) in [('예', true), ('아니요', false)]) {
-    testWidgets('after AI captions: voice too? $answer', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('ko'),
-          theme: AppTheme.dark(),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const Scaffold(),
-        ),
-      );
-      final context = tester.element(find.byType(Scaffold));
-      final asked = askForNarration(context, '자막 2개를 추가했어요').then((yes) async {
-        if (yes) {
-          await narrateOverlays(context, [
-            a,
-            b,
-            sticker,
-          ], place: (_) async => 0);
-        }
-        return yes;
-      });
-      await settle(tester);
-      expect(find.text('완성된 자막을 음성으로도 만들까요?'), findsOneWidget);
-      expect(find.textContaining('텍스트 목록 편집'), findsOneWidget);
-      await tester.tap(find.text(answer));
-      await settle(tester);
-      expect(find.byKey(const Key('narration-offer')), findsNothing);
-      final sheet = find.byKey(const Key('narration-sheet'));
-      expect(sheet, expected ? findsOneWidget : findsNothing);
-      if (expected) Navigator.of(tester.element(sheet)).pop();
-      await settle(tester);
-      expect(await asked, expected);
-    });
-  }
 
   testWidgets('AI voice offers the ad, or the limit when texts are long', (
     tester,

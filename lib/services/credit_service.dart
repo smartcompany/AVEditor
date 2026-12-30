@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:aveditor/models/remote_plan.dart';
@@ -40,7 +41,40 @@ class CreditService extends ChangeNotifier {
   bool _ready = false;
   int _refreshes = 0;
 
-  int get balance => _balance;
+  int get balance => _debugCredits ?? _balance;
+
+  static const _debugCreditsKey = 'debug_credits';
+
+  /// Debug builds with a simulated plan: credits of this phone alone, the
+  /// server knows nothing of them. Null = the real balance.
+  int? _debugCredits;
+  bool get hasDebugCredits => _debugCredits != null;
+
+  /// Debug builds only: the month's credits of [tier], as buying it gives;
+  /// null goes back to the real balance.
+  Future<void> setDebugPlan(String? tier) async {
+    if (!kDebugMode) return;
+    if (tier != null) await ensurePlansLoaded();
+    await _keepDebugCredits(tier == null ? null : monthlyCreditsFor(tier));
+  }
+
+  /// A run paid with [cost] credits starts: the server takes real ones by
+  /// itself, simulated ones go here.
+  void onPaying(int cost) {
+    final credits = _debugCredits;
+    if (credits != null) unawaited(_keepDebugCredits(credits - cost));
+  }
+
+  Future<void> _keepDebugCredits(int? credits) async {
+    _debugCredits = credits;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    if (credits == null) {
+      await prefs.remove(_debugCreditsKey);
+    } else {
+      await prefs.setInt(_debugCreditsKey, credits);
+    }
+  }
 
   /// Credits [featureId] costs per use (dashboard-set, e.g. `auto_captions`);
   /// 0 = not sold for credits (ad only).
@@ -100,6 +134,10 @@ class CreditService extends ChangeNotifier {
 
   Future<void> ensureInitialized() async {
     if (_ready) return;
+    if (kDebugMode) {
+      final prefs = await SharedPreferences.getInstance();
+      _debugCredits = prefs.getInt(_debugCreditsKey);
+    }
     await AnalyticsService.instance.init();
     await bootstrap();
   }
@@ -188,10 +226,12 @@ class CreditService extends ChangeNotifier {
     required int balance,
     required Map<String, int> costs,
     Map<String, Duration> adLengths = const {},
+    Map<String, int> monthlyCredits = const {},
   }) {
     _balance = balance;
     _featureCosts = costs;
     _adLengths = adLengths;
+    _monthlyCredits = monthlyCredits;
     notifyListeners();
   }
 

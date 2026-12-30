@@ -1946,17 +1946,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCaptionsWorking => '正在生成字幕…';
 
   @override
-  String get timelineEditAllTexts => '编辑文字列表';
+  String get timelineEditAllTexts => '文字编辑·语音';
 
   @override
-  String get textBatchEditTitle => '编辑文字列表';
+  String get textBatchEditTitle => '文字编辑·语音';
 
   @override
   String get textBatchEditSave => '保存';
 
   @override
   String get textBatchHint =>
-      '点按文字即可直接修改。点按右侧的“位置和样式”，可以在视频上调整位置、大小和样式，并应用到所有字幕。';
+      '点按文字即可直接修改。点按右侧的“位置和样式”，可以在视频上调整位置、大小和样式，并应用到所有文字。';
 
   @override
   String get textBatchStyleButton => '位置和样式';
@@ -2044,16 +2044,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCaptionsCreditsShortTitle => '积分不足';
 
   @override
-  String get captionModeSpeech => '语音字幕';
+  String get captionKindTitle => '想做哪种字幕？';
 
   @override
-  String get captionModeScene => 'AI 画面字幕';
+  String get captionKindScene => 'AI 写字幕';
 
   @override
-  String get sceneCaptionsNoAudio => '此视频没有声音，只能使用 AI 画面字幕。';
+  String get captionKindSceneBody => '看画面来写';
 
   @override
-  String get sceneCaptionsIntro => '没有人声也可以，AI 会看画面识别地点，写出合适的字幕。';
+  String get captionKindSpeech => '语音转字幕';
+
+  @override
+  String get captionKindSpeechBody => '原样记录说的话';
+
+  @override
+  String get captionKindSpeechSample => '今天是旅行第一天';
+
+  @override
+  String get captionReviewTitle => '检查字幕';
+
+  @override
+  String get captionReviewFinish => '到此完成';
+
+  @override
+  String get captionReviewDone => '完成';
+
+  @override
+  String get sceneCaptionsNoAudio => '此视频没有声音，由 AI 看画面写字幕。';
 
   @override
   String get sceneCaptionsPrivacy => '视频画面和声音可能会发送给 Google AI，不会保存。';
@@ -2085,9 +2103,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get sceneCaptionsTryInstead => '制作 AI 画面字幕';
-
-  @override
   String get editorToolText => '文字';
 
   @override
@@ -2116,6 +2131,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get editorToolDuck => '说话时降低音量';
+
+  @override
+  String get editorToolReadAloud => '转语音';
 
   @override
   String get homeNewVideo => '编辑视频';
@@ -2348,17 +2366,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get photoShareTitle => '分享照片';
 
   @override
-  String get textBatchNarration => '将字幕转为语音';
+  String get textBatchNarration => '转为语音';
 
   @override
-  String get textBatchNarrationHint => '由语音朗读字幕并添加为音频';
+  String get textBatchNarrationHint => '改好文字后再点按。语音会朗读文字并添加为音频。';
 
   @override
-  String get narrationSheetTitle => '将字幕转为语音';
+  String get narrationSheetTitle => '转为语音';
 
   @override
   String narrationSheetIntro(int count) {
-    return '用语音朗读 $count 条字幕并添加到音轨，与每条字幕的出现时间对齐。';
+    return '用语音朗读 $count 条文字并添加到音轨，与每条文字的出现时间对齐。';
   }
 
   @override
@@ -2424,7 +2442,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get narrationNoTexts => '没有可朗读的字幕';
+  String get narrationNoTexts => '没有可朗读的文字';
 
   @override
   String get narrationProgressTitle => '正在生成语音';
@@ -2456,18 +2474,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get narrationOffline => '未连接网络，无法生成语音。';
-
-  @override
-  String get narrationOfferTitle => '要把做好的字幕也转成语音吗？';
-
-  @override
-  String get captionPlaceHint => '如果字幕位置不合适，可以在“编辑文字列表”中调整。';
-
-  @override
-  String get narrationOfferYes => '是';
-
-  @override
-  String get narrationOfferNo => '否';
 
   @override
   String narrationLengthMinSec(int minutes, int seconds) {
@@ -2587,7 +2593,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String textBatchLayoutApplied(int count) {
-    return '已将相同的位置、大小和样式应用到 $count 条字幕';
+    return '已将相同的位置、大小和样式应用到 $count 条文字';
   }
 
   @override

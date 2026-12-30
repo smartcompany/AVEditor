@@ -54,48 +54,9 @@ class NarrationRequest {
   final AutoCaptionPayment? payment;
 }
 
-/// AI captions are in ([doneText] says how many): tells where to move them and
-/// asks whether a voice should read them too. Closing the dialog is a no.
-Future<bool> askForNarration(BuildContext context, String doneText) async {
-  final yes = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) {
-      final l10n = dialogContext.l10n;
-      return AlertDialog(
-        key: const Key('narration-offer'),
-        title: Text(l10n.narrationOfferTitle),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(doneText),
-              const SizedBox(height: AppSpace.m),
-              Text(l10n.captionPlaceHint),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            key: const Key('narration-offer-no'),
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.narrationOfferNo),
-          ),
-          FilledButton(
-            key: const Key('narration-offer-yes'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.narrationOfferYes),
-          ),
-        ],
-      );
-    },
-  );
-  return yes ?? false;
-}
-
 /// Makes a narration of the texts in [overlays] (stickers and empty texts are
-/// skipped), hands it to [place] and says how many were placed.
-Future<void> narrateOverlays(
+/// skipped), hands it to [place] and says how many were placed. False when none were.
+Future<bool> narrateOverlays(
   BuildContext context,
   Iterable<TextOverlay> overlays, {
   required Future<int> Function(List<NarrationAudio> audios) place,
@@ -105,10 +66,13 @@ Future<void> narrateOverlays(
       if (!o.isSticker && o.text.trim().isNotEmpty)
         NarrationLine(overlayId: o.id, text: o.text.trim(), start: o.start),
   ]);
-  if (audios == null || audios.isEmpty || !context.mounted) return;
+  if (audios == null || audios.isEmpty || !context.mounted) return false;
   final placed = await place(audios);
-  if (!context.mounted || placed == 0) return;
-  showLoggedSnackBar(context, context.l10n.narrationDone(placed));
+  if (placed == 0) return false;
+  if (context.mounted) {
+    showLoggedSnackBar(context, context.l10n.narrationDone(placed));
+  }
+  return true;
 }
 
 /// Tests put their own ad here.

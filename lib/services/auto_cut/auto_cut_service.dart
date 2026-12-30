@@ -505,7 +505,9 @@ class AutoCutService {
         : await _followTimeline(project, footage, timeline, picked: shots);
     final segments = edit.segments;
     final titlePack = await _titlePack(plan.titlePackId);
-    await OverlayFonts.ensureLoaded(plan.fontId ?? OverlayFonts.defaultId);
+    await OverlayFonts.waitFor(
+      OverlayFonts.ensureLoaded(plan.fontId ?? OverlayFonts.defaultId),
+    );
     return AutoCut(
       themeId: AutoCut.aiId,
       seed: 0,
@@ -656,11 +658,12 @@ class AutoCutService {
 
   Future<BeatGrid?> _beatsOf(String path) async {
     final engine = NativeVideoEngine.instance;
-    // The decoder's own length first: with it, one value covers exactly
-    // [BeatGrid.hop]. A rounded value would drift off the beat in a minute.
-    final whole = await engine.decodeWaveform(path, peakCount: 1);
-    if (whole == null) return null;
-    final count = whole.duration.inMicroseconds ~/ BeatGrid.hop.inMicroseconds;
+    // The length the peaks are spread over first: with it, one value covers
+    // exactly [BeatGrid.hop]. A rounded value would drift off the beat in a
+    // minute.
+    final length = await engine.waveformLength(path);
+    if (length == null) return null;
+    final count = length.inMicroseconds ~/ BeatGrid.hop.inMicroseconds;
     if (count <= 0) return null;
     final envelope = await engine.decodeWaveform(path, peakCount: count);
     if (envelope == null ||

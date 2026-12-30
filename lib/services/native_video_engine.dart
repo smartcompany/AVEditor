@@ -519,6 +519,12 @@ class NativeVideoEngine {
     return (peaks: peaks, duration: Duration(milliseconds: durationMs));
   }
 
+  /// Length that [decodeWaveform] spreads its peaks over. Android takes it
+  /// from the file; elsewhere only the decoder knows it.
+  Future<Duration?> waveformLength(String path) async => Platform.isAndroid
+      ? (await probe(path)).duration
+      : (await decodeWaveform(path, peakCount: 1))?.duration;
+
   /// JPEG stills for many [timesMs] from one native decoder session.
   ///
   /// [exact] false snaps each time to the keyframe at/before it (filmstrips:

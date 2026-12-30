@@ -17,19 +17,39 @@ import 'package:flutter/material.dart';
 /// editor then edits that clip on the video (position, size, look), with
 /// "apply to all texts", and opens this list again.
 ///
-/// "자막을 음성으로 만들기" (bottom bar) reads the texts (as edited so far)
-/// aloud and hands the files to [onNarration], which puts them on the
-/// timeline; the list stays open.
+/// "음성으로 만들기" (bottom bar) reads the texts (as edited so far)
+/// aloud and hands the files and the edits to [onNarration], which puts both
+/// in the project; the list then closes. With [review] it is the step right
+/// after AI captions: check the words first, the voice comes last.
 /// What the text list closed with.
 @immutable
 class TextBatchEditResult {
-  const TextBatchEditResult({required this.changes, this.editId});
+  const TextBatchEditResult({
+    required this.changes,
+    this.editId,
+    this.narrated = false,
+  });
 
   /// Clips with new words, by overlay id.
   final Map<String, TextOverlay> changes;
 
   /// A style button was tapped: edit this clip on the video next.
   final String? editId;
+
+  /// A voice was added; the new words went with it, so [changes] is empty.
+  final bool narrated;
+}
+
+/// AI captions that were just made, to be checked in the text list.
+@immutable
+class CaptionReview {
+  const CaptionReview({required this.doneText, required this.offerNarration});
+
+  /// How many were added, and what to look out for.
+  final String doneText;
+
+  /// False for captions of what is said: the voice is in the video already.
+  final bool offerNarration;
 }
 
 class TextBatchEditScreen extends StatefulWidget {
@@ -37,13 +57,21 @@ class TextBatchEditScreen extends StatefulWidget {
     super.key,
     required this.overlays,
     required this.onNarration,
+    this.review,
   });
 
   final List<TextOverlay> overlays;
 
-  /// Places spoken texts as audio clips; returns how many were placed.
-  /// Null hides the button.
-  final Future<int> Function(List<NarrationAudio> audios)? onNarration;
+  /// Saves the new words (by overlay id) and places the spoken texts as audio
+  /// clips; returns how many were placed. Null hides the button.
+  final Future<int> Function(
+    List<NarrationAudio> audios,
+    Map<String, TextOverlay> changes,
+  )?
+  onNarration;
+
+  /// Set when the list opens by itself after AI captions.
+  final CaptionReview? review;
 
   @override
   State<TextBatchEditScreen> createState() => _TextBatchEditScreenState();
@@ -125,10 +153,85 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
     setState(() => _narrating = true);
     try {
       // In timeline order, as edited so far.
-      await narrateOverlays(context, _items.map(_edited), place: place);
+      final changes = _changes;
+      final narrated = await narrateOverlays(
+        context,
+        _items.map(_edited),
+        place: (audios) => place(audios, changes),
+      );
+      if (!narrated || !mounted) return;
+      Navigator.of(
+        context,
+      ).pop(const TextBatchEditResult(changes: {}, narrated: true));
     } finally {
       if (mounted) setState(() => _narrating = false);
     }
+  }
+
+  void _save() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.of(context).pop(TextBatchEditResult(changes: _changes));
+  }
+
+  /// The voice, and after AI captions the way out next to it. Null = no bar.
+  Widget? _bottomBar(ThemeData theme) {
+    final l10n = context.l10n;
+    final review = widget.review;
+    final narration =
+        widget.onNarration != null && (review?.offerNarration ?? true);
+    if (!narration && review == null) return null;
+    const finish = Key('text-batch-finish');
+    const height = Size.fromHeight(52);
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          border: Border(
+            top: BorderSide(color: AppTheme.muted.withValues(alpha: 0.2)),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (narration) ...[
+              FilledButton.icon(
+                key: const Key('text-batch-narration'),
+                style: FilledButton.styleFrom(minimumSize: height),
+                onPressed: _narrating ? null : _makeNarration,
+                icon: const Icon(Icons.record_voice_over_outlined),
+                label: Text(l10n.textBatchNarration),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.textBatchNarrationHint,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppTheme.muted,
+                ),
+              ),
+              if (review != null) ...[
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  key: finish,
+                  style: OutlinedButton.styleFrom(minimumSize: height),
+                  onPressed: _narrating ? null : _save,
+                  child: Text(l10n.captionReviewFinish),
+                ),
+              ],
+            ] else
+              FilledButton(
+                key: finish,
+                style: FilledButton.styleFrom(minimumSize: height),
+                onPressed: _save,
+                child: Text(l10n.captionReviewDone),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<bool> _confirmDiscard() async {
@@ -187,6 +290,7 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final changes = _changes;
+    final review = widget.review;
     final theme = Theme.of(context);
     return PopScope(
       canPop: changes.isEmpty,
@@ -198,68 +302,36 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
       child: Scaffold(
         key: const Key('text-batch-edit'),
         appBar: AppBar(
-          title: Text(l10n.textBatchEditTitle),
+          title: Text(
+            review == null ? l10n.textBatchEditTitle : l10n.captionReviewTitle,
+          ),
           actions: [
-            TextButton(
-              key: const Key('text-batch-save'),
-              onPressed: changes.isEmpty
-                  ? null
-                  : () => Navigator.of(
-                      context,
-                    ).pop(TextBatchEditResult(changes: changes)),
-              child: Text(l10n.textBatchEditSave),
-            ),
+            // After AI captions the bar below saves.
+            if (review == null)
+              TextButton(
+                key: const Key('text-batch-save'),
+                onPressed: changes.isEmpty ? null : _save,
+                child: Text(l10n.textBatchEditSave),
+              ),
           ],
         ),
         // Hidden while typing so it doesn't ride up on the keyboard.
-        bottomNavigationBar:
-            widget.onNarration == null ||
-                MediaQuery.viewInsetsOf(context).bottom > 0
+        bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
             ? null
-            : SafeArea(
-                top: false,
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                  decoration: BoxDecoration(
-                    color: theme.scaffoldBackgroundColor,
-                    border: Border(
-                      top: BorderSide(
-                        color: AppTheme.muted.withValues(alpha: 0.2),
-                      ),
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      FilledButton.icon(
-                        key: const Key('text-batch-narration'),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                        ),
-                        onPressed: _narrating ? null : _makeNarration,
-                        icon: const Icon(Icons.record_voice_over_outlined),
-                        label: Text(l10n.textBatchNarration),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        l10n.textBatchNarrationHint,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppTheme.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            : _bottomBar(theme),
         body: SafeArea(
           child: ListView.builder(
             padding: const EdgeInsets.fromLTRB(12, 8, 16, 24),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             itemCount: _items.length + 1,
             itemBuilder: (context, row) {
-              if (row == 0) return _hint(l10n.textBatchHint);
+              if (row == 0) {
+                return _hint(
+                  review == null
+                      ? l10n.textBatchHint
+                      : '${review.doneText}\n${l10n.textBatchHint}',
+                );
+              }
               final index = row - 1;
               final o = _items[index];
               final isLast = index == _items.length - 1;

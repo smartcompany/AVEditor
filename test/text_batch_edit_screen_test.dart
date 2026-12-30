@@ -23,7 +23,10 @@ void main() {
     lane: 1,
   );
 
-  Future<TextBatchEditResult? Function()> open(WidgetTester tester) async {
+  Future<TextBatchEditResult? Function()> open(
+    WidgetTester tester, {
+    CaptionReview? review,
+  }) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -38,7 +41,8 @@ void main() {
               MaterialPageRoute<TextBatchEditResult>(
                 builder: (_) => TextBatchEditScreen(
                   overlays: [a, b, sticker],
-                  onNarration: null,
+                  onNarration: review == null ? null : (_, _) async => 0,
+                  review: review,
                 ),
               ),
             ),
@@ -76,4 +80,31 @@ void main() {
     expect(result()!.editId, b.id);
     expect(result()!.changes[a.id]!.text, 'new', reason: 'typed words kept');
   });
+
+  for (final written in [true, false]) {
+    testWidgets('after captions ${written ? 'AI wrote' : 'of speech'}: '
+        'check, then ${written ? 'voice or finish' : 'done'}', (tester) async {
+      final result = await open(
+        tester,
+        review: CaptionReview(doneText: 'Added 2', offerNarration: written),
+      );
+      expect(find.text('Check captions'), findsOneWidget);
+      expect(find.textContaining('Added 2'), findsOneWidget);
+      expect(find.byKey(const Key('text-batch-save')), findsNothing);
+      expect(
+        find.byKey(const Key('text-batch-narration')),
+        written ? findsOneWidget : findsNothing,
+      );
+      await tester.enterText(
+        find.byKey(Key('text-batch-field-${a.id}')),
+        'new',
+      );
+      await tester.pump();
+      await tester.tap(find.text(written ? 'Finish here' : 'Done'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-batch-edit')), findsNothing);
+      expect(result()!.changes[a.id]!.text, 'new', reason: 'edits are kept');
+      expect(result()!.narrated, isFalse);
+    });
+  }
 }

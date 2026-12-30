@@ -62,7 +62,6 @@ Future<_FakePlayer> _open(
   WidgetTester tester, {
   List<String?> picks = const ['/v.mp4'],
   bool add = true,
-  String? path,
 }) async {
   tester.view.physicalSize = const Size(320, 640);
   tester.view.devicePixelRatio = 1;
@@ -81,11 +80,11 @@ Future<_FakePlayer> _open(
       theme: AppTheme.dark(),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: VideoCutScreen(path: path, pick: (_) async => left.removeAt(0)),
+      home: VideoCutScreen(pick: (_) async => left.removeAt(0)),
     ),
   );
-  if (!add && path == null) return player;
-  if (add) await tester.tap(find.byKey(const Key('video-cut-add')));
+  if (!add) return player;
+  await tester.tap(find.byKey(const Key('video-cut-add')));
   for (var i = 0; i < 5; i++) {
     await tester.pump(const Duration(milliseconds: 50));
   }
@@ -351,13 +350,5 @@ void main() {
     expect(find.text(l10n.videoCutNoSound), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
-  });
-
-  testWidgets('a video picked before the page opened is there at once', (
-    tester,
-  ) async {
-    await _open(tester, picks: const [], add: false, path: '/v.mp4');
-    expect(find.byKey(const Key('video-cut-add')), findsNothing);
-    expect(find.byType(VideoTrimBar), findsOneWidget);
   });
 }

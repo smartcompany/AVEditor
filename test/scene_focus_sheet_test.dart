@@ -2,12 +2,12 @@ import 'dart:io';
 
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/models/text_overlay.dart';
+import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/utils/caption_range.dart';
 import 'package:aveditor/widgets/auto_captions_sheet.dart';
-import 'package:aveditor/widgets/sheet_body.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,7 +71,7 @@ void main() {
           builder: (context) => Scaffold(
             body: TextButton(
               onPressed: () async {
-                picked = await showAutoCaptionsSheet(
+                picked = await showAutoCaptionOptions(
                   context,
                   range: CaptionRangeChoice(
                     total: const Duration(minutes: 5),
@@ -180,7 +180,7 @@ void main() {
     expect(empty?.focus, isNull);
   }, variant: _ios);
 
-  testWidgets('small phone: the header stays on screen and closes the sheet', (
+  testWidgets('small phone: options scroll, start and back stay on screen', (
     tester,
   ) async {
     // iPhone 13 mini, with its notch and home indicator.
@@ -203,7 +203,7 @@ void main() {
           builder: (context) => Scaffold(
             body: TextButton(
               onPressed: () async {
-                await showAutoCaptionsSheet(
+                await showAutoCaptionOptions(
                   context,
                   range: CaptionRangeChoice(
                     total: const Duration(minutes: 5),
@@ -235,24 +235,16 @@ void main() {
       }
     });
     await tester.pumpAndSettle();
-    final scroll = tester.state<ScrollableState>(
-      find
-          .descendant(
-            of: find.byType(SheetBody),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    expect(scroll.position.maxScrollExtent, greaterThan(0));
-    expect(tester.getRect(find.byType(BottomSheet)).top, 50);
-    final close = find.byKey(const Key('sheet-close'));
-    scroll.position.jumpTo(scroll.position.maxScrollExtent);
-    await tester.pump();
-    expect(close.hitTestable(), findsOneWidget);
-    await tester.tap(close);
+    final start = find.byKey(const Key('auto-captions-start-pass'));
+    final back = find.byType(BackButton);
+    expect(tester.takeException(), isNull, reason: 'no overflow');
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(start.hitTestable(), findsOneWidget);
+    expect(back.hitTestable(), findsOneWidget);
+    await tester.tap(back);
     await tester.pumpAndSettle();
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    expect(find.byType(SheetBody), findsNothing);
     expect(closed, isTrue);
   }, variant: _ios);
 
@@ -282,7 +274,7 @@ void main() {
             builder: (context) => Scaffold(
               body: TextButton(
                 onPressed: () async {
-                  picked = await showAutoCaptionsSheet(
+                  picked = await showAutoCaptionOptions(
                     context,
                     range: CaptionRangeChoice(
                       total: const Duration(minutes: 3),
@@ -328,6 +320,85 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(picked?.payLength, const Duration(minutes: 3));
+    }, variant: _ios);
+  }
+
+  for (final (startMode, sound) in [
+    (null, true),
+    (CaptionMode.scene, true),
+    (null, false),
+  ]) {
+    testWidgets('kinds first: start=$startMode sound=$sound', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ko'),
+          theme: AppTheme.dark(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showAutoCaptionOptions(
+                  context,
+                  startMode: startMode,
+                  range: CaptionRangeChoice(
+                    total: const Duration(minutes: 1),
+                    here: () => Duration.zero,
+                    maxMinutes: (_) => 3,
+                    payLength: (_, r) => r.length,
+                    fits: (_, _) => true,
+                    pick: (_, _, _, _) async => null,
+                  ),
+                  scene: SceneCaptionChoice(canUseSpeech: sound),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final sheet = find.byKey(const Key('auto-captions-sheet'));
+      final kinds = find.byKey(const Key('caption-kinds'));
+      await tester.runAsync(() async {
+        await tester.tap(find.text('open'));
+        for (
+          var i = 0;
+          i < 40 && sheet.evaluate().isEmpty && kinds.evaluate().isEmpty;
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await tester.pump();
+        }
+      });
+      await tester.pumpAndSettle();
+      final question = find.text('어떤 자막을 만들까요?');
+      final tone = find.byKey(const Key('scene-tone-info'));
+      final language = find.byKey(const Key('auto-captions-language'));
+      Future<void> tap(Finder finder) => tester.runAsync(() async {
+        await tester.tap(finder);
+        for (var i = 0; i < 12; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      });
+      final back = find.byType(BackButton);
+      if (!sound || startMode != null) {
+        expect(tone, findsOneWidget, reason: 'nothing to ask');
+        await tap(back);
+        expect(question, findsNothing);
+        expect(sheet, findsNothing);
+        return;
+      }
+      expect(question, findsOneWidget);
+      expect(tone, findsNothing);
+      await tap(find.text('말소리 받아 적기'));
+      expect(question, findsNothing);
+      expect(language, findsOneWidget);
+      await tap(back);
+      expect(question, findsOneWidget, reason: 'back leads to the choice');
+      await tap(find.text('AI가 자막 써 주기'));
+      expect(tone, findsOneWidget);
+      expect(language, findsNothing);
     }, variant: _ios);
   }
 }

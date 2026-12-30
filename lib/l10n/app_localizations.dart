@@ -3675,13 +3675,13 @@ abstract class AppLocalizations {
   /// No description provided for @timelineEditAllTexts.
   ///
   /// In en, this message translates to:
-  /// **'Edit text list'**
+  /// **'Text & voice'**
   String get timelineEditAllTexts;
 
   /// No description provided for @textBatchEditTitle.
   ///
   /// In en, this message translates to:
-  /// **'Edit text list'**
+  /// **'Text & voice'**
   String get textBatchEditTitle;
 
   /// No description provided for @textBatchEditSave.
@@ -3693,7 +3693,7 @@ abstract class AppLocalizations {
   /// No description provided for @textBatchHint.
   ///
   /// In en, this message translates to:
-  /// **'Tap the words to change them. Tap \'Move & style\' on the right to set the position, size and style on the video, then apply it to all captions.'**
+  /// **'Tap the words to change them. Tap \'Move & style\' on the right to set the position, size and style on the video, then apply it to all texts.'**
   String get textBatchHint;
 
   /// No description provided for @textBatchStyleButton.
@@ -3846,29 +3846,65 @@ abstract class AppLocalizations {
   /// **'Not enough credits'**
   String get autoCaptionsCreditsShortTitle;
 
-  /// No description provided for @captionModeSpeech.
+  /// No description provided for @captionKindTitle.
   ///
   /// In en, this message translates to:
-  /// **'Speech'**
-  String get captionModeSpeech;
+  /// **'Which captions do you need?'**
+  String get captionKindTitle;
 
-  /// No description provided for @captionModeScene.
+  /// No description provided for @captionKindScene.
   ///
   /// In en, this message translates to:
-  /// **'AI scenes'**
-  String get captionModeScene;
+  /// **'AI writes captions'**
+  String get captionKindScene;
+
+  /// No description provided for @captionKindSceneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'From what it sees'**
+  String get captionKindSceneBody;
+
+  /// No description provided for @captionKindSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech to captions'**
+  String get captionKindSpeech;
+
+  /// No description provided for @captionKindSpeechBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Word for word'**
+  String get captionKindSpeechBody;
+
+  /// No description provided for @captionKindSpeechSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Day one of my trip!'**
+  String get captionKindSpeechSample;
+
+  /// No description provided for @captionReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check captions'**
+  String get captionReviewTitle;
+
+  /// No description provided for @captionReviewFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish here'**
+  String get captionReviewFinish;
+
+  /// No description provided for @captionReviewDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get captionReviewDone;
 
   /// No description provided for @sceneCaptionsNoAudio.
   ///
   /// In en, this message translates to:
-  /// **'This video has no sound, so only AI scene captions are available.'**
+  /// **'This video has no sound, so AI writes the captions from what it sees.'**
   String get sceneCaptionsNoAudio;
-
-  /// No description provided for @sceneCaptionsIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'No speech needed. AI looks at your video, recognizes well-known places and writes captions that fit.'**
-  String get sceneCaptionsIntro;
 
   /// No description provided for @sceneCaptionsPrivacy.
   ///
@@ -3923,12 +3959,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Added {count} captions. AI wrote them, so please check the facts.'**
   String sceneCaptionsDone(int count);
-
-  /// No description provided for @sceneCaptionsTryInstead.
-  ///
-  /// In en, this message translates to:
-  /// **'Make AI scene captions'**
-  String get sceneCaptionsTryInstead;
 
   /// No description provided for @editorToolText.
   ///
@@ -3989,6 +4019,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lower for voice'**
   String get editorToolDuck;
+
+  /// No description provided for @editorToolReadAloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Read aloud'**
+  String get editorToolReadAloud;
 
   /// No description provided for @homeNewVideo.
   ///
@@ -4425,25 +4461,25 @@ abstract class AppLocalizations {
   /// No description provided for @textBatchNarration.
   ///
   /// In en, this message translates to:
-  /// **'Turn captions into voice'**
+  /// **'Turn into voice'**
   String get textBatchNarration;
 
   /// No description provided for @textBatchNarrationHint.
   ///
   /// In en, this message translates to:
-  /// **'A voice reads your captions and adds them as audio'**
+  /// **'Tap when your words are ready. A voice reads them and adds them as audio.'**
   String get textBatchNarrationHint;
 
   /// No description provided for @narrationSheetTitle.
   ///
   /// In en, this message translates to:
-  /// **'Turn captions into voice'**
+  /// **'Turn into voice'**
   String get narrationSheetTitle;
 
   /// No description provided for @narrationSheetIntro.
   ///
   /// In en, this message translates to:
-  /// **'A voice reads {count} captions and adds them to the audio track, each timed to its caption.'**
+  /// **'A voice reads {count} texts and adds them to the audio track, each timed to its text.'**
   String narrationSheetIntro(int count);
 
   /// No description provided for @narrationEngineDevice.
@@ -4569,7 +4605,7 @@ abstract class AppLocalizations {
   /// No description provided for @narrationNoTexts.
   ///
   /// In en, this message translates to:
-  /// **'There are no captions to read'**
+  /// **'There are no texts to read'**
   String get narrationNoTexts;
 
   /// No description provided for @narrationProgressTitle.
@@ -4625,30 +4661,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You\'re offline, so the voice can\'t be made.'**
   String get narrationOffline;
-
-  /// No description provided for @narrationOfferTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn the finished captions into voice too?'**
-  String get narrationOfferTitle;
-
-  /// No description provided for @captionPlaceHint.
-  ///
-  /// In en, this message translates to:
-  /// **'If the captions are in the wrong place, change it in \'Edit text list\'.'**
-  String get captionPlaceHint;
-
-  /// No description provided for @narrationOfferYes.
-  ///
-  /// In en, this message translates to:
-  /// **'Yes'**
-  String get narrationOfferYes;
-
-  /// No description provided for @narrationOfferNo.
-  ///
-  /// In en, this message translates to:
-  /// **'No'**
-  String get narrationOfferNo;
 
   /// No description provided for @narrationLengthMinSec.
   ///
@@ -4845,7 +4857,7 @@ abstract class AppLocalizations {
   /// No description provided for @textBatchLayoutApplied.
   ///
   /// In en, this message translates to:
-  /// **'Applied the same position, size and style to {count} captions'**
+  /// **'Applied the same position, size and style to {count} texts'**
   String textBatchLayoutApplied(int count);
 
   /// No description provided for @autoCut.

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
@@ -32,6 +33,42 @@ void main() {
     ProService.applyBalanceOf({'planTier': 'plus'});
     expect(credits.balance, 100);
   });
+
+  test(
+    'a simulated plan brings credits of its own, spent on the phone',
+    () async {
+      credits.debugSet(
+        balance: 0,
+        costs: const {},
+        monthlyCredits: const {'plus': 300},
+      );
+      await credits.setDebugPlan('plus');
+      expect(credits.balance, 300);
+      credits.onPaying(60);
+      expect(credits.balance, 240);
+      // What the server says is about the real ones.
+      credits.applyBalance(7);
+      expect(credits.balance, 240);
+      // Chosen again: a full month again.
+      await credits.setDebugPlan('plus');
+      expect(credits.balance, 300);
+
+      await AutoCaptionService.instance.postJson(
+        MockClient((request) async {
+          expect(request.headers['x-pay'], 'pass');
+          return http.Response('{}', 200);
+        }),
+        'narration',
+        const {},
+        headers: const {'x-pay': 'credits'},
+      );
+
+      await credits.setDebugPlan(null);
+      expect(credits.balance, 7);
+      credits.onPaying(60);
+      expect(credits.balance, 7);
+    },
+  );
 
   testWidgets('pay buttons wait for the balance, then credits lead', (
     tester,

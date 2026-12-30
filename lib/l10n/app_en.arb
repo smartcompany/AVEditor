@@ -1182,10 +1182,10 @@
   "@autoCaptionsFailedRecognize": {
     "description": "Auto captions: on-device recognition failed (not a network problem)"
   },
-  "timelineEditAllTexts": "Edit text list",
-  "textBatchEditTitle": "Edit text list",
+  "timelineEditAllTexts": "Text & voice",
+  "textBatchEditTitle": "Text & voice",
   "textBatchEditSave": "Save",
-  "textBatchHint": "Tap the words to change them. Tap 'Move & style' on the right to set the position, size and style on the video, then apply it to all captions.",
+  "textBatchHint": "Tap the words to change them. Tap 'Move & style' on the right to set the position, size and style on the video, then apply it to all texts.",
   "textBatchStyleButton": "Move & style",
   "textBatchEditSticker": "Sticker",
   "textBatchEditDiscardTitle": "Discard your changes?",
@@ -1261,10 +1261,16 @@
   "autoCaptionsNoSpeechFreeRun": "No speech was found. Your next AI auto captions run is free.",
   "autoCaptionsFailedSaved": "Couldn't create captions. Your ad view is saved, so trying again needs no ad.",
   "autoCaptionsCreditsShortTitle": "Not enough credits",
-  "captionModeSpeech": "Speech",
-  "captionModeScene": "AI scenes",
-  "sceneCaptionsNoAudio": "This video has no sound, so only AI scene captions are available.",
-  "sceneCaptionsIntro": "No speech needed. AI looks at your video, recognizes well-known places and writes captions that fit.",
+  "captionKindTitle": "Which captions do you need?",
+  "captionKindScene": "AI writes captions",
+  "captionKindSceneBody": "From what it sees",
+  "captionKindSpeech": "Speech to captions",
+  "captionKindSpeechBody": "Word for word",
+  "captionKindSpeechSample": "Day one of my trip!",
+  "captionReviewTitle": "Check captions",
+  "captionReviewFinish": "Finish here",
+  "captionReviewDone": "Done",
+  "sceneCaptionsNoAudio": "This video has no sound, so AI writes the captions from what it sees.",
   "sceneCaptionsPrivacy": "Your video's pictures and sound may be sent to Google AI and are not stored.",
   "sceneCaptionsTone": "Tone",
   "sceneCaptionsToneInfo": "Informative",
@@ -1281,7 +1287,6 @@
       }
     }
   },
-  "sceneCaptionsTryInstead": "Make AI scene captions",
   "editorToolText": "Text",
   "editorToolSticker": "Sticker",
   "editorToolMusic": "Music",
@@ -1292,6 +1297,7 @@
   "editorToolDelete": "Delete",
   "editorToolDuplicate": "Duplicate",
   "editorToolDuck": "Lower for voice",
+  "editorToolReadAloud": "Read aloud",
   "homeNewVideo": "Edit video",
   "homeNewVideoHint": "From photos & videos",
   "homeEmptyTitle": "No videos yet",
@@ -1434,10 +1440,10 @@
   "photoSaveSubscribe": "Subscribe and save ad-free",
   "photoSaveAdNotFinished": "Watch the ad to the end to save.",
   "photoShareTitle": "Share photo",
-  "textBatchNarration": "Turn captions into voice",
-  "textBatchNarrationHint": "A voice reads your captions and adds them as audio",
-  "narrationSheetTitle": "Turn captions into voice",
-  "narrationSheetIntro": "A voice reads {count} captions and adds them to the audio track, each timed to its caption.",
+  "textBatchNarration": "Turn into voice",
+  "textBatchNarrationHint": "Tap when your words are ready. A voice reads them and adds them as audio.",
+  "narrationSheetTitle": "Turn into voice",
+  "narrationSheetIntro": "A voice reads {count} texts and adds them to the audio track, each timed to its text.",
   "@narrationSheetIntro": {
     "placeholders": {
       "count": {
@@ -1478,7 +1484,7 @@
       }
     }
   },
-  "narrationNoTexts": "There are no captions to read",
+  "narrationNoTexts": "There are no texts to read",
   "narrationProgressTitle": "Making the voice",
   "narrationProgress": "{done} of {total} done",
   "@narrationProgress": {
@@ -1505,10 +1511,6 @@
   "narrationNoVoice": "No voice is available on this device. Turn on text-to-speech in Settings.",
   "narrationAdNotFinished": "Watch the ad to the end to make the voice.",
   "narrationOffline": "You're offline, so the voice can't be made.",
-  "narrationOfferTitle": "Turn the finished captions into voice too?",
-  "captionPlaceHint": "If the captions are in the wrong place, change it in 'Edit text list'.",
-  "narrationOfferYes": "Yes",
-  "narrationOfferNo": "No",
   "narrationLengthMinSec": "{minutes} min {seconds} s",
   "@narrationLengthMinSec": {
     "placeholders": {
@@ -1617,7 +1619,7 @@
   "backgroundWorkHintInApp": "Using other apps or locking the screen may pause it.",
   "backgroundWorkPausedTitle": "Paused",
   "backgroundWorkPausedSubtitle": "Open the app to continue",
-  "textBatchLayoutApplied": "Applied the same position, size and style to {count} captions",
+  "textBatchLayoutApplied": "Applied the same position, size and style to {count} texts",
   "@textBatchLayoutApplied": {
     "placeholders": {
       "count": {

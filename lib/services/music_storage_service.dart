@@ -56,6 +56,7 @@ class MusicStorageService {
     required String title,
     required Duration? duration,
     required Duration timelineStart,
+    required String overlayId,
   }) async {
     final fileName = 'narration_${const Uuid().v4()}${p.extension(path)}';
     final dest = p.join(projectDir, fileName);
@@ -79,6 +80,7 @@ class MusicStorageService {
       timelineStart: timelineStart,
       volume: 1.0,
       source: MusicSource.local,
+      narratedOverlayId: overlayId,
     );
   }
 

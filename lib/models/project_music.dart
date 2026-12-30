@@ -20,6 +20,7 @@ class ProjectMusic {
     this.externalId,
     this.lane = 0,
     this.duckUnderVoice,
+    this.narratedOverlayId,
   }) : id = id ?? const Uuid().v4(),
        clipDuration =
            clipDuration ?? _defaultClipDuration(fileDuration, sourceOffset);
@@ -60,6 +61,10 @@ class ProjectMusic {
   /// Music: quieter while a voice sounds (see `VoiceDucking`). Null when never
   /// decided, as in projects from before this existed.
   final bool? duckUnderVoice;
+
+  /// Narration: the text it reads, so a new narration of that text takes its
+  /// place. Null for other audio, and in projects from before this existed.
+  final String? narratedOverlayId;
 
   Duration get timelineEnd => timelineStart + clipDuration;
 
@@ -156,6 +161,7 @@ class ProjectMusic {
     if (externalId != null) 'externalId': externalId,
     'lane': lane,
     'duckUnderVoice': ?duckUnderVoice,
+    'narratedOverlayId': ?narratedOverlayId,
   };
 
   factory ProjectMusic.fromJson(Map<String, dynamic> json) {
@@ -190,6 +196,7 @@ class ProjectMusic {
       externalId: json['externalId'] as String?,
       lane: json['lane'] as int? ?? 0,
       duckUnderVoice: json['duckUnderVoice'] as bool?,
+      narratedOverlayId: json['narratedOverlayId'] as String?,
     );
   }
 
@@ -228,6 +235,7 @@ class ProjectMusic {
       externalId: externalId ?? this.externalId,
       lane: lane ?? this.lane,
       duckUnderVoice: duckUnderVoice ?? this.duckUnderVoice,
+      narratedOverlayId: narratedOverlayId,
     );
   }
 

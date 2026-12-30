@@ -2045,17 +2045,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoCaptionsWorking => 'Creating captions…';
 
   @override
-  String get timelineEditAllTexts => 'Edit text list';
+  String get timelineEditAllTexts => 'Text & voice';
 
   @override
-  String get textBatchEditTitle => 'Edit text list';
+  String get textBatchEditTitle => 'Text & voice';
 
   @override
   String get textBatchEditSave => 'Save';
 
   @override
   String get textBatchHint =>
-      'Tap the words to change them. Tap \'Move & style\' on the right to set the position, size and style on the video, then apply it to all captions.';
+      'Tap the words to change them. Tap \'Move & style\' on the right to set the position, size and style on the video, then apply it to all texts.';
 
   @override
   String get textBatchStyleButton => 'Move & style';
@@ -2151,18 +2151,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoCaptionsCreditsShortTitle => 'Not enough credits';
 
   @override
-  String get captionModeSpeech => 'Speech';
+  String get captionKindTitle => 'Which captions do you need?';
 
   @override
-  String get captionModeScene => 'AI scenes';
+  String get captionKindScene => 'AI writes captions';
+
+  @override
+  String get captionKindSceneBody => 'From what it sees';
+
+  @override
+  String get captionKindSpeech => 'Speech to captions';
+
+  @override
+  String get captionKindSpeechBody => 'Word for word';
+
+  @override
+  String get captionKindSpeechSample => 'Day one of my trip!';
+
+  @override
+  String get captionReviewTitle => 'Check captions';
+
+  @override
+  String get captionReviewFinish => 'Finish here';
+
+  @override
+  String get captionReviewDone => 'Done';
 
   @override
   String get sceneCaptionsNoAudio =>
-      'This video has no sound, so only AI scene captions are available.';
-
-  @override
-  String get sceneCaptionsIntro =>
-      'No speech needed. AI looks at your video, recognizes well-known places and writes captions that fit.';
+      'This video has no sound, so AI writes the captions from what it sees.';
 
   @override
   String get sceneCaptionsPrivacy =>
@@ -2195,9 +2212,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sceneCaptionsTryInstead => 'Make AI scene captions';
-
-  @override
   String get editorToolText => 'Text';
 
   @override
@@ -2226,6 +2240,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorToolDuck => 'Lower for voice';
+
+  @override
+  String get editorToolReadAloud => 'Read aloud';
 
   @override
   String get homeNewVideo => 'Edit video';
@@ -2477,18 +2494,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get photoShareTitle => 'Share photo';
 
   @override
-  String get textBatchNarration => 'Turn captions into voice';
+  String get textBatchNarration => 'Turn into voice';
 
   @override
   String get textBatchNarrationHint =>
-      'A voice reads your captions and adds them as audio';
+      'Tap when your words are ready. A voice reads them and adds them as audio.';
 
   @override
-  String get narrationSheetTitle => 'Turn captions into voice';
+  String get narrationSheetTitle => 'Turn into voice';
 
   @override
   String narrationSheetIntro(int count) {
-    return 'A voice reads $count captions and adds them to the audio track, each timed to its caption.';
+    return 'A voice reads $count texts and adds them to the audio track, each timed to its text.';
   }
 
   @override
@@ -2557,7 +2574,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get narrationNoTexts => 'There are no captions to read';
+  String get narrationNoTexts => 'There are no texts to read';
 
   @override
   String get narrationProgressTitle => 'Making the voice';
@@ -2595,20 +2612,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get narrationOffline =>
       'You\'re offline, so the voice can\'t be made.';
-
-  @override
-  String get narrationOfferTitle =>
-      'Turn the finished captions into voice too?';
-
-  @override
-  String get captionPlaceHint =>
-      'If the captions are in the wrong place, change it in \'Edit text list\'.';
-
-  @override
-  String get narrationOfferYes => 'Yes';
-
-  @override
-  String get narrationOfferNo => 'No';
 
   @override
   String narrationLengthMinSec(int minutes, int seconds) {
@@ -2737,7 +2740,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String textBatchLayoutApplied(int count) {
-    return 'Applied the same position, size and style to $count captions';
+    return 'Applied the same position, size and style to $count texts';
   }
 
   @override

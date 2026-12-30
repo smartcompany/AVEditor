@@ -63,9 +63,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   final _share = ExportShareService();
   bool _loading = false;
 
-  /// [_loading] is for an auto cut: says so instead of "opening".
-  bool _autoCutting = false;
-
   /// A picker is open or still handing over its files.
   bool _picking = false;
   double? _convertProgress;
@@ -291,25 +288,13 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     );
   }
 
-  /// Home cut: the page first, with what it can do, and the video is added
-  /// there; or the gallery first, as the A/B test says. No project.
+  /// Home cut: a page of its own, the video is added there. No project.
   Future<void> _openVideoCut() async {
     if (!mounted || _picking || _loading) return;
-    String? path;
-    if (ExperimentService.shared.enter(ExperimentService.videoCutIntro) ==
-        ExperimentService.album) {
-      _picking = true;
-      try {
-        path = await VideoCutScreen.pickVideo(context);
-      } finally {
-        _picking = false;
-      }
-      if (path == null || !mounted) return;
-    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
-        builder: (_) => VideoCutScreen(path: path),
+        builder: (_) => const VideoCutScreen(),
       ),
     );
   }
@@ -321,57 +306,30 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     ).push(MaterialPageRoute<void>(builder: (_) => const PhotoHubScreen()));
   }
 
-  /// Auto cut: the page first, with an example and its themes, and the files
-  /// are added there; or the gallery first, as the A/B test says. Then the
-  /// finished video plays at once, with the themes under it.
+  /// Auto cut: a page with an example and its themes, the files are added
+  /// there. It stays until the finished video plays, with the themes under it.
   Future<void> _openAutoCut() async {
     if (!_beginPick()) return;
-    try {
-      if (ExperimentService.shared.enter(ExperimentService.autoCutIntro) ==
-          ExperimentService.album) {
-        await _tryAutoCut(() async {
-          final batch = await AutoCutStartScreen.pickMedia(
-            context,
-            onOpening: _showOpeningForSystemPicker,
-          );
-          if (batch == null || !mounted) return;
-          await _makeAutoCut((batch: batch, themeId: null));
-        });
-        return;
-      }
-      final navigator = Navigator.of(context);
-      late final MaterialPageRoute<void> page;
-      void leavePage() {
-        if (page.isActive) navigator.removeRoute(page);
-      }
+    final navigator = Navigator.of(context);
+    late final MaterialPageRoute<void> page;
+    void leavePage() {
+      if (page.isActive) navigator.removeRoute(page);
+    }
 
-      page = MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => AutoCutStartScreen(
-          make: (start, onProgress) => _tryAutoCut(() async {
-            await _makeAutoCut(
-              start,
-              onProgress: onProgress,
-              onShown: leavePage,
-            );
-            leavePage();
-          }),
-        ),
-      );
+    page = MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => AutoCutStartScreen(
+        make: (start, onProgress) => _tryAutoCut(() async {
+          await _makeAutoCut(start, onProgress: onProgress, onShown: leavePage);
+          leavePage();
+        }),
+      ),
+    );
+    try {
       await navigator.push(page);
     } finally {
       _picking = false;
-      _autoCutDone();
     }
-  }
-
-  void _autoCutDone() {
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
-      _autoCutting = false;
-      _convertProgress = null;
-    });
   }
 
   /// Says so when [run] fails.
@@ -387,33 +345,23 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     } catch (e, st) {
       analytics.log('auto_cut_failed', {...errorProps(e)});
       if (mounted) _showPickError(e, st);
-    } finally {
-      _autoCutDone();
     }
   }
 
   /// [onShown]: the finished video is on screen.
   Future<void> _makeAutoCut(
     AutoCutStart start, {
-    ValueChanged<double>? onProgress,
-    VoidCallback? onShown,
+    required ValueChanged<double> onProgress,
+    required VoidCallback onShown,
   }) async {
     if (!mounted) return;
     final (:batch, :themeId) = start;
-    setState(() {
-      _loading = true;
-      _autoCutting = true;
-      _convertProgress = null;
-    });
     final started = DateTime.now();
     final result = await AutoCutService().create(
       batch,
       AutoCutThemeService.shared.themes,
       themeId: themeId,
-      onProgress: (value) {
-        _onConvertProgress(value);
-        onProgress?.call(value);
-      },
+      onProgress: onProgress,
     );
     AnalyticsService.instance.log('auto_cut_created', {
       'theme': result.first.themeId,
@@ -775,9 +723,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.m),
         child: ConvertProgressView(
-          label: _autoCutting
-              ? l10n.autoCutMaking
-              : _convertProgress == null
+          label: _convertProgress == null
               ? l10n.openingVideo
               : l10n.convertingVideo,
           progress: _convertProgress,
@@ -1250,8 +1196,9 @@ class _StartButton extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 3),
-                Text(
+                OneLineText(
                   hint,
+                  alignment: Alignment.centerLeft,
                   style: AppType.caption.copyWith(
                     color: Colors.white.withValues(alpha: 0.88),
                   ),

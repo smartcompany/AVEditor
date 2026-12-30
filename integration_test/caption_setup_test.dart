@@ -36,6 +36,14 @@ void main() {
     final chip = find.byKey(const Key('timeline-auto-captions'));
     await pumpUntil(tester, () => chip.evaluate().isNotEmpty, reason: 'chip');
     await tester.tap(chip);
+    final sceneKind = find.byKey(const Key('caption-kind-scene'));
+    await pumpUntil(
+      tester,
+      () => sceneKind.evaluate().isNotEmpty,
+      reason: 'kinds',
+    );
+    await settle(tester, const Duration(milliseconds: 600));
+    await tester.tap(sceneKind);
     final row = find.byKey(const Key('auto-captions-setup'));
     await pumpUntil(tester, () => row.evaluate().isNotEmpty, reason: 'sheet');
     await settle(tester, const Duration(milliseconds: 600));

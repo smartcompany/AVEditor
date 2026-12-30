@@ -122,7 +122,11 @@ void main() {
     await pumpUntil(tester, () => chip.evaluate().isNotEmpty, reason: 'chip');
     await shot(tester, 'editor_chip');
     await tester.tap(chip);
-    final sheet = find.byKey(const Key('auto-captions-sheet'));
+    final sheet = find.byWidgetPredicate(
+    (w) =>
+        w.key == const Key('auto-captions-sheet') ||
+        w.key == const Key('caption-kinds'),
+  );
     await pumpUntil(tester, () => sheet.evaluate().isNotEmpty, reason: 'sheet');
     await settle(tester, const Duration(milliseconds: 600));
 
@@ -181,7 +185,7 @@ void main() {
       timeout: const Duration(minutes: 2),
     );
     await settle(tester, const Duration(seconds: 2));
-    await declineNarration(tester);
+    await finishCaptionReview(tester);
     const heroMs = int.fromEnvironment('SHOT_HERO_MS', defaultValue: 3000);
     await panPlayheadTo(tester, heroMs);
     await shot(tester, 'editor_captions');
