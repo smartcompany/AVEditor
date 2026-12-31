@@ -5268,10 +5268,28 @@ abstract class AppLocalizations {
   /// **'Finishing up'**
   String get allInOneFinishing;
 
+  /// No description provided for @allInOneDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your video is ready'**
+  String get allInOneDoneTitle;
+
+  /// No description provided for @allInOneDoneUnderstood.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get allInOneDoneUnderstood;
+
+  /// No description provided for @allInOneDonePlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch video'**
+  String get allInOneDonePlay;
+
   /// No description provided for @allInOneDone.
   ///
   /// In en, this message translates to:
-  /// **'Your video is ready. AI can be wrong, so please check the captions.'**
+  /// **'AI can be wrong, so please check the captions.'**
   String get allInOneDone;
 
   /// No description provided for @allInOneMoveCaptions.
@@ -5283,19 +5301,19 @@ abstract class AppLocalizations {
   /// No description provided for @allInOneNoMusic.
   ///
   /// In en, this message translates to:
-  /// **'Your video is ready, but the music could not be loaded.'**
+  /// **'The music could not be loaded.'**
   String get allInOneNoMusic;
 
   /// No description provided for @allInOneNoVoice.
   ///
   /// In en, this message translates to:
-  /// **'Your video is ready, but the narration could not be made.'**
+  /// **'The narration could not be made.'**
   String get allInOneNoVoice;
 
   /// No description provided for @allInOneNoSpeech.
   ///
   /// In en, this message translates to:
-  /// **'Your video is ready, but the speech could not be made out, so it has no speech captions or narration.'**
+  /// **'The speech could not be made out, so it has no speech captions or narration.'**
   String get allInOneNoSpeech;
 
   /// No description provided for @allInOneFailed.

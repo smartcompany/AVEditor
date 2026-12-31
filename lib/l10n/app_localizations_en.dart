@@ -2971,8 +2971,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get allInOneFinishing => 'Finishing up';
 
   @override
-  String get allInOneDone =>
-      'Your video is ready. AI can be wrong, so please check the captions.';
+  String get allInOneDoneTitle => 'Your video is ready';
+
+  @override
+  String get allInOneDoneUnderstood => 'Got it';
+
+  @override
+  String get allInOneDonePlay => 'Watch video';
+
+  @override
+  String get allInOneDone => 'AI can be wrong, so please check the captions.';
 
   @override
   String allInOneMoveCaptions(String page, String button) {
@@ -2980,16 +2988,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get allInOneNoMusic =>
-      'Your video is ready, but the music could not be loaded.';
+  String get allInOneNoMusic => 'The music could not be loaded.';
 
   @override
-  String get allInOneNoVoice =>
-      'Your video is ready, but the narration could not be made.';
+  String get allInOneNoVoice => 'The narration could not be made.';
 
   @override
   String get allInOneNoSpeech =>
-      'Your video is ready, but the speech could not be made out, so it has no speech captions or narration.';
+      'The speech could not be made out, so it has no speech captions or narration.';
 
   @override
   String get allInOneFailed =>

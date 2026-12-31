@@ -2846,7 +2846,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get allInOneFinishing => '仕上げています';
 
   @override
-  String get allInOneDone => '動画が完成しました。AIは間違えることがあるので、字幕を確認してください。';
+  String get allInOneDoneTitle => '動画が完成しました';
+
+  @override
+  String get allInOneDoneUnderstood => 'わかりました';
+
+  @override
+  String get allInOneDonePlay => '動画を見る';
+
+  @override
+  String get allInOneDone => 'AIは間違えることがあるので、字幕を確認してください。';
 
   @override
   String allInOneMoveCaptions(String page, String button) {
@@ -2854,14 +2863,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get allInOneNoMusic => '動画が完成しました。音楽は取得できませんでした。';
+  String get allInOneNoMusic => '音楽は取得できませんでした。';
 
   @override
-  String get allInOneNoVoice => '動画が完成しました。ナレーションは作れませんでした。';
+  String get allInOneNoVoice => 'ナレーションは作れませんでした。';
 
   @override
-  String get allInOneNoSpeech =>
-      '動画が完成しました。話し声を聞き取れなかったため、話し声の字幕とナレーションは入っていません。';
+  String get allInOneNoSpeech => '話し声を聞き取れなかったため、話し声の字幕とナレーションは入っていません。';
 
   @override
   String get allInOneFailed => 'AIが動画を完成できませんでした。もう一度お試しください。';

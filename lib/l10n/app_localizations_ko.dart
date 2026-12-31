@@ -2856,7 +2856,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get allInOneFinishing => '마무리하는 중';
 
   @override
-  String get allInOneDone => '영상이 완성됐어요. AI가 틀릴 수 있으니 자막을 확인해 주세요.';
+  String get allInOneDoneTitle => '영상이 완성됐어요';
+
+  @override
+  String get allInOneDoneUnderstood => '이해했어요';
+
+  @override
+  String get allInOneDonePlay => '영상 보기';
+
+  @override
+  String get allInOneDone => 'AI가 틀릴 수 있으니 자막을 확인해 주세요.';
 
   @override
   String allInOneMoveCaptions(String page, String button) {
@@ -2864,13 +2873,13 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get allInOneNoMusic => '영상이 완성됐어요. 음악은 가져오지 못했어요.';
+  String get allInOneNoMusic => '음악은 가져오지 못했어요.';
 
   @override
-  String get allInOneNoVoice => '영상이 완성됐어요. 나레이션은 만들지 못했어요.';
+  String get allInOneNoVoice => '나레이션은 만들지 못했어요.';
 
   @override
-  String get allInOneNoSpeech => '영상이 완성됐어요. 말소리를 알아듣지 못해 말 자막과 나레이션은 넣지 않았어요.';
+  String get allInOneNoSpeech => '말소리를 알아듣지 못해 말 자막과 나레이션은 넣지 않았어요.';
 
   @override
   String get allInOneFailed => 'AI가 영상을 완성하지 못했어요. 한 번 더 시도해 주세요.';

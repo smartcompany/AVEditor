@@ -11,6 +11,7 @@ import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/auto_cut/ai_cut_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_service.dart';
 import 'package:aveditor/widgets/ai_cut_pay_sheet.dart';
+import 'package:aveditor/widgets/all_in_one_done_dialog.dart';
 import 'package:aveditor/widgets/auto_cut_controls.dart';
 import 'package:aveditor/navigation/app_navigator.dart';
 import 'package:aveditor/services/background_task_service.dart';
@@ -8512,23 +8513,25 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(_loadSourceAudioWaveforms(project));
     unawaited(_syncMusicPlayback());
     final l10n = context.l10n;
-    final done = edit.missesSpeech
+    final missing = edit.missesSpeech
         ? l10n.allInOneNoSpeech
         : edit.missesMusic
         ? l10n.allInOneNoMusic
         : edit.missesVoice
         ? l10n.allInOneNoVoice
-        : l10n.allInOneDone;
-    if (edit.hasCaptionList) {
+        : null;
+    await tellAllInOneDone(
+      context,
+      missing: missing,
       // Few find by themselves how to move all captions at once.
-      final tip = l10n.allInOneMoveCaptions(
-        l10n.timelineEditAllTexts,
-        l10n.textBatchMoveAll,
-      );
-      _showSnack('$done\n\n$tip', duration: const Duration(seconds: 10));
-    } else {
-      _showSnack(done);
-    }
+      tip: edit.hasCaptionList
+          ? l10n.allInOneMoveCaptions(
+              l10n.timelineEditAllTexts,
+              l10n.textBatchMoveAll,
+            )
+          : null,
+    );
+    if (!mounted) return true;
     if (!_transportPlaying) _togglePlay(byUser: false);
     return true;
   }

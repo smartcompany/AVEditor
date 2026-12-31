@@ -2806,7 +2806,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get allInOneFinishing => '正在收尾';
 
   @override
-  String get allInOneDone => '视频已完成。AI 可能出错，请检查字幕。';
+  String get allInOneDoneTitle => '视频已完成';
+
+  @override
+  String get allInOneDoneUnderstood => '知道了';
+
+  @override
+  String get allInOneDonePlay => '观看视频';
+
+  @override
+  String get allInOneDone => 'AI 可能出错，请检查字幕。';
 
   @override
   String allInOneMoveCaptions(String page, String button) {
@@ -2814,13 +2823,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get allInOneNoMusic => '视频已完成，但未能获取音乐。';
+  String get allInOneNoMusic => '未能获取音乐。';
 
   @override
-  String get allInOneNoVoice => '视频已完成，但未能制作旁白。';
+  String get allInOneNoVoice => '未能制作旁白。';
 
   @override
-  String get allInOneNoSpeech => '视频已完成，但未能识别说话声，因此没有语音字幕和旁白。';
+  String get allInOneNoSpeech => '未能识别说话声，因此没有语音字幕和旁白。';
 
   @override
   String get allInOneFailed => 'AI 未能完成视频，请再试一次。';

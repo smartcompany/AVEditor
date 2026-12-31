@@ -1709,7 +1709,10 @@
   "allInOnePlanning": "AI is putting the video together",
   "allInOneSpeaking": "Making the narration",
   "allInOneFinishing": "Finishing up",
-  "allInOneDone": "Your video is ready. AI can be wrong, so please check the captions.",
+  "allInOneDoneTitle": "Your video is ready",
+  "allInOneDoneUnderstood": "Got it",
+  "allInOneDonePlay": "Watch video",
+  "allInOneDone": "AI can be wrong, so please check the captions.",
   "allInOneMoveCaptions": "To move all captions, open ‘{page}’ next to the captions on the timeline and tap ‘{button}’.",
   "@allInOneMoveCaptions": {
     "placeholders": {
@@ -1721,9 +1724,9 @@
       }
     }
   },
-  "allInOneNoMusic": "Your video is ready, but the music could not be loaded.",
-  "allInOneNoVoice": "Your video is ready, but the narration could not be made.",
-  "allInOneNoSpeech": "Your video is ready, but the speech could not be made out, so it has no speech captions or narration.",
+  "allInOneNoMusic": "The music could not be loaded.",
+  "allInOneNoVoice": "The narration could not be made.",
+  "allInOneNoSpeech": "The speech could not be made out, so it has no speech captions or narration.",
   "allInOneFailed": "AI could not finish the video. Please try again.",
   "allInOneFailedSaved": "The video could not be finished. Your next one is free.",
   "allInOneOffline": "Could not reach the AI. Check your network and try again.",

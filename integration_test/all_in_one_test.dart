@@ -11,6 +11,8 @@ import 'package:aveditor/services/auto_cut/auto_cut_theme_service.dart';
 import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/export_service.dart';
 import 'package:aveditor/services/native_video_engine.dart';
+import 'package:aveditor/widgets/all_in_one_done_dialog.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -64,6 +66,8 @@ void main() {
           find.byKey(const Key('all-in-one-start-pass')).evaluate().isNotEmpty,
       reason: 'start button',
     );
+    // The popup shows although an earlier run closed it for good.
+    await (await SharedPreferences.getInstance()).remove(allInOneTipKnownKey);
     await tester.tap(find.byKey(const Key('all-in-one-start-pass')));
     await pumpUntil(
       tester,
@@ -71,8 +75,17 @@ void main() {
       reason: 'finished video',
       timeout: const Duration(minutes: 3),
     );
+    final done = find.byKey(const Key('all-in-one-done-play'));
+    await pumpUntil(
+      tester,
+      () => done.evaluate().isNotEmpty,
+      reason: 'what to know about the video',
+    );
+    await settle(tester, const Duration(seconds: 1));
+    expect(NativeVideoEngine.instance.isPlaying, isFalse);
+    await tester.tap(done);
     await settle(tester, const Duration(seconds: 2));
-    // It plays by itself; music still going at the end of a test fails it.
+    // It plays once that is closed; music still going at the end of a test fails it.
     expect(NativeVideoEngine.instance.isPlaying, isTrue);
     await tester.tap(find.byIcon(Icons.pause_rounded).first);
     await settle(tester, const Duration(milliseconds: 500));
