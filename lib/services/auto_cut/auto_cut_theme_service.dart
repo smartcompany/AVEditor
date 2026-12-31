@@ -12,9 +12,9 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Auto-cut themes from the server, and the colour looks and video effects
-/// they and the editor use. The app has none of its own: it uses the lists
-/// fetched at launch, else the ones kept from an earlier launch. With neither,
-/// all are empty and the app does not offer them.
+/// they and the editor use. The app has none of its own: the screens that need
+/// them wait for [ensureLoaded], which falls back to the lists kept from an
+/// earlier launch. With neither, all are empty.
 class AutoCutThemeService extends ChangeNotifier {
   AutoCutThemeService({http.Client? httpClient})
     : _http = httpClient ?? http.Client();
@@ -25,6 +25,11 @@ class AutoCutThemeService extends ChangeNotifier {
 
   final http.Client _http;
   int? _version;
+  Future<void>? _loading;
+  var _fetched = false;
+
+  /// With kept lists at hand nobody waits longer than this for new ones.
+  static const _maxWait = Duration(seconds: 4);
   List<AutoCutTheme> _themes = const [];
 
   List<VideoLook> _looks = const [];
@@ -56,7 +61,16 @@ class AutoCutThemeService extends ChangeNotifier {
   /// In the order the server lists them.
   List<AutoCutTheme> get themes => _themes;
 
-  /// The kept list first, so auto cut is there at once, then the server's.
+  /// Fetches the lists, once per app start. Offline the kept ones stay, and
+  /// the next call tries again.
+  Future<void> ensureLoaded() async {
+    if (_fetched) return;
+    final loading = _loading ??= load().whenComplete(() => _loading = null);
+    await loading.timeout(_maxWait, onTimeout: () {});
+    if (_themes.isEmpty) await loading;
+  }
+
+  /// The kept list first, then the server's.
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final kept = prefs.getString(_cacheKey);
@@ -69,12 +83,13 @@ class AutoCutThemeService extends ChangeNotifier {
       _logFailed(const FormatException('unreadable themes'));
       return;
     }
+    _fetched = true;
     if (_version != before) {
       await prefs.setString(_cacheKey, fetched);
     }
   }
 
-  /// Without a kept list the auto cut button stays hidden: `themes` 0.
+  /// Without a kept list there is no auto cut: `themes` 0.
   void _logFailed(Object error) {
     AnalyticsService.instance.log('auto_cut_themes_failed', {
       'themes': _themes.length,
@@ -107,7 +122,10 @@ class AutoCutThemeService extends ChangeNotifier {
 
   /// Uses [body] as if the server had sent it.
   @visibleForTesting
-  void useForTest(String body) => _tryUse(body);
+  void useForTest(String body) {
+    _tryUse(body);
+    _fetched = _themes.isNotEmpty;
+  }
 
   /// False when [body] is not a theme list; what is shown then stays.
   bool _tryUse(String body) {

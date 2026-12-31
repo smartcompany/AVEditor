@@ -22,6 +22,7 @@ import 'package:aveditor/utils/duration_format.dart';
 import 'package:aveditor/widgets/ai_request_field.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/caption_setup_screen.dart';
+import 'package:aveditor/widgets/loading_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -176,13 +177,15 @@ Future<AutoCaptionOptions?> showAutoCaptionOptions(
   unawaited(credits.refresh());
   final prefs = await SharedPreferences.getInstance();
   final packs = TextTemplatePackService.instance;
-  await packs.ensureInitialized();
   var language = 'auto';
   // Earlier builds remembered the language; drop that so auto is the start.
   await prefs.remove(_prefLegacyLanguage);
-  final freeRun = await FreeAiRun.next(
-    FirstFreeRun.captions,
-    AiRetryPass.captions,
+  if (!context.mounted) return null;
+  final freeRun = await whileLoading(
+    context,
+    packs.ensureInitialized().then(
+      (_) => FreeAiRun.next(FirstFreeRun.captions, AiRetryPass.captions),
+    ),
   );
   // Load the ad now so "광고 시청" shows it the moment it is tapped.
   if (freeRun == null && PlatformHelper.supportsAds) preloadAutoCaptionAd();
@@ -555,6 +558,8 @@ class AiPayLabels {
 /// button explains (plan offer / refill date). Button keys start with
 /// [keyPrefix]. [units] times the feature's cost is charged (AI narration:
 /// per length an ad covers); without [adAllowed] only credits can pay.
+/// [plansLead]: who has no plan and too few credits is offered the plans on
+/// top, the ad below. [adNote] is about the ad, under the buttons.
 List<Widget> aiPayButtons(
   BuildContext context,
   BuildContext sheetContext, {
@@ -566,6 +571,8 @@ List<Widget> aiPayButtons(
   required void Function(AutoCaptionPayment payment) onStart,
   required FreeAiRun? freeRun,
   required VoidCallback onCreditsChanged,
+  bool plansLead = false,
+  String? adNote,
 }) {
   final l10n = context.l10n;
   final credits = CreditService.instance;
@@ -677,12 +684,14 @@ List<Widget> aiPayButtons(
     onStart(AutoCaptionPayment.credits);
   }
 
+  final offersPlans = plansLead && !subscribed && !canPay;
+
   // Affordable: credits lead (most will use them), the ad stays below for
   // those saving credits. Otherwise the ad leads and the credits button
   // explains how to get some.
   final adButton = SizedBox(
     width: double.infinity,
-    child: (canPay ? OutlinedButton.icon : FilledButton.icon)(
+    child: (canPay || offersPlans ? OutlinedButton.icon : FilledButton.icon)(
       key: Key('$keyPrefix-start'),
       icon: const Icon(Icons.play_circle_outline),
       onPressed: () => onStart(AutoCaptionPayment.ad),
@@ -698,24 +707,25 @@ List<Widget> aiPayButtons(
       label: Text(l10n.autoCaptionsUseCredits(cost, balance)),
     ),
   );
+  final plansButton = SizedBox(
+    width: double.infinity,
+    child: FilledButton.icon(
+      key: Key('$keyPrefix-subscribe'),
+      icon: const Icon(Icons.workspace_premium_outlined),
+      onPressed: () async {
+        await PaywallScreen.open(context, source: featureId);
+        await credits.refresh();
+        onCreditsChanged();
+      },
+      label: Text(labels.subscribeToUse),
+    ),
+  );
   // Mac has no ads: AI is for subscribers, who start with their monthly
   // credits (short → refill date).
   if (!PlatformHelper.supportsAds) {
     if (!subscribed) {
       return [
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            key: Key('$keyPrefix-subscribe'),
-            icon: const Icon(Icons.workspace_premium_outlined),
-            onPressed: () async {
-              await PaywallScreen.open(context, source: featureId);
-              await credits.refresh();
-              onCreditsChanged();
-            },
-            label: Text(labels.subscribeToUse),
-          ),
-        ),
+        plansButton,
         const SizedBox(height: 8),
         Text(labels.subscribersOnly, style: muted),
       ];
@@ -733,10 +743,21 @@ List<Widget> aiPayButtons(
     ];
   }
   if (!sellsForCredits) return [adButton];
-  if (!adAllowed) return [creditsButton];
-  return canPay
-      ? [creditsButton, const SizedBox(height: 8), adButton]
-      : [adButton, const SizedBox(height: 8), creditsButton];
+  final buttons = [
+    if (offersPlans) plansButton else if (canPay || !adAllowed) creditsButton,
+    if (adAllowed) adButton,
+    if (adAllowed && !canPay && !offersPlans) creditsButton,
+  ];
+  return [
+    for (final (i, button) in buttons.indexed) ...[
+      if (i > 0) const SizedBox(height: 8),
+      button,
+    ],
+    if (adNote != null) ...[
+      const SizedBox(height: 8),
+      Text(adNote, key: Key('$keyPrefix-ad-note'), style: muted),
+    ],
+  ];
 }
 
 class _SetupLine extends StatelessWidget {

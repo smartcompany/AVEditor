@@ -1,3 +1,4 @@
+import 'package:aveditor/models/canvas_ratio.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -70,9 +71,11 @@ class AllInOneEdit {
     required this.look,
     required this.madeIds,
     required this.captionCount,
+    required this.hasCaptionList,
     required this.missesMusic,
     required this.missesVoice,
     required this.missesSpeech,
+    this.canvas,
   });
 
   final String themeId;
@@ -88,6 +91,9 @@ class AllInOneEdit {
   final Set<String> madeIds;
   final int captionCount;
 
+  /// Several captions, of what is seen or said, share a timeline lane.
+  final bool hasCaptionList;
+
   /// Wanted but not to be had.
   final bool missesMusic;
   final bool missesVoice;
@@ -95,6 +101,9 @@ class AllInOneEdit {
   /// Whether anybody speaks could not be found out: neither captions of that
   /// nor a voice are in it.
   final bool missesSpeech;
+
+  /// The new frame; null = as it was.
+  final CanvasRatio? canvas;
 
   /// Puts it on [project]'s timeline in place of what is there.
   void applyTo(VideoProject project) {
@@ -109,6 +118,7 @@ class AllInOneEdit {
       ..clear()
       ..addAll(audio);
     project.look = look;
+    project.canvas = canvas ?? project.canvas;
     project.allInOneIds.addAll(madeIds);
     project.duration = segments.fold(
       Duration.zero,
@@ -154,13 +164,15 @@ class AllInOneService {
   }
 
   /// [locale] is the language to write in, [frameHeight] that of the video in
-  /// overlay units. Throws [AutoCaptionException] or [AutoCaptionCancelled].
+  /// overlay units. [paid] completes when an ad has paid for it: the part that
+  /// costs waits for that. Throws [AutoCaptionException] or [AutoCaptionCancelled].
   Future<AllInOneEdit> make(
     VideoProject project, {
     required AllInOneOptions options,
     required List<AutoCutTheme> themes,
     required Locale locale,
     required String paidWith,
+    required Future<void> paid,
     required double frameHeight,
     required void Function(AllInOnePhase phase, double? progress) onProgress,
   }) async {
@@ -189,6 +201,8 @@ class AllInOneService {
     _checkCancel();
 
     onProgress(AllInOnePhase.planning, null);
+    await paid;
+    _checkCancel();
     _asked = true;
     final plan = await _plan(
       clip,
@@ -319,7 +333,6 @@ class AllInOneService {
               '${seconds(one.range.length).toStringAsFixed(3)}',
       ].join(','),
       'themes': [for (final theme in themes) theme.id],
-      'length': options.length.seconds,
       'speech': [
         for (final cue in speech)
           {
@@ -490,8 +503,19 @@ class AllInOneService {
     final transitions = await _cuts.transitionsOf(plan.theme);
     final titlePack = await _cuts.freeTextPack(plan.titlePackId);
     final soundPack = await _cuts.freeTextPack(plan.soundPackId);
+    final soundPacks = {
+      for (final id in {for (final word in plan.soundWords) ?word.look?.packId})
+        id: ?await _cuts.freeTextPack(id),
+    };
     await OverlayFonts.waitFor(
-      OverlayFonts.ensureLoaded(plan.fontId ?? OverlayFonts.defaultId),
+      Future.wait([
+        for (final id in {
+          plan.fontId,
+          for (final word in plan.soundWords)
+            if (word.look case final look?) look.fontId,
+        })
+          OverlayFonts.ensureLoaded(id ?? OverlayFonts.defaultId),
+      ]),
     );
     _checkCancel();
 
@@ -516,21 +540,26 @@ class AllInOneService {
             CaptionRange(total + _closingTextAt, end),
             color: closing.color,
           );
-    // Each kind on lanes of its own, so that it can be edited as a list.
+    final spoken = !options.speech
+        ? const <TextOverlay>[]
+        : texts.captions(
+            [
+              for (final cue in heard)
+                (cue.text, CaptionRange(cue.start, cue.end)),
+            ],
+            place: options.captionsAt,
+            title: title,
+          );
+    // Each kind on lanes of its own, so that it can be edited as a list. The
+    // closing words are none of the captions: they stay where they are, in
+    // the colour of their background, when all captions are changed at once.
     final overlays = [...kept];
     for (final kind in [
       _movement(plan, shots, total),
-      [?title],
-      [...written, ?lastWords],
-      if (options.speech)
-        texts.captions(
-          [
-            for (final cue in heard)
-              (cue.text, CaptionRange(cue.start, cue.end)),
-          ],
-          place: options.captionsAt,
-          title: title,
-        ),
+      // First: the list of the top lane is the one people open.
+      written,
+      spoken,
+      [?title, ?lastWords],
       [
         for (final word in plan.soundWords)
           if (placeMoment(word.at, shots) case final at?
@@ -539,7 +568,8 @@ class AllInOneService {
               word.text,
               at: at,
               onLeft: word.onLeft,
-              pack: soundPack,
+              pack: soundPacks[word.look?.packId] ?? soundPack,
+              look: word.look,
             ),
       ],
     ]) {
@@ -625,12 +655,14 @@ class AllInOneService {
         if (!ownLook) ?look?.id,
       },
       captionCount: written.length,
+      hasCaptionList: written.length > 1 || spoken.length > 1,
       missesMusic: options.music && !ownMusic && music.isEmpty,
       missesVoice:
           options.speaks &&
           (order.isNotEmpty || lastWords != null) &&
           narration.isEmpty,
       missesSpeech: speech == null && (options.speech || options.speaks),
+      canvas: options.vertical ? CanvasRatio.vertical : null,
     );
   }
 

@@ -10,10 +10,14 @@ class AiRequestField extends StatefulWidget {
   const AiRequestField({
     super.key,
     required this.initial,
+    this.hint,
     required this.onChanged,
   });
 
   final String initial;
+
+  /// An example; null = one for captions.
+  final String? hint;
   final ValueChanged<String> onChanged;
 
   @override
@@ -41,7 +45,7 @@ class _AiRequestFieldState extends State<AiRequestField> {
       isDense: true,
       filled: true,
       fillColor: AppTheme.surface,
-      hintText: context.l10n.sceneCaptionsFocusHint,
+      hintText: widget.hint ?? context.l10n.sceneCaptionsFocusHint,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.m),
         borderSide: BorderSide.none,

@@ -194,6 +194,7 @@
   },
   "exportUnderMinuteLeft": "Less than a minute left",
   "convertingVideo": "Converting video…",
+  "loadFailedOffline": "Could not load. Check your connection and try again.",
   "openingVideo": "Opening video…",
   "exportSuccess": "Saved to your library.",
   "exportFailed": "Export failed.",
@@ -270,8 +271,8 @@
   "noticesFailed": "Couldn't load the news. Check your connection and try again.",
   "settingsNotificationsNoticeTitle": "Announcements",
   "settingsNotificationsNoticeBody": "News about improvements and fixed problems.",
-  "notificationPrefSheetTitle": "Stay on track with reminders",
-  "notificationPrefSheetBody": "Choose what you’d like to hear about. You can change this anytime in Settings.",
+  "notificationPrefSheetTitle": "Get notifications?",
+  "notificationPrefSheetBody": "We’ll remind you about unfinished videos and share what’s new. Choose which ones in Settings.",
   "notificationPrefSheetAllow": "Allow notifications",
   "notificationPrefSheetLater": "Not now",
   "exportQualitySection": "Export quality",
@@ -1186,6 +1187,7 @@
   "textBatchEditTitle": "Text & voice",
   "textBatchEditSave": "Save",
   "textBatchHint": "Tap the words to change them. Tap 'Move & style' on the right to set the position, size and style on the video, then apply it to all texts.",
+  "textBatchMoveAll": "Move all captions",
   "textBatchStyleButton": "Move & style",
   "textBatchEditSticker": "Sticker",
   "textBatchEditDiscardTitle": "Discard your changes?",
@@ -1276,7 +1278,7 @@
   "sceneCaptionsToneInfo": "Informative",
   "sceneCaptionsToneMood": "Emotional",
   "sceneCaptionsToneFun": "Funny",
-  "sceneCaptionsFocus": "Ask the AI (optional)",
+  "sceneCaptionsFocus": "Tell the AI what you want (optional)",
   "sceneCaptionsFocusHint": "e.g. Focus on what people are doing",
   "sceneCaptionsPreparing": "Preparing pictures…",
   "sceneCaptionsDone": "Added {count} captions. AI wrote them, so please check the facts.",
@@ -1658,7 +1660,12 @@
   "allInOneHint": "Just pick videos and photos, AI makes the finished video",
   "allInOneIntro": "AI watches your clips, picks the scenes and adds a title, captions, narration and music. You can change anything afterwards.",
   "allInOneEditorIntro": "Finishes the video on your timeline. Texts and music you added stay, and one undo brings everything back.",
-  "allInOneLength": "Finished length",
+  "allInOneLengthNote": "The video is kept under 3 minutes, ready for Shorts. Want a certain length? Write it below.",
+  "allInOneRatio": "Screen ratio",
+  "allInOneRatioVertical": "Vertical 9:16 (Shorts)",
+  "allInOneRatioOriginal": "Same as original",
+  "allInOneDetails": "More settings",
+  "allInOneWishHint": "e.g. 30 seconds, upbeat, focus on the dog",
   "allInOneTitleSection": "Title",
   "allInOneTitleStays": "Keep on top",
   "allInOneTitleStart": "First 5 seconds only",
@@ -1675,14 +1682,6 @@
   "allInOneMusic": "Matching music",
   "allInOneClosing": "Closing words",
   "allInOneClosingBody": "Ends on a background with a closing line while the music fades out",
-  "allInOneShortNote": "Your clips are {length} together, so the video will be about that long.",
-  "@allInOneShortNote": {
-    "placeholders": {
-      "length": {
-        "type": "String"
-      }
-    }
-  },
   "allInOneLongNote": "For videos over {length}, AI looks through all of it first and uses the best parts.",
   "@allInOneLongNote": {
     "placeholders": {
@@ -1711,12 +1710,34 @@
   "allInOneSpeaking": "Making the narration",
   "allInOneFinishing": "Finishing up",
   "allInOneDone": "Your video is ready. AI can be wrong, so please check the captions.",
+  "allInOneMoveCaptions": "To move all captions, open ‘{page}’ next to the captions on the timeline and tap ‘{button}’.",
+  "@allInOneMoveCaptions": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      },
+      "button": {
+        "type": "String"
+      }
+    }
+  },
   "allInOneNoMusic": "Your video is ready, but the music could not be loaded.",
   "allInOneNoVoice": "Your video is ready, but the narration could not be made.",
   "allInOneNoSpeech": "Your video is ready, but the speech could not be made out, so it has no speech captions or narration.",
   "allInOneFailed": "AI could not finish the video. Please try again.",
   "allInOneFailedSaved": "The video could not be finished. Your next one is free.",
   "allInOneOffline": "Could not reach the AI. Check your network and try again.",
+  "allInOneWatchAd": "Watch an ad to make it",
+  "allInOneAdNote": "{count, plural, =1{You can make one video a day with an ad.} other{You can make {count} videos a day with ads.}} It plays while the AI works.",
+  "@allInOneAdNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allInOneAdUsed": "You’ve used today’s ad. You can use one again tomorrow.",
+  "allInOneAdNotFinished": "Watch the ad to the end to make the video.",
   "allInOneFreeUsed": "The free AI Magic Edit was already used on this phone.",
   "editorToolEffect": "Effects",
   "beatEffects": "Beat effects",
@@ -1730,6 +1751,8 @@
   "@autoCutAboutSeconds": {
     "placeholders": {"seconds": {"type": "int"}}
   },
+  "homeAllInOneHint": "Pick clips, AI does the rest",
+  "homeAutoCutHint": "Edited to the music",
   "homeCutVideo": "Cut media",
   "homeCutVideoHint": "Trim, split, get audio",
   "videoCutAdd": "Add video",

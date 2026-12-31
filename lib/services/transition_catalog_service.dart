@@ -29,6 +29,7 @@ class TransitionCatalogService extends ChangeNotifier {
   String? _lastError;
   Future<void>? _initFuture;
   Future<void>? _syncFuture;
+  Future<void>? _merging;
 
   TransitionCatalog get catalog => _catalog;
   bool get isReady => _ready;
@@ -85,6 +86,13 @@ class TransitionCatalogService extends ChangeNotifier {
     } finally {
       _initFuture = null;
     }
+  }
+
+  /// With the server's list too, which may know transitions the app's own one
+  /// does not. Offline the app's own has to do.
+  Future<void> ensureLatest() async {
+    await ensureInitialized();
+    await _merging?.timeout(const Duration(seconds: 6), onTimeout: () {});
   }
 
   /// Force a reload (picker retry / after hot reload empty state).
@@ -169,7 +177,8 @@ class TransitionCatalogService extends ChangeNotifier {
       if (awaitRemote) {
         await _mergeRemote(base, bundled);
       } else {
-        unawaited(_mergeRemote(base, bundled));
+        _merging = _mergeRemote(base, bundled);
+        unawaited(_merging);
       }
     } catch (error) {
       _lastError = error.toString();

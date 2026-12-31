@@ -3,22 +3,10 @@ import 'package:aveditor/services/auto_cut/ai_cut_service.dart'
 import 'package:aveditor/services/narration_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// About how long the finished video gets.
-enum AllInOneLength {
-  short(30),
-  minute(60),
-  long(180);
-
-  const AllInOneLength(this.seconds);
-
-  /// The server takes these and no others.
-  final int seconds;
-}
-
 /// What the user wants in the finished video.
 class AllInOneOptions {
   const AllInOneOptions({
-    required this.length,
+    required this.vertical,
     required this.titleStays,
     required this.captionsAt,
     required this.captions,
@@ -31,7 +19,9 @@ class AllInOneOptions {
     this.wish = '',
   });
 
-  final AllInOneLength length;
+  /// 9:16 for Shorts, wider pictures whole inside it; otherwise the frame of
+  /// the project stays.
+  final bool vertical;
 
   /// The title stays from start to end; otherwise only at the start.
   final bool titleStays;
@@ -60,7 +50,7 @@ class AllInOneOptions {
   bool get speaks => captions && narration;
 
   AllInOneOptions copyWith({
-    AllInOneLength? length,
+    bool? vertical,
     bool? titleStays,
     AiTextPlace? captionsAt,
     bool? captions,
@@ -72,7 +62,7 @@ class AllInOneOptions {
     bool? closing,
     String? wish,
   }) => AllInOneOptions(
-    length: length ?? this.length,
+    vertical: vertical ?? this.vertical,
     titleStays: titleStays ?? this.titleStays,
     captionsAt: captionsAt ?? this.captionsAt,
     captions: captions ?? this.captions,
@@ -85,7 +75,7 @@ class AllInOneOptions {
     wish: wish ?? this.wish,
   );
 
-  static const _length = 'all_in_one_length';
+  static const _vertical = 'all_in_one_vertical';
   static const _titleStays = 'all_in_one_title_stays';
   static const _captionsAt = 'all_in_one_captions_at';
   static const _captions = 'all_in_one_captions';
@@ -100,9 +90,7 @@ class AllInOneOptions {
   static Future<AllInOneOptions> load() async {
     final prefs = await SharedPreferences.getInstance();
     return AllInOneOptions(
-      length:
-          AllInOneLength.values.asNameMap()[prefs.getString(_length)] ??
-          AllInOneLength.minute,
+      vertical: prefs.getBool(_vertical) ?? true,
       titleStays: prefs.getBool(_titleStays) ?? true,
       captionsAt:
           AiTextPlace.values.asNameMap()[prefs.getString(_captionsAt)] ??
@@ -117,9 +105,10 @@ class AllInOneOptions {
     );
   }
 
-  Future<void> save() async {
+  /// Not [withRatio]: the last choice of a frame stays the remembered one.
+  Future<void> save({bool withRatio = true}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_length, length.name);
+    if (withRatio) await prefs.setBool(_vertical, vertical);
     await prefs.setBool(_titleStays, titleStays);
     await prefs.setString(_captionsAt, captionsAt.name);
     await prefs.setBool(_captions, captions);

@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
+import 'package:aveditor/models/text_overlay.dart';
+import 'package:aveditor/models/canvas_ratio.dart';
+import 'package:aveditor/models/auto_cut_theme.dart';
 import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/services/ai_retry_pass.dart';
 import 'package:aveditor/services/ai_run_payment.dart';
@@ -9,6 +12,7 @@ import 'package:aveditor/services/all_in_one/all_in_one_footage.dart';
 import 'package:aveditor/services/all_in_one/all_in_one_options.dart';
 import 'package:aveditor/services/all_in_one/all_in_one_service.dart';
 import 'package:aveditor/services/analytics_service.dart';
+import 'package:aveditor/services/auto_caption_ad.dart';
 import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/services/auto_cut/ai_cut_service.dart'
     show AiTextPlace;
@@ -20,17 +24,17 @@ import 'package:aveditor/services/scene_clip_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
+import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/widgets/ai_request_field.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/auto_captions_sheet.dart';
 import 'package:aveditor/widgets/convert_progress_view.dart';
+import 'package:aveditor/widgets/premium_export_sheet.dart' show AdUnlockResult;
 import 'package:flutter/material.dart';
 
-/// Whether the AI all-in-one can be had: the server prices it, and there are
-/// themes to take music and transitions from.
-bool get allInOneAvailable =>
-    AutoCutThemeService.shared.themes.isNotEmpty &&
-    CreditService.instance.featureCost(allInOneFeatureId) > 0;
+/// Tests: stands in for the ad.
+@visibleForTesting
+AiRunAd Function()? debugAllInOneAd;
 
 /// What the AI all-in-one should put in, then its progress. Pops with the
 /// [AllInOneEdit] once it is made, or with nothing when left before.
@@ -72,31 +76,50 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
   (AllInOnePhase, double?)? _progress;
   var _stopping = false;
 
+  /// Completes when the running one is stopped, also while it waits for the ad.
+  Completer<void>? _stopped;
+  var _detailsOpen = false;
+
   /// Clips of the user's, all together.
   late final Duration _source = allInOneFootage(
     widget.project,
   ).fold(Duration.zero, (sum, footage) => sum + footage.end);
+
+  /// The user gave the project a frame of its own.
+  bool get _ownRatio => widget.project.canvas != CanvasRatio.original;
 
   bool get _tooLong => _source > allInOneMaxSource;
 
   @override
   void initState() {
     super.initState();
-    unawaited(CreditService.instance.refresh());
     unawaited(_load());
+    unawaited(_prepareAd());
   }
 
   @override
   void dispose() {
-    if (_progress != null) _service.cancel();
+    if (_progress != null) _stop();
     super.dispose();
   }
 
   Future<void> _load() async {
     final options = await AllInOneOptions.load();
     await _readFreeRun();
-    if (mounted) setState(() => _options = options);
+    if (!mounted) return;
+    _change(_ownRatio ? options.copyWith(vertical: false) : options);
   }
+
+  /// The balance and today's ad runs; the ad itself is loaded ahead of the tap.
+  Future<void> _prepareAd() async {
+    await CreditService.instance.refresh();
+    await _readFreeRun();
+    if (mounted && _freeRun == null && _adAllowed) preloadAutoCaptionAd();
+  }
+
+  AdRuns? get _adRuns => CreditService.instance.adRuns(allInOneFeatureId);
+
+  bool get _adAllowed => PlatformHelper.supportsAds && (_adRuns?.left ?? 0) > 0;
 
   Future<void> _readFreeRun() async {
     final run = await FreeAiRun.next(
@@ -110,7 +133,26 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
 
   void _cancel() {
     setState(() => _stopping = true);
+    _stop();
+  }
+
+  void _stop() {
     _service.cancel();
+    if (_stopped case final stopped? when !stopped.isCompleted) {
+      stopped.complete();
+    }
+  }
+
+  /// The themes music and transitions come from, fetched now if they are not
+  /// here yet. Empty when that fails, which is told, or the user stopped it.
+  Future<List<AutoCutTheme>> _readThemes() async {
+    final service = AutoCutThemeService.shared;
+    await service.ensureLoaded();
+    if (!mounted || _stopping) return const [];
+    if (service.themes.isEmpty) {
+      showLoggedSnackBar(context, context.l10n.allInOneOffline);
+    }
+    return service.themes;
   }
 
   Future<void> _start(AutoCaptionPayment payment) async {
@@ -126,11 +168,29 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
       _progress = (AllInOnePhase.looking, 0);
       _stopping = false;
     });
+    final themes = await _readThemes();
+    if (themes.isEmpty) {
+      if (mounted) setState(() => _progress = null);
+      return;
+    }
+    final stopped = _stopped = Completer<void>();
+    // It plays while the video is looked at.
+    final ad = payment == AutoCaptionPayment.ad
+        ? debugAllInOneAd?.call() ?? AiRunAd.watch(action: allInOneFeatureId)
+        : AiRunAd.none();
+    AdUnlockResult? unpaid;
+    unawaited(
+      ad.unlocked.then((result) {
+        if (result == AdUnlockResult.unlocked || stopped.isCompleted) return;
+        unpaid = result;
+        _stop();
+      }),
+    );
     analytics.log('all_in_one_start', {
       ...props,
       'source_s': _source.inSeconds,
       'clips': widget.project.segments.length,
-      'length': options.length.seconds,
+      'vertical': options.vertical,
       'title_stays': options.titleStays,
       'captions_at': options.captionsAt.name,
       'captions': options.captions,
@@ -141,15 +201,18 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
       'closing': options.closing,
       'wish': options.wish.isNotEmpty,
     });
-    unawaited(options.save());
+    unawaited(options.save(withRatio: !_ownRatio));
     try {
       final edit = await _service.make(
         widget.project,
         options: options,
-        themes: AutoCutThemeService.shared.themes,
+        themes: themes,
         locale: locale,
         paidWith: payment.name,
-        frameHeight: widget.frameHeight,
+        paid: Future.any([ad.unlocked, stopped.future]),
+        frameHeight: options.vertical
+            ? kOverlayFrameWidth / CanvasRatio.vertical.frameAspect(0)
+            : widget.frameHeight,
         onProgress: _show,
       );
       if (payment == AutoCaptionPayment.pass) {
@@ -167,13 +230,28 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
         'heard': !edit.missesSpeech,
         'make_ms': DateTime.now().difference(started).inMilliseconds,
       });
+      // Not behind the ad's end card.
+      await ad.closed;
       if (mounted) navigator.pop(edit);
     } on AutoCaptionCancelled {
+      if (unpaid case final result?) {
+        final offline = result == AdUnlockResult.offline;
+        analytics.log('all_in_one_failed', {
+          ...props,
+          'reason': offline ? 'offline' : 'ad_skipped',
+        });
+        if (!mounted) return;
+        showLoggedSnackBar(
+          context,
+          offline ? l10n.allInOneOffline : l10n.allInOneAdNotFinished,
+        );
+        return;
+      }
       analytics.log('all_in_one_cancelled', {
         ...props,
         'phase': _progress?.$1.name,
       });
-      await _keepRun(payment, failed: false);
+      await _keepRun(payment, ad, failed: false);
     } catch (error, stack) {
       final code = error is AutoCaptionException ? error.code : null;
       analytics.log('all_in_one_failed', {
@@ -183,7 +261,9 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
         if (code == null) ...errorProps(error),
       });
       if (code == 'free_used') await FirstFreeRun.allInOne.use();
-      final saved = await _keepRun(payment, failed: code != 'free_used');
+      // So that the message is seen, and the ad counts as watched.
+      await ad.closed;
+      final saved = await _keepRun(payment, ad, failed: code != 'free_used');
       if (!mounted) return;
       showLoggedSnackBar(
         context,
@@ -204,16 +284,18 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
   /// Nothing came of a run, by itself or ([failed] false) because the user
   /// stopped it. Whether the next one is free because this one was paid for.
   Future<bool> _keepRun(
-    AutoCaptionPayment payment, {
+    AutoCaptionPayment payment,
+    AiRunAd ad, {
     required bool failed,
   }) async {
     // The server gives back what it was paid only when it fails itself.
     final spent = _service.planned || (!failed && _service.asked);
     if (!spent) {
-      if (!failed) return false;
+      // An ad that was watched is paid, whoever stopped it.
+      if (!failed && payment != AutoCaptionPayment.ad) return false;
       return keepAiRun(
         payment: payment,
-        ad: AiRunAd.none(),
+        ad: ad,
         firstRun: FirstFreeRun.allInOne,
         pass: AiRetryPass.allInOne,
       );
@@ -297,24 +379,12 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
                 widget.edited ? l10n.allInOneEditorIntro : l10n.allInOneIntro,
                 style: AppType.body.copyWith(color: AppTheme.muted),
               ),
-              gap,
-              AppSectionLabel(l10n.allInOneLength),
               labelGap,
-              _choice(
-                'length',
-                AllInOneLength.values,
-                selected: options.length,
-                label: (v) => aiLengthLabel(l10n, Duration(seconds: v.seconds)),
-                onPick: (v) => _change(_options!.copyWith(length: v)),
+              Text(
+                l10n.allInOneLengthNote,
+                key: const Key('all-in-one-length-note'),
+                style: AppType.caption,
               ),
-              if (_source.inSeconds < options.length.seconds) ...[
-                labelGap,
-                Text(
-                  l10n.allInOneShortNote(aiLengthLabel(l10n, _source)),
-                  key: const Key('all-in-one-short-note'),
-                  style: AppType.caption,
-                ),
-              ],
               if (_source > SceneClipService.maxDuration && !_tooLong) ...[
                 labelGap,
                 Text(
@@ -325,41 +395,37 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
                   style: AppType.caption,
                 ),
               ],
+              // Nothing to choose when it is upright already.
+              if (widget.project.canvas != CanvasRatio.vertical) ...[
+                gap,
+                AppSectionLabel(l10n.allInOneRatio),
+                labelGap,
+                _choice(
+                  'ratio',
+                  const [true, false],
+                  selected: options.vertical,
+                  label: (vertical) => vertical
+                      ? l10n.allInOneRatioVertical
+                      : _ownRatio
+                      ? widget.project.canvas.ratioLabel
+                      : l10n.allInOneRatioOriginal,
+                  onPick: (v) => _change(_options!.copyWith(vertical: v)),
+                ),
+              ],
               gap,
-              AppSectionLabel(l10n.allInOneTitleSection),
-              labelGap,
-              _choice(
-                'title',
-                const [true, false],
-                selected: options.titleStays,
-                label: (stays) =>
-                    stays ? l10n.allInOneTitleStays : l10n.allInOneTitleStart,
-                onPick: (v) => _change(_options!.copyWith(titleStays: v)),
-              ),
-              gap,
-              AppSectionLabel(l10n.allInOneAdd),
-              labelGap,
               AppGroup(
                 children: [
                   _toggle(
-                    'captions',
-                    icon: Icons.auto_awesome_rounded,
-                    title: l10n.captionKindScene,
-                    body: l10n.captionKindSceneBody,
-                    value: options.captions,
-                    onChanged: (v) => _change(_options!.copyWith(captions: v)),
-                  ),
-                  // It reads those captions.
-                  if (options.captions)
-                    _toggle(
-                      'narration',
-                      icon: Icons.record_voice_over_outlined,
-                      title: l10n.allInOneNarration,
-                      body: l10n.allInOneNarrationBody,
-                      value: options.narration,
-                      onChanged: (v) =>
-                          _change(_options!.copyWith(narration: v)),
+                    'narration',
+                    icon: Icons.record_voice_over_outlined,
+                    title: l10n.allInOneNarration,
+                    body: l10n.allInOneNarrationBody,
+                    value: options.speaks,
+                    // It reads the captions the AI writes.
+                    onChanged: (v) => _change(
+                      _options!.copyWith(narration: v, captions: v ? v : null),
                     ),
+                  ),
                   if (options.speaks)
                     AppRow(
                       icon: Icons.person_outline_rounded,
@@ -379,64 +445,107 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
                         ),
                       ),
                     ),
-                  _toggle(
-                    'speech',
-                    icon: Icons.mic_none_rounded,
-                    title: l10n.captionKindSpeech,
-                    body: l10n.allInOneSpeechBody,
-                    value: options.speech,
-                    onChanged: (v) => _change(_options!.copyWith(speech: v)),
-                  ),
-                  _toggle(
-                    'sound-words',
-                    icon: Icons.bolt_rounded,
-                    title: l10n.allInOneSoundWords,
-                    body: l10n.allInOneSoundWordsBody,
-                    value: options.soundWords,
-                    onChanged: (v) =>
-                        _change(_options!.copyWith(soundWords: v)),
-                  ),
-                  _toggle(
-                    'music',
-                    icon: Icons.music_note_rounded,
-                    title: l10n.allInOneMusic,
-                    value: options.music,
-                    onChanged: (v) => _change(_options!.copyWith(music: v)),
-                  ),
-                  _toggle(
-                    'closing',
-                    icon: Icons.movie_filter_outlined,
-                    title: l10n.allInOneClosing,
-                    body: l10n.allInOneClosingBody,
-                    value: options.closing,
-                    onChanged: (v) => _change(_options!.copyWith(closing: v)),
-                  ),
                 ],
               ),
-              if (options.captions || options.speech) ...[
-                gap,
-                AppSectionLabel(l10n.allInOneCaptionPlace),
-                labelGap,
-                _choice(
-                  'captions-at',
-                  AiTextPlace.values,
-                  selected: options.captionsAt,
-                  label: (place) => switch (place) {
-                    AiTextPlace.top => l10n.allInOnePlaceTop,
-                    AiTextPlace.center => l10n.allInOnePlaceCenter,
-                    AiTextPlace.bottom => l10n.allInOnePlaceBottom,
-                  },
-                  onPick: (v) => _change(_options!.copyWith(captionsAt: v)),
-                ),
-              ],
               gap,
               AppSectionLabel(l10n.sceneCaptionsFocus),
               labelGap,
               AiRequestField(
                 key: const Key('all-in-one-wish'),
                 initial: options.wish,
+                hint: l10n.allInOneWishHint,
                 onChanged: (v) => _options = _options?.copyWith(wish: v.trim()),
               ),
+              gap,
+              AppGroup(
+                children: [
+                  AppRow(
+                    key: const Key('all-in-one-details'),
+                    icon: Icons.tune_rounded,
+                    title: l10n.allInOneDetails,
+                    trailing: Icon(
+                      _detailsOpen
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      size: 22,
+                      color: AppTheme.muted,
+                    ),
+                    onTap: () => setState(() => _detailsOpen = !_detailsOpen),
+                  ),
+                  if (_detailsOpen) ...[
+                    _toggle(
+                      'captions',
+                      icon: Icons.auto_awesome_rounded,
+                      title: l10n.captionKindScene,
+                      body: l10n.captionKindSceneBody,
+                      value: options.captions,
+                      onChanged: (v) =>
+                          _change(_options!.copyWith(captions: v)),
+                    ),
+                    _toggle(
+                      'speech',
+                      icon: Icons.mic_none_rounded,
+                      title: l10n.captionKindSpeech,
+                      body: l10n.allInOneSpeechBody,
+                      value: options.speech,
+                      onChanged: (v) => _change(_options!.copyWith(speech: v)),
+                    ),
+                    _toggle(
+                      'sound-words',
+                      icon: Icons.bolt_rounded,
+                      title: l10n.allInOneSoundWords,
+                      body: l10n.allInOneSoundWordsBody,
+                      value: options.soundWords,
+                      onChanged: (v) =>
+                          _change(_options!.copyWith(soundWords: v)),
+                    ),
+                    _toggle(
+                      'music',
+                      icon: Icons.music_note_rounded,
+                      title: l10n.allInOneMusic,
+                      value: options.music,
+                      onChanged: (v) => _change(_options!.copyWith(music: v)),
+                    ),
+                    _toggle(
+                      'closing',
+                      icon: Icons.movie_filter_outlined,
+                      title: l10n.allInOneClosing,
+                      body: l10n.allInOneClosingBody,
+                      value: options.closing,
+                      onChanged: (v) => _change(_options!.copyWith(closing: v)),
+                    ),
+                  ],
+                ],
+              ),
+              if (_detailsOpen) ...[
+                gap,
+                AppSectionLabel(l10n.allInOneTitleSection),
+                labelGap,
+                _choice(
+                  'title',
+                  const [true, false],
+                  selected: options.titleStays,
+                  label: (stays) =>
+                      stays ? l10n.allInOneTitleStays : l10n.allInOneTitleStart,
+                  onPick: (v) => _change(_options!.copyWith(titleStays: v)),
+                ),
+                if (options.captions || options.speech) ...[
+                  gap,
+                  AppSectionLabel(l10n.allInOneCaptionPlace),
+                  labelGap,
+                  _choice(
+                    'captions-at',
+                    AiTextPlace.values,
+                    selected: options.captionsAt,
+                    label: (place) => switch (place) {
+                      AiTextPlace.top => l10n.allInOnePlaceTop,
+                      AiTextPlace.center => l10n.allInOnePlaceCenter,
+                      AiTextPlace.bottom => l10n.allInOnePlaceBottom,
+                    },
+                    onPick: (v) => _change(_options!.copyWith(captionsAt: v)),
+                  ),
+                ],
+              ],
               gap,
               // What is sent, before anything is.
               Text(l10n.sceneCaptionsPrivacy, style: AppType.caption),
@@ -446,6 +555,22 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
       ],
     );
   }
+
+  /// No price to start with, and it is not being fetched: offline.
+  bool get _missesPrice =>
+      _freeRun == null &&
+      !CreditService.instance.isRefreshing &&
+      CreditService.instance.featureCost(allInOneFeatureId) == 0;
+
+  List<Widget> _buildRetry(AppLocalizations l10n) => [
+    Text(l10n.allInOneOffline, style: AppType.body),
+    const SizedBox(height: AppSpace.m),
+    FilledButton(
+      key: const Key('all-in-one-retry'),
+      onPressed: () => unawaited(CreditService.instance.refresh()),
+      child: Text(l10n.retry),
+    ),
+  ];
 
   Widget _buildPay(AppLocalizations l10n) => SafeArea(
     minimum: const EdgeInsets.only(bottom: AppSpace.l),
@@ -468,28 +593,38 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
                 builder: (_, _) => Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: aiPayButtons(
-                    context,
-                    context,
-                    keyPrefix: 'all-in-one',
-                    labels: AiPayLabels(
-                      watchAd: '',
-                      subscribeToUse: l10n.allInOneSubscribeToUse,
-                      subscribersOnly: l10n.allInOneSubscribersOnly,
-                      free: (
-                        first: l10n.allInOneFirstFree,
-                        firstNote: l10n.allInOneFirstFreeNote,
-                        retry: l10n.allInOneRetryFree,
-                        retryNote: l10n.allInOneRetryFreeNote,
-                      ),
-                    ),
-                    featureId: allInOneFeatureId,
-                    units: 1,
-                    adAllowed: false,
-                    onStart: (payment) => unawaited(_start(payment)),
-                    freeRun: _freeRun,
-                    onCreditsChanged: () => setState(() {}),
-                  ),
+                  children: _missesPrice
+                      ? _buildRetry(l10n)
+                      : aiPayButtons(
+                          context,
+                          context,
+                          keyPrefix: 'all-in-one',
+                          labels: AiPayLabels(
+                            watchAd: l10n.allInOneWatchAd,
+                            subscribeToUse: l10n.allInOneSubscribeToUse,
+                            subscribersOnly: l10n.allInOneSubscribersOnly,
+                            free: (
+                              first: l10n.allInOneFirstFree,
+                              firstNote: l10n.allInOneFirstFreeNote,
+                              retry: l10n.allInOneRetryFree,
+                              retryNote: l10n.allInOneRetryFreeNote,
+                            ),
+                          ),
+                          featureId: allInOneFeatureId,
+                          units: 1,
+                          adAllowed: _adAllowed,
+                          plansLead: true,
+                          adNote: switch (_adRuns) {
+                            final runs? when runs.perDay > 0 =>
+                              runs.left > 0
+                                  ? l10n.allInOneAdNote(runs.perDay)
+                                  : l10n.allInOneAdUsed,
+                            _ => null,
+                          },
+                          onStart: (payment) => unawaited(_start(payment)),
+                          freeRun: _freeRun,
+                          onCreditsChanged: () => setState(() {}),
+                        ),
                 ),
               ),
       ),

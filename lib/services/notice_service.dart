@@ -26,7 +26,6 @@ class NoticeService extends ChangeNotifier {
   /// Pushed while the app was open: new again, also when seen before.
   final Set<String> _pushed = {};
   bool _failed = false;
-  AppLifecycleListener? _lifecycle;
 
   /// Newest first.
   List<Notice> get notices => _notices;
@@ -53,23 +52,26 @@ class NoticeService extends ChangeNotifier {
 
   bool get hasNew => _notices.any(isNew);
 
-  /// Shows what was kept, fetches, and fetches again whenever the app is
-  /// opened anew.
+  /// Shows what was kept, for the dot on Home. The page and a push fetch.
   Future<void> start() async {
-    _lifecycle ??= AppLifecycleListener(onShow: () => unawaited(refresh()));
     final prefs = await SharedPreferences.getInstance();
+    await _readSeen(prefs);
     final kept = prefs.getString(_cacheKey);
-    if (kept != null) _use(kept);
-    await refresh();
+    if (kept == null || !_use(kept)) return;
+    notifyListeners();
   }
 
-  Future<void> refresh() async {
-    final prefs = await SharedPreferences.getInstance();
+  Future<void> _readSeen(SharedPreferences prefs) async {
     // What went out before the app was installed is no news to its user.
     final seen = prefs.getInt(_seenKey);
     _seenUntil = seen == null
         ? await AnalyticsService.installedAt()
         : DateTime.fromMillisecondsSinceEpoch(seen);
+  }
+
+  Future<void> refresh() async {
+    final prefs = await SharedPreferences.getInstance();
+    await _readSeen(prefs);
     try {
       final response = await _http
           .get(Uri.parse('${CreditService.baseUrl}/api/notices'))
@@ -111,11 +113,5 @@ class NoticeService extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_seenKey, newest.millisecondsSinceEpoch);
-  }
-
-  @override
-  void dispose() {
-    _lifecycle?.dispose();
-    super.dispose();
   }
 }

@@ -10,17 +10,14 @@ import 'package:aveditor/navigation/app_navigator.dart';
 import 'package:aveditor/screens/home_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/install_attribution_service.dart';
-import 'package:aveditor/services/auto_cut/auto_cut_theme_service.dart';
-import 'package:aveditor/services/background_catalog_service.dart';
 import 'package:aveditor/services/background_work_bridge.dart';
-import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/services/fcm_push_service.dart';
-import 'package:aveditor/services/experiment_service.dart';
 import 'package:aveditor/services/notice_service.dart';
 import 'package:aveditor/services/notification_access.dart';
 import 'package:aveditor/services/retention_notification_service.dart';
 import 'package:aveditor/services/shorts_thumbnail_service.dart';
+import 'package:aveditor/services/startup_service.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
 import 'package:aveditor/services/transition_catalog_service.dart';
 import 'package:aveditor/theme/app_scroll_behavior.dart';
@@ -36,9 +33,6 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:kakao_flutter_sdk_common/kakao_flutter_sdk_common.dart';
 import 'package:provider/provider.dart';
 import 'package:share_lib/share_lib.dart';
-
-/// Serves `/api/settings` (ad rotation + unit ids) for share_lib's AdService.
-const _settingsBaseUrl = 'https://aveditorserver.vercel.app';
 
 class AveditorApp extends StatelessWidget {
   const AveditorApp({super.key});
@@ -77,6 +71,8 @@ class AveditorApp extends StatelessWidget {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Runs next to what follows, so the splash is not longer for it.
+  final startup = StartupService.shared.ready;
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
@@ -103,6 +99,8 @@ Future<void> main() async {
 
   // Exports / uploads go on after leaving the app; notify when they end.
   BackgroundWorkBridge.instance.install();
+  // Done already, unless an A/B test is new to this phone.
+  await startup;
   runApp(const AveditorApp());
   // Also listens for background / foreground (sessions, flush on hide).
   unawaited(
@@ -112,14 +110,8 @@ Future<void> main() async {
     ),
   );
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    unawaited(TextTemplatePackService.instance.ensureInitialized());
-    unawaited(TransitionCatalogService.instance.ensureInitialized());
-    unawaited(BackgroundCatalogService.instance.ensureInitialized());
-    unawaited(AutoCutThemeService.shared.load());
+    StartupService.shared.report();
     unawaited(NoticeService.shared.start());
-    if (ExperimentService.variants.isNotEmpty) {
-      unawaited(ExperimentService.shared.start());
-    }
     ShortsThumbnailService.shared.start();
     unawaited(_initRetentionPush());
     unawaited(_initMonetization());
@@ -170,19 +162,18 @@ Future<void> _initRetentionPush() async {
       unawaited(AppNavigator.handleRetentionPayload(launch));
     });
   }
-  unawaited(_watchCatalogDrops());
+  _watchCatalogDrops();
   unawaited(FcmPushService.instance.ensureInitialized());
 }
 
-Future<void> _watchCatalogDrops() async {
+/// Looks at the lists whenever a screen has fetched them; fetches none itself.
+void _watchCatalogDrops() {
   final transitions = TransitionCatalogService.instance;
   final texts = TextTemplatePackService.instance;
-  await Future.wait([
-    transitions.ensureInitialized(),
-    texts.ensureInitialized(),
-  ]);
 
   Future<void> publish() async {
+    // One that is not here yet has no version to compare.
+    if (!transitions.hasItems || !texts.hasItems) return;
     final ctx = AppNavigator.key.currentContext;
     final l10n = ctx == null ? null : AppLocalizations.of(ctx);
     await RetentionNotificationService.instance.onCatalogVersions(
@@ -195,21 +186,19 @@ Future<void> _watchCatalogDrops() async {
     );
   }
 
-  await publish();
   transitions.addListener(() => unawaited(publish()));
   texts.addListener(() => unawaited(publish()));
 }
 
-/// Subscription + credits first; ads only prepared for free users.
+/// Subscription first; ads only prepared for free users. Credits are fetched
+/// by the screens that show or spend them.
 Future<void> _initMonetization() async {
   await ProService.instance.ensureInitialized();
-  await CreditService.instance.ensureInitialized();
-  // No AdMob on Mac: subscription / credits only.
+  // No AdMob on Mac: subscription only.
   if (!PlatformHelper.supportsAds) return;
   try {
     await MobileAds.instance.initialize();
-    AdService.shared.setBaseUrl(_settingsBaseUrl);
-    final hasAds = await AdService.shared.loadSettings();
+    final hasAds = await StartupService.shared.hasAds;
     if (hasAds && !ProService.instance.isPro) {
       unawaited(AdService.shared.preloadAd());
     }

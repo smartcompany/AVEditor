@@ -380,18 +380,14 @@ class TextStudioPanelState extends State<TextStudioPanel> {
       case TextStudioTab.templates:
         return _buildPackGrid(l10n, kind: 'effect', includeDefault: true);
       case TextStudioTab.textTemplates:
-        return _buildPackGrid(
-          l10n,
-          kind: 'template',
-          loopSelectedAnimation: true,
-        );
+        return _buildPackGrid(l10n, kind: 'template', animated: true);
     }
   }
 
   Widget _buildPackGrid(
     AppLocalizations l10n, {
     required String kind,
-    bool loopSelectedAnimation = false,
+    bool animated = false,
     bool includeDefault = false,
   }) {
     // Category id matches the dashboard split; kind is coerced on parse.
@@ -452,7 +448,6 @@ class TextStudioPanelState extends State<TextStudioPanel> {
         final downloading = _packService.isDownloading(pack.id);
         final installed = _packService.isInstalled(pack);
         final tileText = pack.tilePreviewText;
-        final loopTile = loopSelectedAnimation && selected;
         return EditorDockTile(
           selected: selected,
           label: pack.title,
@@ -492,15 +487,17 @@ class TextStudioPanelState extends State<TextStudioPanel> {
                   width: 70,
                   height: 44,
                 ),
-              _PackAaPreview(
-                text: tileText,
-                color: _catalogPreviewAccent(pack.style),
-                fontFamily: pack.style.preferredFontId,
-                template: pack.style,
-                composition: pack.composition,
-                animation: pack.animation,
-                fx: pack.fx,
-                loopAnimation: loopTile,
+              RepaintBoundary(
+                child: _PackAaPreview(
+                  text: tileText,
+                  color: _catalogPreviewAccent(pack.style),
+                  fontFamily: pack.style.preferredFontId,
+                  template: pack.style,
+                  composition: pack.composition,
+                  animation: pack.animation,
+                  fx: pack.fx,
+                  loopAnimation: animated,
+                ),
               ),
             ],
           ),
@@ -542,7 +539,15 @@ class _PackAaPreviewState extends State<_PackAaPreview>
   var _fontReady = false;
   late final AnimationController _loop;
 
-  static const _holdMs = 700;
+  /// Where [_loop] is, in pictures of [_perSecond]. Every tile in view moves: drawn
+  /// at the full rate of the screen they would slow the video above them.
+  final _step = ValueNotifier(0);
+
+  /// Half of what a 60 Hz screen shows, so that each stays equally long.
+  static const _perSecond = 30;
+
+  /// The words stay long enough to be read between two rounds.
+  static const _holdMs = 1400;
 
   /// Star Crawl / Credits are ~16–18s on the canvas; compress for the tile.
   static const _continuousTileMs = 4200;
@@ -550,7 +555,7 @@ class _PackAaPreviewState extends State<_PackAaPreview>
   @override
   void initState() {
     super.initState();
-    _loop = AnimationController(vsync: this);
+    _loop = AnimationController(vsync: this)..addListener(_onTick);
     _loadFont();
     _syncLoop();
   }
@@ -570,9 +575,15 @@ class _PackAaPreviewState extends State<_PackAaPreview>
     }
   }
 
+  void _onTick() => _step.value = _loop.value * _loopMs * _perSecond ~/ 1000;
+
+  double get _position =>
+      (_step.value * 1000 / _perSecond / _loopMs).clamp(0.0, 1.0);
+
   @override
   void dispose() {
     _loop.dispose();
+    _step.dispose();
     super.dispose();
   }
 
@@ -616,7 +627,6 @@ class _PackAaPreviewState extends State<_PackAaPreview>
     final anim = widget.animation;
     if (widget.loopAnimation && (!anim.isNone || widget.fx != null)) {
       _loop.duration = Duration(milliseconds: _loopMs);
-      // Restart from 0 so selecting Star Crawl / Credits immediately scrolls.
       _loop
         ..stop()
         ..repeat();
@@ -675,14 +685,14 @@ class _PackAaPreviewState extends State<_PackAaPreview>
       TextFxFrame frameAt({required bool rest}) => evaluateTextFx(
         fx: fx,
         text: widget.text,
-        elapsedMs: (_loop.value * _loopMs).round(),
+        elapsedMs: (_position * _loopMs).round(),
         spanMs: _fxSpanMs,
         fontSize: fontSize,
         rest: rest,
       );
       if (!widget.loopAnimation) return preview(null, fx: frameAt(rest: true));
       return AnimatedBuilder(
-        animation: _loop,
+        animation: _step,
         builder: (context, _) => preview(null, fx: frameAt(rest: false)),
       );
     }
@@ -692,8 +702,8 @@ class _PackAaPreviewState extends State<_PackAaPreview>
     }
 
     return AnimatedBuilder(
-      animation: _loop,
-      builder: (context, _) => preview(_entranceAt(_loop.value, fontSize)),
+      animation: _step,
+      builder: (context, _) => preview(_entranceAt(_position, fontSize)),
     );
   }
 }

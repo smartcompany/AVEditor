@@ -464,6 +464,7 @@ class _ExportShareScreenState extends State<ExportShareScreen>
         'seconds': DateTime.now().difference(started).inSeconds,
       });
       unawaited(_projects.markExported(_project.id));
+      unawaited(_settings.markVideoExported());
       unawaited(RetentionNotificationService.instance.cancelDraftAbandon());
       // Priority 2: nudge to share if they leave without posting.
       if (mounted) {

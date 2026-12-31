@@ -46,6 +46,25 @@ void main() {
     await _leave(tester);
   });
 
+  testWidgets('new video on top, what makes it for you below, then the tools', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await _tapOnHome(tester, find.byKey(const Key('home-cut-video')));
+    Rect place(String key) =>
+        tester.getRect(find.byKey(Key(key), skipOffstage: false));
+    final newVideo = place('home-new-video');
+    final allInOne = place('home-all-in-one');
+    final autoCut = place('home-auto-cut');
+    expect(allInOne.top, greaterThan(newVideo.bottom));
+    expect(allInOne.left, newVideo.left);
+    expect(autoCut.right, newVideo.right);
+    expect(autoCut.top, allInOne.top);
+    expect(autoCut.size, allInOne.size);
+    expect(place('home-cut-video').top, greaterThan(allInOne.bottom));
+    await _leave(tester);
+  });
+
   testWidgets('new video goes to the files, not to an empty project', (
     tester,
   ) async {

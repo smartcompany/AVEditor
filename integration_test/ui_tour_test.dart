@@ -12,7 +12,7 @@ import 'package:aveditor/screens/settings_screen.dart';
 import 'package:aveditor/screens/text_batch_edit_screen.dart';
 import 'package:aveditor/screens/tiktok_upload_screen.dart';
 import 'package:aveditor/screens/youtube_upload_screen.dart';
-import 'package:aveditor/widgets/notification_preference_sheet.dart';
+import 'package:aveditor/widgets/notification_prompt.dart';
 import 'package:aveditor/widgets/timeline_widget.dart';
 import 'package:aveditor/widgets/video_preview.dart';
 import 'package:flutter/material.dart';
@@ -273,16 +273,7 @@ void main() {
       seconds: 4,
     );
     await step('notification', () async {
-      unawaited(
-        showDialog<void>(
-          context: nav.currentContext!,
-          builder: (_) => const Dialog(
-            backgroundColor: Colors.transparent,
-            insetPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            child: NotificationPreferenceSheet(),
-          ),
-        ),
-      );
+      unawaited(NotificationPrompt.ask(nav.currentContext!));
       await settle(tester, const Duration(seconds: 2));
       await shot(tester, 'notification');
       nav.currentState!.pop();

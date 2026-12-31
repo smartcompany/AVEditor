@@ -20,6 +20,7 @@ class AppSettingsService {
   static const _notificationCatalogKey = 'notification_catalog_enabled_v1';
   static const _notificationNoticeKey = 'notification_notice_enabled_v1';
   static const _notificationPrefPromptKey = 'notification_pref_prompt_seen_v1';
+  static const _hasExportedKey = 'has_exported_video';
 
   Future<ExportQualityProfile> getExportQualityProfile() async {
     final prefs = await SharedPreferences.getInstance();
@@ -150,6 +151,17 @@ class AppSettingsService {
     };
   }
 
+  /// Whether a video has ever been finished on this phone.
+  Future<bool> hasExportedVideo() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_hasExportedKey) ?? false;
+  }
+
+  Future<void> markVideoExported() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_hasExportedKey, true);
+  }
+
   /// Soft pre-permission sheet shown once before the OS dialog.
   Future<bool> hasSeenNotificationPrefPrompt() async {
     final prefs = await SharedPreferences.getInstance();
@@ -159,21 +171,5 @@ class AppSettingsService {
   Future<void> setSeenNotificationPrefPrompt([bool seen = true]) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_notificationPrefPromptKey, seen);
-  }
-
-  /// Persist category prefs from the pre-permission sheet or Settings.
-  Future<void> setNotificationPreferences({
-    required bool master,
-    required bool draft,
-    required bool share,
-    required bool catalog,
-    required bool notice,
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_notificationMasterKey, master);
-    await prefs.setBool(_notificationDraftKey, draft);
-    await prefs.setBool(_notificationShareKey, share);
-    await prefs.setBool(_notificationCatalogKey, catalog);
-    await prefs.setBool(_notificationNoticeKey, notice);
   }
 }

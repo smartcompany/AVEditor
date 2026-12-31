@@ -82,6 +82,8 @@ void main() {
     addTearDown(offline.dispose);
     TestWidgetsFlutterBinding.ensureInitialized();
     await offline.start();
+    expect(offline.hasNew, isTrue, reason: 'the dot, without a request');
+    await offline.refresh();
     expect(offline.failed, isTrue);
     expect(offline.notices.single.id, 'a');
     expect(offline.hasNew, isTrue);

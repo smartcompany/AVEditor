@@ -1,3 +1,4 @@
+import 'package:aveditor/models/canvas_ratio.dart';
 import 'package:aveditor/models/applied_transition.dart';
 import 'package:aveditor/models/auto_cut_theme.dart';
 import 'package:aveditor/models/clip_segment.dart';
@@ -16,6 +17,7 @@ import 'package:aveditor/services/auto_cut/ai_cut_service.dart'
     show AiTextPlace;
 import 'package:aveditor/services/scene_clip_service.dart';
 import 'package:aveditor/utils/caption_range.dart';
+import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -384,6 +386,36 @@ void main() {
     final word = texts.soundWord('철썩', at: _s * 29, onLeft: true, pack: null);
     expect(word.offset.dx, lessThan(0));
     expect(word.end, _s * 30);
+    expect((word.animationId, word.animationDurationMs), ('pop', null));
+
+    // With a look of its own; an unknown movement or font is left out.
+    final json = {
+      'pack': 'effect_retro',
+      // The others are downloaded.
+      'font': OverlayFonts.defaultId,
+      'animation': 'impact',
+      'animationMs': 450,
+      'size': 1.3,
+      'y': -0.2,
+      'tilt': 0.06,
+    };
+    final loud = texts.soundWord(
+      '쾅',
+      at: _s,
+      onLeft: true,
+      pack: null,
+      look: SoundWordLook.tryParse(json),
+    );
+    expect(
+      (loud.fontFamily, loud.animationId, loud.animationDurationMs),
+      (OverlayFonts.defaultId, 'impact', 450),
+    );
+    expect((loud.offset.dy, loud.rotation), (-0.2, -0.06));
+    expect(loud.fontSize, greaterThan(word.fontSize));
+    expect(SoundWordLook.tryParse({...json, 'animation': 'spin'}), isNull);
+    expect(SoundWordLook.tryParse({...json, 'font': 'jua'})!.fontId, 'jua');
+    expect(SoundWordLook.tryParse({...json, 'font': 'x'})!.fontId, isNull);
+    expect(SoundWordLook.tryParse(null), isNull);
   });
 
   test('effects and movements of an answer', () {
@@ -471,11 +503,14 @@ void main() {
       look: null,
       madeIds: {'n', 'last', 'back'},
       captionCount: 0,
+      hasCaptionList: false,
       missesMusic: false,
       missesVoice: false,
       missesSpeech: false,
+      canvas: CanvasRatio.vertical,
     ).applyTo(project);
     expect(project.duration, _s * 9);
+    expect(project.canvas, CanvasRatio.vertical);
     final again = VideoProject.fromJson(
       project.toJson(),
       sourcePath: project.sourcePath,

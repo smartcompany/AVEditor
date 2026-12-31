@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/app_localizations_ko.dart';
+import 'package:aveditor/models/canvas_ratio.dart';
 import 'package:aveditor/models/auto_cut_theme.dart';
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/media_asset.dart';
@@ -10,6 +11,7 @@ import 'package:aveditor/models/video_project.dart';
 import 'package:aveditor/screens/all_in_one_screen.dart';
 import 'package:aveditor/screens/home_screen.dart';
 import 'package:aveditor/services/ai_retry_pass.dart';
+import 'package:aveditor/services/ai_run_payment.dart';
 import 'package:aveditor/services/all_in_one/all_in_one_options.dart';
 import 'package:aveditor/services/all_in_one/all_in_one_service.dart';
 import 'package:aveditor/services/auto_caption_service.dart';
@@ -18,6 +20,7 @@ import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/first_free_run.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/platform_helper.dart';
+import 'package:aveditor/widgets/premium_export_sheet.dart' show AdUnlockResult;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,7 +33,11 @@ class _FakeService implements AllInOneService {
   final Future<AllInOneEdit> Function() answer;
   AllInOneOptions? options;
   String? paidWith;
+  double? frameHeight;
   var cancelled = false;
+
+  /// The part that costs was begun.
+  var reachedPaid = false;
 
   @override
   final bool planned;
@@ -47,12 +54,17 @@ class _FakeService implements AllInOneService {
     required List<AutoCutTheme> themes,
     required Locale locale,
     required String paidWith,
+    required Future<void> paid,
     required double frameHeight,
     required void Function(AllInOnePhase phase, double? progress) onProgress,
-  }) {
+  }) async {
     this.options = options;
     this.paidWith = paidWith;
+    this.frameHeight = frameHeight;
     onProgress(AllInOnePhase.speaking, 0.5);
+    await paid;
+    if (cancelled) throw const AutoCaptionCancelled();
+    reachedPaid = true;
     return answer();
   }
 }
@@ -66,6 +78,7 @@ const _edit = AllInOneEdit(
   look: null,
   madeIds: {},
   captionCount: 0,
+  hasCaptionList: false,
   missesMusic: false,
   missesVoice: false,
   missesSpeech: false,
@@ -122,7 +135,10 @@ void main() {
     CreditService.instance.debugSet(balance: 30, costs: {'all_in_one': 10});
     _themes();
   });
-  tearDown(() => PlatformHelper.debugSupportsAds = null);
+  tearDown(() {
+    PlatformHelper.debugSupportsAds = null;
+    debugAllInOneAd = null;
+  });
 
   Future<List<Object?>> open(
     WidgetTester tester,
@@ -131,6 +147,7 @@ void main() {
     Duration length = const Duration(minutes: 2),
     Size size = const Size(320, 568),
     bool edited = false,
+    CanvasRatio canvas = CanvasRatio.original,
   }) async {
     tester.view
       ..physicalSize = size
@@ -150,7 +167,7 @@ void main() {
                 await Navigator.of(context).push(
                   MaterialPageRoute<AllInOneEdit>(
                     builder: (_) => AllInOneScreen(
-                      project: _project(length),
+                      project: _project(length)..canvas = canvas,
                       frameHeight: 1920,
                       edited: edited,
                       service: service,
@@ -177,12 +194,25 @@ void main() {
     return results;
   }
 
+  Future<void> openDetails(WidgetTester tester) async {
+    await tester.ensureVisible(find.byKey(const Key('all-in-one-details')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('all-in-one-details')));
+    await tester.pumpAndSettle();
+  }
+
   for (final locale in AppLocalizations.supportedLocales) {
     testWidgets('every option fits a small phone ($locale)', (tester) async {
       await open(tester, _FakeService(() async => _edit), locale: locale);
       expect(tester.takeException(), isNull);
       await tester.dragUntilVisible(
         find.byKey(const Key('all-in-one-wish')),
+        find.byType(ListView),
+        const Offset(0, -150),
+      );
+      await openDetails(tester);
+      await tester.dragUntilVisible(
+        find.byKey(const Key('all-in-one-captions-at-2')),
         find.byType(ListView),
         const Offset(0, -150),
       );
@@ -196,7 +226,9 @@ void main() {
     (tester) async {
       final service = _FakeService(() async => _edit);
       final results = await open(tester, service, size: const Size(400, 1600));
-      await tester.tap(find.byKey(const Key('all-in-one-length-2')));
+      expect(find.byKey(const Key('all-in-one-title-1')), findsNothing);
+      await openDetails(tester);
+      await tester.tap(find.byKey(const Key('all-in-one-ratio-1')));
       await tester.tap(find.byKey(const Key('all-in-one-title-1')));
       await tester.tap(find.byKey(const Key('all-in-one-captions-at-0')));
       await tester.tap(find.byKey(const Key('all-in-one-music')));
@@ -208,7 +240,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(results, [_edit]);
       final options = service.options!;
-      expect(options.length, AllInOneLength.long);
+      expect(options.vertical, isFalse);
       expect(options.titleStays, isFalse);
       expect(options.captionsAt.name, 'top');
       expect(options.music, isFalse);
@@ -219,8 +251,8 @@ void main() {
       expect(await FirstFreeRun.allInOne.has(), isFalse);
       final kept = await AllInOneOptions.load();
       expect(
-        (kept.length, kept.music, kept.closing, kept.wish),
-        (AllInOneLength.long, false, false, ''),
+        (kept.vertical, kept.music, kept.closing, kept.wish),
+        (false, false, false, ''),
       );
     },
   );
@@ -233,11 +265,21 @@ void main() {
       _FakeService(() async => _edit),
       size: const Size(400, 1600),
     );
-    expect(find.byKey(const Key('all-in-one-narration')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('all-in-one-captions')));
+    bool reads() => tester
+        .widget<Switch>(find.byKey(const Key('all-in-one-narration')))
+        .value;
+    expect(reads(), isTrue);
+    await openDetails(tester);
+    final captions = find.byKey(const Key('all-in-one-captions'));
+    await tester.tap(captions);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('all-in-one-narration')), findsNothing);
+    expect(reads(), isFalse);
     expect(find.byKey(const Key('all-in-one-voice-0')), findsNothing);
+    // Wanting it brings its captions back.
+    await tester.tap(find.byKey(const Key('all-in-one-narration')));
+    await tester.pumpAndSettle();
+    expect(reads(), isTrue);
+    expect(tester.widget<Switch>(captions).value, isTrue);
   });
 
   testWidgets('more than an hour can not be started', (tester) async {
@@ -276,6 +318,144 @@ void main() {
     expect(find.byKey(const Key('all-in-one-start-pass')), findsOneWidget);
   });
 
+  /// The free run is used; an ad can pay ([left] times today).
+  Future<AiRunAd> withAd({
+    int left = 1,
+    int perDay = 1,
+    int balance = 0,
+  }) async {
+    await FirstFreeRun.allInOne.use();
+    CreditService.instance.debugSet(
+      balance: balance,
+      costs: {'all_in_one': 5},
+      adRuns: {'all_in_one': (perDay: perDay, left: left)},
+    );
+    final ad = AiRunAd.manual();
+    debugAllInOneAd = () => ad;
+    return ad;
+  }
+
+  const adButton = Key('all-in-one-start');
+  final ko = AppLocalizationsKo();
+
+  testWidgets('without credits: the plans lead, the ad below, once a day', (
+    tester,
+  ) async {
+    await withAd();
+    await open(tester, _FakeService(() async => _edit));
+    final plans = find.byKey(const Key('all-in-one-subscribe'));
+    expect(tester.widget(plans), isA<FilledButton>());
+    expect(tester.widget(find.byKey(adButton)), isA<OutlinedButton>());
+    expect(
+      tester.getTopLeft(plans).dy,
+      lessThan(tester.getTopLeft(find.byKey(adButton)).dy),
+    );
+    expect(find.text(ko.allInOneAdNote(1)), findsOneWidget);
+
+    // Today's is used up.
+    await withAd(left: 0);
+    await tester.pump();
+    expect(find.byKey(adButton), findsNothing);
+    expect(plans, findsOneWidget);
+    expect(find.text(ko.allInOneAdUsed), findsOneWidget);
+
+    // Turned off on the dashboard.
+    await withAd(left: 0, perDay: 0);
+    await tester.pump();
+    expect(find.byKey(const Key('all-in-one-ad-note')), findsNothing);
+
+    // With enough credits they lead.
+    await withAd(balance: 5);
+    await tester.pump();
+    expect(plans, findsNothing);
+    expect(
+      tester.widget(find.byKey(const Key('all-in-one-start-credits'))),
+      isA<FilledButton>(),
+    );
+    expect(find.byKey(adButton), findsOneWidget);
+  });
+
+  for (final locale in AppLocalizations.supportedLocales) {
+    testWidgets('the ad and its note fit a small phone ($locale)', (
+      tester,
+    ) async {
+      await withAd();
+      await open(tester, _FakeService(() async => _edit), locale: locale);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(adButton).hitTestable(), findsOneWidget);
+    });
+  }
+
+  testWidgets('nothing that costs starts before the ad has paid', (
+    tester,
+  ) async {
+    final ad = await withAd();
+    final service = _FakeService(() async => _edit);
+    final results = await open(tester, service);
+    await tester.tap(find.byKey(adButton));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(service.paidWith, 'ad');
+    expect(service.reachedPaid, isFalse);
+    ad.debugClose(AdUnlockResult.unlocked);
+    await tester.pumpAndSettle();
+    expect(service.reachedPaid, isTrue);
+    expect(results, [_edit]);
+    expect(await AiRetryPass.allInOne.has(), isFalse);
+  });
+
+  testWidgets('an ad left early costs nothing and gives nothing', (
+    tester,
+  ) async {
+    final ad = await withAd();
+    final service = _FakeService(() async => _edit);
+    final results = await open(tester, service);
+    await tester.tap(find.byKey(adButton));
+    await tester.pump();
+    ad.debugClose(AdUnlockResult.notFinished);
+    await tester.pumpAndSettle();
+    expect(service.reachedPaid, isFalse);
+    expect(service.cancelled, isTrue);
+    expect(results, isEmpty);
+    expect(find.text(ko.allInOneAdNotFinished), findsOneWidget);
+    expect(await AiRetryPass.allInOne.has(), isFalse);
+    expect(find.byKey(adButton), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('an ad watched for nothing makes the next one free', (
+    tester,
+  ) async {
+    final ad = await withAd();
+    await open(
+      tester,
+      _FakeService(() async => throw const AutoCaptionException('network')),
+    );
+    await tester.tap(find.byKey(adButton));
+    await tester.pump();
+    ad.debugClose(AdUnlockResult.unlocked);
+    await tester.pumpAndSettle();
+    expect(find.text(ko.allInOneFailedSaved), findsOneWidget);
+    expect(find.byKey(const Key('all-in-one-start-pass')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('it can be stopped while the ad is not there yet', (
+    tester,
+  ) async {
+    await withAd();
+    final service = _FakeService(() async => _edit);
+    await open(tester, service);
+    await tester.tap(find.byKey(adButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('all-in-one-cancel')));
+    await tester.pumpAndSettle();
+    expect(service.reachedPaid, isFalse);
+    expect(find.byKey(adButton), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   testWidgets('it can be stopped, and not left by accident', (tester) async {
     final going = Completer<AllInOneEdit>();
     final service = _FakeService(() => going.future);
@@ -296,8 +476,12 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets('home has its button once the server sells it', (tester) async {
+  testWidgets('home has its button from the first frame, without credits', (
+    tester,
+  ) async {
+    // Nothing from the server yet, and no credits.
     CreditService.instance.debugSet(balance: 0, costs: const {});
+    AutoCutThemeService.shared.useForTest('{"version": 0, "items": []}');
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark(),
@@ -307,29 +491,74 @@ void main() {
         home: const HomeScreen(),
       ),
     );
-    await tester.pump(const Duration(seconds: 1));
     final button = find.text(AppLocalizationsKo().allInOne);
-    expect(button, findsNothing);
-    CreditService.instance.debugSet(balance: 0, costs: {'all_in_one': 10});
-    await tester.pump();
+    expect(button, findsOneWidget);
+    // Whatever the prices say.
+    CreditService.instance.debugSet(balance: 0, costs: {'auto_captions': 2});
+    await tester.pump(const Duration(seconds: 1));
     expect(button, findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('tells when the clips are shorter than the length', (
+  testWidgets('offline: says so instead of a way to pay without a price', (
     tester,
   ) async {
-    await open(
-      tester,
-      _FakeService(() async => _edit),
-      length: const Duration(seconds: 45),
+    await FirstFreeRun.allInOne.use();
+    CreditService.instance.debugSet(balance: 0, costs: const {});
+    await open(tester, _FakeService(() async => _edit));
+    expect(find.byKey(const Key('all-in-one-retry')), findsOneWidget);
+    expect(find.byKey(const Key('all-in-one-start')), findsNothing);
+    CreditService.instance.debugSet(balance: 30, costs: {'all_in_one': 10});
+    await tester.pump();
+    expect(find.byKey(const Key('all-in-one-start-credits')), findsOneWidget);
+  });
+
+  testWidgets('offline without themes: does not start or use the free run', (
+    tester,
+  ) async {
+    AutoCutThemeService.shared.useForTest('{"version": 0, "items": []}');
+    final service = _FakeService(() async => _edit);
+    await open(tester, service);
+    await tester.tap(find.byKey(const Key('all-in-one-start-free')));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 500)),
     );
-    final note = find.byKey(const Key('all-in-one-short-note'));
-    expect(note, findsOneWidget);
-    await tester.tap(find.byKey(const Key('all-in-one-length-0')));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(note, findsNothing);
+    await tester.pumpAndSettle();
+    expect(service.paidWith, isNull);
+    expect(find.text(AppLocalizationsKo().allInOneOffline), findsOneWidget);
+    expect(find.byKey(const Key('all-in-one-start-free')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('upright unless the project has a frame of its own', (
+    tester,
+  ) async {
+    Future<AllInOneOptions> made(CanvasRatio canvas) async {
+      await AiRetryPass.allInOne.grant();
+      final service = _FakeService(() async => _edit);
+      await open(tester, service, edited: true, canvas: canvas);
+      expect(
+        find.byKey(const Key('all-in-one-ratio-0')),
+        canvas == CanvasRatio.vertical ? findsNothing : findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('all-in-one-start-pass')));
+      await tester.pumpAndSettle();
+      expect(service.frameHeight, 1920);
+      return service.options!;
+    }
+
+    expect((await made(CanvasRatio.original)).vertical, isTrue);
+    expect((await made(CanvasRatio.square)).vertical, isFalse);
+    // That was no choice to remember.
+    expect((await made(CanvasRatio.original)).vertical, isTrue);
+    await made(CanvasRatio.vertical);
+  });
+
+  testWidgets('asks for no length, only says how long it gets', (tester) async {
+    await open(tester, _FakeService(() async => _edit));
+    expect(find.byKey(const Key('all-in-one-length-note')), findsOneWidget);
+    expect(find.byKey(const Key('all-in-one-length-0')), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

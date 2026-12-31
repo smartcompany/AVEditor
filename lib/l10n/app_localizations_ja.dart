@@ -407,6 +407,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get convertingVideo => '動画を変換しています…';
 
   @override
+  String get loadFailedOffline => '読み込めませんでした。ネットワークを確認して、もう一度お試しください。';
+
+  @override
   String get openingVideo => '動画を開いています…';
 
   @override
@@ -564,10 +567,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsNotificationsNoticeBody => 'アプリの改善や不具合の修正についてお知らせします。';
 
   @override
-  String get notificationPrefSheetTitle => 'リマインダーで編集を続けよう';
+  String get notificationPrefSheetTitle => '通知を受け取りますか？';
 
   @override
-  String get notificationPrefSheetBody => '受け取りたい通知を選んでください。設定からいつでも変更できます。';
+  String get notificationPrefSheetBody =>
+      '編集途中の動画や新しいお知らせを通知します。受け取る通知は設定で選べます。';
 
   @override
   String get notificationPrefSheetAllow => '通知を受け取る';
@@ -1979,6 +1983,9 @@ class AppLocalizationsJa extends AppLocalizations {
       '文字はタップしてすぐに直せます。右の「位置・スタイル」をタップすると、動画の上で位置、サイズ、スタイルを変えて、すべてのテキストに同じ設定を適用できます。';
 
   @override
+  String get textBatchMoveAll => '字幕の位置をまとめて変更';
+
+  @override
   String get textBatchStyleButton => '位置・スタイル';
 
   @override
@@ -2115,7 +2122,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sceneCaptionsToneFun => 'おもしろ';
 
   @override
-  String get sceneCaptionsFocus => 'AIへのリクエスト（任意）';
+  String get sceneCaptionsFocus => 'AIに伝えたいこと（任意）';
 
   @override
   String get sceneCaptionsFocusHint => '例）人の動きを中心に';
@@ -2730,7 +2737,22 @@ class AppLocalizationsJa extends AppLocalizations {
       '今のタイムラインの動画を仕上げます。自分で入れたテキストと音楽はそのまま残り、元に戻すを1回押せば元どおりです。';
 
   @override
-  String get allInOneLength => '完成の長さ';
+  String get allInOneLengthNote => 'ショートに投稿できるよう3分以内で作ります。希望の長さがあれば、下に書いてください。';
+
+  @override
+  String get allInOneRatio => '画面比率';
+
+  @override
+  String get allInOneRatioVertical => '縦 9:16（ショート）';
+
+  @override
+  String get allInOneRatioOriginal => '元のまま';
+
+  @override
+  String get allInOneDetails => '詳細設定';
+
+  @override
+  String get allInOneWishHint => '例）30秒で楽しく、犬を中心に';
 
   @override
   String get allInOneTitleSection => 'タイトル';
@@ -2781,11 +2803,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get allInOneClosingBody => '最後に背景へ締めの一言を出し、音楽を小さくしていきます';
 
   @override
-  String allInOneShortNote(String length) {
-    return '素材は合計$lengthなので、完成動画も同じくらいの長さになります。';
-  }
-
-  @override
   String allInOneLongNote(String length) {
     return '$lengthを超える動画は、AIが全体を見てから良い部分を選んで作ります。';
   }
@@ -2832,6 +2849,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get allInOneDone => '動画が完成しました。AIは間違えることがあるので、字幕を確認してください。';
 
   @override
+  String allInOneMoveCaptions(String page, String button) {
+    return '字幕の位置をまとめて変えるには、タイムラインの字幕の行にある「$page」で「$button」をタップしてください。';
+  }
+
+  @override
   String get allInOneNoMusic => '動画が完成しました。音楽は取得できませんでした。';
 
   @override
@@ -2849,6 +2871,20 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get allInOneOffline => 'AIに接続できませんでした。ネットワークを確認してもう一度お試しください。';
+
+  @override
+  String get allInOneWatchAd => '広告を見て作る';
+
+  @override
+  String allInOneAdNote(int count) {
+    return '広告では1日$count回まで作れます。作成中に広告が流れます。';
+  }
+
+  @override
+  String get allInOneAdUsed => '今日の広告での作成は使い切りました。明日また使えます。';
+
+  @override
+  String get allInOneAdNotFinished => '広告を最後まで見ると動画を作れます。';
 
   @override
   String get allInOneFreeUsed => 'このスマホでは無料のAIおまかせを使用済みです。';
@@ -2874,6 +2910,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String autoCutAboutSeconds(int seconds) {
     return '約$seconds秒';
   }
+
+  @override
+  String get homeAllInOneHint => '選ぶだけで動画が完成';
+
+  @override
+  String get homeAutoCutHint => '音楽に合わせて自動編集';
 
   @override
   String get homeCutVideo => 'メディアをカット';

@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:aveditor/models/text_entrance_animation.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/models/text_template_pack.dart';
+import 'package:aveditor/services/all_in_one/all_in_one_plan.dart'
+    show SoundWordLook;
 import 'package:aveditor/services/auto_cut/ai_cut_service.dart'
     show AiTextPlace;
 import 'package:aveditor/utils/caption_placement.dart';
@@ -30,7 +32,8 @@ const _soundWordX = 0.45;
 const _soundWordY = -0.3;
 const _soundWordTilt = 0.12;
 
-/// The texts of one all-in-one video, all in one font. Load it and those of
+/// The texts of one all-in-one video, all in one font but for sound words with
+/// a look of their own. Load it and those of
 /// the packs first, or Hangul measures too narrow. [frameHeight] is in overlay
 /// units.
 class AllInOneTexts {
@@ -52,7 +55,12 @@ class AllInOneTexts {
     required TextTemplatePackItem? pack,
     required bool stays,
   }) {
-    final title = _sized(text, pack, stays ? _stayingTitleSize : _titleSize);
+    final title = _sized(
+      text,
+      pack,
+      stays ? _stayingTitleSize : _titleSize,
+      font: fontId,
+    );
     return title.copyWith(
       offset: Offset(0, _top + _half(title)),
       start: Duration.zero,
@@ -69,7 +77,7 @@ class AllInOneTexts {
   }) => [
     for (final (text, range) in lines)
       () {
-        final caption = _sized(text, null, _captionSize);
+        final caption = _sized(text, null, _captionSize, font: fontId);
         final under = title != null && range.start < title.end;
         final dy = switch (place) {
           AiTextPlace.top =>
@@ -88,7 +96,7 @@ class AllInOneTexts {
 
   /// In the middle of the background it stands on.
   TextOverlay closing(String text, CaptionRange range, {Color? color}) =>
-      _sized(text, null, _closingSize).copyWith(
+      _sized(text, null, _closingSize, font: fontId).copyWith(
         color: color,
         colorPicked: color == null ? null : true,
         offset: Offset.zero,
@@ -102,31 +110,41 @@ class AllInOneTexts {
     required Duration at,
     required bool onLeft,
     required TextTemplatePackItem? pack,
+    SoundWordLook? look,
   }) {
-    final word = _sized(text, pack, _soundWordSize);
+    final word = _sized(
+      text,
+      pack,
+      _soundWordSize * (look?.size ?? 1),
+      font: look == null ? fontId : look.fontId,
+    );
     final side = onLeft ? -1 : 1;
     // Its edge stays inside the frame.
     final room = 0.95 - word.boxWidth / kOverlayFrameWidth;
     final x = room < _soundWordX ? (room < 0 ? 0.0 : room) : _soundWordX;
     final end = at + _soundWordTime;
     return word.copyWith(
-      offset: Offset(x * side, _soundWordY),
-      rotation: _soundWordTilt * side,
+      offset: Offset(x * side, look?.y ?? _soundWordY),
+      rotation: (look?.tilt ?? _soundWordTilt) * side,
       start: at,
       end: end < total ? end : total,
-      animationId: TextEntranceIds.pop,
+      animationId: look?.animationId ?? TextEntranceIds.pop,
+      animationDurationMs: look?.animation.inMilliseconds,
     );
   }
 
-  TextOverlay _sized(String text, TextTemplatePackItem? pack, double size) {
+  TextOverlay _sized(
+    String text,
+    TextTemplatePackItem? pack,
+    double size, {
+    required String? font,
+  }) {
     final sample = captionSample(
       text: text,
       pack: pack,
       frameHeight: frameHeight,
     );
-    return fitCaptionToFrame(
-      sample.copyWith(fontFamily: fontId, fontSize: size),
-    );
+    return fitCaptionToFrame(sample.copyWith(fontFamily: font, fontSize: size));
   }
 
   /// Half its height, in offset units.

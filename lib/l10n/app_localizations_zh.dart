@@ -403,6 +403,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get convertingVideo => '正在转换视频…';
 
   @override
+  String get loadFailedOffline => '加载失败。请检查网络后重试。';
+
+  @override
   String get openingVideo => '正在打开视频…';
 
   @override
@@ -558,10 +561,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsNotificationsNoticeBody => '告知应用改进和问题修复的消息。';
 
   @override
-  String get notificationPrefSheetTitle => '用提醒继续创作';
+  String get notificationPrefSheetTitle => '要接收通知吗？';
 
   @override
-  String get notificationPrefSheetBody => '选择想收到的通知。可随时在设置中更改。';
+  String get notificationPrefSheetBody => '我们会提醒你未完成的视频和最新消息。可在设置中选择要接收的通知。';
 
   @override
   String get notificationPrefSheetAllow => '允许通知';
@@ -1959,6 +1962,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '点按文字即可直接修改。点按右侧的“位置和样式”，可以在视频上调整位置、大小和样式，并应用到所有文字。';
 
   @override
+  String get textBatchMoveAll => '批量修改字幕位置';
+
+  @override
   String get textBatchStyleButton => '位置和样式';
 
   @override
@@ -2089,7 +2095,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sceneCaptionsToneFun => '搞笑';
 
   @override
-  String get sceneCaptionsFocus => '对AI的要求（可选）';
+  String get sceneCaptionsFocus => '想对 AI 说的话（可选）';
 
   @override
   String get sceneCaptionsFocusHint => '例：以人们的动作为主';
@@ -2691,7 +2697,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get allInOneEditorIntro => '用当前时间线上的视频完成成片。你添加的文字和音乐会保留，撤销一次即可恢复。';
 
   @override
-  String get allInOneLength => '成片时长';
+  String get allInOneLengthNote => '成片控制在 3 分钟以内，适合发布短视频。如有想要的时长，请写在下方。';
+
+  @override
+  String get allInOneRatio => '画面比例';
+
+  @override
+  String get allInOneRatioVertical => '竖屏 9:16（短视频）';
+
+  @override
+  String get allInOneRatioOriginal => '保持原样';
+
+  @override
+  String get allInOneDetails => '更多设置';
+
+  @override
+  String get allInOneWishHint => '例：30秒，欢快一点，以狗狗为主';
 
   @override
   String get allInOneTitleSection => '标题';
@@ -2742,11 +2763,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get allInOneClosingBody => '视频结束时在背景上显示结束语，音乐渐弱';
 
   @override
-  String allInOneShortNote(String length) {
-    return '素材总长为$length，成片也差不多这么长。';
-  }
-
-  @override
   String allInOneLongNote(String length) {
     return '超过$length的视频，AI 会先浏览全部内容，再挑选精彩部分制作。';
   }
@@ -2793,6 +2809,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get allInOneDone => '视频已完成。AI 可能出错，请检查字幕。';
 
   @override
+  String allInOneMoveCaptions(String page, String button) {
+    return '要一次移动所有字幕，请在时间轴字幕行的“$page”中点按“$button”。';
+  }
+
+  @override
   String get allInOneNoMusic => '视频已完成，但未能获取音乐。';
 
   @override
@@ -2809,6 +2830,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get allInOneOffline => '无法连接 AI。请检查网络后重试。';
+
+  @override
+  String get allInOneWatchAd => '看广告制作';
+
+  @override
+  String allInOneAdNote(int count) {
+    return '每天可通过看广告制作 $count 次。制作时会播放广告。';
+  }
+
+  @override
+  String get allInOneAdUsed => '今天的广告制作次数已用完，明天可再次使用。';
+
+  @override
+  String get allInOneAdNotFinished => '看完广告即可制作视频。';
 
   @override
   String get allInOneFreeUsed => '这部手机已用过免费的 AI 一键成片。';
@@ -2834,6 +2869,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String autoCutAboutSeconds(int seconds) {
     return '约$seconds秒';
   }
+
+  @override
+  String get homeAllInOneHint => '选好素材就能成片';
+
+  @override
+  String get homeAutoCutHint => '跟着音乐自动剪辑';
 
   @override
   String get homeCutVideo => '音视频截取';

@@ -410,6 +410,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get convertingVideo => 'Converting video…';
 
   @override
+  String get loadFailedOffline =>
+      'Could not load. Check your connection and try again.';
+
+  @override
   String get openingVideo => 'Opening video…';
 
   @override
@@ -577,11 +581,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'News about improvements and fixed problems.';
 
   @override
-  String get notificationPrefSheetTitle => 'Stay on track with reminders';
+  String get notificationPrefSheetTitle => 'Get notifications?';
 
   @override
   String get notificationPrefSheetBody =>
-      'Choose what you’d like to hear about. You can change this anytime in Settings.';
+      'We’ll remind you about unfinished videos and share what’s new. Choose which ones in Settings.';
 
   @override
   String get notificationPrefSheetAllow => 'Allow notifications';
@@ -2058,6 +2062,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tap the words to change them. Tap \'Move & style\' on the right to set the position, size and style on the video, then apply it to all texts.';
 
   @override
+  String get textBatchMoveAll => 'Move all captions';
+
+  @override
   String get textBatchStyleButton => 'Move & style';
 
   @override
@@ -2198,7 +2205,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sceneCaptionsToneFun => 'Funny';
 
   @override
-  String get sceneCaptionsFocus => 'Ask the AI (optional)';
+  String get sceneCaptionsFocus => 'Tell the AI what you want (optional)';
 
   @override
   String get sceneCaptionsFocusHint => 'e.g. Focus on what people are doing';
@@ -2850,7 +2857,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'Finishes the video on your timeline. Texts and music you added stay, and one undo brings everything back.';
 
   @override
-  String get allInOneLength => 'Finished length';
+  String get allInOneLengthNote =>
+      'The video is kept under 3 minutes, ready for Shorts. Want a certain length? Write it below.';
+
+  @override
+  String get allInOneRatio => 'Screen ratio';
+
+  @override
+  String get allInOneRatioVertical => 'Vertical 9:16 (Shorts)';
+
+  @override
+  String get allInOneRatioOriginal => 'Same as original';
+
+  @override
+  String get allInOneDetails => 'More settings';
+
+  @override
+  String get allInOneWishHint => 'e.g. 30 seconds, upbeat, focus on the dog';
 
   @override
   String get allInOneTitleSection => 'Title';
@@ -2903,11 +2926,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Ends on a background with a closing line while the music fades out';
 
   @override
-  String allInOneShortNote(String length) {
-    return 'Your clips are $length together, so the video will be about that long.';
-  }
-
-  @override
   String allInOneLongNote(String length) {
     return 'For videos over $length, AI looks through all of it first and uses the best parts.';
   }
@@ -2957,6 +2975,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your video is ready. AI can be wrong, so please check the captions.';
 
   @override
+  String allInOneMoveCaptions(String page, String button) {
+    return 'To move all captions, open ‘$page’ next to the captions on the timeline and tap ‘$button’.';
+  }
+
+  @override
   String get allInOneNoMusic =>
       'Your video is ready, but the music could not be loaded.';
 
@@ -2979,6 +3002,28 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get allInOneOffline =>
       'Could not reach the AI. Check your network and try again.';
+
+  @override
+  String get allInOneWatchAd => 'Watch an ad to make it';
+
+  @override
+  String allInOneAdNote(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You can make $count videos a day with ads.',
+      one: 'You can make one video a day with an ad.',
+    );
+    return '$_temp0 It plays while the AI works.';
+  }
+
+  @override
+  String get allInOneAdUsed =>
+      'You’ve used today’s ad. You can use one again tomorrow.';
+
+  @override
+  String get allInOneAdNotFinished =>
+      'Watch the ad to the end to make the video.';
 
   @override
   String get allInOneFreeUsed =>
@@ -3005,6 +3050,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String autoCutAboutSeconds(int seconds) {
     return '~${seconds}s';
   }
+
+  @override
+  String get homeAllInOneHint => 'Pick clips, AI does the rest';
+
+  @override
+  String get homeAutoCutHint => 'Edited to the music';
 
   @override
   String get homeCutVideo => 'Cut media';

@@ -15,7 +15,8 @@ import 'package:flutter/material.dart';
 /// Pops with a [TextBatchEditResult] (the changed words by overlay id; boxes
 /// not refitted yet), or null. A style button pops too, naming its clip: the
 /// editor then edits that clip on the video (position, size, look), with
-/// "apply to all texts", and opens this list again.
+/// "apply to all texts", and opens this list again. The button on top does the
+/// same with the first text, for all of them.
 ///
 /// "음성으로 만들기" (bottom bar) reads the texts (as edited so far)
 /// aloud and hands the files and the edits to [onNarration], which puts both
@@ -27,6 +28,7 @@ class TextBatchEditResult {
   const TextBatchEditResult({
     required this.changes,
     this.editId,
+    this.applyToAll = false,
     this.narrated = false,
   });
 
@@ -35,6 +37,10 @@ class TextBatchEditResult {
 
   /// A style button was tapped: edit this clip on the video next.
   final String? editId;
+
+  /// The button for all captions was tapped: [editId] is only the one shown,
+  /// "apply to other captions" starts ticked.
+  final bool applyToAll;
 
   /// A voice was added; the new words went with it, so [changes] is empty.
   final bool narrated;
@@ -137,11 +143,15 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
   }
 
   /// Edits [o] on the video in the editor; the words typed so far go along.
-  void _editOnVideo(TextOverlay o) {
+  void _editOnVideo(TextOverlay o, {bool applyToAll = false}) {
     FocusManager.instance.primaryFocus?.unfocus();
-    Navigator.of(
-      context,
-    ).pop(TextBatchEditResult(changes: _changes, editId: o.id));
+    Navigator.of(context).pop(
+      TextBatchEditResult(
+        changes: _changes,
+        editId: o.id,
+        applyToAll: applyToAll,
+      ),
+    );
   }
 
   bool _narrating = false;
@@ -292,6 +302,7 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
     final changes = _changes;
     final review = widget.review;
     final theme = Theme.of(context);
+    final texts = [..._items.where((o) => o.isText)];
     return PopScope(
       canPop: changes.isEmpty,
       onPopInvokedWithResult: (didPop, _) async {
@@ -326,10 +337,28 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
             itemCount: _items.length + 1,
             itemBuilder: (context, row) {
               if (row == 0) {
-                return _hint(
-                  review == null
-                      ? l10n.textBatchHint
-                      : '${review.doneText}\n${l10n.textBatchHint}',
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _hint(
+                      review == null
+                          ? l10n.textBatchHint
+                          : '${review.doneText}\n${l10n.textBatchHint}',
+                    ),
+                    if (texts.length > 1)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4, bottom: 10),
+                        child: OutlinedButton.icon(
+                          key: const Key('text-batch-move-all'),
+                          onPressed: _narrating
+                              ? null
+                              : () =>
+                                    _editOnVideo(texts.first, applyToAll: true),
+                          icon: const Icon(Icons.open_with_rounded),
+                          label: Text(l10n.textBatchMoveAll),
+                        ),
+                      ),
+                  ],
                 );
               }
               final index = row - 1;

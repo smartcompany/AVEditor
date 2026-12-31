@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:aveditor/models/auto_cut_theme.dart';
+import 'package:aveditor/models/text_entrance_animation.dart';
 import 'package:aveditor/models/video_effect.dart';
 import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/widgets/overlay_fonts.dart';
@@ -31,14 +32,80 @@ class AllInOneShot {
 
 /// A sound or movement as a word on the picture.
 class SoundWord {
-  const SoundWord({required this.text, required this.at, required this.onLeft});
+  const SoundWord({
+    required this.text,
+    required this.at,
+    required this.onLeft,
+    this.look,
+  });
 
   final String text;
 
   /// In the sent video.
   final Duration at;
   final bool onLeft;
+
+  /// Null: like all others ([AllInOnePlan.soundPackId]).
+  final SoundWordLook? look;
 }
+
+/// How one sound word looks and moves, by what it feels like.
+class SoundWordLook {
+  const SoundWordLook({
+    required this.packId,
+    required this.fontId,
+    required this.animationId,
+    required this.animation,
+    required this.size,
+    required this.y,
+    required this.tilt,
+  });
+
+  final String packId;
+
+  /// Null = the default font.
+  final String? fontId;
+
+  /// [TextEntranceIds], and how long it takes.
+  final String animationId;
+  final Duration animation;
+
+  /// 1 = normal.
+  final double size;
+
+  /// Middle of it, -1 (top) to 1 (bottom).
+  final double y;
+
+  /// Radians, leaning towards its side.
+  final double tilt;
+
+  /// Null when this app can not draw it.
+  static SoundWordLook? tryParse(Object? json) => switch (json) {
+    {
+      'pack': final String pack,
+      'animation': final String animation,
+      'animationMs': final num ms,
+      'size': final num size,
+      'y': final num y,
+      'tilt': final num tilt,
+    }
+        when TextEntranceIds.isKnown(animation) && ms > 0 && size > 0 =>
+      SoundWordLook(
+        packId: pack,
+        fontId: _font(json['font']),
+        animationId: animation,
+        animation: Duration(milliseconds: ms.round()),
+        size: size.toDouble(),
+        y: y.toDouble(),
+        tilt: tilt.toDouble(),
+      ),
+    _ => null,
+  };
+}
+
+/// One this app has, else null.
+String? _font(Object? id) =>
+    OverlayFonts.all.any((f) => f.id == id) ? id as String : null;
 
 /// A moving effect over a stretch of the sent video.
 class PlannedEffect {
@@ -152,14 +219,13 @@ class AllInOnePlan {
           ),
     ];
     if (theme == null || shots.isEmpty) return null;
-    final font = json['font'];
     final closing = json['closing'];
     return AllInOnePlan(
       theme: theme,
       title: _text(json['title']),
       titlePackId: _text(json['titlePack']),
       soundPackId: _text(json['soundPack']),
-      fontId: OverlayFonts.all.any((f) => f.id == font) ? font as String : null,
+      fontId: _font(json['font']),
       shots: shots,
       captions: [
         for (final caption in _list(json['captions']))
@@ -182,6 +248,7 @@ class AllInOnePlan {
                 text: text,
                 at: _seconds(at),
                 onLeft: word['side'] == 'left',
+                look: SoundWordLook.tryParse(word['look']),
               ),
       ],
       effects: [

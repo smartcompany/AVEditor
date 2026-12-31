@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:aveditor/app_auth_provider.dart';
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
@@ -13,7 +15,7 @@ import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/utils/auth_helper.dart';
 import 'package:aveditor/utils/subscription_manage.dart';
-import 'package:aveditor/widgets/notification_preference_sheet.dart';
+import 'package:aveditor/widgets/notification_prompt.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:flutter/foundation.dart';
@@ -45,6 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
     _load();
     AppAuthProvider.shared.addListener(_onAuthChanged);
     CreditService.instance.addListener(_onAuthChanged);
+    unawaited(CreditService.instance.refresh());
   }
 
   @override
@@ -320,8 +323,11 @@ class _SettingsScreenState extends State<SettingsScreen> with AnalyticsScreen {
             listenable: CreditService.instance,
             builder: (context, _) {
               final credits = CreditService.instance;
-              final balance = credits.isReady ? credits.balance : 0;
-              return Text(l10n.creditsBalanceLabel(balance));
+              return Text(
+                credits.isReady
+                    ? l10n.creditsBalanceLabel(credits.balance)
+                    : '…',
+              );
             },
           ),
           trailing: loggedIn

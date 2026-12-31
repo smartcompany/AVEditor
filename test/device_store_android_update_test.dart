@@ -35,7 +35,11 @@ void main() {
         return http.Response('{"freeCaptionsUsed":true}', 200);
       }),
     );
-    expect(sent, {'deviceKey': 'old-user-0001', 'phoneId': 'phone-id'});
+    expect(sent, {
+      'deviceKey': 'old-user-0001',
+      'phoneId': 'phone-id',
+      'utcOffset': DateTime.now().timeZoneOffset.inMinutes,
+    });
     expect(await FirstFreeRun.captions.has(), isFalse);
   });
 }

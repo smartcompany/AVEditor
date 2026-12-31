@@ -12,6 +12,9 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Runs of a feature an ad pays for: a day, and what is left of them today.
+typedef AdRuns = ({int perDay, int left});
+
 /// Device-scoped credits (anonymous install id) + plan-aware spend.
 class CreditService extends ChangeNotifier {
   CreditService._();
@@ -35,6 +38,7 @@ class CreditService extends ChangeNotifier {
   Map<String, int> _monthlyCredits = const {'plus': 0, 'pro': 0, 'studio': 0};
   Map<String, int> _featureCosts = const {};
   Map<String, Duration> _adLengths = const {};
+  Map<String, AdRuns> _adRuns = const {};
   List<RemotePlan> _plans = const [];
   int _defaultTransition = 40;
   int _defaultText = 25;
@@ -85,6 +89,10 @@ class CreditService extends ChangeNotifier {
   /// server gave none; it checks every run itself.
   Duration? adLength(String featureId) => _adLengths[featureId];
 
+  /// How often an ad still pays for [featureId] today. Null when there is no
+  /// daily limit, or it is not known (yet).
+  AdRuns? adRuns(String featureId) => _adRuns[featureId];
+
   /// Times [featureCost] a run of [length] takes (≥ 1); an ad covers one.
   int unitsFor(String featureId, Duration length) {
     final one = adLength(featureId);
@@ -132,13 +140,26 @@ class CreditService extends ChangeNotifier {
     return _planTier == 'plus' || _planTier == 'pro' || _planTier == 'studio';
   }
 
+  Future<void>? _starting;
+
+  /// The server has answered: later requests only ask for the balance.
+  var _bootstrapped = false;
+
+  /// Asked for by what needs credits, not at app start. Everyone who asks
+  /// while it is on its way waits for the same request.
   Future<void> ensureInitialized() async {
     if (_ready) return;
+    await _startOnce();
+  }
+
+  Future<void> _startOnce() =>
+      _starting ??= _start().whenComplete(() => _starting = null);
+
+  Future<void> _start() async {
     if (kDebugMode) {
       final prefs = await SharedPreferences.getInstance();
       _debugCredits = prefs.getInt(_debugCreditsKey);
     }
-    await AnalyticsService.instance.init();
     await bootstrap();
   }
 
@@ -152,20 +173,26 @@ class CreditService extends ChangeNotifier {
     return id;
   }
 
+  /// Minutes this phone's clock is ahead of UTC: when its day begins.
+  static int get utcOffset => DateTime.now().timeZoneOffset.inMinutes;
+
   Future<void> bootstrap() async {
-    final key = await deviceKey();
-    // Installs from before Android's own id keep their random key; the
-    // server links the two so the credits are found after a reinstall.
-    final phoneId = await DeviceStore.shared.phoneId();
     try {
-      final res = await http.post(
-        Uri.parse('$baseUrl/api/credits/bootstrap'),
-        headers: {'Content-Type': 'application/json; charset=utf-8'},
-        body: jsonEncode({
-          'deviceKey': key,
-          if (phoneId != null && phoneId != key) 'phoneId': phoneId,
-        }),
-      );
+      final key = await deviceKey();
+      // Installs from before Android's own id keep their random key; the
+      // server links the two so the credits are found after a reinstall.
+      final phoneId = await DeviceStore.shared.phoneId();
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/api/credits/bootstrap'),
+            headers: {'Content-Type': 'application/json; charset=utf-8'},
+            body: jsonEncode({
+              'deviceKey': key,
+              if (phoneId != null && phoneId != key) 'phoneId': phoneId,
+              'utcOffset': utcOffset,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
       if (res.statusCode >= 200 && res.statusCode < 300) {
         final data = jsonDecode(utf8.decode(res.bodyBytes));
         if (data case {'freeCaptionsUsed': true}) {
@@ -178,6 +205,7 @@ class CreditService extends ChangeNotifier {
           await FirstFreeRun.allInOne.use();
         }
         _applyPayload(data);
+        _bootstrapped = true;
         _ready = true;
         notifyListeners();
         return;
@@ -186,7 +214,6 @@ class CreditService extends ChangeNotifier {
     } catch (e) {
       debugPrint('[credits] bootstrap failed: $e');
     }
-    _balance = _startingCredits;
     _ready = true;
     notifyListeners();
   }
@@ -197,12 +224,16 @@ class CreditService extends ChangeNotifier {
     // must not be rebuilt yet.
     scheduleMicrotask(notifyListeners);
     try {
+      if (!_bootstrapped) {
+        await _startOnce();
+        return;
+      }
       final key = await deviceKey();
       final res = await http
           .get(
-            Uri.parse(
-              '$baseUrl/api/credits',
-            ).replace(queryParameters: {'deviceKey': key}),
+            Uri.parse('$baseUrl/api/credits').replace(
+              queryParameters: {'deviceKey': key, 'utcOffset': '$utcOffset'},
+            ),
           )
           .timeout(const Duration(seconds: 4));
       if (res.statusCode >= 200 && res.statusCode < 300) {
@@ -232,11 +263,13 @@ class CreditService extends ChangeNotifier {
     required Map<String, int> costs,
     Map<String, Duration> adLengths = const {},
     Map<String, int> monthlyCredits = const {},
+    Map<String, AdRuns> adRuns = const {},
   }) {
     _balance = balance;
     _featureCosts = costs;
     _adLengths = adLengths;
     _monthlyCredits = monthlyCredits;
+    _adRuns = adRuns;
     notifyListeners();
   }
 
@@ -248,6 +281,14 @@ class CreditService extends ChangeNotifier {
     // Device rows may still carry a linked account plan; ignore when signed out.
     if (!_isLoggedIn) {
       _planTier = 'free';
+    }
+
+    if (map['adRuns'] case final Map<dynamic, dynamic> runs) {
+      _adRuns = {
+        for (final MapEntry(:key, :value) in runs.entries)
+          if (value case {'perDay': final num perDay, 'left': final num left})
+            '$key': (perDay: perDay.toInt(), left: left.toInt()),
+      };
     }
 
     final plansRaw = map['plans'];

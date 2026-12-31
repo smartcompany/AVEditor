@@ -141,7 +141,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(loading, findsOneWidget);
-    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 9));
     await tester.pump();
     expect(loading, findsNothing);
     expect(credits.balance, 100);

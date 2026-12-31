@@ -419,7 +419,7 @@ class AutoCutService {
     );
     if (filled.isEmpty) throw const AutoCutNoFootage();
     final music = await _import(project.projectDir, timeline.music);
-    await _transitions.ensureInitialized();
+    await _transitions.ensureLatest();
     final segments = [
       for (final (i, part) in filled.indexed)
         ClipSegment(
@@ -628,7 +628,7 @@ class AutoCutService {
   Future<List<AppliedTransition>> transitionsOf(AutoCutTheme theme) async {
     final timeline = theme.timeline;
     if (timeline == null) return _freeTransitions(theme);
-    await _transitions.ensureInitialized();
+    await _transitions.ensureLatest();
     final seen = <String>{};
     return [
       for (final scene in timeline.scenes)
@@ -639,7 +639,7 @@ class AutoCutService {
 
   /// Null for one this app does not have for free.
   Future<AppliedTransition?> transitionById(String? id) async {
-    await _transitions.ensureInitialized();
+    await _transitions.ensureLatest();
     return _freeTransition(id, null);
   }
 
@@ -703,7 +703,7 @@ class AutoCutService {
   }
 
   Future<List<AppliedTransition>> _freeTransitions(AutoCutTheme theme) async {
-    await _transitions.ensureInitialized();
+    await _transitions.ensureLatest();
     return [
       for (final id in theme.transitionIds)
         ?_freeTransition(id, theme.transitionLength),

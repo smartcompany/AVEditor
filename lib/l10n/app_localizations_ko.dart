@@ -407,6 +407,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get convertingVideo => '영상을 변환하는 중…';
 
   @override
+  String get loadFailedOffline => '불러오지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.';
+
+  @override
   String get openingVideo => '영상을 여는 중…';
 
   @override
@@ -564,11 +567,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsNotificationsNoticeBody => '앱 개선이나 문제 해결 소식을 알려 줍니다.';
 
   @override
-  String get notificationPrefSheetTitle => '알림으로 이어서 편집해요';
+  String get notificationPrefSheetTitle => '알림을 받을까요?';
 
   @override
   String get notificationPrefSheetBody =>
-      '받고 싶은 알림을 골라 주세요. 설정에서 언제든 바꿀 수 있어요.';
+      '편집하던 영상과 새 소식을 알려 드려요. 받을 알림은 설정에서 고를 수 있어요.';
 
   @override
   String get notificationPrefSheetAllow => '알림 받기';
@@ -1986,6 +1989,9 @@ class AppLocalizationsKo extends AppLocalizations {
       '글은 눌러서 바로 고칠 수 있어요. 오른쪽 \'위치·스타일\' 버튼을 누르면 영상 위에서 위치, 크기, 스타일을 바꾸고 모든 텍스트에 똑같이 적용할 수 있어요.';
 
   @override
+  String get textBatchMoveAll => '자막 위치 일괄 수정';
+
+  @override
   String get textBatchStyleButton => '위치·스타일';
 
   @override
@@ -2123,7 +2129,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sceneCaptionsToneFun => '재미형';
 
   @override
-  String get sceneCaptionsFocus => 'AI에게 요청 (선택)';
+  String get sceneCaptionsFocus => 'AI에게 하고 싶은 말 (선택)';
 
   @override
   String get sceneCaptionsFocusHint => '예) 사람들의 행동 위주로';
@@ -2740,7 +2746,23 @@ class AppLocalizationsKo extends AppLocalizations {
       '지금 타임라인에 있는 영상으로 완성해요. 직접 넣은 텍스트와 음악은 그대로 두고, 실행 취소 한 번이면 되돌아와요.';
 
   @override
-  String get allInOneLength => '완성 길이';
+  String get allInOneLengthNote =>
+      '쇼츠에 올릴 수 있게 3분 이내로 만들어요. 원하는 길이가 있으면 아래에 적어 주세요.';
+
+  @override
+  String get allInOneRatio => '화면 비율';
+
+  @override
+  String get allInOneRatioVertical => '세로 9:16 (쇼츠)';
+
+  @override
+  String get allInOneRatioOriginal => '원본 그대로';
+
+  @override
+  String get allInOneDetails => '세부 설정';
+
+  @override
+  String get allInOneWishHint => '예) 30초로 신나게, 강아지 위주로';
 
   @override
   String get allInOneTitleSection => '제목';
@@ -2791,11 +2813,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get allInOneClosingBody => '영상이 끝나면 배경에 마무리 말을 띄우고 음악을 줄여요';
 
   @override
-  String allInOneShortNote(String length) {
-    return '넣은 영상이 모두 $length라서 완성본도 그 정도 길이예요.';
-  }
-
-  @override
   String allInOneLongNote(String length) {
     return '$length이 넘는 영상은 AI가 전체를 훑어본 뒤 좋은 부분을 골라 만들어요.';
   }
@@ -2842,6 +2859,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get allInOneDone => '영상이 완성됐어요. AI가 틀릴 수 있으니 자막을 확인해 주세요.';
 
   @override
+  String allInOneMoveCaptions(String page, String button) {
+    return '자막 위치를 모두 바꾸려면 타임라인 자막 줄의 ‘$page’에서 ‘$button’을 눌러 주세요.';
+  }
+
+  @override
   String get allInOneNoMusic => '영상이 완성됐어요. 음악은 가져오지 못했어요.';
 
   @override
@@ -2858,6 +2880,20 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get allInOneOffline => 'AI에 연결하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get allInOneWatchAd => '광고 보고 만들기';
+
+  @override
+  String allInOneAdNote(int count) {
+    return '광고로는 하루 $count번 만들 수 있어요. 만드는 동안 광고가 나와요.';
+  }
+
+  @override
+  String get allInOneAdUsed => '오늘은 광고로 만들기를 다 썼어요. 내일 다시 쓸 수 있어요.';
+
+  @override
+  String get allInOneAdNotFinished => '광고를 끝까지 보면 영상을 만들 수 있어요.';
 
   @override
   String get allInOneFreeUsed => '이 폰에서는 무료 AI 뚝딱을 이미 사용했어요.';
@@ -2883,6 +2919,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String autoCutAboutSeconds(int seconds) {
     return '약 $seconds초';
   }
+
+  @override
+  String get homeAllInOneHint => '고르기만 하면 영상 완성';
+
+  @override
+  String get homeAutoCutHint => '음악에 맞춰 자동 편집';
 
   @override
   String get homeCutVideo => '미디어 자르기';

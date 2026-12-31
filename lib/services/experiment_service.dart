@@ -21,7 +21,11 @@ class ExperimentService {
   static const variants = <String, (String, String)>{};
 
   static const _cacheKey = 'experiments';
+  static const _cachedForKey = 'experiments_for';
   static const _forcedKey = 'experiments_forced';
+
+  /// The tests this app version asks about.
+  static String get _asked => variants.keys.join(',');
 
   final http.Client _http;
   final String? Function() _installId;
@@ -34,16 +38,23 @@ class ExperimentService {
   /// Uses what was kept, fetches, and fetches again whenever the app is
   /// opened anew.
   Future<void> start() async {
+    await restore();
+    await refresh();
+  }
+
+  /// Uses what was kept. False when there is nothing, or it was fetched by an
+  /// app version with other tests, which it may not say anything about.
+  Future<bool> restore() async {
     _lifecycle ??= AppLifecycleListener(onShow: () => unawaited(refresh()));
     final prefs = await SharedPreferences.getInstance();
     final kept = prefs.getString(_cacheKey);
-    if (kept != null) _use(kept);
+    final used = kept != null && _use(kept);
     if (kDebugMode) {
       if (prefs.getString(_forcedKey) case final forced?) {
         _forced = Map<String, String>.from(jsonDecode(forced) as Map);
       }
     }
-    await refresh();
+    return used && prefs.getString(_cachedForKey) == _asked;
   }
 
   Future<void> refresh() async {
@@ -58,6 +69,7 @@ class ExperimentService {
       if (!_use(body)) throw const FormatException('unreadable experiments');
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_cacheKey, body);
+      await prefs.setString(_cachedForKey, _asked);
     } catch (error) {
       debugPrint('[Experiments] not fetched: $error');
     }

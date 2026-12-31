@@ -14,11 +14,9 @@ import 'package:aveditor/screens/settings_screen.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_service.dart';
 import 'package:aveditor/services/auto_cut/auto_cut_theme_service.dart';
-import 'package:aveditor/screens/all_in_one_screen.dart';
 import 'package:aveditor/screens/auto_cut_start_screen.dart';
 import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/pick_error_message.dart';
-import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/export_share_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/services/project_storage_service.dart';
@@ -31,7 +29,8 @@ import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/convert_progress_view.dart';
 import 'package:aveditor/widgets/home_showcase.dart';
-import 'package:aveditor/widgets/notification_preference_sheet.dart';
+import 'package:aveditor/widgets/loading_bar.dart';
+import 'package:aveditor/widgets/notification_prompt.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart'
     show openAppSettings;
@@ -88,21 +87,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   @override
   void initState() {
     super.initState();
-    AutoCutThemeService.shared.addListener(_onToolsChanged);
-    CreditService.instance.addListener(_onToolsChanged);
     _loadProjects();
-  }
-
-  @override
-  void dispose() {
-    AutoCutThemeService.shared.removeListener(_onToolsChanged);
-    CreditService.instance.removeListener(_onToolsChanged);
-    super.dispose();
-  }
-
-  /// The server's themes and prices decide which tools there are.
-  void _onToolsChanged() {
-    setState(() {});
   }
 
   Future<void> _loadProjects() async {
@@ -172,12 +157,12 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       }
       await _loadProjects();
     }
-    // Soft notification prefs: after first return from the editor to Home
-    // (never before the soft popup — draft scheduling waits for this).
+    // Soft notification prefs: on the way back to Home, once a video has been
+    // exported (on Android draft scheduling waits for this popup).
     if (!mounted) return;
     // A tapped reminder went on to another video: nobody is on Home.
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    await NotificationPreferenceSheet.ensurePrompted(context);
+    await NotificationPrompt.ensurePrompted(context);
     if (!mounted) return;
     final l10n = context.l10n;
     await RetentionNotificationService.instance.flushPendingDraftAbandon(
@@ -302,6 +287,13 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   /// there. It stays until the finished video plays, with the themes under it.
   Future<void> _openAutoCut() async {
     if (!_beginPick()) return;
+    final themes = AutoCutThemeService.shared;
+    await whileLoading(context, themes.ensureLoaded());
+    if (!mounted || themes.themes.isEmpty) {
+      _picking = false;
+      if (mounted) showLoggedSnackBar(context, context.l10n.loadFailedOffline);
+      return;
+    }
     final navigator = Navigator.of(context);
     late final MaterialPageRoute<void> page;
     void leavePage() {
@@ -740,23 +732,6 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         ),
       );
     }
-    final magicTools = [
-      if (PlatformHelper.supportsGallery &&
-          AutoCutThemeService.shared.themes.isNotEmpty)
-        _MagicTool(
-          icon: Icons.auto_awesome_rounded,
-          label: l10n.autoCut,
-          tooltip: l10n.autoCutHint,
-          onPressed: _openAutoCut,
-        ),
-      if (PlatformHelper.supportsGallery && allInOneAvailable)
-        _MagicTool(
-          icon: Icons.movie_filter_rounded,
-          label: l10n.allInOne,
-          tooltip: l10n.allInOneHint,
-          onPressed: _openAllInOne,
-        ),
-    ];
     final tools = [
       if (PlatformHelper.supportsFilePicker)
         _StartTool(
@@ -781,6 +756,14 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         ),
       if (PlatformHelper.supportsGallery)
         _StartTool(
+          key: const Key('home-cut-video'),
+          icon: Icons.content_cut_rounded,
+          label: l10n.homeCutVideo,
+          tooltip: l10n.homeCutVideoHint,
+          onPressed: _openVideoCut,
+        ),
+      if (PlatformHelper.supportsGallery)
+        _StartTool(
           icon: Icons.send_rounded,
           label: l10n.homeToolShare,
           tooltip: l10n.shareMyContent,
@@ -790,42 +773,49 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (PlatformHelper.supportsGallery)
+        if (PlatformHelper.supportsGallery) ...[
+          _StartButton(
+            key: const Key('home-new-video'),
+            icon: Icons.add_rounded,
+            title: l10n.homeNewVideo,
+            hint: l10n.homeNewVideoHint,
+            tooltip: l10n.pickFromGallery,
+            color: AppTheme.accent,
+            wide: true,
+            onPressed: _pickGallery,
+          ),
+          const SizedBox(height: AppSpace.m),
+          // The two that make the video for the user.
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.m,
               children: [
                 Expanded(
                   child: _StartButton(
-                    key: const Key('home-new-video'),
-                    icon: Icons.add_rounded,
-                    title: l10n.homeNewVideo,
-                    hint: l10n.homeNewVideoHint,
-                    tooltip: l10n.pickFromGallery,
-                    color: AppTheme.accent,
-                    onPressed: _pickGallery,
+                    key: const Key('home-all-in-one'),
+                    icon: Icons.movie_filter_rounded,
+                    title: l10n.allInOne,
+                    hint: l10n.homeAllInOneHint,
+                    tooltip: l10n.allInOneHint,
+                    // Dark enough for the small white hint.
+                    gradient: AppTheme.magic.withOpacity(0.6),
+                    onPressed: _openAllInOne,
                   ),
                 ),
-                const SizedBox(width: AppSpace.m),
                 Expanded(
                   child: _StartButton(
-                    key: const Key('home-cut-video'),
-                    icon: Icons.content_cut_rounded,
-                    title: l10n.homeCutVideo,
-                    hint: l10n.homeCutVideoHint,
-                    tooltip: l10n.homeCutVideoHint,
-                    color: AppTheme.surfaceElevated,
-                    onPressed: _openVideoCut,
+                    key: const Key('home-auto-cut'),
+                    icon: Icons.auto_awesome_rounded,
+                    title: l10n.autoCut,
+                    hint: l10n.homeAutoCutHint,
+                    tooltip: l10n.autoCutHint,
+                    gradient: AppTheme.magic.withOpacity(0.24),
+                    onPressed: _openAutoCut,
                   ),
                 ),
               ],
             ),
-          ),
-        if (magicTools.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.m),
-          Row(
-            spacing: AppSpace.m,
-            children: [for (final tool in magicTools) Expanded(child: tool)],
           ),
         ],
         if (tools.isNotEmpty) ...[
@@ -855,6 +845,10 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
 
   Widget _buildProjects(AppLocalizations l10n) {
     if (_projectsLoading) {
+      // The app has just started: Home comes without a spinner.
+      if (_projects.isEmpty) {
+        return const SliverToBoxAdapter(child: SizedBox.shrink());
+      }
       return const SliverFillRemaining(
         hasScrollBody: false,
         child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
@@ -1176,7 +1170,9 @@ class _StartButton extends StatelessWidget {
     required this.title,
     required this.hint,
     required this.tooltip,
-    required this.color,
+    this.color = AppTheme.surface,
+    this.gradient,
+    this.wide = false,
     required this.onPressed,
   });
 
@@ -1185,11 +1181,36 @@ class _StartButton extends StatelessWidget {
   final String hint;
   final String tooltip;
   final Color color;
+
+  /// Drawn over [color].
+  final Gradient? gradient;
+
+  /// Over the whole width: the icon stands beside the text, not above it.
+  final bool wide;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(AppRadius.l);
+    final image = Icon(icon, size: 28, color: Colors.white);
+    final texts = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        OneLineText(
+          title,
+          alignment: Alignment.centerLeft,
+          style: AppType.title.copyWith(fontSize: 18, color: Colors.white),
+        ),
+        const SizedBox(height: 3),
+        OneLineText(
+          hint,
+          alignment: Alignment.centerLeft,
+          style: AppType.caption.copyWith(
+            color: Colors.white.withValues(alpha: 0.88),
+          ),
+        ),
+      ],
+    );
     return Tooltip(
       message: tooltip,
       child: Material(
@@ -1198,90 +1219,25 @@ class _StartButton extends StatelessWidget {
         child: InkWell(
           onTap: onPressed,
           borderRadius: radius,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.l),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, size: 28, color: Colors.white),
-                const SizedBox(height: AppSpace.m),
-                OneLineText(
-                  title,
-                  alignment: Alignment.centerLeft,
-                  style: AppType.title.copyWith(
-                    fontSize: 18,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                OneLineText(
-                  hint,
-                  alignment: Alignment.centerLeft,
-                  style: AppType.caption.copyWith(
-                    color: Colors.white.withValues(alpha: 0.88),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A way to let the app make the video: half as wide as the row, tinted with
-/// [AppTheme.magic].
-class _MagicTool extends StatelessWidget {
-  const _MagicTool({
-    required this.icon,
-    required this.label,
-    required this.tooltip,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String label;
-  final String tooltip;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppRadius.l);
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: AppTheme.surface,
-        borderRadius: radius,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: radius,
           child: Ink(
-            decoration: BoxDecoration(
-              gradient: AppTheme.magic.withOpacity(0.24),
-              borderRadius: radius,
-            ),
+            decoration: BoxDecoration(gradient: gradient, borderRadius: radius),
             padding: const EdgeInsets.all(AppSpace.l),
-            child: Row(
-              children: [
-                ShaderMask(
-                  blendMode: BlendMode.srcIn,
-                  shaderCallback: AppTheme.magic.createShader,
-                  child: Icon(icon, size: 24, color: AppTheme.ink),
-                ),
-                const SizedBox(width: AppSpace.m),
-                Expanded(
-                  child: OneLineText(
-                    label,
-                    alignment: Alignment.centerLeft,
-                    style: AppType.body.copyWith(
-                      color: AppTheme.ink,
-                      fontWeight: FontWeight.w600,
-                    ),
+            child: wide
+                ? Row(
+                    children: [
+                      image,
+                      const SizedBox(width: AppSpace.m),
+                      Expanded(child: texts),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      image,
+                      const SizedBox(height: AppSpace.m),
+                      texts,
+                    ],
                   ),
-                ),
-              ],
-            ),
           ),
         ),
       ),
@@ -1292,6 +1248,7 @@ class _MagicTool extends StatelessWidget {
 /// A quiet extra: icon and name, no box around them.
 class _StartTool extends StatelessWidget {
   const _StartTool({
+    super.key,
     required this.icon,
     required this.label,
     required this.tooltip,

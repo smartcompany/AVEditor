@@ -689,6 +689,8 @@ class AutoCaptionService {
           'x-install-id': ?AnalyticsService.instance.installId,
           'x-platform': AnalyticsService.instance.platform,
           'x-app-version': AnalyticsService.instance.appVersion,
+          // When the day of its daily ad runs begins.
+          'x-utc-offset': '${CreditService.utcOffset}',
           if (kDebugMode) 'x-app-debug': '1',
           ...headers,
           // The server has no simulated credits to take.
@@ -712,6 +714,10 @@ class AutoCaptionService {
         // This phone had its free run in an earlier install.
         if (res.body.contains('"free_used"')) {
           throw const AutoCaptionException('free_used');
+        }
+        if (res.body.contains('"ad_used_today"')) {
+          unawaited(CreditService.instance.refresh());
+          throw const AutoCaptionException('ad_used_today');
         }
         unawaited(CreditService.instance.refresh());
         throw const AutoCaptionException('insufficient_credits');

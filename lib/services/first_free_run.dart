@@ -1,4 +1,5 @@
 import 'package:aveditor/services/ai_retry_pass.dart';
+import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/services/device_store.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -70,7 +71,11 @@ enum FreeAiRun {
     AiRetryPass pass,
   ) async {
     if (await pass.has()) return retry;
-    if (await firstRun.has()) return first;
+    if (await firstRun.has()) {
+      // A new install does not know yet what the phone has used before.
+      await CreditService.instance.ensureInitialized();
+      if (await firstRun.has()) return first;
+    }
     return null;
   }
 }

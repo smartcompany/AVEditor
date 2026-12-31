@@ -111,6 +111,7 @@ import 'package:aveditor/widgets/add_media_card.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/auto_captions_sheet.dart';
 import 'package:aveditor/widgets/export_progress_overlay.dart';
+import 'package:aveditor/widgets/loading_bar.dart';
 import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/widgets/video_preview.dart';
@@ -1205,6 +1206,26 @@ class _EditorScreenState extends State<EditorScreen>
 
   bool get _ownsEngine => NativeVideoEngine.instance.generation == _engineClaim;
 
+  /// The lists [project] is drawn with, before it is shown. What it does not
+  /// use comes in behind it, for the panels.
+  Future<void> _loadCatalogs(VideoProject project) async {
+    final texts = TextTemplatePackService.instance.ensureInitialized();
+    if (project.overlays.any((o) => o.packItemId != null)) {
+      await texts;
+    } else {
+      unawaited(texts);
+    }
+    final transitions = TransitionCatalogService.instance;
+    await transitions.ensureInitialized();
+    final missing = project.segments.any((segment) {
+      final transition = segment.transition;
+      return transition != null &&
+          !transition.isNone &&
+          transitions.itemById(transition.id) == null;
+    });
+    if (missing) await transitions.ensureLatest();
+  }
+
   Future<void> _initVideo() async {
     try {
       await NativeVideoEngine.instance.release(_engineClaim);
@@ -1232,6 +1253,7 @@ class _EditorScreenState extends State<EditorScreen>
           setState(() => _convertProgress = next);
         },
       );
+      await _loadCatalogs(playable);
       final sourcePath = playable.sourcePath;
       // Probe the first *timeline* video so orphaned wide assets do not
       // lock Original canvas after the user wiped and re-imported clips.
@@ -2126,7 +2148,11 @@ class _EditorScreenState extends State<EditorScreen>
     final editId = result.editId;
     _applyTextBatchChanges(lane, result.changes, announce: editId == null);
     if (editId == null) return;
-    _editTextOnVideo(editId, listIds: {for (final o in listed) o.id});
+    _editTextOnVideo(
+      editId,
+      listIds: {for (final o in listed) o.id},
+      applyToAll: result.applyToAll,
+    );
   }
 
   /// The words count at once: a face may take long to download, and leaving
@@ -2173,13 +2199,21 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// From the text list's style button: the clip on the video, playhead in
   /// its middle (entrance done), in the text studio, where it can be moved,
-  /// resized and restyled. "Apply to all texts" carries that to [listIds].
-  void _editTextOnVideo(String id, {required Set<String> listIds}) {
+  /// resized and restyled. "Apply to all texts" carries that to [listIds];
+  /// [applyToAll]: ticked from the start.
+  void _editTextOnVideo(
+    String id, {
+    required Set<String> listIds,
+    required bool applyToAll,
+  }) {
     final overlay = _project?.overlays.where((o) => o.id == id).firstOrNull;
     if (overlay == null) return;
     _seek(overlay.start + (overlay.end - overlay.start) ~/ 2);
-    _openTextStudio(overlay, batchListIds: listIds);
-    _track('text_batch_edit_on_video', {'count': listIds.length});
+    _openTextStudio(overlay, batchListIds: listIds, batchApplyAll: applyToAll);
+    _track('text_batch_edit_on_video', {
+      'count': listIds.length,
+      'all': applyToAll,
+    });
   }
 
   /// How many clips of the text list (other than the one in the studio)
@@ -2896,6 +2930,7 @@ class _EditorScreenState extends State<EditorScreen>
     Object? error,
     StackTrace? stackTrace,
     AppSnackAction? action,
+    Duration? duration,
   }) {
     if (!mounted) return;
     showLoggedSnackBar(
@@ -2904,7 +2939,7 @@ class _EditorScreenState extends State<EditorScreen>
       error: error,
       stackTrace: stackTrace,
       // Time to read the message and reach the button.
-      duration: Duration(seconds: action == null ? 4 : 8),
+      duration: duration ?? Duration(seconds: action == null ? 4 : 8),
       action: action,
     );
   }
@@ -5904,8 +5939,13 @@ class _EditorScreenState extends State<EditorScreen>
     return segments.first.start;
   }
 
-  /// [batchListIds]: opened from the text list ([_editTextOnVideo]).
-  void _openTextStudio(TextOverlay overlay, {Set<String>? batchListIds}) {
+  /// [batchListIds], [batchApplyAll]: opened from the text list
+  /// ([_editTextOnVideo]).
+  void _openTextStudio(
+    TextOverlay overlay, {
+    Set<String>? batchListIds,
+    bool batchApplyAll = false,
+  }) {
     final controller = _controller;
     if (controller != null && controller.value.isPlaying) {
       unawaited(controller.pause());
@@ -5931,7 +5971,7 @@ class _EditorScreenState extends State<EditorScreen>
         _stickerStudioOpen = false;
         _textStudioOverlayId = fitted.id;
         _batchEditIds = batchListIds;
-        _batchApplyAll = false;
+        _batchApplyAll = batchApplyAll;
       });
     });
   }
@@ -6019,10 +6059,16 @@ class _EditorScreenState extends State<EditorScreen>
         .firstOrNull;
   }
 
-  void _openEffectPanel() {
-    final project = _project;
-    if (project == null || project.segments.isEmpty || _exporting) return;
+  Future<void> _openEffectPanel() async {
+    if (_exporting) return;
     _pauseIfPlaying();
+    final lists = AutoCutThemeService.shared;
+    await whileLoading(context, lists.ensureLoaded());
+    if (!mounted || (_project?.segments.isEmpty ?? true)) return;
+    if (lists.effects.isEmpty && lists.looks.isEmpty) {
+      showLoggedSnackBar(context, context.l10n.loadFailedOffline);
+      return;
+    }
     setState(() {
       // Playing on must not change which effect the panel is about.
       _selectedOverlayId = _panelEffect?.id;
@@ -6508,7 +6554,7 @@ class _EditorScreenState extends State<EditorScreen>
     final overlay = _selectedOverlay;
     if (overlay == null) return;
     if (overlay.isEffect) {
-      if (!overlay.isBeatHits) _openEffectPanel();
+      if (!overlay.isBeatHits) unawaited(_openEffectPanel());
       return;
     }
     if (overlay.isSticker) {
@@ -6628,6 +6674,7 @@ class _EditorScreenState extends State<EditorScreen>
       _visitExports++;
       // Kept with the project: saving it again must not make it a draft.
       project.lastExportedAt = DateTime.now();
+      unawaited(_appSettings.markVideoExported());
       AnalyticsService.instance.log('export_completed', {
         'seconds': DateTime.now().difference(started).inSeconds,
         'video_s': exportProject.duration.inSeconds,
@@ -6828,6 +6875,9 @@ class _EditorScreenState extends State<EditorScreen>
       await Future.wait([
         TransitionCatalogService.instance.refresh(awaitRemote: true),
         TextTemplatePackService.instance.refresh(),
+        // Whether what it uses has become free.
+        if (project.look != null || project.overlays.any((o) => o.isEffect))
+          AutoCutThemeService.shared.ensureLoaded(),
         pro.refreshEntitlementFromServer(),
         // The dashboard's current ad limit (kept from launch if this fails).
         if (PlatformHelper.supportsAds)
@@ -7227,11 +7277,13 @@ class _EditorScreenState extends State<EditorScreen>
           titleSpacing: 0,
           // An exit icon, not a back chevron: "<" was tapped by mistake.
           leading: IconButton(
-            icon: Icon(
-              _canChooseAutoCutAgain
-                  ? Icons.arrow_back_rounded
-                  : Icons.logout_rounded,
-            ),
+            // Mirrored, so the arrow leaves to the left, where the button is.
+            icon: _canChooseAutoCutAgain
+                ? const Icon(Icons.arrow_back_rounded)
+                : Transform.flip(
+                    flipX: true,
+                    child: const Icon(Icons.logout_rounded),
+                  ),
             tooltip: _canChooseAutoCutAgain
                 ? l10n.autoCutThemeTitle
                 : l10n.editorExit,
@@ -8342,15 +8394,23 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(_loadSourceAudioWaveforms(project));
     unawaited(_syncMusicPlayback());
     final l10n = context.l10n;
-    _showSnack(
-      edit.missesSpeech
-          ? l10n.allInOneNoSpeech
-          : edit.missesMusic
-          ? l10n.allInOneNoMusic
-          : edit.missesVoice
-          ? l10n.allInOneNoVoice
-          : l10n.allInOneDone,
-    );
+    final done = edit.missesSpeech
+        ? l10n.allInOneNoSpeech
+        : edit.missesMusic
+        ? l10n.allInOneNoMusic
+        : edit.missesVoice
+        ? l10n.allInOneNoVoice
+        : l10n.allInOneDone;
+    if (edit.hasCaptionList) {
+      // Few find by themselves how to move all captions at once.
+      final tip = l10n.allInOneMoveCaptions(
+        l10n.timelineEditAllTexts,
+        l10n.textBatchMoveAll,
+      );
+      _showSnack('$done\n\n$tip', duration: const Duration(seconds: 10));
+    } else {
+      _showSnack(done);
+    }
     if (!_transportPlaying) _togglePlay(byUser: false);
     return true;
   }
@@ -9012,7 +9072,6 @@ class _EditorScreenState extends State<EditorScreen>
   /// The AI all-in-one, while the video is looked at and nothing else is being
   /// done on it.
   bool _showsAllInOne(VideoProject project) =>
-      allInOneAvailable &&
       project.segments.isNotEmpty &&
       !_canvasRatioOpen &&
       !_autoCutChoosing &&
@@ -9108,16 +9167,13 @@ class _EditorScreenState extends State<EditorScreen>
             ? null
             : () => unawaited(_onVoiceRecordPressed()),
       ),
-      // From the server: without its lists there is nothing to choose.
-      if (AutoCutThemeService.shared.effects.isNotEmpty ||
-          AutoCutThemeService.shared.looks.isNotEmpty)
-        AppToolButton(
-          key: const ValueKey('editor-tool-effect'),
-          icon: const Icon(Icons.auto_awesome_rounded),
-          label: l10n.editorToolEffect,
-          tooltip: l10n.editorToolEffect,
-          onPressed: _exporting || !voiceIdle ? null : _openEffectPanel,
-        ),
+      AppToolButton(
+        key: const ValueKey('editor-tool-effect'),
+        icon: const Icon(Icons.auto_awesome_rounded),
+        label: l10n.editorToolEffect,
+        tooltip: l10n.editorToolEffect,
+        onPressed: _exporting || !voiceIdle ? null : _openEffectPanel,
+      ),
     ];
     return Padding(
       // Dock already clears the home indicator; keep a small gap only.

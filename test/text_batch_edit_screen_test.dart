@@ -26,6 +26,7 @@ void main() {
   Future<TextBatchEditResult? Function()> open(
     WidgetTester tester, {
     CaptionReview? review,
+    List<TextOverlay>? overlays,
   }) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
@@ -40,7 +41,7 @@ void main() {
             onPressed: () async => result = await Navigator.of(context).push(
               MaterialPageRoute<TextBatchEditResult>(
                 builder: (_) => TextBatchEditScreen(
-                  overlays: [a, b, sticker],
+                  overlays: overlays ?? [a, b, sticker],
                   onNarration: review == null ? null : (_, _) async => 0,
                   review: review,
                 ),
@@ -78,7 +79,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('text-batch-edit')), findsNothing);
     expect(result()!.editId, b.id);
+    expect(result()!.applyToAll, isFalse);
     expect(result()!.changes[a.id]!.text, 'new', reason: 'typed words kept');
+  });
+
+  testWidgets('the button on top moves all, starting from the first', (
+    tester,
+  ) async {
+    final result = await open(tester);
+    await tester.enterText(find.byKey(Key('text-batch-field-${b.id}')), 'new');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('text-batch-move-all')));
+    await tester.pumpAndSettle();
+    expect(result()!.editId, a.id);
+    expect(result()!.applyToAll, isTrue);
+    expect(result()!.changes[b.id]!.text, 'new', reason: 'typed words kept');
+  });
+
+  testWidgets('a single text has nothing to move along', (tester) async {
+    await open(tester, overlays: [a, sticker]);
+    expect(find.byKey(const Key('text-batch-move-all')), findsNothing);
   });
 
   for (final written in [true, false]) {
