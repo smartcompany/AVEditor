@@ -1142,5 +1142,8 @@
   "videoCutPartBusy": "{count}개 중 {index}번째 영상을 저장하고 있어요",
   "videoCutPartsSaved": "영상 {count}개를 앨범에 저장했어요.",
   "videoCutPartsSavedFiles": "영상 {count}개를 폴더에 저장했어요.",
-  "videoCutPartsStopped": "{total}개 중 {count}개까지 저장했어요."
+  "videoCutPartsStopped": "{total}개 중 {count}개까지 저장했어요.",
+  "sceneDeleteTitle": "{what, select, captions{이 장면의 자막도 삭제할까요?} captionsVoice{이 장면의 자막과 음성도 삭제할까요?} texts{이 장면의 텍스트도 삭제할까요?} textsVoice{이 장면의 텍스트와 음성도 삭제할까요?} voice{이 장면의 음성도 삭제할까요?} other{이 장면의 텍스트와 음성도 삭제할까요?}}",
+  "sceneDeleteAll": "{what, select, captions{자막도 삭제} captionsVoice{자막과 음성도 삭제} texts{텍스트도 삭제} textsVoice{텍스트와 음성도 삭제} voice{음성도 삭제} other{텍스트와 음성도 삭제}}",
+  "sceneDeleteVideo": "영상만 삭제"
 }

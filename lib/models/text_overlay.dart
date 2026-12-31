@@ -55,6 +55,7 @@ class TextOverlay {
     this.stickerPreviewUrl,
     this.effect,
     this.beatHits = const [],
+    this.madeByAi = false,
   }) : id = id ?? const Uuid().v4();
 
   final String id;
@@ -117,6 +118,10 @@ class TextOverlay {
   /// times are the video's, so they stay on the music when it is trimmed.
   final List<BeatHit> beatHits;
 
+  /// Written by the AI: the app calls it a caption, not a text. False in
+  /// projects from before this existed.
+  final bool madeByAi;
+
   bool get isText => kind == OverlayKind.text;
   bool get isSticker => kind == OverlayKind.sticker;
   bool get isEffect => kind == OverlayKind.effect;
@@ -149,6 +154,7 @@ class TextOverlay {
     Object? stickerGiphyId = _unset,
     Object? stickerPreviewUrl = _unset,
     VideoEffect? effect,
+    bool? madeByAi,
   }) {
     return TextOverlay(
       id: id,
@@ -193,6 +199,7 @@ class TextOverlay {
           : stickerPreviewUrl as String?,
       effect: effect ?? this.effect,
       beatHits: beatHits,
+      madeByAi: madeByAi ?? this.madeByAi,
     );
   }
 
@@ -249,6 +256,7 @@ class TextOverlay {
       stickerPreviewUrl: stickerPreviewUrl,
       effect: effect,
       beatHits: beatHits,
+      madeByAi: madeByAi,
     );
   }
 
@@ -278,6 +286,7 @@ class TextOverlay {
     if (stickerPreviewUrl != null) 'stickerPreviewUrl': stickerPreviewUrl,
     if (effect != null) 'effect': effect!.toJson(),
     if (beatHits.isNotEmpty) 'beatHits': BeatHit.listToJson(beatHits),
+    if (madeByAi) 'madeByAi': true,
     'textAlign': textAlign.name,
     'alignmentX': alignment.x,
     'alignmentY': alignment.y,
@@ -310,6 +319,7 @@ class TextOverlay {
       stickerPreviewUrl: json['stickerPreviewUrl'] as String?,
       effect: VideoEffect.tryParse(json['effect']),
       beatHits: BeatHit.listFromJson(json['beatHits']),
+      madeByAi: json['madeByAi'] as bool? ?? false,
       textAlign: _textAlignFromJson(json['textAlign'] as String?),
       alignment: Alignment(
         (json['alignmentX'] as num?)?.toDouble() ?? 0,

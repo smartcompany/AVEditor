@@ -110,7 +110,7 @@ bool canPlayAtSpeed(ClipSegment segment, double speed) =>
 
 /// Sets the speed of the clip [segmentId]. Overlays keep to the picture they
 /// were placed on: those over the clip stretch with it, later ones move with
-/// the clips behind it. Music and recordings stay where they are, as on trim.
+/// the clips behind it. For the voices see `voicesFollowing`; music stays put.
 ({List<ClipSegment> segments, List<TextOverlay> overlays}) changeClipSpeed(
   List<ClipSegment> segments,
   List<TextOverlay> overlays, {
@@ -136,7 +136,8 @@ bool canPlayAtSpeed(ClipSegment segment, double speed) =>
 /// Puts a copy of the clip [segmentId] right behind it, at the same speed and
 /// volume. The transition stays on the cut to the clip that followed, so it
 /// moves to the copy. Overlays behind the clip move on with their picture, and
-/// one that runs past the clip runs over the copy too; music stays put.
+/// one that runs past the clip runs over the copy too. For the voices see
+/// `voicesFollowing`; music stays put.
 ({List<ClipSegment> segments, List<TextOverlay> overlays, ClipSegment copy})?
 duplicateClip(
   List<ClipSegment> segments,

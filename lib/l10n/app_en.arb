@@ -1795,5 +1795,10 @@
   "videoCutPartsSavedFiles": "Saved {count} videos to the folder.",
   "@videoCutPartsSavedFiles": {"placeholders": {"count": {"type": "int"}}},
   "videoCutPartsStopped": "Saved {count} of {total} videos.",
-  "@videoCutPartsStopped": {"placeholders": {"count": {"type": "int"}, "total": {"type": "int"}}}
+  "@videoCutPartsStopped": {"placeholders": {"count": {"type": "int"}, "total": {"type": "int"}}},
+  "sceneDeleteTitle": "{what, select, captions{Delete this scene’s captions too?} captionsVoice{Delete this scene’s captions and voice too?} texts{Delete this scene’s texts too?} textsVoice{Delete this scene’s texts and voice too?} voice{Delete this scene’s voice too?} other{Delete this scene’s texts and voice too?}}",
+  "@sceneDeleteTitle": {"placeholders": {"what": {"type": "String"}}},
+  "sceneDeleteAll": "{what, select, captions{Delete captions too} captionsVoice{Delete captions and voice too} texts{Delete texts too} textsVoice{Delete texts and voice too} voice{Delete voice too} other{Delete texts and voice too}}",
+  "@sceneDeleteAll": {"placeholders": {"what": {"type": "String"}}},
+  "sceneDeleteVideo": "Delete video only"
 }

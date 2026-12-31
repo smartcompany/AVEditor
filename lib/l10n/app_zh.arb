@@ -1142,5 +1142,8 @@
   "videoCutPartBusy": "正在保存第{index}个，共{count}个",
   "videoCutPartsSaved": "已将{count}个视频保存到相册。",
   "videoCutPartsSavedFiles": "已将{count}个视频保存到文件夹。",
-  "videoCutPartsStopped": "已保存{total}个中的{count}个。"
+  "videoCutPartsStopped": "已保存{total}个中的{count}个。",
+  "sceneDeleteTitle": "{what, select, captions{要同时删除此场景的字幕吗？} captionsVoice{要同时删除此场景的字幕和语音吗？} texts{要同时删除此场景的文字吗？} textsVoice{要同时删除此场景的文字和语音吗？} voice{要同时删除此场景的语音吗？} other{要同时删除此场景的文字和语音吗？}}",
+  "sceneDeleteAll": "{what, select, captions{同时删除字幕} captionsVoice{同时删除字幕和语音} texts{同时删除文字} textsVoice{同时删除文字和语音} voice{同时删除语音} other{同时删除文字和语音}}",
+  "sceneDeleteVideo": "仅删除视频"
 }

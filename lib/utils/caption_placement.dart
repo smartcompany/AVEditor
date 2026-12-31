@@ -98,6 +98,7 @@ TextOverlay captionLike(
       alignment: sample.alignment,
       offset: sample.offset,
       rotation: sample.rotation,
+      madeByAi: true,
     ).withLookOf(sample),
   );
   if (sample.rotation != 0) return caption;

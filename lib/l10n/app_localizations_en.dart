@@ -3180,4 +3180,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String videoCutPartsStopped(int count, int total) {
     return 'Saved $count of $total videos.';
   }
+
+  @override
+  String sceneDeleteTitle(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'captions': 'Delete this scene’s captions too?',
+      'captionsVoice': 'Delete this scene’s captions and voice too?',
+      'texts': 'Delete this scene’s texts too?',
+      'textsVoice': 'Delete this scene’s texts and voice too?',
+      'voice': 'Delete this scene’s voice too?',
+      'other': 'Delete this scene’s texts and voice too?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String sceneDeleteAll(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'captions': 'Delete captions too',
+      'captionsVoice': 'Delete captions and voice too',
+      'texts': 'Delete texts too',
+      'textsVoice': 'Delete texts and voice too',
+      'voice': 'Delete voice too',
+      'other': 'Delete texts and voice too',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get sceneDeleteVideo => 'Delete video only';
 }

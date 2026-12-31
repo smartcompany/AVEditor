@@ -3048,4 +3048,33 @@ class AppLocalizationsKo extends AppLocalizations {
   String videoCutPartsStopped(int count, int total) {
     return '$total개 중 $count개까지 저장했어요.';
   }
+
+  @override
+  String sceneDeleteTitle(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'captions': '이 장면의 자막도 삭제할까요?',
+      'captionsVoice': '이 장면의 자막과 음성도 삭제할까요?',
+      'texts': '이 장면의 텍스트도 삭제할까요?',
+      'textsVoice': '이 장면의 텍스트와 음성도 삭제할까요?',
+      'voice': '이 장면의 음성도 삭제할까요?',
+      'other': '이 장면의 텍스트와 음성도 삭제할까요?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String sceneDeleteAll(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'captions': '자막도 삭제',
+      'captionsVoice': '자막과 음성도 삭제',
+      'texts': '텍스트도 삭제',
+      'textsVoice': '텍스트와 음성도 삭제',
+      'voice': '음성도 삭제',
+      'other': '텍스트와 음성도 삭제',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get sceneDeleteVideo => '영상만 삭제';
 }

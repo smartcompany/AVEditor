@@ -573,7 +573,11 @@ class AllInOneService {
             ),
       ],
     ]) {
-      overlays.addAll(placeOnNewOverlayLanes(overlays, kind));
+      overlays.addAll(
+        placeOnNewOverlayLanes(overlays, [
+          for (final overlay in kind) overlay.copyWith(madeByAi: true),
+        ]),
+      );
     }
 
     final narration = <ProjectMusic>[];

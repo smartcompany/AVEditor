@@ -5615,6 +5615,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved {count} of {total} videos.'**
   String videoCutPartsStopped(int count, int total);
+
+  /// No description provided for @sceneDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{what, select, captions{Delete this scene’s captions too?} captionsVoice{Delete this scene’s captions and voice too?} texts{Delete this scene’s texts too?} textsVoice{Delete this scene’s texts and voice too?} voice{Delete this scene’s voice too?} other{Delete this scene’s texts and voice too?}}'**
+  String sceneDeleteTitle(String what);
+
+  /// No description provided for @sceneDeleteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'{what, select, captions{Delete captions too} captionsVoice{Delete captions and voice too} texts{Delete texts too} textsVoice{Delete texts and voice too} voice{Delete voice too} other{Delete texts and voice too}}'**
+  String sceneDeleteAll(String what);
+
+  /// No description provided for @sceneDeleteVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete video only'**
+  String get sceneDeleteVideo;
 }
 
 class _AppLocalizationsDelegate

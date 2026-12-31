@@ -2998,4 +2998,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String videoCutPartsStopped(int count, int total) {
     return '已保存$total个中的$count个。';
   }
+
+  @override
+  String sceneDeleteTitle(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'captions': '要同时删除此场景的字幕吗？',
+      'captionsVoice': '要同时删除此场景的字幕和语音吗？',
+      'texts': '要同时删除此场景的文字吗？',
+      'textsVoice': '要同时删除此场景的文字和语音吗？',
+      'voice': '要同时删除此场景的语音吗？',
+      'other': '要同时删除此场景的文字和语音吗？',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String sceneDeleteAll(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'captions': '同时删除字幕',
+      'captionsVoice': '同时删除字幕和语音',
+      'texts': '同时删除文字',
+      'textsVoice': '同时删除文字和语音',
+      'voice': '同时删除语音',
+      'other': '同时删除文字和语音',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get sceneDeleteVideo => '仅删除视频';
 }

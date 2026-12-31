@@ -47,6 +47,7 @@ import 'package:aveditor/services/effect_ad_unlock_service.dart';
 import 'package:aveditor/services/premium_usage.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/widgets/premium_export_sheet.dart';
+import 'package:aveditor/widgets/scene_delete_dialog.dart';
 import 'package:aveditor/widgets/selection_action_bar.dart';
 import 'package:aveditor/screens/clip_frame_screen.dart';
 import 'package:aveditor/screens/export_share_screen.dart';
@@ -87,6 +88,7 @@ import 'package:aveditor/utils/music_timeline_ops.dart';
 import 'package:aveditor/utils/duration_format.dart';
 import 'package:aveditor/utils/editor_sheet_metrics.dart';
 import 'package:aveditor/utils/overlay_event_log.dart';
+import 'package:aveditor/utils/picture_follow.dart';
 import 'package:aveditor/utils/timeline_math.dart';
 import 'package:aveditor/widgets/canvas_ratio_sheet.dart';
 import 'package:aveditor/widgets/clip_speed_bar.dart';
@@ -133,6 +135,12 @@ const _textPreviewGiveUp = Duration(seconds: 3);
 @visibleForTesting
 bool playheadPastPicture(Duration playhead, Duration videoEnd) =>
     playhead > videoEnd + _pastPictureTolerance;
+
+typedef _Picture = ({
+  List<ClipSegment> segments,
+  List<TextOverlay> overlays,
+  List<ProjectMusic> tracks,
+});
 
 class EditorScreen extends StatefulWidget {
   const EditorScreen({
@@ -2561,11 +2569,15 @@ class _EditorScreenState extends State<EditorScreen>
     );
   }
 
-  void _mutate(void Function(VideoProject project) apply) {
+  /// [sameStep]: goes on with the last change, e.g. a drag; undo takes back both.
+  void _mutate(
+    void Function(VideoProject project) apply, {
+    bool sameStep = false,
+  }) {
     final project = _project;
     if (project == null || _applyingHistory) return;
     final rollback = _snapshot();
-    _history.record(rollback);
+    if (!sameStep) _history.record(rollback);
     try {
       // Pin before the edit so a reorder can never become the canvas basis.
       project.pinCanvasSource();
@@ -2864,6 +2876,16 @@ class _EditorScreenState extends State<EditorScreen>
       segmentId: segmentId,
     );
     if (result == null) return;
+    final at = project.segments.indexWhere((s) => s.id == segmentId);
+    final clipEnd = clipStartOnTimeline(project.segments, at + 1);
+    final tracks = voicesFollowing(
+      project.musicTracks,
+      before: project.overlays,
+      after: result.overlays,
+      move: (voice) => voice.timelineStart >= clipEnd
+          ? voice.timelineStart + result.copy.duration
+          : voice.timelineStart,
+    );
     _pauseIfPlaying();
     _track('segment_duplicated', {'count': result.segments.length});
     _mutate((p) {
@@ -2873,9 +2895,13 @@ class _EditorScreenState extends State<EditorScreen>
       p.overlays
         ..clear()
         ..addAll(result.overlays);
+      p.musicTracks
+        ..clear()
+        ..addAll(tracks);
       _syncPackedDuration(p);
       _selectedSegmentId = result.copy.id;
     });
+    unawaited(_syncMusicPlayback());
     // Onto the copy, so it is clear where it went.
     final index = project.segments.indexWhere((s) => s.id == result.copy.id);
     final land = _usesPackedPlayhead
@@ -2885,17 +2911,72 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(_attachTimelineCompositor(resume: false, seekTo: land));
   }
 
-  void _deleteSelectedSegment() {
+  /// The clips with their texts and sound, to move these along with a change.
+  _Picture _pictureOf(VideoProject project) => (
+    segments: [...project.segments],
+    overlays: [...project.overlays],
+    tracks: [...project.musicTracks],
+  );
+
+  /// Texts and voices go along with the clips, which were [before] (see
+  /// [followPicture]). Old one-file projects time texts on the file itself.
+  void _followPicture(VideoProject project, _Picture before) {
+    if (project.mediaAssets.isEmpty) return;
+    final moved = followPicture(
+      before: before.segments,
+      after: project.segments,
+      overlays: before.overlays,
+      tracks: before.tracks,
+    );
+    project.overlays
+      ..clear()
+      ..addAll(moved.overlays);
+    project.musicTracks
+      ..clear()
+      ..addAll(moved.tracks);
+  }
+
+  /// Asks first when texts or voices belong to the clip alone: they go with
+  /// it, or only the clip goes and all else stays where it is.
+  Future<void> _deleteSelectedSegment() async {
     final project = _project;
     final segmentId = _selectedSegmentId;
     if (project == null || segmentId == null || _exporting) return;
 
+    final before = _pictureOf(project);
     final updated = deleteSegment(project.segments, segmentId);
+    final gone = project.mediaAssets.isEmpty
+        ? null
+        : goneKind(
+            (overlays: before.overlays, tracks: before.tracks),
+            followPicture(
+              before: before.segments,
+              after: updated,
+              overlays: before.overlays,
+              tracks: before.tracks,
+            ),
+          );
+    var follow = true;
+    if (gone != null) {
+      _pauseIfPlaying();
+      final choice = await showSceneDeleteDialog(context, gone);
+      _track('scene_delete_choice', {
+        'what': gone.name,
+        'choice': switch (choice) {
+          true => 'all',
+          false => 'video',
+          null => 'cancel',
+        },
+      });
+      if (choice == null || !mounted) return;
+      follow = choice;
+    }
     _track('segment_deleted', {'left': updated.length});
     _mutate((p) {
       p.segments
         ..clear()
         ..addAll(updated);
+      if (follow) _followPicture(p, before);
       _syncPackedDuration(p);
       _selectedSegmentId = null;
       _selectedTransitionAfterIndex = null;
@@ -2903,6 +2984,7 @@ class _EditorScreenState extends State<EditorScreen>
     final land = updated.isEmpty
         ? Duration.zero
         : clampDuration(_playhead, Duration.zero, project.duration);
+    unawaited(_syncMusicPlayback());
     unawaited(() async {
       await _attachTimelineCompositor(resume: false, seekTo: land);
       if (!mounted) return;
@@ -4379,7 +4461,12 @@ class _EditorScreenState extends State<EditorScreen>
   /// Multi-source: rebuild the pack from the dragged lengths and keep the
   /// preview on that centre — do not seek the handle/end (that is the
   /// post-release settle target). On pointer-up we land on the edge.
+  /// The timeline when the drag of a clip's edge began. Texts follow from
+  /// here, so dragging back brings back what was cut away on the way.
+  _Picture? _trimStartPicture;
+
   void _onEdgeFramePreview(Duration? sourceTime) {
+    if (sourceTime == null) _trimStartPicture = null;
     final controller = _controller;
     final project = _project;
     if (project == null || (controller == null && !_hasControllerlessTransport))
@@ -4391,6 +4478,7 @@ class _EditorScreenState extends State<EditorScreen>
       _lastEdgePreviewSeek = null;
       _pendingPackedEdgeSeek = land;
       _scrubPlayhead = null;
+      unawaited(_syncMusicPlayback());
       // Pointer-up: seek the edge so settle / header move matches the handle.
       unawaited(_drainPackedEdgeRebuild());
       return;
@@ -6203,6 +6291,22 @@ class _EditorScreenState extends State<EditorScreen>
       segmentId: segment.id,
       speed: speed,
     );
+    final clipStart = clipStartOnTimeline(project.segments, index);
+    final tracks = voicesFollowing(
+      fitMusicToPicture(
+        project.musicTracks,
+        before: exportTimelineDuration(project.segments),
+        after: exportTimelineDuration(changed.segments),
+      ),
+      before: project.overlays,
+      after: changed.overlays,
+      move: (voice) => retimedForSpeed(
+        voice.timelineStart,
+        clipStart,
+        segment.duration,
+        segment.copyWith(speed: speed).duration,
+      ),
+    );
     _track('clip_speed_changed', {'speed': speed});
     _mutate((p) {
       p.segments
@@ -6211,8 +6315,12 @@ class _EditorScreenState extends State<EditorScreen>
       p.overlays
         ..clear()
         ..addAll(changed.overlays);
+      p.musicTracks
+        ..clear()
+        ..addAll(tracks);
       _syncPackedDuration(p);
     });
+    unawaited(_syncMusicPlayback());
     unawaited(_attachTimelineCompositor(resume: false, seekTo: land));
   }
 
@@ -8179,9 +8287,16 @@ class _EditorScreenState extends State<EditorScreen>
         },
         onMusicChanged: _replaceMusicClip,
         onSegmentChanged: (segment) {
-          _mutate((p) {
+          _mutate(sameStep: _trimStartPicture != null, (p) {
             final i = p.segments.indexWhere((s) => s.id == segment.id);
-            if (i >= 0) p.segments[i] = segment;
+            if (i < 0) return;
+            final old = p.segments[i];
+            final trimmed =
+                old.start != segment.start || old.end != segment.end;
+            if (trimmed) _trimStartPicture ??= _pictureOf(p);
+            p.segments[i] = segment;
+            final before = _trimStartPicture;
+            if (trimmed && before != null) _followPicture(p, before);
             _syncPackedDuration(p);
           });
           _syncVideoAudioVolume();
@@ -8189,13 +8304,16 @@ class _EditorScreenState extends State<EditorScreen>
           // this mutation so seeks use the already-dragged duration.
         },
         onSegmentsReordered: (segments) {
+          final before = _pictureOf(project);
           _mutate((p) {
             p.segments
               ..clear()
               ..addAll(segments);
+            _followPicture(p, before);
             _selectedTransitionAfterIndex = null;
             _syncPackedDuration(p);
           });
+          unawaited(_syncMusicPlayback());
         },
         onMusicSelected: (music) {
           setState(() {

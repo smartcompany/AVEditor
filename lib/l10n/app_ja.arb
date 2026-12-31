@@ -1142,5 +1142,8 @@
   "videoCutPartBusy": "{count}本中{index}本目を保存しています",
   "videoCutPartsSaved": "動画{count}本をアルバムに保存しました。",
   "videoCutPartsSavedFiles": "動画{count}本をフォルダに保存しました。",
-  "videoCutPartsStopped": "{total}本中{count}本まで保存しました。"
+  "videoCutPartsStopped": "{total}本中{count}本まで保存しました。",
+  "sceneDeleteTitle": "{what, select, captions{このシーンの字幕も削除しますか？} captionsVoice{このシーンの字幕と音声も削除しますか？} texts{このシーンのテキストも削除しますか？} textsVoice{このシーンのテキストと音声も削除しますか？} voice{このシーンの音声も削除しますか？} other{このシーンのテキストと音声も削除しますか？}}",
+  "sceneDeleteAll": "{what, select, captions{字幕も削除} captionsVoice{字幕と音声も削除} texts{テキストも削除} textsVoice{テキストと音声も削除} voice{音声も削除} other{テキストと音声も削除}}",
+  "sceneDeleteVideo": "動画だけ削除"
 }
