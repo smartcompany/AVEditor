@@ -316,12 +316,15 @@ class AutoCaptionService {
   /// them) or `pass` (a saved free run); the server logs it per call.
   /// [payLength] is what the sheet priced the run by.
   /// [skipMuted] leaves out clips the user turned the sound off for.
+  /// [keepLanguages] leaves out what is said in any other language; it counts
+  /// for `run` only. Null keeps all.
   Future<List<CaptionCue>> generate(
     VideoProject project, {
     AutoCaptionSource source = AutoCaptionSource.video,
     CaptionRange? range,
     bool skipMuted = false,
     required String language,
+    Set<String>? keepLanguages,
     String paidWith = 'ad',
     required Duration payLength,
     required void Function(AutoCaptionPhase phase, double progress) onProgress,
@@ -418,6 +421,7 @@ class AutoCaptionService {
         await m4aFile.readAsBytes(),
         seconds: seconds,
         language: language,
+        keepLanguages: keepLanguages,
         paidWith: paidWith,
         payLength: payLength,
         onUploaded: () => onProgress(AutoCaptionPhase.transcribe, 0),
@@ -463,6 +467,7 @@ class AutoCaptionService {
     Uint8List audio, {
     required double seconds,
     required String language,
+    required Set<String>? keepLanguages,
     required String paidWith,
     required Duration payLength,
     required VoidCallback onUploaded,
@@ -477,7 +482,10 @@ class AutoCaptionService {
         client,
         'transcribe',
         audio,
-        query: {if (language != 'auto') 'lang': language},
+        query: {
+          if (language != 'auto') 'lang': language,
+          'keep': ?keepLanguages?.join(','),
+        },
         headers: {
           'Content-Type': 'audio/mp4',
           'x-audio-seconds': seconds.toStringAsFixed(2),

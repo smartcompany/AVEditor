@@ -48,7 +48,7 @@ final class NativeVideoEnginePlugin: NSObject, FlutterPlugin {
       // Same canvas size → cheap item swap on the live texture. A size change
       // (basis clip deleted, empty timeline refilled with another aspect)
       // needs a new session, or the old render size stretches the new frame.
-      var prebuilt: (item: AVPlayerItem, width: Int, height: Int)?
+      var prebuilt: TimelinePreview?
       if let session {
         do {
           let built = try makeTimelinePreviewItem(args: args)
@@ -59,6 +59,7 @@ final class NativeVideoEnginePlugin: NSObject, FlutterPlugin {
               "textureId": session.textureId,
               "width": session.renderWidth,
               "height": session.renderHeight,
+              "sourceAspect": built.sourceAspect,
               "durationMs": max(0, durationMs),
             ])
             return
@@ -87,6 +88,7 @@ final class NativeVideoEnginePlugin: NSObject, FlutterPlugin {
           "textureId": session.textureId,
           "width": session.renderWidth,
           "height": session.renderHeight,
+          "sourceAspect": built.sourceAspect,
           "durationMs": max(0, durationMs),
         ])
       } catch {

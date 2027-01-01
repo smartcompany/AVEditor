@@ -1203,7 +1203,20 @@
     }
   },
   "autoCaptionsStylePreview": "Your captions look like this",
-  "autoCaptionsUseCredits": "Start with {cost} credits (balance {balance})",
+  "autoCaptionsCreateWithCredits": "Create captions with {cost} credits",
+  "@autoCaptionsCreateWithCredits": {
+    "description": "ending: Korean particle after the number, closed = 으로, open = 로",
+    "placeholders": {
+      "cost": {
+        "type": "int"
+      },
+      "ending": {
+        "type": "String"
+      }
+    }
+  },
+  "autoCaptionsCreateWithAd": "Watch an ad to create captions",
+  "autoCaptionsUseCredits": "Make it with {cost} credits (you have {balance})",
   "@autoCaptionsUseCredits": {
     "placeholders": {
       "cost": {

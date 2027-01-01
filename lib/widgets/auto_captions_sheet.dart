@@ -288,6 +288,14 @@ Future<AutoCaptionOptions?> showAutoCaptionOptions(
                                           l10n.autoCaptionsSubscribeToUse,
                                       subscribersOnly:
                                           l10n.autoCaptionsSubscribersOnly,
+                                      affordable: (
+                                        credits: (cost) =>
+                                            l10n.autoCaptionsCreateWithCredits(
+                                              cost,
+                                              _numberEnding(cost),
+                                            ),
+                                        ad: l10n.autoCaptionsCreateWithAd,
+                                      ),
                                     ),
                                     featureId: featureId,
                                     units: units,
@@ -527,6 +535,11 @@ const autoCaptionsFeatureId = 'auto_captions';
 const sceneCaptionsFeatureId = 'scene_captions';
 const autoCutAiFeatureId = 'auto_cut_ai';
 
+/// How [number] ends when read in Korean, for the particle after it:
+/// "closed" takes 으로 (3, 6, 10), "open" takes 로 (2, 4, 5).
+String _numberEnding(int number) =>
+    const {0, 3, 6}.contains(number % 10) ? 'closed' : 'open';
+
 /// What [aiPayButtons] say for one AI feature.
 class AiPayLabels {
   const AiPayLabels({
@@ -534,7 +547,12 @@ class AiPayLabels {
     required this.subscribeToUse,
     required this.subscribersOnly,
     this.free,
+    this.affordable,
   });
+
+  /// The credits and ad buttons when the credits are enough; null = the same
+  /// words as when they are short.
+  final ({String Function(int cost) credits, String ad})? affordable;
 
   /// The free run's buttons and the notes under them, for a feature without
   /// ads; null = those that speak of no ad.
@@ -634,7 +652,7 @@ List<Widget> aiPayButtons(
     ];
   }
 
-  // Short on credits: say why only after "크레딧 N으로 시작" is tapped.
+  // Short on credits: say why only after "크레딧 N개로 만들기" is tapped.
   // A free user is offered a plan (monthly credits), a subscriber is told
   // when credits refill. The ad button stays on the sheet behind it.
   Future<void> explainShort() async {
@@ -686,17 +704,29 @@ List<Widget> aiPayButtons(
 
   final offersPlans = plansLead && !subscribed && !canPay;
 
-  // Affordable: credits lead (most will use them), the ad stays below for
-  // those saving credits. Otherwise the ad leads and the credits button
+  final affordable = canPay ? labels.affordable : null;
+  final creditsLabel =
+      affordable?.credits(cost) ?? l10n.autoCaptionsUseCredits(cost, balance);
+
+  // Affordable: credits lead (most will use them), the ad stays below as
+  // faint text for those saving credits. Otherwise the ad leads and the credits button
   // explains how to get some.
   final adButton = SizedBox(
     width: double.infinity,
-    child: (canPay || offersPlans ? OutlinedButton.icon : FilledButton.icon)(
-      key: Key('$keyPrefix-start'),
-      icon: const Icon(Icons.play_circle_outline),
-      onPressed: () => onStart(AutoCaptionPayment.ad),
-      label: Text(labels.watchAd),
-    ),
+    child: canPay
+        ? TextButton.icon(
+            key: Key('$keyPrefix-start'),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.muted),
+            icon: const Icon(Icons.play_circle_outline),
+            onPressed: () => onStart(AutoCaptionPayment.ad),
+            label: Text(affordable?.ad ?? labels.watchAd),
+          )
+        : (offersPlans ? OutlinedButton.icon : FilledButton.icon)(
+            key: Key('$keyPrefix-start'),
+            icon: const Icon(Icons.play_circle_outline),
+            onPressed: () => onStart(AutoCaptionPayment.ad),
+            label: Text(labels.watchAd),
+          ),
   );
   final creditsButton = SizedBox(
     width: double.infinity,
@@ -704,7 +734,7 @@ List<Widget> aiPayButtons(
       key: Key('$keyPrefix-start-credits'),
       icon: const Icon(Icons.toll_outlined),
       onPressed: canPay ? payWithCredits : explainShort,
-      label: Text(l10n.autoCaptionsUseCredits(cost, balance)),
+      label: Text(creditsLabel),
     ),
   );
   final plansButton = SizedBox(
@@ -737,7 +767,7 @@ List<Widget> aiPayButtons(
           key: Key('$keyPrefix-start-credits'),
           icon: const Icon(Icons.toll_outlined),
           onPressed: canPay ? payWithCredits : explainShort,
-          label: Text(l10n.autoCaptionsUseCredits(cost, balance)),
+          label: Text(creditsLabel),
         ),
       ),
     ];

@@ -124,6 +124,7 @@ class NativeVideoEnginePlugin :
                 "durationMs" to current.durationMs,
                 "width" to current.width,
                 "height" to current.height,
+                "sourceAspect" to enginePlan.sourceAspect,
               ),
             )
             return
@@ -152,6 +153,7 @@ class NativeVideoEnginePlugin :
               "durationMs" to enginePlan.durationMs,
               "width" to enginePlan.width,
               "height" to enginePlan.height,
+              "sourceAspect" to enginePlan.sourceAspect,
             ),
           )
         } catch (e: Exception) {

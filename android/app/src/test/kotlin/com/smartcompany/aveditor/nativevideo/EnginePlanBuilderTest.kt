@@ -120,7 +120,8 @@ class EnginePlanBuilderTest {
     )
     assertEquals(9000L, plan.totalMs)
     val a = plan.tracks.flatMap { it }.filter { it.sourcePath == "/a.mp4" }.sortedBy { it.compStartMs }
-    assertEquals(listOf(0L to 7000L, 7000L to 1000L), a.map { it.srcStartMs to it.srcDurMs })
+    // The whole clip, then its last frame held: no file is left past the cut.
+    assertEquals(listOf(0L to 8000L, 7990L to 1L), a.map { it.srcStartMs to it.srcDurMs })
   }
 
   /** Same file cut in two, only the first part fast: each keeps its speed. */

@@ -311,7 +311,7 @@ void main() {
         adPays ? findsNothing : findsOneWidget,
       );
       expect(
-        find.text('크레딧 ${adPays ? 10 : 30}으로 시작 (잔액 100)'),
+        find.text('크레딧 ${adPays ? 10 : 30}으로 자막 생성'),
         findsOneWidget,
       );
       await tester.tap(credits);

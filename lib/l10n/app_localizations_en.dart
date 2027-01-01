@@ -2091,8 +2091,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoCaptionsStylePreview => 'Your captions look like this';
 
   @override
+  String autoCaptionsCreateWithCredits(int cost, String ending) {
+    return 'Create captions with $cost credits';
+  }
+
+  @override
+  String get autoCaptionsCreateWithAd => 'Watch an ad to create captions';
+
+  @override
   String autoCaptionsUseCredits(int cost, int balance) {
-    return 'Start with $cost credits (balance $balance)';
+    return 'Make it with $cost credits (you have $balance)';
   }
 
   @override

@@ -15,6 +15,7 @@ internal object EnginePlanBuilder {
     val height: Int,
     val sourcePath: String,
     val hasAudio: Boolean,
+    val sourceAspect: Double,
     val blends: List<BlendWindow> = emptyList(),
     val layers: List<EngineLayer> = emptyList(),
     /** Clip sound spans (back to back, at clip speed); falls back to [layers]. */
@@ -71,7 +72,10 @@ internal object EnginePlanBuilder {
     val canvasFrame = segments.firstNotNullOfOrNull {
       ClipFrame.parse((it as? Map<*, *>)?.get("canvasFrame"))
     }
-    val meta = NativeVideoEngineMedia.probeOriented(probePath, canvasFrame)
+    val canvasAspect = segments.firstNotNullOfOrNull {
+      ((it as? Map<*, *>)?.get("canvasAspect") as? Number)?.toDouble()
+    }
+    val meta = NativeVideoEngineMedia.probeOriented(probePath, canvasFrame, canvasAspect)
     val packed = NativeVideoEngineMedia.packSegmentsForEngine(segments, sourcePath)
     val totalMs = maxOf(packed.totalMs, requestedDurationMs.toLong().coerceAtLeast(0L))
     val pieces = JSONArray()
@@ -164,6 +168,7 @@ internal object EnginePlanBuilder {
       height = meta.height,
       sourcePath = sourcePath,
       hasAudio = meta.hasAudio,
+      sourceAspect = meta.sourceAspect,
       blends = packed.blends.toList(),
       layers = layers,
       audioLayers = audioLayers,

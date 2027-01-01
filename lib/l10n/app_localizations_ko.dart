@@ -2018,8 +2018,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCaptionsStylePreview => '자막은 이렇게 보여요';
 
   @override
+  String autoCaptionsCreateWithCredits(int cost, String ending) {
+    String _temp0 = intl.Intl.selectLogic(ending, {
+      'closed': '으로',
+      'other': '로',
+    });
+    return '크레딧 $cost$_temp0 자막 생성';
+  }
+
+  @override
+  String get autoCaptionsCreateWithAd => '광고 보고 자막 생성';
+
+  @override
   String autoCaptionsUseCredits(int cost, int balance) {
-    return '크레딧 $cost으로 시작 (잔액 $balance)';
+    return '크레딧 $cost개로 만들기 ($balance개 보유)';
   }
 
   @override

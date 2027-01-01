@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:aveditor/l10n/app_localizations.dart';
+import 'package:aveditor/models/canvas_ratio.dart';
 import 'package:aveditor/models/clip_frame.dart';
 import 'package:aveditor/models/clip_segment.dart';
 import 'package:aveditor/models/export_quality_profile.dart';
@@ -95,6 +96,17 @@ void main() {
       ).single;
       expect(encoded['frame'], _frame.toJson());
       expect(encoded['canvasFrame'], _frame.toJson());
+      expect(encoded, isNot(contains('canvasAspect')));
+    });
+
+    test('the native side gets the ratio the user chose, once', () {
+      final project = _project([_clip('1'), _clip('2')])
+        ..canvas = CanvasRatio.vertical;
+      final encoded = encodeCompositionSegments(
+        project.segments,
+        project: project,
+      );
+      expect([for (final s in encoded) ?s['canvasAspect']], [9 / 16]);
     });
 
     test('a clip on its own takes the canvas along, one of several not', () {

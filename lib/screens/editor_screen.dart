@@ -3032,9 +3032,8 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void>? _timelineAttachTask;
 
   void _applyNativePreviewAspect() {
-    final engine = NativeVideoEngine.instance;
-    if (engine.previewWidth <= 0 || engine.previewHeight <= 0) return;
-    final next = engine.previewWidth / engine.previewHeight;
+    final next = NativeVideoEngine.instance.sourceAspect;
+    if (next == null || next <= 0) return;
     if ((next - _sourceAspect).abs() < 0.0001) return;
     _sourceAspect = next;
     if (mounted) setState(() {});
@@ -3093,7 +3092,8 @@ class _EditorScreenState extends State<EditorScreen>
     // Include sequence length so music/text tails past picture rebuild the
     // native black pad (segment signature alone stays the same).
     final sig =
-        '${timelineCompositionSignature(project.segments)}|${_sequenceDuration.inMilliseconds}';
+        '${timelineCompositionSignature(project.segments)}|${_sequenceDuration.inMilliseconds}'
+        '|${project.canvas.name}';
     if (project.segments.isEmpty) {
       if (sig == _timelineSig && !NativeVideoEngine.instance.isTimelineActive) {
         return;
@@ -6244,7 +6244,9 @@ class _EditorScreenState extends State<EditorScreen>
     final project = _project;
     if (project == null || ratio == project.canvas) return;
     _track('canvas_ratio_changed', {'ratio': ratio.name});
+    final land = _playhead;
     _mutate((p) => p.canvas = ratio);
+    unawaited(_attachTimelineCompositor(seekTo: land));
   }
 
   /// The selected clip when its speed can change (videos, not photos).
@@ -7357,18 +7359,21 @@ class _EditorScreenState extends State<EditorScreen>
 
     // Timeline preview owns canvas size; the hard-cut VideoPlayerController
     // may still be the orphaned first import (wrong aspect after replace).
-    final sourceAspect =
-        NativeVideoEngine.instance.isTimelineActive &&
-            NativeVideoEngine.instance.previewWidth > 0 &&
-            NativeVideoEngine.instance.previewHeight > 0
-        ? NativeVideoEngine.instance.previewWidth /
-              NativeVideoEngine.instance.previewHeight
+    final engine = NativeVideoEngine.instance;
+    final sourceAspect = engine.isTimelineActive && engine.sourceAspect != null
+        ? engine.sourceAspect!
         : (_sourceAspect > 0
               ? _sourceAspect
               : (controller != null && controller.value.aspectRatio != 0
                     ? controller.value.aspectRatio
                     : 9 / 16));
     final canvasAspect = project.canvas.frameAspect(sourceAspect);
+    final previewAspect =
+        engine.isTimelineActive &&
+            engine.previewWidth > 0 &&
+            engine.previewHeight > 0
+        ? engine.previewWidth / engine.previewHeight
+        : sourceAspect;
     final inTextStudio = _inTextStudio;
     final studioOverlay = _textStudioOverlay;
     final editingOverlay = _editingOverlay;
@@ -7550,7 +7555,7 @@ class _EditorScreenState extends State<EditorScreen>
                                                     VideoPreviewWithOverlays(
                                                       key: _previewKey,
                                                       videoAspectRatio:
-                                                          sourceAspect,
+                                                          previewAspect,
                                                       canvasAspectRatio:
                                                           canvasAspect,
                                                       videoChild: Stack(

@@ -293,7 +293,7 @@ void main() {
     await tester.tap(find.text('AI 음성'));
     await settle(tester);
     expect(find.byKey(const Key('narration-start')), findsNothing);
-    expect(find.text('크레딧 60으로 시작 (잔액 100)'), findsOneWidget);
+    expect(find.text('크레딧 60개로 만들기 (100개 보유)'), findsOneWidget);
     expect(
       find.text('광고로는 음성 약 1분 30초까지 만들 수 있어요. 더 길면 크레딧으로 만들어요.'),
       findsOneWidget,
@@ -319,7 +319,7 @@ void main() {
     await tester.tap(find.text('AI 음성'));
     await settle(tester);
     expect(find.byKey(const Key('narration-start')), findsOneWidget);
-    expect(find.text('크레딧 20으로 시작 (잔액 100)'), findsOneWidget);
+    expect(find.text('크레딧 20개로 만들기 (100개 보유)'), findsOneWidget);
     expect(find.text('AI 음성은 음성 1분 30초마다 20 크레딧이에요.'), findsOneWidget);
   });
 

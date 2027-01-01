@@ -2012,8 +2012,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoCaptionsStylePreview => '字幕はこう表示されます';
 
   @override
+  String autoCaptionsCreateWithCredits(int cost, String ending) {
+    return 'クレジット$costで字幕を作成';
+  }
+
+  @override
+  String get autoCaptionsCreateWithAd => '広告を見て字幕を作成';
+
+  @override
   String autoCaptionsUseCredits(int cost, int balance) {
-    return 'クレジット$costで開始（残高 $balance）';
+    return 'クレジット$cost個で作成（保有 $balance個）';
   }
 
   @override

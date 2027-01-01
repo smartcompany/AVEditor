@@ -122,19 +122,35 @@ object NativeVideoEngineMedia {
     val width: Int,
     val height: Int,
     val hasAudio: Boolean,
+    /** Width / height of the clip itself. */
+    val sourceAspect: Double,
   )
 
-  /** Preview-sized orientation used by the native timeline engine. */
-  internal fun probeOriented(sourcePath: String, frame: ClipFrame? = null): OrientedMeta {
+  /**
+   * Preview-sized frame used by the native timeline engine: that of the clip,
+   * or [canvasAspect] around it when the user chose a ratio, so that each clip
+   * is fitted into the real frame, as in the export.
+   */
+  internal fun probeOriented(
+    sourcePath: String,
+    frame: ClipFrame? = null,
+    canvasAspect: Double? = null,
+  ): OrientedMeta {
     val probed = probe(sourcePath)
     val sourceW = (probed["width"] as? Int) ?: 720
     val sourceH = (probed["height"] as? Int) ?: 1280
-    val (w, h) = frame?.sizeOf(sourceW, sourceH) ?: Pair(sourceW, sourceH)
-    val longSide = max(w, h).coerceAtLeast(1)
+    val (clipW, clipH) = frame?.sizeOf(sourceW, sourceH) ?: Pair(sourceW, sourceH)
+    val sourceAspect = clipW.toDouble() / clipH.coerceAtLeast(1)
+    var w = clipW.toDouble()
+    var h = clipH.toDouble()
+    if (canvasAspect != null && canvasAspect > 0) {
+      if (canvasAspect < sourceAspect) h = w / canvasAspect else w = h * canvasAspect
+    }
+    val longSide = max(w, h).coerceAtLeast(1.0)
     val fit = min(1.0, 720.0 / longSide)
     val outW = max(2, (kotlin.math.floor(w * fit / 2.0) * 2.0).toInt())
     val outH = max(2, (kotlin.math.floor(h * fit / 2.0) * 2.0).toInt())
-    return OrientedMeta(outW, outH, probed["hasAudio"] as? Boolean ?: false)
+    return OrientedMeta(outW, outH, probed["hasAudio"] as? Boolean ?: false, sourceAspect)
   }
 
   /** Segment packing for the C++ engine (visible pieces only; no gap fillers). */

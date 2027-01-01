@@ -11,9 +11,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createAndroidPublisher, requirePlayEnv } from './lib/play.mjs';
+import { createAndroidPublisher, readWhatsNew, requirePlayEnv } from './lib/play.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+/** Play refuses longer release notes. */
+const MAX_NOTES_LENGTH = 500;
 const CLIENT_DIR = path.resolve(__dirname, '../..');
 
 function parseArgs(argv) {
@@ -21,6 +23,7 @@ function parseArgs(argv) {
     aab: path.join(CLIENT_DIR, 'build/app/outputs/bundle/release/app-release.aab'),
     track: 'alpha',
     status: 'draft',
+    notes: null,
     dryRun: false,
     help: false,
   };
@@ -29,6 +32,7 @@ function parseArgs(argv) {
     if (a === '--aab') args.aab = path.resolve(argv[++i]);
     else if (a === '--track') args.track = argv[++i];
     else if (a === '--status') args.status = argv[++i];
+    else if (a === '--notes') args.notes = path.resolve(argv[++i]);
     else if (a === '--dry-run') args.dryRun = true;
     else if (a === '--help' || a === '-h') args.help = true;
   }
@@ -44,6 +48,7 @@ Options:
   --aab FILE         Default: client/build/app/outputs/bundle/release/app-release.aab
   --track alpha      internal | alpha (closed) | beta (open) | production | custom track id
   --status draft     draft | completed
+  --notes FILE       Release notes per locale (whats-new.json); default: none
   --dry-run          Show what would be uploaded
 `);
     return;
@@ -55,6 +60,17 @@ Options:
   console.log(`Package: ${packageName}`);
   console.log(`AAB:     ${args.aab} (${sizeMb} MB)`);
   console.log(`Track:   ${args.track} (status ${args.status})`);
+
+  const releaseNotes = args.notes
+    ? [...readWhatsNew(args.notes)].map(([language, text]) => ({ language, text }))
+    : [];
+  if (args.notes && releaseNotes.length === 0) throw new Error(`No release notes in ${args.notes}`);
+  for (const { language, text } of releaseNotes) {
+    console.log(`Notes:   ${language} (${text.length} characters)`);
+    if (text.length > MAX_NOTES_LENGTH) {
+      throw new Error(`${language} notes are over Play's ${MAX_NOTES_LENGTH} characters`);
+    }
+  }
   if (args.dryRun) return;
 
   const play = await createAndroidPublisher(jsonPath);
@@ -82,6 +98,7 @@ Options:
           {
             versionCodes: [String(bundle.versionCode)],
             status: args.status,
+            ...(releaseNotes.length > 0 && { releaseNotes }),
           },
         ],
       },

@@ -12,7 +12,7 @@ export default {
     subtitle: 'AI 자동 자막·여행 브이로그·동영상 만들기',
     promotionalText:
       '영상과 사진만 고르세요. AI 뚝딱이 좋은 장면을 골라 제목, 자막, 나레이션, 음악까지 넣어 한 번에 완성해요. 마음에 안 드는 곳만 고쳐서 바로 올리면 끝! 여행 영상 자막도 AI가 써 줘요. 처음이어도 쉬운 영상 편집 앱입니다.',
-    playShort: 'AI 자동 자막으로 여행 영상·쇼츠·릴스를 한 번에. 누구나 쉬운 영상 편집 앱',
+    playShort: '영상만 고르면 AI가 제목·자막·나레이션·음악까지 완성. 누구나 쉬운 영상 편집 앱',
     description: `
 영상과 사진만 고르세요.
 AI 뚝딱이 좋은 장면을 골라 제목, 자막, 나레이션, 음악까지 넣어 영상을 완성해요. 마음에 안 드는 곳만 고쳐서 바로 올리세요.
@@ -79,7 +79,7 @@ AI 뚝딱이 좋은 장면을 골라 제목, 자막, 나레이션, 음악까지 
     subtitle: 'AI Auto Captions, Reels & Vlog',
     promotionalText:
       'Just pick your clips. AI Magic Edit finds the best scenes and adds a title, captions, voice-over and music in one go. Fix what you like, then post. Easy from day one.',
-    playShort: 'AI auto captions for travel clips, Shorts & Reels. Video editing made easy.',
+    playShort: 'Pick clips and AI adds a title, captions, voice and music. Easy video editor.',
     description: `
 Just pick your videos and photos.
 AI Magic Edit chooses the best scenes and finishes your video with a title, captions, narration and music. Fix only the parts you want to change, then post.
@@ -146,7 +146,7 @@ Terms of Use: https://easyclip.coinpang.org/terms
     subtitle: 'AI自動字幕・旅行Vlog・動画作成アプリ',
     promotionalText:
       '動画と写真を選ぶだけ。AIおまかせが良い場面を選び、タイトル・字幕・ナレーション・音楽まで入れて一度に仕上げます。直したい所だけ直して、すぐ投稿。旅行動画の字幕もAIが書きます。はじめてでもかんたんな動画編集アプリです。',
-    playShort: 'AI自動字幕で旅行動画・ショート・リールをまとめて仕上げ。だれでも簡単な動画編集',
+    playShort: '動画を選ぶだけで、AIがタイトル・字幕・ナレーション・音楽まで仕上げ。だれでも簡単な動画編集',
     description: `
 動画と写真を選ぶだけ。
 AIおまかせが良い場面を選び、タイトル、字幕、ナレーション、音楽まで入れて動画を仕上げます。気になる所だけ直して、すぐに投稿できます。
@@ -212,7 +212,7 @@ AIおまかせが良い場面を選び、タイトル、字幕、ナレーショ
     subtitle: 'AI自动字幕·旅行Vlog·视频制作',
     promotionalText:
       '只需选好视频和照片，AI 一键成片会挑选精彩画面，并加入标题、字幕、旁白和音乐，一次完成。只改你想改的地方，马上发布。旅行视频的字幕也能交给 AI 来写。第一次用也很简单的视频剪辑应用。',
-    playShort: 'AI自动字幕，一次搞定旅行视频和短视频字幕。人人都会的视频剪辑应用',
+    playShort: '选好视频，AI自动加上标题、字幕、旁白和音乐。人人都会的视频剪辑应用',
     description: `
 只需选好视频和照片。
 AI 一键成片会挑选精彩画面，加入标题、字幕、旁白和音乐，直接完成视频。只改你想改的地方，马上就能发布。

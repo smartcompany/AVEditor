@@ -78,6 +78,7 @@ class TransitionBlendDrawTest {
       height = 1280,
       sourcePath = "",
       hasAudio = false,
+      sourceAspect = 720.0 / 1280,
       blends = packed.blends.toList(),
     )
     val first = timeline.blendDrawAt(packed.blends[0].startMs + 100, 3)!!

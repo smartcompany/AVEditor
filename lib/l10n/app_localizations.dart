@@ -3756,10 +3756,22 @@ abstract class AppLocalizations {
   /// **'Your captions look like this'**
   String get autoCaptionsStylePreview;
 
+  /// ending: Korean particle after the number, closed = 으로, open = 로
+  ///
+  /// In en, this message translates to:
+  /// **'Create captions with {cost} credits'**
+  String autoCaptionsCreateWithCredits(int cost, String ending);
+
+  /// No description provided for @autoCaptionsCreateWithAd.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch an ad to create captions'**
+  String get autoCaptionsCreateWithAd;
+
   /// No description provided for @autoCaptionsUseCredits.
   ///
   /// In en, this message translates to:
-  /// **'Start with {cost} credits (balance {balance})'**
+  /// **'Make it with {cost} credits (you have {balance})'**
   String autoCaptionsUseCredits(int cost, int balance);
 
   /// Mac: AI captions sheet button for non-subscribers; opens the paywall.

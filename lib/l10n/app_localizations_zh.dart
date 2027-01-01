@@ -1991,8 +1991,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCaptionsStylePreview => '字幕将这样显示';
 
   @override
+  String autoCaptionsCreateWithCredits(int cost, String ending) {
+    return '用 $cost 积分生成字幕';
+  }
+
+  @override
+  String get autoCaptionsCreateWithAd => '看广告生成字幕';
+
+  @override
   String autoCaptionsUseCredits(int cost, int balance) {
-    return '用 $cost 积分开始（余额 $balance）';
+    return '用 $cost 积分制作（现有 $balance）';
   }
 
   @override

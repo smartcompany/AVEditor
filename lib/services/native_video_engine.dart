@@ -67,6 +67,7 @@ class NativeVideoEngine {
   var _hasFrame = false;
   var _previewWidth = 720;
   var _previewHeight = 1280;
+  double? _sourceAspect;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
 
@@ -99,6 +100,10 @@ class NativeVideoEngine {
   bool get hasFrame => _hasFrame;
   int get previewWidth => _previewWidth;
   int get previewHeight => _previewHeight;
+
+  /// Width / height of the clip the Original canvas follows, while a timeline
+  /// is prepared. The preview has another shape when the user chose a ratio.
+  double? get sourceAspect => _sourceAspect;
   Duration get position => _position;
   Duration get duration => _duration;
   Stream<Duration> get positionStream => _positionController.stream;
@@ -196,6 +201,7 @@ class NativeVideoEngine {
       if (textureId == null) return null;
       _previewWidth = result?['width'] as int? ?? _previewWidth;
       _previewHeight = result?['height'] as int? ?? _previewHeight;
+      _sourceAspect = (result?['sourceAspect'] as num?)?.toDouble();
       final durationMs = result?['durationMs'] as int?;
       if (durationMs != null && durationMs > 0) {
         final platform = Duration(milliseconds: durationMs);
@@ -401,6 +407,7 @@ class NativeVideoEngine {
     _hasFrame = false;
     _previewWidth = 720;
     _previewHeight = 1280;
+    _sourceAspect = null;
     _position = Duration.zero;
     _duration = Duration.zero;
   }

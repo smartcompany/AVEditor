@@ -192,7 +192,7 @@ class AllInOneService {
       for (final clip in sent) clip.part(clip.range.start, clip.range.end),
     ]);
     // Both only read the files: side by side they take half as long.
-    final listening = _listen(joined)..ignore();
+    final listening = _listen(joined, locale)..ignore();
     final clip = await _pictures(joined, (v) {
       onProgress(AllInOnePhase.looking, 0.5 + v / 2);
     });
@@ -288,12 +288,19 @@ class AllInOneService {
 
   /// What is said in the clips of [joined]; empty when nothing is, null when
   /// it could not be made out: the video is worth having without it.
-  Future<List<CaptionCue>?> _listen(VideoProject joined) async {
+  ///
+  /// Only the language of the app counts, and that of the phone where the app
+  /// is not translated into it: other people's talk is no caption.
+  Future<List<CaptionCue>?> _listen(VideoProject joined, Locale locale) async {
     try {
       return await AutoCaptionService.instance.generate(
         joined,
         skipMuted: true,
         language: 'auto',
+        keepLanguages: {
+          locale.languageCode,
+          PlatformDispatcher.instance.locale.languageCode,
+        },
         paidWith: 'run',
         payLength: AutoCaptionService.speechDuration(joined),
         onProgress: (_, _) {},

@@ -1,4 +1,5 @@
 import 'package:aveditor/models/applied_transition.dart';
+import 'package:aveditor/models/canvas_ratio.dart';
 import 'package:aveditor/models/transition_item.dart';
 import 'package:aveditor/models/transition_role_effect.dart';
 import 'package:aveditor/models/clip_segment.dart';
@@ -165,6 +166,8 @@ List<Map<String, dynamic>> encodeCompositionSegments(
         'canvasSource': true,
         if (!project!.canvasFrame.isNone)
           'canvasFrame': project.canvasFrame.toJson(),
+        // The preview fits every clip into this shape, as the export does.
+        'canvasAspect': ?project.canvas.chosenAspect,
       },
       if (effect != null) ...{
         'transitionEffect': effect,

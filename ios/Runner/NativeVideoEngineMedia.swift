@@ -1828,7 +1828,16 @@ private func buildCustomExportInstructions(
   return instructions
 }
 
-func makeTimelinePreviewItem(args: [String: Any]) throws -> (item: AVPlayerItem, width: Int, height: Int) {
+struct TimelinePreview {
+  let item: AVPlayerItem
+  let width: Int
+  let height: Int
+  /// Width / height of the canvas clip itself, also when the user chose
+  /// another ratio for the frame.
+  let sourceAspect: Double
+}
+
+func makeTimelinePreviewItem(args: [String: Any]) throws -> TimelinePreview {
   guard let sourcePath = args["sourcePath"] as? String,
         let segments = args["segments"] as? [[String: Any]],
         !segments.isEmpty
@@ -1922,10 +1931,21 @@ func makeTimelinePreviewItem(args: [String: Any]) throws -> (item: AVPlayerItem,
   let natural = canvasVideo.naturalSize.applying(canvasVideo.preferredTransform)
   let upright = CGSize(width: abs(natural.width), height: abs(natural.height))
   let oriented = ClipFrame(canvasSegment?["canvasFrame"])?.size(of: upright) ?? upright
-  let fit = min(1.0, 720.0 / max(oriented.width, 1))
+  // The chosen ratio around the canvas clip: each clip is then fitted into the
+  // real frame, as in the export, not into the shape of the first one.
+  let sourceAspect = oriented.width / max(oriented.height, 1)
+  var frame = oriented
+  if let chosen = canvasSegment?["canvasAspect"] as? Double, chosen > 0 {
+    if chosen < sourceAspect {
+      frame.height = oriented.width / chosen
+    } else {
+      frame.width = oriented.height * chosen
+    }
+  }
+  let fit = min(1.0, 720.0 / max(frame.width, 1))
   let renderSize = CGSize(
-    width: max(2, floor(oriented.width * fit / 2) * 2),
-    height: max(2, floor(oriented.height * fit / 2) * 2)
+    width: max(2, floor(frame.width * fit / 2) * 2),
+    height: max(2, floor(frame.height * fit / 2) * 2)
   )
   // Per-clip preferredTransform lives on each placement. Using the probe
   // video's transform for every instruction flipped stills (photo upside-down).
@@ -1979,7 +1999,12 @@ func makeTimelinePreviewItem(args: [String: Any]) throws -> (item: AVPlayerItem,
   item.seekingWaitsForVideoCompositionRendering = true
   // Touch retainedAssets so still/probe AVURLAssets stay alive through build.
   _ = retainedAssets.count
-  return (item, Int(renderSize.width), Int(renderSize.height))
+  return TimelinePreview(
+    item: item,
+    width: Int(renderSize.width),
+    height: Int(renderSize.height),
+    sourceAspect: Double(sourceAspect)
+  )
 }
 
 private func buildSourceTimePreviewInstructions(
