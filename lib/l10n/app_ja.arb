@@ -888,7 +888,7 @@
   "editorToolDuck": "声の間は音を下げる",
   "editorToolReadAloud": "音声にする",
   "homeNewVideo": "動画を編集",
-  "homeEmptyBody": "作成した動画はここに自動保存されます",
+  "homeEmptyCaptionsHint": "動画を選ぶだけで、AIが字幕を書きます",
   "homeEmptyCaptions": "動画に字幕をつける",
   "homeToolFiles": "ファイル",
   "homeToolRecord": "撮影",

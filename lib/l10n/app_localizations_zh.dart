@@ -2168,7 +2168,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeNewVideo => '编辑视频';
 
   @override
-  String get homeEmptyBody => '您的作品会自动保存在这里';
+  String get homeEmptyCaptionsHint => '选好视频，AI 就会帮你写字幕';
 
   @override
   String get homeEmptyCaptions => '给我的视频加字幕';

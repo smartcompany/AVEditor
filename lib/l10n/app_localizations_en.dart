@@ -2281,7 +2281,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeNewVideo => 'Edit video';
 
   @override
-  String get homeEmptyBody => 'Your projects are saved here automatically';
+  String get homeEmptyCaptionsHint => 'Pick a video and AI writes the captions';
 
   @override
   String get homeEmptyCaptions => 'Caption my video';

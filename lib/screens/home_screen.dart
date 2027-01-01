@@ -32,6 +32,7 @@ import 'package:aveditor/widgets/home_banner.dart';
 import 'package:aveditor/widgets/loading_bar.dart';
 import 'package:aveditor/widgets/notification_prompt.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:permission_handler/permission_handler.dart'
     show openAppSettings;
 import 'package:share_lib/share_lib.dart';
@@ -656,28 +657,44 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         child: Column(
           children: [
             Expanded(
-              child: CustomScrollView(
-                slivers: [
-                  _buildAppBar(l10n),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.page,
+              child: NotificationListener<OverscrollIndicatorNotification>(
+                onNotification: _keepStill,
+                child: CustomScrollView(
+                  physics: PlatformHelper.supportsGallery
+                      ? const _HomeScrollPhysics(_bannerScroll)
+                      : null,
+                  slivers: [
+                    _buildAppBar(l10n),
+                    // Only the banner hides; the projects scroll below these.
+                    PinnedHeaderSliver(
+                      child: ColoredBox(
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.page,
+                              ),
+                              child: _buildStart(l10n),
+                            ),
+                            if (_projects.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppSpace.page,
+                                  AppSpace.l,
+                                  AppSpace.s,
+                                  AppSpace.xs,
+                                ),
+                                child: _buildProjectsHeader(l10n),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
-                    sliver: SliverToBoxAdapter(child: _buildStart(l10n)),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpace.page,
-                      AppSpace.l,
-                      AppSpace.s,
-                      AppSpace.xs,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: _buildProjectsHeader(l10n),
-                    ),
-                  ),
-                  _buildProjects(l10n),
-                ],
+                    _buildProjects(l10n),
+                    if (PlatformHelper.supportsGallery) _buildBannerRoom(),
+                  ],
+                ),
               ),
             ),
             if (_selecting && _projects.isNotEmpty) _buildDeleteBar(l10n),
@@ -687,13 +704,39 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     );
   }
 
-  /// The title and its buttons stay; the banner behind them scrolls away.
+  static const _toolbarHeight = 56.0;
+
+  /// How far Home scrolls until the banner is out of sight.
+  static const _bannerScroll = HomeBanner.height - _toolbarHeight;
+
+  /// Android stretches the whole page at its end, pinned buttons included.
+  bool _keepStill(OverscrollIndicatorNotification edge) {
+    if (edge.depth == 0 && !edge.leading) edge.disallowIndicator();
+    return false;
+  }
+
+  /// Empty space under few or no projects, just enough for the banner to
+  /// scroll all the way out of sight.
+  Widget _buildBannerRoom() {
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final needed = constraints.viewportMainAxisExtent + _bannerScroll;
+        return SliverToBoxAdapter(
+          child: SizedBox(
+            height: math.max(0, needed - constraints.precedingScrollExtent),
+          ),
+        );
+      },
+    );
+  }
+
+  /// The title and its buttons stay; the banner behind them fades.
   Widget _buildAppBar(AppLocalizations l10n) {
     return SliverAppBar(
       pinned: true,
       centerTitle: false,
       titleSpacing: AppSpace.page,
-      toolbarHeight: 56,
+      toolbarHeight: _toolbarHeight,
       expandedHeight: PlatformHelper.supportsGallery ? HomeBanner.height : null,
       title: Text(
         l10n.appTitle,
@@ -729,10 +772,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         const SizedBox(width: AppSpace.s),
       ],
       flexibleSpace: PlatformHelper.supportsGallery
-          ? FlexibleSpaceBar(
-              collapseMode: CollapseMode.pin,
-              background: HomeBanner(onOpen: _openBanner),
-            )
+          ? _FadingBanner(child: HomeBanner(onOpen: _openBanner))
           : null,
     );
   }
@@ -864,7 +904,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       child: Row(
         children: [
           Expanded(child: Text(l10n.projectsSection, style: AppType.title)),
-          if (!_projectsLoading && _projects.isNotEmpty)
+          if (!_projectsLoading)
             TextButton(
               onPressed: _loading ? null : _toggleSelecting,
               style: TextButton.styleFrom(foregroundColor: AppTheme.muted),
@@ -887,28 +927,31 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       );
     }
     if (_projects.isEmpty) {
+      if (!PlatformHelper.supportsGallery) {
+        return const SliverToBoxAdapter(child: SizedBox.shrink());
+      }
       return SliverToBoxAdapter(
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.page,
-            vertical: AppSpace.xxl,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.page,
+            AppSpace.xl,
+            AppSpace.page,
+            AppSpace.xxl,
           ),
           child: Column(
             children: [
               Text(
-                l10n.homeEmptyBody,
+                l10n.homeEmptyCaptionsHint,
                 textAlign: TextAlign.center,
                 style: AppType.caption.copyWith(fontSize: 14),
               ),
-              if (PlatformHelper.supportsGallery) ...[
-                const SizedBox(height: AppSpace.l),
-                FilledButton.tonalIcon(
-                  key: const Key('home-empty-captions'),
-                  onPressed: _loading ? null : _captionFirstVideo,
-                  icon: const Icon(Icons.subtitles_outlined),
-                  label: Text(l10n.homeEmptyCaptions),
-                ),
-              ],
+              const SizedBox(height: AppSpace.m),
+              FilledButton.tonalIcon(
+                key: const Key('home-empty-captions'),
+                onPressed: _loading ? null : _captionFirstVideo,
+                icon: const Icon(Icons.subtitles_outlined),
+                label: Text(l10n.homeEmptyCaptions),
+              ),
             ],
           ),
         ),
@@ -974,6 +1017,112 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
         ),
       ),
     );
+  }
+}
+
+/// Keeps the banner in its place while Home scrolls up over it, and fades it
+/// out on the way; back in when Home comes down again.
+class _FadingBanner extends StatelessWidget {
+  const _FadingBanner({required this.child});
+
+  final Widget child;
+
+  /// Gone by the time this much of its room is left.
+  static const _goneAt = 0.35;
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = context
+        .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>()!;
+    final room =
+        (bar.currentExtent - bar.minExtent) / (bar.maxExtent - bar.minExtent);
+    final opacity = ((room - _goneAt) / (1 - _goneAt)).clamp(0.0, 1.0);
+    return ClipRect(
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        minHeight: bar.maxExtent,
+        maxHeight: bar.maxExtent,
+        child: IgnorePointer(
+          ignoring: opacity == 0,
+          // Nobody sees it move: rests until it is back.
+          child: TickerMode(
+            enabled: opacity > 0,
+            child: Opacity(opacity: opacity, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A light flick hides the banner or brings it back; it never stays half
+/// hidden. With few projects Home ends where the banner is gone: no pulling
+/// further and springing back.
+class _HomeScrollPhysics extends ScrollPhysics {
+  const _HomeScrollPhysics(this.bannerScroll, {super.parent});
+
+  final double bannerScroll;
+
+  static const _stiffness = 200.0;
+
+  @override
+  SpringDescription get spring =>
+      SpringDescription.withDampingRatio(mass: 0.5, stiffness: _stiffness);
+
+  bool _endsWithBanner(ScrollMetrics position) =>
+      // Half a pixel for rounding.
+      position.maxScrollExtent <= bannerScroll + 0.5;
+
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
+    final at = position.pixels;
+    final free = super.createBallisticSimulation(position, velocity);
+    if (at <= 0 || at >= bannerScroll) return free;
+    final hide = switch (velocity) {
+      > 0 => true,
+      < 0 => false,
+      // Let go without a flick: on the way the finger went.
+      _ => switch (position is ScrollPosition
+          ? position.userScrollDirection
+          : ScrollDirection.idle) {
+        ScrollDirection.reverse => true,
+        ScrollDirection.forward => false,
+        ScrollDirection.idle => at >= bannerScroll / 2,
+      },
+    };
+    // A strong flick runs on into the projects.
+    if (hide && free != null && !_endsWithBanner(position)) {
+      if (free.x(_longest) > bannerScroll) return free;
+    }
+    final target = hide ? bannerScroll : 0.0;
+    // Any faster and it would shoot past the target.
+    final fastest = (target - at).abs() * math.sqrt(_stiffness / spring.mass);
+    return ScrollSpringSimulation(
+      spring,
+      at,
+      target,
+      velocity.clamp(-fastest, fastest),
+      tolerance: toleranceFor(position),
+    );
+  }
+
+  /// Seconds after which any flick has come to rest.
+  static const _longest = 10.0;
+
+  @override
+  _HomeScrollPhysics applyTo(ScrollPhysics? ancestor) =>
+      _HomeScrollPhysics(bannerScroll, parent: buildParent(ancestor));
+
+  @override
+  double applyBoundaryConditions(ScrollMetrics position, double value) {
+    final end = position.maxScrollExtent;
+    if (value > end && _endsWithBanner(position)) {
+      return value - math.max(end, position.pixels);
+    }
+    return super.applyBoundaryConditions(position, value);
   }
 }
 

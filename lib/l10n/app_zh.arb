@@ -888,7 +888,7 @@
   "editorToolDuck": "说话时降低音量",
   "editorToolReadAloud": "转语音",
   "homeNewVideo": "编辑视频",
-  "homeEmptyBody": "您的作品会自动保存在这里",
+  "homeEmptyCaptionsHint": "选好视频，AI 就会帮你写字幕",
   "homeEmptyCaptions": "给我的视频加字幕",
   "homeToolFiles": "文件",
   "homeToolRecord": "拍摄",

@@ -4086,11 +4086,11 @@ abstract class AppLocalizations {
   /// **'Edit video'**
   String get homeNewVideo;
 
-  /// No description provided for @homeEmptyBody.
+  /// No description provided for @homeEmptyCaptionsHint.
   ///
   /// In en, this message translates to:
-  /// **'Your projects are saved here automatically'**
-  String get homeEmptyBody;
+  /// **'Pick a video and AI writes the captions'**
+  String get homeEmptyCaptionsHint;
 
   /// No description provided for @homeEmptyCaptions.
   ///

@@ -2195,7 +2195,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeNewVideo => '動画を編集';
 
   @override
-  String get homeEmptyBody => '作成した動画はここに自動保存されます';
+  String get homeEmptyCaptionsHint => '動画を選ぶだけで、AIが字幕を書きます';
 
   @override
   String get homeEmptyCaptions => '動画に字幕をつける';

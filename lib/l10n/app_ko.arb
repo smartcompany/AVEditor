@@ -888,7 +888,7 @@
   "editorToolDuck": "말할 때 줄이기",
   "editorToolReadAloud": "음성으로",
   "homeNewVideo": "새 영상 편집",
-  "homeEmptyBody": "만든 영상은 여기에 자동으로 저장돼요",
+  "homeEmptyCaptionsHint": "영상만 고르면 AI가 자막을 써 줘요",
   "homeEmptyCaptions": "내 영상에 자막 달기",
   "homeToolFiles": "파일",
   "homeToolRecord": "촬영",

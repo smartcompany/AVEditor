@@ -2206,7 +2206,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get homeNewVideo => '새 영상 편집';
 
   @override
-  String get homeEmptyBody => '만든 영상은 여기에 자동으로 저장돼요';
+  String get homeEmptyCaptionsHint => '영상만 고르면 AI가 자막을 써 줘요';
 
   @override
   String get homeEmptyCaptions => '내 영상에 자막 달기';

@@ -1319,7 +1319,7 @@
   "editorToolDuck": "Lower for voice",
   "editorToolReadAloud": "Read aloud",
   "homeNewVideo": "Edit video",
-  "homeEmptyBody": "Your projects are saved here automatically",
+  "homeEmptyCaptionsHint": "Pick a video and AI writes the captions",
   "homeEmptyCaptions": "Caption my video",
   "homeToolFiles": "Files",
   "homeToolRecord": "Record",
