@@ -4,7 +4,11 @@
   "pickFromGallery": "Choose from gallery",
   "addTimelineMedia": "Add video or photo",
   "galleryPickerTitle": "Gallery",
-  "galleryPickerHint": "Tap to select. Long-press to preview.",
+  "galleryPickerHint": "Tap to select. Use the top-right icon to enlarge.",
+  "galleryBackgroundsHint": "Tap to select.",
+  "galleryPurposeCaptions": "Pick a video and AI writes the captions",
+  "galleryPurposeAllInOne": "Just pick videos and AI finishes the edit",
+  "galleryPurposeFirstFree": "First one free",
   "galleryKindVideos": "Videos",
   "galleryKindPhotos": "Photos",
   "galleryKindLivePhotos": "Live Photos",
@@ -1183,8 +1187,9 @@
   "@autoCaptionsFailedRecognize": {
     "description": "Auto captions: on-device recognition failed (not a network problem)"
   },
-  "timelineEditAllTexts": "Text & voice",
-  "textBatchEditTitle": "Text & voice",
+  "timelineEditAllTexts": "Edit text",
+  "timelineVoice": "Voice",
+  "textBatchEditTitle": "Edit text",
   "textBatchEditSave": "Save",
   "textBatchHint": "Tap the words to change them. Tap 'Move & style' on the right to set the position, size and style on the video, then apply it to all texts.",
   "textBatchMoveAll": "Move all captions",
@@ -1314,12 +1319,19 @@
   "editorToolDuck": "Lower for voice",
   "editorToolReadAloud": "Read aloud",
   "homeNewVideo": "Edit video",
-  "homeNewVideoHint": "From photos & videos",
-  "homeEmptyTitle": "No videos yet",
   "homeEmptyBody": "Your projects are saved here automatically",
+  "homeEmptyCaptions": "Caption my video",
   "homeToolFiles": "Files",
   "homeToolRecord": "Record",
   "homeToolShare": "Share",
+  "homeToolCaptions": "AI captions",
+  "homeBannerAllInOne": "Pick clips, AI does the rest",
+  "homeBannerCaptions": "AI writes your captions",
+  "homeBannerAutoCut": "Cut right to the music",
+  "homeBannerVideoTitle": "First Snow",
+  "homeBannerVideoCaption": "All wrapped up",
+  "homeBannerTalk1": "Hi everyone!",
+  "homeBannerTalk2": "So excited today",
   "cameraAccessDenied": "Camera access is off. Allow the camera in Settings to start recording.",
   "videoPickFailed": "Couldn't open the video. Please try again, or pick another video if it keeps failing.",
   "exportFailedRetry": "Export failed. Please try again in a moment. If it keeps failing, restart the app and try again.",
@@ -1358,13 +1370,7 @@
     }
   },
   "exportSourceMissingOk": "OK",
-  "homeShowcaseTitle": "AI writes the captions for you",
-  "homeShowcaseBody": "Add a travel clip and AI watches the scenes and writes captions that fit.",
-  "homeShowcaseCaptionMine": "Caption my video",
-  "homeShowcaseBadge": "AI captions",
   "showcaseCaption1": "Stand before the Temple of Garni.",
-  "showcaseCaption2": "It is the last standing pagan temple.",
-  "showcaseCaption3": "Admire the ancient basalt columns.",
   "homeToolPhoto": "Photo edit",
   "photoEditTitle": "Photo edit",
   "photoToolCollage": "Collage",
@@ -1671,12 +1677,49 @@
   "autoCutAiFreeUsed": "The free AI auto cut was already used on this phone. Tap again to make one another way.",
   "allInOne": "AI Magic Edit",
   "allInOneHint": "Just pick videos and photos, AI makes the finished video",
-  "allInOneIntro": "AI watches your clips, picks the scenes and adds a title, captions, narration and music. You can change anything afterwards.",
-  "allInOneEditorIntro": "Finishes the video on your timeline. Texts and music you added stay, and one undo brings everything back.",
-  "allInOneLengthNote": "The video is kept under 3 minutes, ready for Shorts. Want a certain length? Write it below.",
-  "allInOneRatio": "Screen ratio",
-  "allInOneRatioVertical": "Vertical 9:16 (Shorts)",
-  "allInOneRatioOriginal": "Same as original",
+  "allInOneIntro": "You can change anything afterwards.",
+  "allInOneEditorIntro": "Texts and music you added stay, and one undo brings everything back.",
+  "allInOneHeadline": "Scenes, title, captions and music, done by AI",
+  "allInOneRatioVerticalNote": "Shorts · 9:16",
+  "allInOneRatioOriginalNote": "As filmed",
+  "allInOneRatioProjectNote": "As it is now",
+  "allInOneVoiceFemale": "Female voice",
+  "allInOneVoiceMale": "Male voice",
+  "allInOneOnCaptions": "Captions",
+  "allInOneOnMusic": "Music",
+  "allInOneOnClosing": "Closing",
+  "allInOneUseCredits": "Make it with {cost} credits",
+  "@allInOneUseCredits": {
+    "placeholders": {
+      "cost": {
+        "type": "int"
+      }
+    }
+  },
+  "allInOneCreditsLeft": "You have {balance}",
+  "@allInOneCreditsLeft": {
+    "placeholders": {
+      "balance": {
+        "type": "int"
+      }
+    }
+  },
+  "allInOneAdPerDay": "{count, plural, =1{Once a day} other{{count} times a day}}",
+  "@allInOneAdPerDay": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allInOneStepLooking": "Look through the video",
+  "allInOneStepListening": "Listen for speech",
+  "allInOneStepPlanning": "Plan scenes and captions",
+  "allInOneStepSpeaking": "Make the narration",
+  "allInOneStepFinishing": "Finish up",
+  "allInOneLengthNote": "If you give no length, it stays under 3 minutes.",
+  "allInOneRatioVertical": "Vertical",
+  "allInOneRatioOriginal": "Original",
   "allInOneDetails": "More settings",
   "allInOneWishHint": "e.g. 30 seconds, upbeat, focus on the dog",
   "allInOneTitleSection": "Title",
@@ -1744,6 +1787,7 @@
   "allInOneFailedSaved": "The video could not be finished. Your next one is free.",
   "allInOneOffline": "Could not reach the AI. Check your network and try again.",
   "allInOneWatchAd": "Watch an ad to make it",
+  "allInOneWithAd": "Watch an ad",
   "allInOneAdNote": "{count, plural, =1{You can make one video a day with an ad.} other{You can make {count} videos a day with ads.}} It plays while the AI works.",
   "@allInOneAdNote": {
     "placeholders": {
@@ -1767,8 +1811,6 @@
   "@autoCutAboutSeconds": {
     "placeholders": {"seconds": {"type": "int"}}
   },
-  "homeAllInOneHint": "Pick clips, AI does the rest",
-  "homeAutoCutHint": "Edited to the music",
   "homeCutVideo": "Cut media",
   "homeCutVideoHint": "Trim, split, get audio",
   "videoCutAdd": "Add video",

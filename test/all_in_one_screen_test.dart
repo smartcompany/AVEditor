@@ -148,6 +148,7 @@ void main() {
     Size size = const Size(320, 568),
     bool edited = false,
     CanvasRatio canvas = CanvasRatio.original,
+    double frameHeight = 1920,
   }) async {
     tester.view
       ..physicalSize = size
@@ -168,7 +169,7 @@ void main() {
                   MaterialPageRoute<AllInOneEdit>(
                     builder: (_) => AllInOneScreen(
                       project: _project(length)..canvas = canvas,
-                      frameHeight: 1920,
+                      frameHeight: frameHeight,
                       edited: edited,
                       service: service,
                     ),
@@ -373,6 +374,70 @@ void main() {
       isA<FilledButton>(),
     );
     expect(find.byKey(adButton), findsOneWidget);
+    // Side by side, each with what it takes.
+    expect(
+      tester.getCenter(find.byKey(adButton)).dy,
+      tester.getCenter(find.byKey(const Key('all-in-one-start-credits'))).dy,
+    );
+    expect(find.text(ko.allInOneCreditsLeft(5)), findsOneWidget);
+    expect(find.text(ko.allInOneAdPerDay(1)), findsOneWidget);
+    expect(find.byKey(const Key('all-in-one-ad-note')), findsNothing);
+  });
+
+  testWidgets('without a voice its step is left out', (tester) async {
+    final going = Completer<AllInOneEdit>();
+    await open(tester, _FakeService(() => going.future));
+    await tester.tap(find.byKey(const Key('all-in-one-narration')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('all-in-one-start-free')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('all-in-one-step-planning')), findsOneWidget);
+    expect(find.byKey(const Key('all-in-one-step-speaking')), findsNothing);
+    going.complete(_edit);
+    await tester.pumpAndSettle();
+  });
+
+  for (final locale in AppLocalizations.supportedLocales) {
+    testWidgets('at work, and two ways to pay, on a small phone ($locale)', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await withAd(balance: 15);
+      final going = Completer<AllInOneEdit>();
+      await open(tester, _FakeService(() => going.future), locale: locale);
+      expect(find.byKey(adButton).hitTestable(), findsOneWidget);
+      await tester.tap(find.byKey(const Key('all-in-one-start-credits')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull);
+      expect(
+        find.byKey(const Key('all-in-one-cancel')).hitTestable(),
+        findsOneWidget,
+      );
+      going.complete(_edit);
+      await tester.pumpAndSettle();
+    });
+  }
+
+  testWidgets('the frame of the video to come follows the choice', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      _FakeService(() async => _edit),
+      size: const Size(400, 1000),
+      canvas: CanvasRatio.square,
+      frameHeight: 1080,
+    );
+    Size frame() =>
+        tester.getSize(find.byKey(const Key('all-in-one-result-frame')));
+    final before = frame();
+    await tester.tap(find.byKey(const Key('all-in-one-ratio-0')));
+    await tester.pumpAndSettle();
+    expect(frame().aspectRatio, closeTo(9 / 16, 0.01));
+    expect(frame(), isNot(before));
   });
 
   for (final locale in AppLocalizations.supportedLocales) {
@@ -464,7 +529,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('all-in-one-progress')), findsOneWidget);
-    expect(find.text('50%'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('all-in-one-step-speaking')),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.check_circle_rounded), findsNWidgets(3));
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(results, isEmpty);
@@ -491,7 +563,7 @@ void main() {
         home: const HomeScreen(),
       ),
     );
-    final button = find.text(AppLocalizationsKo().allInOne);
+    final button = find.byKey(const Key('home-all-in-one'));
     expect(button, findsOneWidget);
     // Whatever the prices say.
     CreditService.instance.debugSet(balance: 0, costs: {'auto_captions': 2});
@@ -557,7 +629,7 @@ void main() {
 
   testWidgets('asks for no length, only says how long it gets', (tester) async {
     await open(tester, _FakeService(() async => _edit));
-    expect(find.byKey(const Key('all-in-one-length-note')), findsOneWidget);
+    expect(find.text(ko.allInOneLengthNote), findsOneWidget);
     expect(find.byKey(const Key('all-in-one-length-0')), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

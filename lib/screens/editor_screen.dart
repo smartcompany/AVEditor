@@ -47,6 +47,7 @@ import 'package:aveditor/screens/paywall_screen.dart';
 import 'package:aveditor/services/effect_ad_unlock_service.dart';
 import 'package:aveditor/services/premium_usage.dart';
 import 'package:aveditor/services/pro_service.dart';
+import 'package:aveditor/widgets/narration_sheet.dart';
 import 'package:aveditor/widgets/premium_export_sheet.dart';
 import 'package:aveditor/widgets/scene_delete_dialog.dart';
 import 'package:aveditor/widgets/selection_action_bar.dart';
@@ -2046,7 +2047,8 @@ class _EditorScreenState extends State<EditorScreen>
     await review.done.future;
   }
 
-  /// [how]: `narration`, `finish`, `back`, `left` (went on in
+  /// [how]: `narration`, `no_narration` (asked for, then not made), `finish`,
+  /// `back`, `left` (went on in
   /// the editor) or `gone` (no caption left).
   void _endCaptionReview(String how) {
     final review = _captionReview;
@@ -2103,17 +2105,48 @@ class _EditorScreenState extends State<EditorScreen>
     return clips.length;
   }
 
-  /// The text list, asked for by the user ([from]: `timeline` or `selection`).
-  void _openTextList(int lane, {required String from}) {
+  /// The text list of a lane, asked for on the timeline.
+  void _openTextList(int lane) {
     // A review left half way (another clip was tapped) is over.
     _endCaptionReview('left');
-    _track('text_list_open', {'from': from});
+    _track('text_list_open', {'from': 'timeline'});
     unawaited(_openTextBatchEdit(lane));
   }
 
-  /// "텍스트 편집·음성" of one timeline text lane: rewrite the words of its text
+  /// "음성" of a text lane ([from]: `timeline` or `selection`).
+  void _openLaneVoice(int lane, {required String from}) {
+    _endCaptionReview('left');
+    unawaited(_narrateTexts((o) => o.lane == lane, from: from));
+  }
+
+  bool _narrating = false;
+
+  /// Reads the texts that are [wanted] aloud, in timeline order, and puts the
+  /// voice on the audio track. Whether any was added. [from] also: `review`.
+  Future<bool> _narrateTexts(
+    bool Function(TextOverlay overlay) wanted, {
+    required String from,
+  }) async {
+    final project = _project;
+    if (project == null || _narrating) return false;
+    _narrating = true;
+    _track('narration_open', {'from': from});
+    _pauseIfPlaying();
+    try {
+      return await narrateOverlays(
+        context,
+        project.overlays.where((o) => o.isText && wanted(o)).toList()
+          ..sort((a, b) => a.start.compareTo(b.start)),
+        place: _addNarration,
+      );
+    } finally {
+      _narrating = false;
+    }
+  }
+
+  /// "텍스트 편집" of one timeline text lane: rewrite the words of its text
   /// clips on one page (time | text). Styles stay; each box refits its new
-  /// text. One undo step. Its "음성으로 만들기" adds spoken texts ([_addNarration]).
+  /// text. One undo step. After AI captions it may lead on to the voice.
   Future<void> _openTextBatchEdit(int lane) async {
     final project = _project;
     if (project == null) return;
@@ -2137,26 +2170,34 @@ class _EditorScreenState extends State<EditorScreen>
       MaterialPageRoute(
         builder: (_) => TextBatchEditScreen(
           overlays: listed,
-          onNarration: (audios, changes) async {
-            _applyTextBatchChanges(lane, changes, announce: false);
-            return _addNarration(audios);
-          },
           review: review?.content,
         ),
       ),
     );
     if (!mounted) return;
-    if (result?.editId == null) {
-      _endCaptionReview(switch (result) {
-        null => 'back',
-        TextBatchEditResult(narrated: true) => 'narration',
-        _ => 'finish',
-      });
+    if (result == null) {
+      _endCaptionReview('back');
+      return;
     }
-    if (result == null) return;
     final editId = result.editId;
-    _applyTextBatchChanges(lane, result.changes, announce: editId == null);
-    if (editId == null) return;
+    _applyTextBatchChanges(
+      lane,
+      result.changes,
+      announce: editId == null && !result.narrate,
+    );
+    if (result.narrate) {
+      final ids = {for (final o in listed) o.id};
+      final added = await _narrateTexts(
+        (o) => ids.contains(o.id),
+        from: 'review',
+      );
+      _endCaptionReview(added ? 'narration' : 'no_narration');
+      return;
+    }
+    if (editId == null) {
+      _endCaptionReview('finish');
+      return;
+    }
     _editTextOnVideo(
       editId,
       listIds: {for (final o in listed) o.id},
@@ -8258,8 +8299,12 @@ class _EditorScreenState extends State<EditorScreen>
         autoCaptionsLabel: context.l10n.timelineAutoCaptions,
         onEditLaneTexts: _exporting || _appendingMedia
             ? null
-            : (lane) => _openTextList(lane, from: 'timeline'),
+            : _openTextList,
         editLaneTextsLabel: context.l10n.timelineEditAllTexts,
+        onLaneVoice: _exporting || _appendingMedia
+            ? null
+            : (lane) => _openLaneVoice(lane, from: 'timeline'),
+        laneVoiceLabel: context.l10n.timelineVoice,
         selectedOverlayId: _selectedOverlayId,
         selectedSegmentId: _selectedSegmentId,
         selectedMusicId: _selectedMusicId,
@@ -9103,12 +9148,11 @@ class _EditorScreenState extends State<EditorScreen>
       }
       // While playing, the selection comes and goes by itself.
       if (_transportPlaying) return const [];
-      // Through the list, so the words are checked before they are spoken.
       final readAloud = SelectionAction(
         key: const ValueKey('selection-read-aloud'),
         icon: Icons.record_voice_over_outlined,
         label: l10n.editorToolReadAloud,
-        onPressed: () => _openTextList(overlay.lane, from: 'selection'),
+        onPressed: () => _openLaneVoice(overlay.lane, from: 'selection'),
       );
       // On screen it carries the other buttons itself.
       if (overlay.isVisibleAt(_playhead)) {

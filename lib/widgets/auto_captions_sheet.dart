@@ -548,11 +548,22 @@ class AiPayLabels {
     required this.subscribersOnly,
     this.free,
     this.affordable,
+    this.pair,
   });
 
   /// The credits and ad buttons when the credits are enough; null = the same
   /// words as when they are short.
   final ({String Function(int cost) credits, String ad})? affordable;
+
+  /// When credits and an ad can both pay: the two side by side, each with a
+  /// second line instead of a note below; null = one above the other.
+  final ({
+    String Function(int cost) credits,
+    String Function(int balance) left,
+    String ad,
+    String? adLimit,
+  })?
+  pair;
 
   /// The free run's buttons and the notes under them, for a feature without
   /// ads; null = those that speak of no ad.
@@ -773,6 +784,44 @@ List<Widget> aiPayButtons(
     ];
   }
   if (!sellsForCredits) return [adButton];
+  if (labels.pair case final pair? when canPay && adAllowed) {
+    return [
+      IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              flex: 2,
+              child: FilledButton(
+                key: Key('$keyPrefix-start'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.surfaceElevated,
+                  foregroundColor: AppTheme.ink,
+                  padding: _PairLabel.padding,
+                ),
+                onPressed: () => onStart(AutoCaptionPayment.ad),
+                child: _PairLabel(pair.ad, pair.adLimit, size: 14),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 3,
+              child: FilledButton(
+                key: Key('$keyPrefix-start-credits'),
+                style: FilledButton.styleFrom(padding: _PairLabel.padding),
+                onPressed: payWithCredits,
+                child: _PairLabel(
+                  pair.credits(cost),
+                  pair.left(balance),
+                  size: 16,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
   final buttons = [
     if (offersPlans) plansButton else if (canPay || !adAllowed) creditsButton,
     if (adAllowed) adButton,
@@ -788,6 +837,34 @@ List<Widget> aiPayButtons(
       Text(adNote, key: Key('$keyPrefix-ad-note'), style: muted),
     ],
   ];
+}
+
+/// What a button does, and a smaller line about it.
+class _PairLabel extends StatelessWidget {
+  const _PairLabel(this.text, this.note, {required this.size});
+
+  static const padding = EdgeInsets.symmetric(horizontal: 10, vertical: 9);
+
+  final String text;
+  final String? note;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      OneLineText(
+        text,
+        style: TextStyle(fontSize: size, fontWeight: FontWeight.w600),
+      ),
+      if (note case final note?)
+        OneLineText(
+          note,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400),
+        ),
+    ],
+  );
 }
 
 class _SetupLine extends StatelessWidget {

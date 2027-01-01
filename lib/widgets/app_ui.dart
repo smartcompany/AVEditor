@@ -189,6 +189,70 @@ class AppPill extends StatelessWidget {
   }
 }
 
+/// Two or three short choices side by side over the whole width.
+class AppSegments extends StatelessWidget {
+  const AppSegments({
+    super.key,
+    required this.labels,
+    required this.selected,
+    required this.onPick,
+    this.keyOf,
+  });
+
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onPick;
+  final Key Function(int index)? keyOf;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: AppTheme.background,
+      borderRadius: BorderRadius.circular(AppRadius.m),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(3),
+      child: Row(
+        children: [
+          for (final (i, label) in labels.indexed)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: i == selected,
+                child: Material(
+                  key: keyOf?.call(i),
+                  color: i == selected
+                      ? const Color(0xFF3A3A40)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.m - 3),
+                  child: InkWell(
+                    onTap: () => onPick(i),
+                    borderRadius: BorderRadius.circular(AppRadius.m - 3),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.s,
+                        vertical: 10,
+                      ),
+                      child: OneLineText(
+                        label,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.2,
+                          fontWeight: FontWeight.w600,
+                          color: i == selected ? AppTheme.ink : AppTheme.muted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Small pill button inside a row ("사용", "로그아웃").
 class AppPillButton extends StatelessWidget {
   const AppPillButton({

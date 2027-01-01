@@ -42,7 +42,6 @@ void main() {
               MaterialPageRoute<TextBatchEditResult>(
                 builder: (_) => TextBatchEditScreen(
                   overlays: overlays ?? [a, b, sticker],
-                  onNarration: review == null ? null : (_, _) async => 0,
                   review: review,
                 ),
               ),
@@ -124,7 +123,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('text-batch-edit')), findsNothing);
       expect(result()!.changes[a.id]!.text, 'new', reason: 'edits are kept');
-      expect(result()!.narrated, isFalse);
+      expect(result()!.narrate, isFalse);
     });
   }
+
+  testWidgets('the voice after captions reads the words as changed', (
+    tester,
+  ) async {
+    final result = await open(
+      tester,
+      review: const CaptionReview(doneText: 'Added 2', offerNarration: true),
+    );
+    await tester.enterText(find.byKey(Key('text-batch-field-${a.id}')), 'new');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('text-batch-narration')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('text-batch-edit')), findsNothing);
+    expect(result()!.narrate, isTrue);
+    expect(result()!.changes[a.id]!.text, 'new');
+  });
+
+  testWidgets('opened from the timeline it is about the words only', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(find.text('Edit text'), findsOneWidget);
+    expect(find.byKey(const Key('text-batch-narration')), findsNothing);
+  });
 }

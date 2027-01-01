@@ -130,14 +130,19 @@ void main() {
       await settleWithFiles(tester);
       await tester.enterText(field, words);
       await tester.pump();
-      await tester.tap(find.byKey(const Key('text-batch-narration')));
+      await tester.tap(find.byKey(const Key('text-batch-save')));
+      await settleWithFiles(
+        tester,
+        gone: find.byKey(const Key('text-batch-edit')),
+      );
+      timeline().onLaneVoice!(caption.lane);
       final device = find.byKey(const Key('narration-start-device'));
       await settleWithFiles(tester, until: device);
       await settleWithFiles(tester);
       await tester.tap(device);
       await settleWithFiles(
         tester,
-        gone: find.byKey(const Key('text-batch-edit')),
+        gone: find.byKey(const Key('narration-progress')),
       );
       await settleWithFiles(tester);
 
@@ -145,10 +150,10 @@ void main() {
       expect(timeline().musicTracks.map((m) => m.title), ['mine', words]);
     }
 
-    // A selected caption leads to the same list, on or off the screen, and its
+    // A selected caption leads to the same voice, on or off the screen, and its
     // button stays clear of the caption.
     final readAloud = find.byKey(const ValueKey('selection-read-aloud'));
-    final list = find.byKey(const Key('text-batch-edit'));
+    final sheet = find.byKey(const Key('narration-sheet'));
     final middle = tester.getCenter(find.byType(VideoPreviewWithOverlays)).dy;
     for (final (at, dy, isOnTop) in [
       (Duration.zero, 0.6, false),
@@ -168,11 +173,10 @@ void main() {
         reason: 'at $at, dy $dy',
       );
       await tester.tap(readAloud);
-      await settleWithFiles(tester, until: list);
+      await settleWithFiles(tester, until: sheet);
       await settleWithFiles(tester);
-      expect(find.byKey(const Key('text-batch-narration')), findsOneWidget);
-      Navigator.of(tester.element(list)).pop();
-      await settleWithFiles(tester, gone: list);
+      Navigator.of(tester.element(sheet)).pop();
+      await settleWithFiles(tester, gone: sheet);
     }
 
     navigator.currentState!.pop();

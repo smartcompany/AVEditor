@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/models/text_overlay.dart';
-import 'package:aveditor/screens/text_batch_edit_screen.dart';
 import 'package:aveditor/services/ai_run_payment.dart';
 import 'package:aveditor/services/auto_caption_service.dart';
 import 'package:aveditor/services/credit_service.dart';
@@ -118,12 +117,13 @@ void main() {
     end: const Duration(seconds: 1),
   );
 
+  const start = Key('start-voice');
+
   Future<void> open(
     WidgetTester tester,
     List<TextOverlay> overlays,
-    Future<int> Function(List<NarrationAudio>) onNarration, {
-    void Function(Map<String, TextOverlay> changes)? onChanges,
-  }) async {
+    Future<int> Function(List<NarrationAudio>) onNarration,
+  ) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -133,12 +133,15 @@ void main() {
         theme: AppTheme.dark(),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: TextBatchEditScreen(
-          overlays: overlays,
-          onNarration: (audios, changes) {
-            onChanges?.call(changes);
-            return onNarration(audios);
-          },
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              key: start,
+              onPressed: () =>
+                  narrateOverlays(context, overlays, place: onNarration),
+              child: const Text('voice'),
+            ),
+          ),
         ),
       ),
     );
@@ -155,17 +158,11 @@ void main() {
     tester,
   ) async {
     List<NarrationAudio>? got;
-    Map<String, TextOverlay>? edits;
     await open(tester, [a, b, sticker], (audios) async {
       got = audios;
       return audios.length;
-    }, onChanges: (changes) => edits = changes);
-    // Unsaved edits are read as typed.
-    await tester.enterText(
-      find.byKey(Key('text-batch-field-${b.id}')),
-      '고친 자막',
-    );
-    await tester.tap(find.byKey(const Key('text-batch-narration')));
+    });
+    await tester.tap(find.byKey(start));
     await settle(tester);
     expect(find.byKey(const Key('narration-sheet')), findsOneWidget);
     await tester.tap(find.byKey(const Key('narration-gender-male')));
@@ -181,8 +178,7 @@ void main() {
     await settle(tester);
 
     expect(got, isNotNull);
-    expect(got!.map((x) => x.line.text), ['첫 번째 자막', '고친 자막']);
-    expect(edits!.keys, [b.id], reason: 'the new words are saved with it');
+    expect(got!.map((x) => x.line.text), ['첫 번째 자막', '두 번째 자막']);
     expect(got!.map((x) => x.line.start), [a.start, b.start]);
     expect(got!.every((x) => x.duration == const Duration(seconds: 1)), true);
     expect(got!.every((x) => File(x.path).existsSync()), true);
@@ -191,11 +187,6 @@ void main() {
     expect((synth.first.arguments as Map)['voiceId'], 'male-1');
     expect((synth.first.arguments as Map)['lang'], 'ko');
     expect(find.byKey(const Key('narration-progress')), findsNothing);
-    expect(
-      find.byKey(const Key('text-batch-edit')),
-      findsNothing,
-      reason: 'the voice was the last step',
-    );
     // The choice is remembered.
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('narration_gender'), 'male');
@@ -206,7 +197,7 @@ void main() {
   ) async {
     PlatformHelper.debugSupportsAds = true;
     await open(tester, [a, b], (_) async => 0);
-    await tester.tap(find.byKey(const Key('text-batch-narration')));
+    await tester.tap(find.byKey(start));
     await settle(tester);
     await tester.tap(find.text('AI 음성'));
     await settle(tester);
@@ -218,11 +209,10 @@ void main() {
       tester.element(find.byKey(const Key('narration-sheet'))),
     ).pop();
     await settle(tester);
-    await tester.enterText(
-      find.byKey(Key('text-batch-field-${a.id}')),
-      'x' * (NarrationService.maxTextChars + 1),
-    );
-    await tester.tap(find.byKey(const Key('text-batch-narration')));
+    await open(tester, [
+      a.copyWith(text: 'x' * (NarrationService.maxTextChars + 1)),
+    ], (_) async => 0);
+    await tester.tap(find.byKey(start));
     await settle(tester);
     await tester.tap(find.text('AI 음성'));
     await settle(tester);
@@ -288,7 +278,7 @@ void main() {
         ),
     ];
     await open(tester, long, (_) async => 0);
-    await tester.tap(find.byKey(const Key('text-batch-narration')));
+    await tester.tap(find.byKey(start));
     await settle(tester);
     await tester.tap(find.text('AI 음성'));
     await settle(tester);
@@ -314,7 +304,7 @@ void main() {
       () => CreditService.instance.debugSet(balance: 0, costs: const {}),
     );
     await open(tester, [a, b], (_) async => 0);
-    await tester.tap(find.byKey(const Key('text-batch-narration')));
+    await tester.tap(find.byKey(start));
     await settle(tester);
     await tester.tap(find.text('AI 음성'));
     await settle(tester);
@@ -349,7 +339,7 @@ void main() {
       });
       var placed = 0;
       await open(tester, [a, b], (audios) async => placed = audios.length);
-      await tester.tap(find.byKey(const Key('text-batch-narration')));
+      await tester.tap(find.byKey(start));
       await settle(tester);
       await tester.tap(find.text('AI 음성'));
       await settle(tester);
@@ -379,18 +369,4 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
   }
-
-  testWidgets('no button without a narration handler', (tester) async {
-    tester.view.physicalSize = const Size(1170, 2532);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: TextBatchEditScreen(overlays: [a], onNarration: null),
-      ),
-    );
-    expect(find.byKey(const Key('text-batch-narration')), findsNothing);
-  });
 }

@@ -2,9 +2,7 @@ import 'package:aveditor/l10n/l10n_extensions.dart';
 import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/services/analytics_service.dart';
-import 'package:aveditor/services/narration_service.dart';
 import 'package:aveditor/widgets/caption_style_picker.dart';
-import 'package:aveditor/widgets/narration_sheet.dart';
 import 'package:aveditor/widgets/overlay_fonts.dart';
 import 'package:flutter/material.dart';
 
@@ -18,10 +16,9 @@ import 'package:flutter/material.dart';
 /// "apply to all texts", and opens this list again. The button on top does the
 /// same with the first text, for all of them.
 ///
-/// "음성으로 만들기" (bottom bar) reads the texts (as edited so far)
-/// aloud and hands the files and the edits to [onNarration], which puts both
-/// in the project; the list then closes. With [review] it is the step right
-/// after AI captions: check the words first, the voice comes last.
+/// With [review] it is the step right after AI captions: check the words
+/// first. Its "음성으로 만들기" pops with [TextBatchEditResult.narrate]: the
+/// editor saves the words and then goes on to the voice.
 /// What the text list closed with.
 @immutable
 class TextBatchEditResult {
@@ -29,7 +26,7 @@ class TextBatchEditResult {
     required this.changes,
     this.editId,
     this.applyToAll = false,
-    this.narrated = false,
+    this.narrate = false,
   });
 
   /// Clips with new words, by overlay id.
@@ -42,8 +39,8 @@ class TextBatchEditResult {
   /// "apply to other captions" starts ticked.
   final bool applyToAll;
 
-  /// A voice was added; the new words went with it, so [changes] is empty.
-  final bool narrated;
+  /// The voice comes next, reading the words as changed here.
+  final bool narrate;
 }
 
 /// AI captions that were just made, to be checked in the text list.
@@ -59,22 +56,9 @@ class CaptionReview {
 }
 
 class TextBatchEditScreen extends StatefulWidget {
-  const TextBatchEditScreen({
-    super.key,
-    required this.overlays,
-    required this.onNarration,
-    this.review,
-  });
+  const TextBatchEditScreen({super.key, required this.overlays, this.review});
 
   final List<TextOverlay> overlays;
-
-  /// Saves the new words (by overlay id) and places the spoken texts as audio
-  /// clips; returns how many were placed. Null hides the button.
-  final Future<int> Function(
-    List<NarrationAudio> audios,
-    Map<String, TextOverlay> changes,
-  )?
-  onNarration;
 
   /// Set when the list opens by itself after AI captions.
   final CaptionReview? review;
@@ -154,42 +138,18 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
     );
   }
 
-  bool _narrating = false;
-
-  Future<void> _makeNarration() async {
-    final place = widget.onNarration;
-    if (place == null || _narrating) return;
+  void _save({bool narrate = false}) {
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _narrating = true);
-    try {
-      // In timeline order, as edited so far.
-      final changes = _changes;
-      final narrated = await narrateOverlays(
-        context,
-        _items.map(_edited),
-        place: (audios) => place(audios, changes),
-      );
-      if (!narrated || !mounted) return;
-      Navigator.of(
-        context,
-      ).pop(const TextBatchEditResult(changes: {}, narrated: true));
-    } finally {
-      if (mounted) setState(() => _narrating = false);
-    }
+    Navigator.of(
+      context,
+    ).pop(TextBatchEditResult(changes: _changes, narrate: narrate));
   }
 
-  void _save() {
-    FocusManager.instance.primaryFocus?.unfocus();
-    Navigator.of(context).pop(TextBatchEditResult(changes: _changes));
-  }
-
-  /// The voice, and after AI captions the way out next to it. Null = no bar.
+  /// After AI captions: on to the voice, or done. Null = no bar.
   Widget? _bottomBar(ThemeData theme) {
     final l10n = context.l10n;
     final review = widget.review;
-    final narration =
-        widget.onNarration != null && (review?.offerNarration ?? true);
-    if (!narration && review == null) return null;
+    if (review == null) return null;
     const finish = Key('text-batch-finish');
     const height = Size.fromHeight(52);
     return SafeArea(
@@ -206,11 +166,11 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (narration) ...[
+            if (review.offerNarration) ...[
               FilledButton.icon(
                 key: const Key('text-batch-narration'),
                 style: FilledButton.styleFrom(minimumSize: height),
-                onPressed: _narrating ? null : _makeNarration,
+                onPressed: () => _save(narrate: true),
                 icon: const Icon(Icons.record_voice_over_outlined),
                 label: Text(l10n.textBatchNarration),
               ),
@@ -222,15 +182,13 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
                   color: AppTheme.muted,
                 ),
               ),
-              if (review != null) ...[
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  key: finish,
-                  style: OutlinedButton.styleFrom(minimumSize: height),
-                  onPressed: _narrating ? null : _save,
-                  child: Text(l10n.captionReviewFinish),
-                ),
-              ],
+              const SizedBox(height: 8),
+              OutlinedButton(
+                key: finish,
+                style: OutlinedButton.styleFrom(minimumSize: height),
+                onPressed: _save,
+                child: Text(l10n.captionReviewFinish),
+              ),
             ] else
               FilledButton(
                 key: finish,
@@ -350,10 +308,8 @@ class _TextBatchEditScreenState extends State<TextBatchEditScreen>
                         padding: const EdgeInsets.only(left: 4, bottom: 10),
                         child: OutlinedButton.icon(
                           key: const Key('text-batch-move-all'),
-                          onPressed: _narrating
-                              ? null
-                              : () =>
-                                    _editOnVideo(texts.first, applyToAll: true),
+                          onPressed: () =>
+                              _editOnVideo(texts.first, applyToAll: true),
                           icon: const Icon(Icons.open_with_rounded),
                           label: Text(l10n.textBatchMoveAll),
                         ),

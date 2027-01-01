@@ -19,6 +19,7 @@ import 'package:aveditor/services/video_import_service.dart';
 import 'package:aveditor/widgets/canvas_ratio_sheet.dart';
 import 'package:aveditor/widgets/timeline_widget.dart';
 import 'package:aveditor/widgets/video_preview.dart';
+import 'package:aveditor/widgets/gallery_purpose_note.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -247,6 +248,7 @@ class FakeImportService extends VideoImportService {
     BuildContext context, {
     bool askSource = false,
     double? frameAspect,
+    GalleryPurpose? purpose,
     VoidCallback? onPicked,
     VoidCallback? onSystemPicker,
   }) async {

@@ -21,7 +21,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get galleryPickerTitle => 'Gallery';
 
   @override
-  String get galleryPickerHint => 'Tap to select. Long-press to preview.';
+  String get galleryPickerHint =>
+      'Tap to select. Use the top-right icon to enlarge.';
+
+  @override
+  String get galleryBackgroundsHint => 'Tap to select.';
+
+  @override
+  String get galleryPurposeCaptions =>
+      'Pick a video and AI writes the captions';
+
+  @override
+  String get galleryPurposeAllInOne =>
+      'Just pick videos and AI finishes the edit';
+
+  @override
+  String get galleryPurposeFirstFree => 'First one free';
 
   @override
   String get galleryKindVideos => 'Videos';
@@ -2049,10 +2064,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoCaptionsWorking => 'Creating captions…';
 
   @override
-  String get timelineEditAllTexts => 'Text & voice';
+  String get timelineEditAllTexts => 'Edit text';
 
   @override
-  String get textBatchEditTitle => 'Text & voice';
+  String get timelineVoice => 'Voice';
+
+  @override
+  String get textBatchEditTitle => 'Edit text';
 
   @override
   String get textBatchEditSave => 'Save';
@@ -2263,13 +2281,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeNewVideo => 'Edit video';
 
   @override
-  String get homeNewVideoHint => 'From photos & videos';
-
-  @override
-  String get homeEmptyTitle => 'No videos yet';
-
-  @override
   String get homeEmptyBody => 'Your projects are saved here automatically';
+
+  @override
+  String get homeEmptyCaptions => 'Caption my video';
 
   @override
   String get homeToolFiles => 'Files';
@@ -2279,6 +2294,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeToolShare => 'Share';
+
+  @override
+  String get homeToolCaptions => 'AI captions';
+
+  @override
+  String get homeBannerAllInOne => 'Pick clips, AI does the rest';
+
+  @override
+  String get homeBannerCaptions => 'AI writes your captions';
+
+  @override
+  String get homeBannerAutoCut => 'Cut right to the music';
+
+  @override
+  String get homeBannerVideoTitle => 'First Snow';
+
+  @override
+  String get homeBannerVideoCaption => 'All wrapped up';
+
+  @override
+  String get homeBannerTalk1 => 'Hi everyone!';
+
+  @override
+  String get homeBannerTalk2 => 'So excited today';
 
   @override
   String get cameraAccessDenied =>
@@ -2331,26 +2370,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportSourceMissingOk => 'OK';
 
   @override
-  String get homeShowcaseTitle => 'AI writes the captions for you';
-
-  @override
-  String get homeShowcaseBody =>
-      'Add a travel clip and AI watches the scenes and writes captions that fit.';
-
-  @override
-  String get homeShowcaseCaptionMine => 'Caption my video';
-
-  @override
-  String get homeShowcaseBadge => 'AI captions';
-
-  @override
   String get showcaseCaption1 => 'Stand before the Temple of Garni.';
-
-  @override
-  String get showcaseCaption2 => 'It is the last standing pagan temple.';
-
-  @override
-  String get showcaseCaption3 => 'Admire the ancient basalt columns.';
 
   @override
   String get homeToolPhoto => 'Photo edit';
@@ -2857,25 +2877,85 @@ class AppLocalizationsEn extends AppLocalizations {
       'Just pick videos and photos, AI makes the finished video';
 
   @override
-  String get allInOneIntro =>
-      'AI watches your clips, picks the scenes and adds a title, captions, narration and music. You can change anything afterwards.';
+  String get allInOneIntro => 'You can change anything afterwards.';
 
   @override
   String get allInOneEditorIntro =>
-      'Finishes the video on your timeline. Texts and music you added stay, and one undo brings everything back.';
+      'Texts and music you added stay, and one undo brings everything back.';
+
+  @override
+  String get allInOneHeadline =>
+      'Scenes, title, captions and music, done by AI';
+
+  @override
+  String get allInOneRatioVerticalNote => 'Shorts · 9:16';
+
+  @override
+  String get allInOneRatioOriginalNote => 'As filmed';
+
+  @override
+  String get allInOneRatioProjectNote => 'As it is now';
+
+  @override
+  String get allInOneVoiceFemale => 'Female voice';
+
+  @override
+  String get allInOneVoiceMale => 'Male voice';
+
+  @override
+  String get allInOneOnCaptions => 'Captions';
+
+  @override
+  String get allInOneOnMusic => 'Music';
+
+  @override
+  String get allInOneOnClosing => 'Closing';
+
+  @override
+  String allInOneUseCredits(int cost) {
+    return 'Make it with $cost credits';
+  }
+
+  @override
+  String allInOneCreditsLeft(int balance) {
+    return 'You have $balance';
+  }
+
+  @override
+  String allInOneAdPerDay(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count times a day',
+      one: 'Once a day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get allInOneStepLooking => 'Look through the video';
+
+  @override
+  String get allInOneStepListening => 'Listen for speech';
+
+  @override
+  String get allInOneStepPlanning => 'Plan scenes and captions';
+
+  @override
+  String get allInOneStepSpeaking => 'Make the narration';
+
+  @override
+  String get allInOneStepFinishing => 'Finish up';
 
   @override
   String get allInOneLengthNote =>
-      'The video is kept under 3 minutes, ready for Shorts. Want a certain length? Write it below.';
+      'If you give no length, it stays under 3 minutes.';
 
   @override
-  String get allInOneRatio => 'Screen ratio';
+  String get allInOneRatioVertical => 'Vertical';
 
   @override
-  String get allInOneRatioVertical => 'Vertical 9:16 (Shorts)';
-
-  @override
-  String get allInOneRatioOriginal => 'Same as original';
+  String get allInOneRatioOriginal => 'Original';
 
   @override
   String get allInOneDetails => 'More settings';
@@ -3021,6 +3101,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get allInOneWatchAd => 'Watch an ad to make it';
 
   @override
+  String get allInOneWithAd => 'Watch an ad';
+
+  @override
   String allInOneAdNote(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3064,12 +3147,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String autoCutAboutSeconds(int seconds) {
     return '~${seconds}s';
   }
-
-  @override
-  String get homeAllInOneHint => 'Pick clips, AI does the rest';
-
-  @override
-  String get homeAutoCutHint => 'Edited to the music';
 
   @override
   String get homeCutVideo => 'Cut media';

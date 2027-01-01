@@ -5,12 +5,13 @@ import 'package:aveditor/widgets/timeline_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// "텍스트 목록": one chip per text lane, each opening only its own lane.
+/// "텍스트 편집" and "음성": for each text lane, each opening only its own lane.
 void main() {
   const total = Duration(seconds: 30);
 
   testWidgets('each text lane gets its own text list chip', (tester) async {
     final opened = <int>[];
+    final voiced = <int>[];
     final overlays = [
       TextOverlay(id: 'a', text: 'A', start: Duration.zero, end: total),
       TextOverlay(
@@ -51,6 +52,9 @@ void main() {
                 onOverlayChanged: (_) {},
                 onEditLaneTexts: opened.add,
                 editLaneTextsLabel: 'Text list',
+                onLaneVoice: voiced.add,
+                laneVoiceLabel: 'Voice',
+                onAutoCaptions: () {},
               ),
             ),
           ),
@@ -72,6 +76,21 @@ void main() {
     await tester.tap(lane1);
     await tester.tap(lane0);
     expect(opened, [1, 0]);
+
+    final voice1 = find.byKey(const Key('timeline-voice-1'));
+    await tester.tap(voice1);
+    expect(voiced, [1]);
+    expect(find.byKey(const Key('timeline-voice-2')), findsNothing);
+    // All of one width, in columns.
+    final captions = tester.getRect(
+      find.byKey(const Key('timeline-auto-captions')),
+    );
+    final edit = tester.getRect(lane1);
+    final voice = tester.getRect(voice1);
+    expect(edit.width, captions.width);
+    expect(voice.width, captions.width);
+    expect(voice.left, captions.left);
+    expect(edit.right, lessThan(voice.left));
   });
 
   /// A label wider than the space before the first clip (English, large text)

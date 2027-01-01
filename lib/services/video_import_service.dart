@@ -7,6 +7,7 @@ import 'package:aveditor/services/media_concat_service.dart';
 import 'package:aveditor/services/media_pick_batch.dart';
 import 'package:aveditor/utils/av_editor_log.dart';
 import 'package:aveditor/widgets/icloud_download_dialog.dart';
+import 'package:aveditor/widgets/gallery_purpose_note.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -34,18 +35,22 @@ class VideoImportService {
   /// - [askSource] true (timeline +): a sheet asks 갤러리 or 배경 first, then
   ///   opens just that one. Same on iOS and Android.
   ///
+  /// [purpose]: what the AI will do with the pick, told above the grid.
+  ///
   /// Gallery library picks are **referenced** (no temp/Documents byte copy).
   /// Background templates and camera/file picks still materialize copies.
   Future<MediaPickBatch> pickFromGallery(
     BuildContext context, {
     bool askSource = false,
     double? frameAspect,
+    GalleryPurpose? purpose,
     VoidCallback? onPicked,
     VoidCallback? onSystemPicker,
   }) async {
     if (!askSource) {
       return _pickFromLibrary(
         context,
+        purpose: purpose,
         onPicked: onPicked,
         onSystemPicker: onSystemPicker,
       );
@@ -57,6 +62,7 @@ class VideoImportService {
     return switch (source) {
       AddMediaSource.gallery => _pickFromLibrary(
         context,
+        purpose: purpose,
         onPicked: onPicked,
         onSystemPicker: onSystemPicker,
       ),
@@ -75,6 +81,7 @@ class VideoImportService {
   /// in iCloud, with no sign of it on screen.
   Future<MediaPickBatch> _pickFromLibrary(
     BuildContext context, {
+    GalleryPurpose? purpose,
     VoidCallback? onPicked,
     VoidCallback? onSystemPicker,
   }) async {
@@ -88,6 +95,7 @@ class VideoImportService {
     final result = await GalleryPickerScreen.open(
       context,
       mode: GalleryPickerMode.editorImport,
+      purpose: purpose,
       onSystemPicker: onSystemPicker,
     );
     if (result == null || result.isEmpty) {

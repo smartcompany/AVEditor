@@ -21,7 +21,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get galleryPickerTitle => '相册';
 
   @override
-  String get galleryPickerHint => '点按选择，长按预览。';
+  String get galleryPickerHint => '点按选择，点右上角图标可放大查看。';
+
+  @override
+  String get galleryBackgroundsHint => '点按即可选择。';
+
+  @override
+  String get galleryPurposeCaptions => '选择视频，AI 帮你生成字幕';
+
+  @override
+  String get galleryPurposeAllInOne => '只需选择视频，AI 帮你完成剪辑';
+
+  @override
+  String get galleryPurposeFirstFree => '首次免费';
 
   @override
   String get galleryKindVideos => '视频';
@@ -1837,7 +1849,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timelineAddEnding => '片尾';
 
   @override
-  String get timelineAutoCaptions => 'AI 自动字幕';
+  String get timelineAutoCaptions => 'AI 字幕';
 
   @override
   String get autoCaptionsTitle => 'AI 自动字幕';
@@ -1949,10 +1961,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoCaptionsWorking => '正在生成字幕…';
 
   @override
-  String get timelineEditAllTexts => '文字编辑·语音';
+  String get timelineEditAllTexts => '编辑文字';
 
   @override
-  String get textBatchEditTitle => '文字编辑·语音';
+  String get timelineVoice => '语音';
+
+  @override
+  String get textBatchEditTitle => '编辑文字';
 
   @override
   String get textBatchEditSave => '保存';
@@ -2153,13 +2168,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeNewVideo => '编辑视频';
 
   @override
-  String get homeNewVideoHint => '用照片和视频制作';
-
-  @override
-  String get homeEmptyTitle => '还没有视频';
-
-  @override
   String get homeEmptyBody => '您的作品会自动保存在这里';
+
+  @override
+  String get homeEmptyCaptions => '给我的视频加字幕';
 
   @override
   String get homeToolFiles => '文件';
@@ -2169,6 +2181,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeToolShare => '分享';
+
+  @override
+  String get homeToolCaptions => 'AI 字幕';
+
+  @override
+  String get homeBannerAllInOne => '选好素材就能成片';
+
+  @override
+  String get homeBannerCaptions => '字幕交给 AI 来写';
+
+  @override
+  String get homeBannerAutoCut => '跟着音乐自动卡点';
+
+  @override
+  String get homeBannerVideoTitle => '初雪的日子';
+
+  @override
+  String get homeBannerVideoCaption => '裹紧小围巾';
+
+  @override
+  String get homeBannerTalk1 => '大家好！';
+
+  @override
+  String get homeBannerTalk2 => '今天超开心';
 
   @override
   String get cameraAccessDenied => '相机权限已关闭。在设置中允许使用相机即可开始拍摄。';
@@ -2210,25 +2246,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportSourceMissingOk => '确定';
 
   @override
-  String get homeShowcaseTitle => 'AI 帮你配好字幕';
-
-  @override
-  String get homeShowcaseBody => '放入旅行视频，AI 会看画面写出合适的字幕。';
-
-  @override
-  String get homeShowcaseCaptionMine => '给我的视频加字幕';
-
-  @override
-  String get homeShowcaseBadge => 'AI 字幕';
-
-  @override
   String get showcaseCaption1 => '亚美尼亚唯一的希腊罗马式神庙';
-
-  @override
-  String get showcaseCaption2 => '周围环绕着青翠的山谷';
-
-  @override
-  String get showcaseCaption3 => '感受古代建筑的宏伟气势';
 
   @override
   String get homeToolPhoto => '照片编辑';
@@ -2699,22 +2717,76 @@ class AppLocalizationsZh extends AppLocalizations {
   String get allInOneHint => '只需选择视频和照片，AI 就能做出成片';
 
   @override
-  String get allInOneIntro => 'AI 会观看视频、挑选画面，并加上标题、字幕、旁白和音乐。完成后可以随意修改。';
+  String get allInOneIntro => '完成后可以随意修改。';
 
   @override
-  String get allInOneEditorIntro => '用当前时间线上的视频完成成片。你添加的文字和音乐会保留，撤销一次即可恢复。';
+  String get allInOneEditorIntro => '你添加的文字和音乐会保留，撤销一次即可恢复。';
 
   @override
-  String get allInOneLengthNote => '成片控制在 3 分钟以内，适合发布短视频。如有想要的时长，请写在下方。';
+  String get allInOneHeadline => '画面、标题、字幕、音乐，AI 全部完成';
 
   @override
-  String get allInOneRatio => '画面比例';
+  String get allInOneRatioVerticalNote => '短视频 · 9:16';
 
   @override
-  String get allInOneRatioVertical => '竖屏 9:16（短视频）';
+  String get allInOneRatioOriginalNote => '保持拍摄比例';
 
   @override
-  String get allInOneRatioOriginal => '保持原样';
+  String get allInOneRatioProjectNote => '保持当前比例';
+
+  @override
+  String get allInOneVoiceFemale => '女声';
+
+  @override
+  String get allInOneVoiceMale => '男声';
+
+  @override
+  String get allInOneOnCaptions => '字幕';
+
+  @override
+  String get allInOneOnMusic => '音乐';
+
+  @override
+  String get allInOneOnClosing => '结尾';
+
+  @override
+  String allInOneUseCredits(int cost) {
+    return '用 $cost 积分制作';
+  }
+
+  @override
+  String allInOneCreditsLeft(int balance) {
+    return '现有 $balance';
+  }
+
+  @override
+  String allInOneAdPerDay(int count) {
+    return '每天 $count 次';
+  }
+
+  @override
+  String get allInOneStepLooking => '浏览视频';
+
+  @override
+  String get allInOneStepListening => '识别说话声';
+
+  @override
+  String get allInOneStepPlanning => '编排画面和字幕';
+
+  @override
+  String get allInOneStepSpeaking => '制作旁白';
+
+  @override
+  String get allInOneStepFinishing => '收尾';
+
+  @override
+  String get allInOneLengthNote => '不写时长时，成片控制在 3 分钟以内。';
+
+  @override
+  String get allInOneRatioVertical => '竖屏';
+
+  @override
+  String get allInOneRatioOriginal => '原始';
 
   @override
   String get allInOneDetails => '更多设置';
@@ -2852,6 +2924,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get allInOneWatchAd => '看广告制作';
 
   @override
+  String get allInOneWithAd => '看广告制作';
+
+  @override
   String allInOneAdNote(int count) {
     return '每天可通过看广告制作 $count 次。制作时会播放广告。';
   }
@@ -2886,12 +2961,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String autoCutAboutSeconds(int seconds) {
     return '约$seconds秒';
   }
-
-  @override
-  String get homeAllInOneHint => '选好素材就能成片';
-
-  @override
-  String get homeAutoCutHint => '跟着音乐自动剪辑';
 
   @override
   String get homeCutVideo => '音视频截取';

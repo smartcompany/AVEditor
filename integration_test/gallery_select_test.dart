@@ -74,24 +74,16 @@ void main() {
     await tester.tapAt(centre1);
     await settle(tester, const Duration(milliseconds: 400));
     expect(tray, findsOneWidget);
-    expect(
-      trayItems,
-      findsNWidgets(2),
-    );
+    expect(trayItems, findsNWidgets(2));
     await screenshot(tester, 'I2_two_picked');
 
     // Tap tile 1 again: dropped.
     await tester.tapAt(centre1);
     await settle(tester, const Duration(milliseconds: 400));
-    expect(
-      trayItems,
-      findsOneWidget,
-    );
+    expect(trayItems, findsOneWidget);
 
     // Tray thumbnail drops the last one: tray disappears.
-    await tester.tap(
-      trayItems.first,
-    );
+    await tester.tap(trayItems.first);
     await settle(tester, const Duration(milliseconds: 400));
     expect(tray, findsNothing);
 
@@ -195,14 +187,18 @@ void main() {
     // Another album keeps the media kind.
     await tester.tap(find.byKey(const ValueKey('gallery-kind-photo')));
     await settle(tester, const Duration(seconds: 1));
-    final tabs = tester.widget<GalleryAlbumTabs>(find.byType(GalleryAlbumTabs));
-    debugPrint('[it] albums ${[for (final a in tabs.albums) '${a.name}=${a.logName}']}');
+    final tabs = tester.widget<GalleryAlbumMenu>(find.byType(GalleryAlbumMenu));
+    debugPrint(
+      '[it] albums ${[for (final a in tabs.albums) '${a.name}=${a.logName}']}',
+    );
     if (tabs.albums.length > 1) {
       final other = tabs.albums[1];
+      await tester.tap(find.byKey(const Key('gallery-album-menu')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(ValueKey('gallery-album-${other.id}')));
       await settle(tester, const Duration(seconds: 2));
-      final now = tester.widget<GalleryAlbumTabs>(
-        find.byType(GalleryAlbumTabs),
+      final now = tester.widget<GalleryAlbumMenu>(
+        find.byType(GalleryAlbumMenu),
       );
       expect(now.selectedId, other.id);
       expect(kindOn('photo'), isTrue);

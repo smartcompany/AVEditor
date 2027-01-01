@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
@@ -11,6 +12,7 @@ import 'package:aveditor/services/ai_run_payment.dart';
 import 'package:aveditor/services/all_in_one/all_in_one_footage.dart';
 import 'package:aveditor/services/all_in_one/all_in_one_options.dart';
 import 'package:aveditor/services/all_in_one/all_in_one_service.dart';
+import 'package:aveditor/services/all_in_one/all_in_one_stills.dart';
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/services/auto_caption_ad.dart';
 import 'package:aveditor/services/auto_caption_service.dart';
@@ -26,9 +28,12 @@ import 'package:aveditor/utils/error_props.dart';
 import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/widgets/ai_request_field.dart';
+import 'package:aveditor/widgets/all_in_one_making.dart';
+import 'package:aveditor/widgets/all_in_one_pictures.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/auto_captions_sheet.dart';
-import 'package:aveditor/widgets/convert_progress_view.dart';
+import 'package:aveditor/widgets/glow_backdrop.dart';
+import 'package:aveditor/widgets/home_banner.dart';
 import 'package:aveditor/widgets/premium_export_sheet.dart' show AdUnlockResult;
 import 'package:flutter/material.dart';
 
@@ -80,10 +85,18 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
   Completer<void>? _stopped;
   var _detailsOpen = false;
 
+  /// Pictures out of the user's clips, as they are read.
+  List<AllInOneStill> _stills = const [];
+  static const _stillCount = 6;
+
+  final _scroll = ScrollController();
+
   /// Clips of the user's, all together.
-  late final Duration _source = allInOneFootage(
-    widget.project,
-  ).fold(Duration.zero, (sum, footage) => sum + footage.end);
+  late final Duration _source = _footage.fold(
+    Duration.zero,
+    (sum, footage) => sum + footage.end,
+  );
+  late final _footage = allInOneFootage(widget.project);
 
   /// The user gave the project a frame of its own.
   bool get _ownRatio => widget.project.canvas != CanvasRatio.original;
@@ -94,12 +107,21 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
   void initState() {
     super.initState();
     unawaited(_load());
+    unawaited(
+      loadAllInOneStills(
+        widget.project,
+        count: _stillCount,
+        onStills: (stills) => setState(() => _stills = stills),
+        cancelled: () => !mounted,
+      ),
+    );
     unawaited(_prepareAd());
   }
 
   @override
   void dispose() {
     if (_progress != null) _stop();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -359,10 +381,25 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
     ),
   );
 
+  /// Height of the colours behind the page, below the status bar.
+  static const _glow = 290.0;
+  static const _glowMaking = 470.0;
+
+  /// Width / height the project has now.
+  double get _aspect => kOverlayFrameWidth / widget.frameHeight;
+
+  /// Of what is folded away.
+  String _whatIsOn(AppLocalizations l10n, AllInOneOptions options) => [
+    if (options.captions || options.speech) l10n.allInOneOnCaptions,
+    if (options.music) l10n.allInOneOnMusic,
+    if (options.closing) l10n.allInOneOnClosing,
+  ].join(' · ');
+
   Widget _buildOptions(AppLocalizations l10n, AllInOneOptions options) {
     const gap = SizedBox(height: AppSpace.xl);
     const labelGap = SizedBox(height: AppSpace.s);
     return ListView(
+      controller: _scroll,
       padding: const EdgeInsets.fromLTRB(
         AppSpace.page,
         AppSpace.s,
@@ -375,15 +412,31 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              AllInOneHero(
+                stills: _stills,
+                clips: _footage.length,
+                aspect: options.vertical
+                    ? CanvasRatio.vertical.frameAspect(0)
+                    : _aspect,
+                ratioLabel:
+                    (options.vertical
+                            ? CanvasRatio.vertical
+                            : widget.project.canvas)
+                        .ratioLabel,
+              ),
+              const SizedBox(height: AppSpace.l),
+              OneLineText(
+                l10n.allInOneHeadline,
+                style: AppType.title.copyWith(
+                  fontSize: 18,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: AppSpace.xs),
               Text(
                 widget.edited ? l10n.allInOneEditorIntro : l10n.allInOneIntro,
-                style: AppType.body.copyWith(color: AppTheme.muted),
-              ),
-              labelGap,
-              Text(
-                l10n.allInOneLengthNote,
-                key: const Key('all-in-one-length-note'),
-                style: AppType.caption,
+                textAlign: TextAlign.center,
+                style: AppType.caption.copyWith(color: Colors.white70),
               ),
               if (_source > SceneClipService.maxDuration && !_tooLong) ...[
                 labelGap,
@@ -392,28 +445,48 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
                     aiLengthLabel(l10n, SceneClipService.maxDuration),
                   ),
                   key: const Key('all-in-one-long-note'),
-                  style: AppType.caption,
+                  textAlign: TextAlign.center,
+                  style: AppType.caption.copyWith(color: Colors.white70),
                 ),
               ],
               // Nothing to choose when it is upright already.
               if (widget.project.canvas != CanvasRatio.vertical) ...[
-                gap,
-                AppSectionLabel(l10n.allInOneRatio),
-                labelGap,
-                _choice(
-                  'ratio',
-                  const [true, false],
-                  selected: options.vertical,
-                  label: (vertical) => vertical
-                      ? l10n.allInOneRatioVertical
-                      : _ownRatio
-                      ? widget.project.canvas.ratioLabel
-                      : l10n.allInOneRatioOriginal,
-                  onPick: (v) => _change(_options!.copyWith(vertical: v)),
+                const SizedBox(height: AppSpace.page),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FrameChoice(
+                        key: const Key('all-in-one-ratio-0'),
+                        aspect: CanvasRatio.vertical.frameAspect(0),
+                        title: l10n.allInOneRatioVertical,
+                        note: l10n.allInOneRatioVerticalNote,
+                        selected: options.vertical,
+                        onTap: () =>
+                            _change(_options!.copyWith(vertical: true)),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FrameChoice(
+                        key: const Key('all-in-one-ratio-1'),
+                        aspect: _aspect,
+                        title: _ownRatio
+                            ? widget.project.canvas.ratioLabel
+                            : l10n.allInOneRatioOriginal,
+                        note: _ownRatio
+                            ? l10n.allInOneRatioProjectNote
+                            : l10n.allInOneRatioOriginalNote,
+                        selected: !options.vertical,
+                        onTap: () =>
+                            _change(_options!.copyWith(vertical: false)),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-              gap,
+              const SizedBox(height: AppSpace.m),
               AppGroup(
+                dividerIndent: AppSpace.l,
                 children: [
                   _toggle(
                     'narration',
@@ -427,48 +500,67 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
                     ),
                   ),
                   if (options.speaks)
-                    AppRow(
-                      icon: Icons.person_outline_rounded,
-                      title: l10n.narrationGender,
-                      trailing: _choice(
-                        'voice',
-                        NarrationGender.values,
-                        selected: options.voice.gender,
-                        label: (gender) => switch (gender) {
-                          NarrationGender.female => l10n.narrationGenderFemale,
-                          NarrationGender.male => l10n.narrationGenderMale,
-                        },
-                        onPick: (gender) => _change(
+                    Padding(
+                      padding: const EdgeInsets.all(AppSpace.m),
+                      child: AppSegments(
+                        keyOf: (i) => Key('all-in-one-voice-$i'),
+                        labels: [
+                          for (final gender in NarrationGender.values)
+                            switch (gender) {
+                              NarrationGender.female =>
+                                l10n.allInOneVoiceFemale,
+                              NarrationGender.male => l10n.allInOneVoiceMale,
+                            },
+                        ],
+                        selected: options.voice.gender.index,
+                        onPick: (i) => _change(
                           _options!.copyWith(
-                            voice: NarrationVoice(gender, options.voice.tone),
+                            voice: NarrationVoice(
+                              NarrationGender.values[i],
+                              options.voice.tone,
+                            ),
                           ),
                         ),
                       ),
                     ),
                 ],
               ),
-              gap,
-              AppSectionLabel(l10n.sceneCaptionsFocus),
-              labelGap,
+              const SizedBox(height: AppSpace.m),
               AiRequestField(
                 key: const Key('all-in-one-wish'),
                 initial: options.wish,
+                title: l10n.sceneCaptionsFocus,
                 hint: l10n.allInOneWishHint,
+                note: l10n.allInOneLengthNote,
                 onChanged: (v) => _options = _options?.copyWith(wish: v.trim()),
               ),
-              gap,
+              const SizedBox(height: AppSpace.m),
               AppGroup(
                 children: [
                   AppRow(
                     key: const Key('all-in-one-details'),
                     icon: Icons.tune_rounded,
                     title: l10n.allInOneDetails,
-                    trailing: Icon(
-                      _detailsOpen
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded,
-                      size: 22,
-                      color: AppTheme.muted,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!_detailsOpen)
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 125),
+                            child: OneLineText(
+                              _whatIsOn(l10n, options),
+                              style: AppType.caption,
+                            ),
+                          ),
+                        const SizedBox(width: AppSpace.xs),
+                        Icon(
+                          _detailsOpen
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          size: 22,
+                          color: AppTheme.muted,
+                        ),
+                      ],
                     ),
                     onTap: () => setState(() => _detailsOpen = !_detailsOpen),
                   ),
@@ -546,9 +638,6 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
                   ),
                 ],
               ],
-              gap,
-              // What is sent, before anything is.
-              Text(l10n.sceneCaptionsPrivacy, style: AppType.caption),
             ],
           ),
         ),
@@ -572,61 +661,87 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
     ),
   ];
 
-  Widget _buildPay(AppLocalizations l10n) => SafeArea(
-    minimum: const EdgeInsets.only(bottom: AppSpace.l),
-    child: AppPageWidth(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpace.page,
-          AppSpace.m,
-          AppSpace.page,
-          0,
-        ),
-        child: _tooLong
-            ? Text(
-                l10n.allInOneTooLong(aiLengthLabel(l10n, allInOneMaxSource)),
-                key: const Key('all-in-one-too-long'),
-                style: AppType.body.copyWith(color: AppTheme.danger),
-              )
-            : ListenableBuilder(
-                listenable: CreditService.instance,
-                builder: (_, _) => Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: _missesPrice
-                      ? _buildRetry(l10n)
-                      : aiPayButtons(
-                          context,
-                          context,
-                          keyPrefix: 'all-in-one',
-                          labels: AiPayLabels(
-                            watchAd: l10n.allInOneWatchAd,
-                            subscribeToUse: l10n.allInOneSubscribeToUse,
-                            subscribersOnly: l10n.allInOneSubscribersOnly,
-                            free: (
-                              first: l10n.allInOneFirstFree,
-                              firstNote: l10n.allInOneFirstFreeNote,
-                              retry: l10n.allInOneRetryFree,
-                              retryNote: l10n.allInOneRetryFreeNote,
-                            ),
-                          ),
-                          featureId: allInOneFeatureId,
-                          units: 1,
-                          adAllowed: _adAllowed,
-                          plansLead: true,
-                          adNote: switch (_adRuns) {
-                            final runs? when runs.perDay > 0 =>
-                              runs.left > 0
-                                  ? l10n.allInOneAdNote(runs.perDay)
-                                  : l10n.allInOneAdUsed,
-                            _ => null,
-                          },
-                          onStart: (payment) => unawaited(_start(payment)),
-                          freeRun: _freeRun,
-                          onCreditsChanged: () => setState(() {}),
-                        ),
+  Widget _buildPay(AppLocalizations l10n) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: AppTheme.surface,
+      border: Border(top: BorderSide(color: AppTheme.hairline)),
+    ),
+    child: SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: AppSpace.m),
+      child: AppPageWidth(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.page,
+            AppSpace.m,
+            AppSpace.page,
+            0,
+          ),
+          child: _tooLong
+              ? Text(
+                  l10n.allInOneTooLong(aiLengthLabel(l10n, allInOneMaxSource)),
+                  key: const Key('all-in-one-too-long'),
+                  style: AppType.body.copyWith(color: AppTheme.danger),
+                )
+              : ListenableBuilder(
+                  listenable: CreditService.instance,
+                  builder: (_, _) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ...(_missesPrice
+                          ? _buildRetry(l10n)
+                          : aiPayButtons(
+                              context,
+                              context,
+                              keyPrefix: 'all-in-one',
+                              labels: AiPayLabels(
+                                watchAd: l10n.allInOneWatchAd,
+                                subscribeToUse: l10n.allInOneSubscribeToUse,
+                                subscribersOnly: l10n.allInOneSubscribersOnly,
+                                free: (
+                                  first: l10n.allInOneFirstFree,
+                                  firstNote: l10n.allInOneFirstFreeNote,
+                                  retry: l10n.allInOneRetryFree,
+                                  retryNote: l10n.allInOneRetryFreeNote,
+                                ),
+                                pair: (
+                                  credits: l10n.allInOneUseCredits,
+                                  left: l10n.allInOneCreditsLeft,
+                                  ad: l10n.allInOneWithAd,
+                                  adLimit: switch (_adRuns?.perDay) {
+                                    final count? when count > 0 =>
+                                      l10n.allInOneAdPerDay(count),
+                                    _ => null,
+                                  },
+                                ),
+                              ),
+                              featureId: allInOneFeatureId,
+                              units: 1,
+                              adAllowed: _adAllowed,
+                              plansLead: true,
+                              adNote: switch (_adRuns) {
+                                final runs? when runs.perDay > 0 =>
+                                  runs.left > 0
+                                      ? l10n.allInOneAdNote(runs.perDay)
+                                      : l10n.allInOneAdUsed,
+                                _ => null,
+                              },
+                              onStart: (payment) => unawaited(_start(payment)),
+                              freeRun: _freeRun,
+                              onCreditsChanged: () => setState(() {}),
+                            )),
+                      const SizedBox(height: AppSpace.s),
+                      // What is sent, before anything is.
+                      Text(
+                        l10n.sceneCaptionsPrivacy,
+                        textAlign: TextAlign.center,
+                        style: AppType.micro,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+        ),
       ),
     ),
   );
@@ -635,32 +750,28 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
     AppLocalizations l10n,
     AllInOnePhase phase,
     double? progress,
-  ) => Center(
-    child: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ConvertProgressView(
+  ) => SafeArea(
+    top: false,
+    child: Column(
+      children: [
+        Expanded(
+          child: AllInOneMaking(
             key: const Key('all-in-one-progress'),
-            label: switch (phase) {
-              AllInOnePhase.looking => l10n.allInOneLooking,
-              AllInOnePhase.listening => l10n.allInOneListening,
-              AllInOnePhase.planning => l10n.allInOnePlanning,
-              AllInOnePhase.speaking => l10n.allInOneSpeaking,
-              AllInOnePhase.finishing => l10n.allInOneFinishing,
-            },
+            stills: _stills,
+            phase: phase,
             progress: progress,
+            speaks: _options?.speaks ?? false,
           ),
-          const SizedBox(height: AppSpace.xl),
-          Text(l10n.autoCaptionsKeepOpen, style: AppType.caption),
-          const SizedBox(height: AppSpace.m),
-          TextButton(
-            key: const Key('all-in-one-cancel'),
-            onPressed: _stopping ? null : _cancel,
-            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: AppSpace.s),
+        Text(l10n.autoCaptionsKeepOpen, style: AppType.caption),
+        TextButton(
+          key: const Key('all-in-one-cancel'),
+          onPressed: _stopping ? null : _cancel,
+          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+        ),
+        const SizedBox(height: AppSpace.s),
+      ],
     ),
   );
 
@@ -671,24 +782,50 @@ class _AllInOneScreenState extends State<AllInOneScreen> with AnalyticsScreen {
     final options = _options;
     return PopScope(
       canPop: progress == null,
-      child: Scaffold(
-        key: const Key('all-in-one'),
-        appBar: AppBar(
-          automaticallyImplyLeading: progress == null,
-          title: Text(l10n.allInOne),
-        ),
-        // Hidden while typing so it doesn't ride up on the keyboard.
-        bottomNavigationBar:
-            progress != null ||
-                options == null ||
-                MediaQuery.viewInsetsOf(context).bottom > 0
-            ? null
-            : _buildPay(l10n),
-        body: progress != null
-            ? _buildMaking(l10n, progress.$1, progress.$2)
-            : options == null
-            ? const SizedBox.shrink()
-            : _buildOptions(l10n, options),
+      child: Stack(
+        children: [
+          const Positioned.fill(child: ColoredBox(color: AppTheme.background)),
+          // Goes up with the page, so that nothing is cut off on it.
+          ListenableBuilder(
+            listenable: _scroll,
+            builder: (context, glow) => Positioned(
+              left: 0,
+              right: 0,
+              top: progress == null && _scroll.hasClients
+                  ? math.min(0, -_scroll.offset)
+                  : 0,
+              height:
+                  MediaQuery.paddingOf(context).top +
+                  (progress == null ? _glow : _glowMaking),
+              child: glow!,
+            ),
+            child: GlowBackdrop(
+              colors: HomeBannerPage.allInOne.colors,
+              fadeFrom: 0.45,
+            ),
+          ),
+          Scaffold(
+            key: const Key('all-in-one'),
+            backgroundColor: Colors.transparent,
+            appBar: AppBar(
+              backgroundColor: Colors.transparent,
+              automaticallyImplyLeading: progress == null,
+              title: Text(l10n.allInOne),
+            ),
+            // Hidden while typing so it doesn't ride up on the keyboard.
+            bottomNavigationBar:
+                progress != null ||
+                    options == null ||
+                    MediaQuery.viewInsetsOf(context).bottom > 0
+                ? null
+                : _buildPay(l10n),
+            body: progress != null
+                ? _buildMaking(l10n, progress.$1, progress.$2)
+                : options == null
+                ? const SizedBox.shrink()
+                : _buildOptions(l10n, options),
+          ),
+        ],
       ),
     );
   }

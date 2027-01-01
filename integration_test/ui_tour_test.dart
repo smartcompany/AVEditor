@@ -222,10 +222,7 @@ void main() {
         ? const <TextOverlay>[]
         : tester.widget<TimelineWidget>(find.byType(TimelineWidget)).overlays;
     if (texts.isNotEmpty) {
-      await page(
-        'text_batch',
-        TextBatchEditScreen(overlays: texts, onNarration: null),
-      );
+      await page('text_batch', TextBatchEditScreen(overlays: texts));
     }
 
     await tester.pumpWidget(const AveditorApp());

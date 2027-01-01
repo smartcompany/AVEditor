@@ -12,6 +12,7 @@ import 'package:aveditor/theme/app_theme.dart';
 import 'package:aveditor/utils/duration_format.dart';
 import 'package:aveditor/utils/gallery_albums.dart';
 import 'package:aveditor/widgets/gallery_filter_tabs.dart';
+import 'package:aveditor/widgets/gallery_purpose_note.dart';
 import 'package:aveditor/widgets/video_trim_bar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:aveditor/services/analytics_service.dart';
@@ -93,8 +94,8 @@ enum GalleryPickerMode {
 }
 
 /// Custom multi-select gallery: tap a tile to pick it; the corner button or a
-/// long press opens the preview (play, trim). Albums and media kinds are tabs
-/// on top.
+/// long press opens the preview (play, trim). On top: a menu of albums and tabs
+/// of media kinds.
 /// [GalleryPickerMode.backgrounds] shows the server-driven background
 /// stills instead — the two are separate screens, never tabs of one.
 class GalleryPickerScreen extends StatefulWidget {
@@ -103,9 +104,13 @@ class GalleryPickerScreen extends StatefulWidget {
     required this.mode,
     this.frameAspect,
     this.maxCount,
+    this.purpose,
   });
 
   final GalleryPickerMode mode;
+
+  /// Shows what the AI will do with the pick above the grid; null: no line.
+  final GalleryPurpose? purpose;
 
   /// Most items that can be picked; null: no limit. 1 replaces the pick.
   final int? maxCount;
@@ -128,6 +133,7 @@ class GalleryPickerScreen extends StatefulWidget {
     required GalleryPickerMode mode,
     double? frameAspect,
     int? maxCount,
+    GalleryPurpose? purpose,
 
     /// Runs as the system photo picker opens instead of the grid (see
     /// [VideoImportService.pickFromGallery]).
@@ -157,6 +163,7 @@ class GalleryPickerScreen extends StatefulWidget {
           mode: mode,
           frameAspect: frameAspect,
           maxCount: maxCount,
+          purpose: purpose,
         ),
       ),
     );
@@ -420,13 +427,13 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
       _albums = [?album];
       _album = album;
     });
-    unawaited(_loadAlbumTabs(albums));
+    unawaited(_loadOtherAlbums(albums));
     await _reloadAssets();
   }
 
-  /// The other albums join the tabs once it is known they hold something; the
+  /// The other albums join the menu once it is known they hold something; the
   /// first grid does not wait for that.
-  Future<void> _loadAlbumTabs(List<AssetPathEntity> albums) async {
+  Future<void> _loadOtherAlbums(List<AssetPathEntity> albums) async {
     final others = [
       for (final album in albums)
         if (album.id != _album?.id && !album.repeatsKindTab) album,
@@ -741,6 +748,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final onBackgrounds = _backgroundsOnly;
+    final purpose = widget.purpose;
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
@@ -756,7 +764,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
                     ? l10n.galleryTabBackgrounds
                     : l10n.galleryPickerTitle,
               )
-            : GalleryAlbumTabs(
+            : GalleryAlbumMenu(
                 albums: _albums,
                 selectedId: _album?.id,
                 onSelect: _selectAlbum,
@@ -788,12 +796,15 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
       ),
       body: Column(
         children: [
+          if (purpose != null && _album != null)
+            GalleryPurposeNote(purpose: purpose),
           Expanded(
             child: onBackgrounds ? _buildBackgroundsBody() : _buildBody(),
           ),
           if (onBackgrounds)
             _SelectionBar(
               count: _selectedBackgrounds.length,
+              hint: l10n.galleryBackgroundsHint,
               onConfirm: _selectedBackgrounds.isEmpty || _confirmingBackgrounds
                   ? null
                   : () => unawaited(_confirmBackgrounds()),
@@ -809,6 +820,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
               ),
             _SelectionBar(
               count: _selected.length,
+              hint: l10n.galleryPickerHint,
               onConfirm: _selected.isEmpty ? null : _confirmGallery,
             ),
           ],
@@ -1423,11 +1435,15 @@ class _SelectedTray extends StatelessWidget {
 class _SelectionBar extends StatelessWidget {
   const _SelectionBar({
     required this.count,
+    required this.hint,
     required this.onConfirm,
     this.busy = false,
   });
 
   final int count;
+
+  /// Shown while nothing is picked.
+  final String hint;
   final VoidCallback? onConfirm;
   final bool busy;
 
@@ -1444,9 +1460,7 @@ class _SelectionBar extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  count == 0
-                      ? l10n.galleryPickerHint
-                      : l10n.gallerySelectedCount(count),
+                  count == 0 ? hint : l10n.gallerySelectedCount(count),
                   style: TextStyle(color: AppTheme.muted, fontSize: 14),
                 ),
               ),

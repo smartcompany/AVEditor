@@ -129,8 +129,32 @@ abstract class AppLocalizations {
   /// No description provided for @galleryPickerHint.
   ///
   /// In en, this message translates to:
-  /// **'Tap to select. Long-press to preview.'**
+  /// **'Tap to select. Use the top-right icon to enlarge.'**
   String get galleryPickerHint;
+
+  /// No description provided for @galleryBackgroundsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to select.'**
+  String get galleryBackgroundsHint;
+
+  /// No description provided for @galleryPurposeCaptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a video and AI writes the captions'**
+  String get galleryPurposeCaptions;
+
+  /// No description provided for @galleryPurposeAllInOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Just pick videos and AI finishes the edit'**
+  String get galleryPurposeAllInOne;
+
+  /// No description provided for @galleryPurposeFirstFree.
+  ///
+  /// In en, this message translates to:
+  /// **'First one free'**
+  String get galleryPurposeFirstFree;
 
   /// No description provided for @galleryKindVideos.
   ///
@@ -3681,13 +3705,19 @@ abstract class AppLocalizations {
   /// No description provided for @timelineEditAllTexts.
   ///
   /// In en, this message translates to:
-  /// **'Text & voice'**
+  /// **'Edit text'**
   String get timelineEditAllTexts;
+
+  /// No description provided for @timelineVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get timelineVoice;
 
   /// No description provided for @textBatchEditTitle.
   ///
   /// In en, this message translates to:
-  /// **'Text & voice'**
+  /// **'Edit text'**
   String get textBatchEditTitle;
 
   /// No description provided for @textBatchEditSave.
@@ -4056,23 +4086,17 @@ abstract class AppLocalizations {
   /// **'Edit video'**
   String get homeNewVideo;
 
-  /// No description provided for @homeNewVideoHint.
-  ///
-  /// In en, this message translates to:
-  /// **'From photos & videos'**
-  String get homeNewVideoHint;
-
-  /// No description provided for @homeEmptyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No videos yet'**
-  String get homeEmptyTitle;
-
   /// No description provided for @homeEmptyBody.
   ///
   /// In en, this message translates to:
   /// **'Your projects are saved here automatically'**
   String get homeEmptyBody;
+
+  /// No description provided for @homeEmptyCaptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Caption my video'**
+  String get homeEmptyCaptions;
 
   /// No description provided for @homeToolFiles.
   ///
@@ -4091,6 +4115,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share'**
   String get homeToolShare;
+
+  /// No description provided for @homeToolCaptions.
+  ///
+  /// In en, this message translates to:
+  /// **'AI captions'**
+  String get homeToolCaptions;
+
+  /// No description provided for @homeBannerAllInOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick clips, AI does the rest'**
+  String get homeBannerAllInOne;
+
+  /// No description provided for @homeBannerCaptions.
+  ///
+  /// In en, this message translates to:
+  /// **'AI writes your captions'**
+  String get homeBannerCaptions;
+
+  /// No description provided for @homeBannerAutoCut.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut right to the music'**
+  String get homeBannerAutoCut;
+
+  /// No description provided for @homeBannerVideoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'First Snow'**
+  String get homeBannerVideoTitle;
+
+  /// No description provided for @homeBannerVideoCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'All wrapped up'**
+  String get homeBannerVideoCaption;
+
+  /// No description provided for @homeBannerTalk1.
+  ///
+  /// In en, this message translates to:
+  /// **'Hi everyone!'**
+  String get homeBannerTalk1;
+
+  /// No description provided for @homeBannerTalk2.
+  ///
+  /// In en, this message translates to:
+  /// **'So excited today'**
+  String get homeBannerTalk2;
 
   /// No description provided for @cameraAccessDenied.
   ///
@@ -4158,47 +4230,11 @@ abstract class AppLocalizations {
   /// **'OK'**
   String get exportSourceMissingOk;
 
-  /// No description provided for @homeShowcaseTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'AI writes the captions for you'**
-  String get homeShowcaseTitle;
-
-  /// No description provided for @homeShowcaseBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a travel clip and AI watches the scenes and writes captions that fit.'**
-  String get homeShowcaseBody;
-
-  /// No description provided for @homeShowcaseCaptionMine.
-  ///
-  /// In en, this message translates to:
-  /// **'Caption my video'**
-  String get homeShowcaseCaptionMine;
-
-  /// No description provided for @homeShowcaseBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'AI captions'**
-  String get homeShowcaseBadge;
-
   /// No description provided for @showcaseCaption1.
   ///
   /// In en, this message translates to:
   /// **'Stand before the Temple of Garni.'**
   String get showcaseCaption1;
-
-  /// No description provided for @showcaseCaption2.
-  ///
-  /// In en, this message translates to:
-  /// **'It is the last standing pagan temple.'**
-  String get showcaseCaption2;
-
-  /// No description provided for @showcaseCaption3.
-  ///
-  /// In en, this message translates to:
-  /// **'Admire the ancient basalt columns.'**
-  String get showcaseCaption3;
 
   /// No description provided for @homeToolPhoto.
   ///
@@ -5061,37 +5097,133 @@ abstract class AppLocalizations {
   /// No description provided for @allInOneIntro.
   ///
   /// In en, this message translates to:
-  /// **'AI watches your clips, picks the scenes and adds a title, captions, narration and music. You can change anything afterwards.'**
+  /// **'You can change anything afterwards.'**
   String get allInOneIntro;
 
   /// No description provided for @allInOneEditorIntro.
   ///
   /// In en, this message translates to:
-  /// **'Finishes the video on your timeline. Texts and music you added stay, and one undo brings everything back.'**
+  /// **'Texts and music you added stay, and one undo brings everything back.'**
   String get allInOneEditorIntro;
+
+  /// No description provided for @allInOneHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenes, title, captions and music, done by AI'**
+  String get allInOneHeadline;
+
+  /// No description provided for @allInOneRatioVerticalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Shorts · 9:16'**
+  String get allInOneRatioVerticalNote;
+
+  /// No description provided for @allInOneRatioOriginalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'As filmed'**
+  String get allInOneRatioOriginalNote;
+
+  /// No description provided for @allInOneRatioProjectNote.
+  ///
+  /// In en, this message translates to:
+  /// **'As it is now'**
+  String get allInOneRatioProjectNote;
+
+  /// No description provided for @allInOneVoiceFemale.
+  ///
+  /// In en, this message translates to:
+  /// **'Female voice'**
+  String get allInOneVoiceFemale;
+
+  /// No description provided for @allInOneVoiceMale.
+  ///
+  /// In en, this message translates to:
+  /// **'Male voice'**
+  String get allInOneVoiceMale;
+
+  /// No description provided for @allInOneOnCaptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Captions'**
+  String get allInOneOnCaptions;
+
+  /// No description provided for @allInOneOnMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Music'**
+  String get allInOneOnMusic;
+
+  /// No description provided for @allInOneOnClosing.
+  ///
+  /// In en, this message translates to:
+  /// **'Closing'**
+  String get allInOneOnClosing;
+
+  /// No description provided for @allInOneUseCredits.
+  ///
+  /// In en, this message translates to:
+  /// **'Make it with {cost} credits'**
+  String allInOneUseCredits(int cost);
+
+  /// No description provided for @allInOneCreditsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'You have {balance}'**
+  String allInOneCreditsLeft(int balance);
+
+  /// No description provided for @allInOneAdPerDay.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Once a day} other{{count} times a day}}'**
+  String allInOneAdPerDay(int count);
+
+  /// No description provided for @allInOneStepLooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Look through the video'**
+  String get allInOneStepLooking;
+
+  /// No description provided for @allInOneStepListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen for speech'**
+  String get allInOneStepListening;
+
+  /// No description provided for @allInOneStepPlanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan scenes and captions'**
+  String get allInOneStepPlanning;
+
+  /// No description provided for @allInOneStepSpeaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Make the narration'**
+  String get allInOneStepSpeaking;
+
+  /// No description provided for @allInOneStepFinishing.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish up'**
+  String get allInOneStepFinishing;
 
   /// No description provided for @allInOneLengthNote.
   ///
   /// In en, this message translates to:
-  /// **'The video is kept under 3 minutes, ready for Shorts. Want a certain length? Write it below.'**
+  /// **'If you give no length, it stays under 3 minutes.'**
   String get allInOneLengthNote;
-
-  /// No description provided for @allInOneRatio.
-  ///
-  /// In en, this message translates to:
-  /// **'Screen ratio'**
-  String get allInOneRatio;
 
   /// No description provided for @allInOneRatioVertical.
   ///
   /// In en, this message translates to:
-  /// **'Vertical 9:16 (Shorts)'**
+  /// **'Vertical'**
   String get allInOneRatioVertical;
 
   /// No description provided for @allInOneRatioOriginal.
   ///
   /// In en, this message translates to:
-  /// **'Same as original'**
+  /// **'Original'**
   String get allInOneRatioOriginal;
 
   /// No description provided for @allInOneDetails.
@@ -5352,6 +5484,12 @@ abstract class AppLocalizations {
   /// **'Watch an ad to make it'**
   String get allInOneWatchAd;
 
+  /// No description provided for @allInOneWithAd.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch an ad'**
+  String get allInOneWithAd;
+
   /// No description provided for @allInOneAdNote.
   ///
   /// In en, this message translates to:
@@ -5411,18 +5549,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'~{seconds}s'**
   String autoCutAboutSeconds(int seconds);
-
-  /// No description provided for @homeAllInOneHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Pick clips, AI does the rest'**
-  String get homeAllInOneHint;
-
-  /// No description provided for @homeAutoCutHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Edited to the music'**
-  String get homeAutoCutHint;
 
   /// No description provided for @homeCutVideo.
   ///

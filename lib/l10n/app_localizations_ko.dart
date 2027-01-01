@@ -21,7 +21,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get galleryPickerTitle => '갤러리';
 
   @override
-  String get galleryPickerHint => '탭하면 선택, 길게 누르면 미리보기예요.';
+  String get galleryPickerHint => '탭하면 선택, 오른쪽 위 아이콘은 크게 보기예요.';
+
+  @override
+  String get galleryBackgroundsHint => '탭하면 선택돼요.';
+
+  @override
+  String get galleryPurposeCaptions => '영상을 고르면 AI가 자막을 만들어 줘요';
+
+  @override
+  String get galleryPurposeAllInOne => '영상만 고르면 AI가 완성해 줘요';
+
+  @override
+  String get galleryPurposeFirstFree => '첫 번째는 무료';
 
   @override
   String get galleryKindVideos => '동영상';
@@ -1863,7 +1875,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get timelineAddEnding => '엔딩';
 
   @override
-  String get timelineAutoCaptions => 'AI 자동 자막';
+  String get timelineAutoCaptions => 'AI 자막';
 
   @override
   String get autoCaptionsTitle => 'AI 자동 자막';
@@ -1976,10 +1988,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get autoCaptionsWorking => '자막 만드는 중…';
 
   @override
-  String get timelineEditAllTexts => '텍스트 편집·음성';
+  String get timelineEditAllTexts => '텍스트 편집';
 
   @override
-  String get textBatchEditTitle => '텍스트 편집·음성';
+  String get timelineVoice => '음성';
+
+  @override
+  String get textBatchEditTitle => '텍스트 편집';
 
   @override
   String get textBatchEditSave => '저장';
@@ -2191,13 +2206,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get homeNewVideo => '새 영상 편집';
 
   @override
-  String get homeNewVideoHint => '사진·영상으로 만들기';
-
-  @override
-  String get homeEmptyTitle => '아직 만든 영상이 없어요';
-
-  @override
   String get homeEmptyBody => '만든 영상은 여기에 자동으로 저장돼요';
+
+  @override
+  String get homeEmptyCaptions => '내 영상에 자막 달기';
 
   @override
   String get homeToolFiles => '파일';
@@ -2207,6 +2219,30 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get homeToolShare => '공유';
+
+  @override
+  String get homeToolCaptions => 'AI 자막';
+
+  @override
+  String get homeBannerAllInOne => '고르기만 하면 영상 완성';
+
+  @override
+  String get homeBannerCaptions => '자막은 AI가 써 줄게요';
+
+  @override
+  String get homeBannerAutoCut => '음악에 딱 맞춰 편집';
+
+  @override
+  String get homeBannerVideoTitle => '첫눈 오는 날';
+
+  @override
+  String get homeBannerVideoCaption => '목도리 꽁꽁';
+
+  @override
+  String get homeBannerTalk1 => '안녕하세요!';
+
+  @override
+  String get homeBannerTalk2 => '오늘 진짜 신나요';
 
   @override
   String get cameraAccessDenied =>
@@ -2253,25 +2289,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get exportSourceMissingOk => '확인';
 
   @override
-  String get homeShowcaseTitle => 'AI가 자막까지 달아줘요';
-
-  @override
-  String get homeShowcaseBody => '여행 영상을 넣으면 AI가 장면을 보고 어울리는 자막을 만들어요.';
-
-  @override
-  String get homeShowcaseCaptionMine => '내 영상에 자막 달기';
-
-  @override
-  String get homeShowcaseBadge => 'AI 자막';
-
-  @override
   String get showcaseCaption1 => '웅장한 기둥이 멋져요';
-
-  @override
-  String get showcaseCaption2 => '주변 풍경이 탁 트였죠';
-
-  @override
-  String get showcaseCaption3 => '꼭 한번 와보세요';
 
   @override
   String get homeToolPhoto => '사진 편집';
@@ -2750,25 +2768,76 @@ class AppLocalizationsKo extends AppLocalizations {
   String get allInOneHint => '영상과 사진만 고르면 AI가 완성본을 만들어 줘요';
 
   @override
-  String get allInOneIntro =>
-      'AI가 영상을 보고 장면을 고르고 제목, 자막, 나레이션, 음악까지 넣어 완성해요. 만든 뒤에는 자유롭게 고칠 수 있어요.';
+  String get allInOneIntro => '만든 뒤에는 자유롭게 고칠 수 있어요.';
 
   @override
-  String get allInOneEditorIntro =>
-      '지금 타임라인에 있는 영상으로 완성해요. 직접 넣은 텍스트와 음악은 그대로 두고, 실행 취소 한 번이면 되돌아와요.';
+  String get allInOneEditorIntro => '직접 넣은 텍스트와 음악은 그대로 두고, 실행 취소 한 번이면 되돌아와요.';
 
   @override
-  String get allInOneLengthNote =>
-      '쇼츠에 올릴 수 있게 3분 이내로 만들어요. 원하는 길이가 있으면 아래에 적어 주세요.';
+  String get allInOneHeadline => '장면 · 제목 · 자막 · 음악까지 AI가 완성';
 
   @override
-  String get allInOneRatio => '화면 비율';
+  String get allInOneRatioVerticalNote => '쇼츠 · 9:16';
 
   @override
-  String get allInOneRatioVertical => '세로 9:16 (쇼츠)';
+  String get allInOneRatioOriginalNote => '찍은 그대로';
 
   @override
-  String get allInOneRatioOriginal => '원본 그대로';
+  String get allInOneRatioProjectNote => '지금 비율 그대로';
+
+  @override
+  String get allInOneVoiceFemale => '여성 목소리';
+
+  @override
+  String get allInOneVoiceMale => '남성 목소리';
+
+  @override
+  String get allInOneOnCaptions => '자막';
+
+  @override
+  String get allInOneOnMusic => '음악';
+
+  @override
+  String get allInOneOnClosing => '마무리';
+
+  @override
+  String allInOneUseCredits(int cost) {
+    return '크레딧 $cost개로 만들기';
+  }
+
+  @override
+  String allInOneCreditsLeft(int balance) {
+    return '$balance개 보유';
+  }
+
+  @override
+  String allInOneAdPerDay(int count) {
+    return '하루 $count번';
+  }
+
+  @override
+  String get allInOneStepLooking => '영상 살펴보기';
+
+  @override
+  String get allInOneStepListening => '말소리 듣기';
+
+  @override
+  String get allInOneStepPlanning => '장면과 자막 구성';
+
+  @override
+  String get allInOneStepSpeaking => '나레이션 만들기';
+
+  @override
+  String get allInOneStepFinishing => '마무리';
+
+  @override
+  String get allInOneLengthNote => '길이를 안 적으면 3분 이내로 만들어요.';
+
+  @override
+  String get allInOneRatioVertical => '세로';
+
+  @override
+  String get allInOneRatioOriginal => '원본';
 
   @override
   String get allInOneDetails => '세부 설정';
@@ -2906,6 +2975,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get allInOneWatchAd => '광고 보고 만들기';
 
   @override
+  String get allInOneWithAd => '광고 보고 만들기';
+
+  @override
   String allInOneAdNote(int count) {
     return '광고로는 하루 $count번 만들 수 있어요. 만드는 동안 광고가 나와요.';
   }
@@ -2940,12 +3012,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String autoCutAboutSeconds(int seconds) {
     return '약 $seconds초';
   }
-
-  @override
-  String get homeAllInOneHint => '고르기만 하면 영상 완성';
-
-  @override
-  String get homeAutoCutHint => '음악에 맞춰 자동 편집';
 
   @override
   String get homeCutVideo => '미디어 자르기';

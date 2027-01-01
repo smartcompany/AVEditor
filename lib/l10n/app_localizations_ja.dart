@@ -21,7 +21,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get galleryPickerTitle => 'ギャラリー';
 
   @override
-  String get galleryPickerHint => 'タップで選択、長押しでプレビュー。';
+  String get galleryPickerHint => 'タップで選択、右上のアイコンで拡大表示。';
+
+  @override
+  String get galleryBackgroundsHint => 'タップで選択できます。';
+
+  @override
+  String get galleryPurposeCaptions => '動画を選ぶとAIが字幕を作ります';
+
+  @override
+  String get galleryPurposeAllInOne => '動画を選ぶだけでAIが仕上げます';
+
+  @override
+  String get galleryPurposeFirstFree => '初回無料';
 
   @override
   String get galleryKindVideos => 'ビデオ';
@@ -1857,7 +1869,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get timelineAddEnding => 'エンディング';
 
   @override
-  String get timelineAutoCaptions => 'AI自動字幕';
+  String get timelineAutoCaptions => 'AI字幕';
 
   @override
   String get autoCaptionsTitle => 'AI自動字幕';
@@ -1970,10 +1982,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoCaptionsWorking => '字幕を作成中…';
 
   @override
-  String get timelineEditAllTexts => 'テキスト編集・音声';
+  String get timelineEditAllTexts => 'テキスト編集';
 
   @override
-  String get textBatchEditTitle => 'テキスト編集・音声';
+  String get timelineVoice => '音声';
+
+  @override
+  String get textBatchEditTitle => 'テキスト編集';
 
   @override
   String get textBatchEditSave => '保存';
@@ -2180,13 +2195,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeNewVideo => '動画を編集';
 
   @override
-  String get homeNewVideoHint => '写真や動画から作成';
-
-  @override
-  String get homeEmptyTitle => 'まだ動画がありません';
-
-  @override
   String get homeEmptyBody => '作成した動画はここに自動保存されます';
+
+  @override
+  String get homeEmptyCaptions => '動画に字幕をつける';
 
   @override
   String get homeToolFiles => 'ファイル';
@@ -2196,6 +2208,30 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get homeToolShare => '共有';
+
+  @override
+  String get homeToolCaptions => 'AI字幕';
+
+  @override
+  String get homeBannerAllInOne => '選ぶだけで動画が完成';
+
+  @override
+  String get homeBannerCaptions => '字幕はAIにおまかせ';
+
+  @override
+  String get homeBannerAutoCut => '音楽にぴったり合わせて編集';
+
+  @override
+  String get homeBannerVideoTitle => '初雪の日';
+
+  @override
+  String get homeBannerVideoCaption => 'マフラーぐるぐる';
+
+  @override
+  String get homeBannerTalk1 => 'こんにちは！';
+
+  @override
+  String get homeBannerTalk2 => '今日は最高の気分';
 
   @override
   String get cameraAccessDenied => 'カメラへのアクセスがオフです。設定でカメラを許可すると撮影できます。';
@@ -2241,25 +2277,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exportSourceMissingOk => 'OK';
 
   @override
-  String get homeShowcaseTitle => 'AIが字幕までつけてくれます';
-
-  @override
-  String get homeShowcaseBody => '旅行の動画を入れると、AIがシーンを見てぴったりの字幕を作ります。';
-
-  @override
-  String get homeShowcaseCaptionMine => '動画に字幕をつける';
-
-  @override
-  String get homeShowcaseBadge => 'AI字幕';
-
-  @override
   String get showcaseCaption1 => '古代ローマの神殿跡です';
-
-  @override
-  String get showcaseCaption2 => '円柱が美しく並びます';
-
-  @override
-  String get showcaseCaption3 => '歴史を感じる場所です';
 
   @override
   String get homeToolPhoto => '写真編集';
@@ -2737,24 +2755,76 @@ class AppLocalizationsJa extends AppLocalizations {
   String get allInOneHint => '動画と写真を選ぶだけで、AIが完成動画を作ります';
 
   @override
-  String get allInOneIntro =>
-      'AIが動画を見て場面を選び、タイトル・字幕・ナレーション・音楽まで入れて仕上げます。完成後は自由に直せます。';
+  String get allInOneIntro => '完成後は自由に直せます。';
 
   @override
-  String get allInOneEditorIntro =>
-      '今のタイムラインの動画を仕上げます。自分で入れたテキストと音楽はそのまま残り、元に戻すを1回押せば元どおりです。';
+  String get allInOneEditorIntro => '自分で入れたテキストと音楽はそのまま残り、元に戻すを1回押せば元どおりです。';
 
   @override
-  String get allInOneLengthNote => 'ショートに投稿できるよう3分以内で作ります。希望の長さがあれば、下に書いてください。';
+  String get allInOneHeadline => '場面・タイトル・字幕・音楽までAIが完成';
 
   @override
-  String get allInOneRatio => '画面比率';
+  String get allInOneRatioVerticalNote => 'ショート · 9:16';
 
   @override
-  String get allInOneRatioVertical => '縦 9:16（ショート）';
+  String get allInOneRatioOriginalNote => '撮ったまま';
 
   @override
-  String get allInOneRatioOriginal => '元のまま';
+  String get allInOneRatioProjectNote => '今の比率のまま';
+
+  @override
+  String get allInOneVoiceFemale => '女性の声';
+
+  @override
+  String get allInOneVoiceMale => '男性の声';
+
+  @override
+  String get allInOneOnCaptions => '字幕';
+
+  @override
+  String get allInOneOnMusic => '音楽';
+
+  @override
+  String get allInOneOnClosing => '締め';
+
+  @override
+  String allInOneUseCredits(int cost) {
+    return 'クレジット$cost個で作成';
+  }
+
+  @override
+  String allInOneCreditsLeft(int balance) {
+    return '保有 $balance個';
+  }
+
+  @override
+  String allInOneAdPerDay(int count) {
+    return '1日$count回';
+  }
+
+  @override
+  String get allInOneStepLooking => '動画を確認';
+
+  @override
+  String get allInOneStepListening => '話し声を聞き取り';
+
+  @override
+  String get allInOneStepPlanning => '場面と字幕を構成';
+
+  @override
+  String get allInOneStepSpeaking => 'ナレーションを作成';
+
+  @override
+  String get allInOneStepFinishing => '仕上げ';
+
+  @override
+  String get allInOneLengthNote => '長さを書かなければ3分以内で作ります。';
+
+  @override
+  String get allInOneRatioVertical => '縦';
+
+  @override
+  String get allInOneRatioOriginal => 'オリジナル';
 
   @override
   String get allInOneDetails => '詳細設定';
@@ -2892,6 +2962,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get allInOneWatchAd => '広告を見て作る';
 
   @override
+  String get allInOneWithAd => '広告を見て作る';
+
+  @override
   String allInOneAdNote(int count) {
     return '広告では1日$count回まで作れます。作成中に広告が流れます。';
   }
@@ -2926,12 +2999,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String autoCutAboutSeconds(int seconds) {
     return '約$seconds秒';
   }
-
-  @override
-  String get homeAllInOneHint => '選ぶだけで動画が完成';
-
-  @override
-  String get homeAutoCutHint => '音楽に合わせて自動編集';
 
   @override
   String get homeCutVideo => 'メディアをカット';

@@ -341,6 +341,8 @@ class TimelineWidget extends StatefulWidget {
     this.autoCaptionsLabel,
     this.onEditLaneTexts,
     this.editLaneTextsLabel,
+    this.onLaneVoice,
+    this.laneVoiceLabel,
     this.onAutoCaptionsRecording,
   });
 
@@ -424,10 +426,14 @@ class TimelineWidget extends StatefulWidget {
   final VoidCallback? onAutoCaptionsRecording;
   final String? autoCaptionsLabel;
 
-  /// "텍스트 편집·음성" chip left of each text lane (same column as auto captions);
+  /// "텍스트 편집" button left of each text lane (see [_buildLeadingTile]);
   /// opens that lane's clips only. Gets the lane index.
   final ValueChanged<int>? onEditLaneTexts;
   final String? editLaneTextsLabel;
+
+  /// "음성" button next to it: reads that lane's texts aloud.
+  final ValueChanged<int>? onLaneVoice;
+  final String? laneVoiceLabel;
 
   @override
   TimelineWidgetState createState() => TimelineWidgetState();
@@ -3528,9 +3534,11 @@ class TimelineWidgetState extends State<TimelineWidget>
     );
   }
 
-  static const _autoCaptionsChipStyle = TextStyle(
-    color: Colors.white,
-    fontSize: 12,
+  static const _leadingTileWidth = 66.0;
+  static const _leadingTileStyle = TextStyle(
+    color: AppTheme.ink,
+    fontSize: 11,
+    height: 1.2,
     fontWeight: FontWeight.w600,
   );
 
@@ -3541,13 +3549,14 @@ class TimelineWidgetState extends State<TimelineWidget>
     final firstSelected =
         widget.selectedSegmentId != null &&
         widget.selectedSegmentId == widget.segments.first.id;
-    return _buildLeadingChip(
+    return _buildLeadingTile(
       key: const Key('timeline-auto-captions'),
       label: widget.autoCaptionsLabel ?? 'Auto captions',
       icon: Icons.auto_awesome,
-      iconColor: AppTheme.accent,
+      magic: true,
       top: 0,
-      height: _videoTrackHeight,
+      // As far from the buttons below as those from each other.
+      height: _videoTrackHeight - _laneGap,
       handleShift: firstSelected,
       onTap: widget.onAutoCaptions,
     );
@@ -3572,11 +3581,11 @@ class TimelineWidgetState extends State<TimelineWidget>
               m.lane == lane &&
               m.timelineStart <= const Duration(milliseconds: 1),
         );
-    return _buildLeadingChip(
+    return _buildLeadingTile(
       key: const Key('timeline-auto-captions-recording'),
       label: widget.autoCaptionsLabel ?? 'Auto captions',
       icon: Icons.auto_awesome,
-      iconColor: AppTheme.accent,
+      magic: true,
       top: top,
       height: _musicTrackHeight,
       handleShift: selectedAtStart,
@@ -3584,9 +3593,9 @@ class TimelineWidgetState extends State<TimelineWidget>
     );
   }
 
-  /// One chip per text lane, in the auto-captions column, each opening only
-  /// that lane's clips. Lanes with only stickers get none; a chip hides once
-  /// its lane scrolls out of the lane viewport.
+  /// Edit and voice buttons of each text lane, for that lane's clips only.
+  /// Lanes with only stickers get none; they hide once their lane scrolls out
+  /// of the lane viewport.
   List<Widget> _buildLaneTextsChips() {
     final lanes = <int>{
       for (final o in widget.overlays)
@@ -3612,28 +3621,48 @@ class TimelineWidgetState extends State<TimelineWidget>
                 o.lane == lane &&
                 o.start <= const Duration(milliseconds: 1),
           );
-      final chip = _buildLeadingChip(
-        // Lane 0 keeps the original key (integration tests find it).
-        key: Key(
-          lane == 0 ? 'timeline-edit-all-texts' : 'timeline-edit-texts-$lane',
-        ),
-        label: widget.editLaneTextsLabel ?? 'Text list',
-        icon: Icons.record_voice_over_outlined,
-        top: top,
-        height: _laneHeight,
-        handleShift: selectedAtStart,
-        onTap: () => widget.onEditLaneTexts!(lane),
+      // Lane 0 keeps the original key (integration tests find it).
+      final edit = Key(
+        lane == 0 ? 'timeline-edit-all-texts' : 'timeline-edit-texts-$lane',
       );
-      if (chip != null) chips.add(chip);
+      final buttons = [
+        if (widget.onLaneVoice case final onVoice?)
+          (
+            key: Key('timeline-voice-$lane'),
+            label: widget.laneVoiceLabel ?? 'Voice',
+            icon: Icons.record_voice_over_outlined,
+            onTap: onVoice,
+          ),
+        if (widget.onEditLaneTexts case final onEdit?)
+          (
+            key: edit,
+            label: widget.editLaneTextsLabel ?? 'Edit text',
+            icon: Icons.edit_note_rounded,
+            onTap: onEdit,
+          ),
+      ];
+      for (final (place, button) in buttons.indexed) {
+        final tile = _buildLeadingTile(
+          key: button.key,
+          label: button.label,
+          icon: button.icon,
+          place: place,
+          top: top,
+          height: _laneHeight,
+          handleShift: selectedAtStart,
+          onTap: () => button.onTap(lane),
+        );
+        if (tile != null) chips.add(tile);
+      }
     }
     return chips;
   }
 
-  /// A labelled chip in the empty space left of timeline start, sized to its
-  /// whole label; null when that space is too narrow (scrolled away). A label
-  /// too wide even for the unscrolled space (long language, large text) is
-  /// scaled down to it: the chip never goes missing at the start.
-  Widget? _buildLeadingChip({
+  /// A small button, icon over label, in the empty space left of timeline
+  /// start: all of one size and as high as their track, [place] 0 right at
+  /// the track and the next ones further left. Null once scrolled away. Two
+  /// always fit beside an unscrolled timeline, narrower on a small phone.
+  Widget? _buildLeadingTile({
     required Key key,
     required String label,
     required IconData icon,
@@ -3641,56 +3670,54 @@ class TimelineWidgetState extends State<TimelineWidget>
     required double height,
     required bool handleShift,
     required VoidCallback? onTap,
-    Color iconColor = AppTheme.ink,
+    int place = 0,
+    bool magic = false,
   }) {
-    const gap = 6.0;
+    const gap = 4.0;
     const edge = 4.0;
     final inset = gap + (handleShift ? _overlayHandleWidth : 0);
-    final right = _viewportXForSequence(Duration.zero) - inset;
-    final unscrolledSpace = _contentInsetX - inset - edge;
-
-    // Measure with the style the Text actually inherits (app font), or the
-    // label is clipped when the theme font is wider than the default.
-    final style = DefaultTextStyle.of(
-      context,
-    ).style.merge(_autoCaptionsChipStyle);
-    final painter = TextPainter(
-      text: TextSpan(text: label, style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    // padding 12+12, icon 15, spacing 5, border 1+1, rounding slack.
-    final width = math.min(painter.width.ceilToDouble() + 48, unscrolledSpace);
-    painter.dispose();
-    if (right - width < edge) return null;
-
-    // Pill centred on its row, shorter than the track so it reads as a
-    // button rather than a clip.
-    const pillHeight = 30.0;
-    final pillTop = top + (height - pillHeight) / 2;
+    final space = _contentInsetX - gap - _overlayHandleWidth - edge;
+    final width = math.min(_leadingTileWidth, (space - gap) / 2);
+    final left =
+        _viewportXForSequence(Duration.zero) -
+        inset -
+        width -
+        place * (width + gap);
+    if (left < edge - 0.5) return null;
+    final image = Icon(icon, size: 19, color: AppTheme.ink);
     return Positioned(
-      left: right - width,
-      top: pillTop,
-      height: pillHeight,
+      left: left,
+      top: top,
+      height: height,
       width: width,
       child: Material(
         key: key,
         color: AppTheme.surfaceElevated,
-        shape: const StadiumBorder(),
+        borderRadius: BorderRadius.circular(AppRadius.s),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Row(
+              child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 15, color: iconColor),
-                  const SizedBox(width: 5),
-                  Text(label, maxLines: 1, softWrap: false, style: style),
+                  magic
+                      ? ShaderMask(
+                          blendMode: BlendMode.srcIn,
+                          shaderCallback: AppTheme.magic.createShader,
+                          child: image,
+                        )
+                      : image,
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: _leadingTileStyle,
+                  ),
                 ],
               ),
             ),
@@ -3946,7 +3973,7 @@ class TimelineWidgetState extends State<TimelineWidget>
               if (widget.onAutoCaptions != null) ?_buildAutoCaptionsChip(),
               if (widget.onAutoCaptionsRecording != null)
                 ?_buildRecordingCaptionsChip(),
-              if (widget.onEditLaneTexts != null) ..._buildLaneTextsChips(),
+              ..._buildLaneTextsChips(),
               if (widget.onAddMedia != null) _buildAddMediaButton(),
             ],
           ),

@@ -48,50 +48,53 @@ void main() {
   });
 
   for (final locale in AppLocalizations.supportedLocales) {
-    testWidgets('many albums swipe, kinds fit on one line ($locale)', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(320, 600);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      AssetPathEntity? picked;
-      final albums = [
-        _album('Recents', isAll: true),
-        for (var i = 0; i < 15; i++) _album('Album number $i'),
-      ];
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark(),
-          locale: locale,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            appBar: AppBar(
-              title: GalleryAlbumTabs(
-                albums: albums,
-                selectedId: 'Recents',
-                onSelect: (a) => picked = a,
-              ),
-              bottom: GalleryKindTabs(
-                kinds: GalleryKind.values,
-                selected: GalleryKind.video,
-                onSelect: (_) {},
+    testWidgets(
+      'the album menu scrolls and picks, kinds fit on one line ($locale)',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        AssetPathEntity? picked;
+        final albums = [
+          _album('Recents', isAll: true),
+          for (var i = 0; i < 15; i++) _album('Album number $i'),
+        ];
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark(),
+            locale: locale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              appBar: AppBar(
+                title: GalleryAlbumMenu(
+                  albums: albums,
+                  selectedId: 'Recents',
+                  onSelect: (a) => picked = a,
+                ),
+                bottom: GalleryKindTabs(
+                  kinds: GalleryKind.values,
+                  selected: GalleryKind.video,
+                  onSelect: (_) {},
+                ),
               ),
             ),
           ),
-        ),
-      );
-      final last = find.text('Album number 14');
-      await tester.dragUntilVisible(
-        last,
-        find.byKey(const Key('gallery-album-tabs')),
-        const Offset(-200, 0),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(last);
-      await tester.pumpAndSettle();
-      expect(picked?.id, 'Album number 14');
-      expect(tester.takeException(), isNull);
-    });
+        );
+        final last = find.byKey(
+          const ValueKey('gallery-album-Album number 14'),
+        );
+        expect(last, findsNothing);
+        await tester.tap(find.byKey(const Key('gallery-album-menu')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(last);
+        await tester.pumpAndSettle();
+        await tester.tap(last);
+        await tester.pumpAndSettle();
+        expect(picked?.id, 'Album number 14');
+        expect(last, findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 }

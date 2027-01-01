@@ -4,7 +4,6 @@ import 'dart:math' as math;
 
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
-import 'package:aveditor/models/showcase_clip.dart';
 import 'package:aveditor/navigation/editor_route.dart';
 import 'package:aveditor/screens/export_share_screen.dart';
 import 'package:aveditor/screens/photo/photo_hub_screen.dart';
@@ -28,7 +27,8 @@ import 'package:aveditor/utils/logged_snackbar.dart';
 import 'package:aveditor/utils/platform_helper.dart';
 import 'package:aveditor/widgets/app_ui.dart';
 import 'package:aveditor/widgets/convert_progress_view.dart';
-import 'package:aveditor/widgets/home_showcase.dart';
+import 'package:aveditor/widgets/gallery_purpose_note.dart';
+import 'package:aveditor/widgets/home_banner.dart';
 import 'package:aveditor/widgets/loading_bar.dart';
 import 'package:aveditor/widgets/notification_prompt.dart';
 import 'package:flutter/material.dart';
@@ -172,26 +172,27 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     );
   }
 
-  bool _showcaseLogged = false;
-
-  List<ShowcaseCue> _showcaseCues(AppLocalizations l10n) => ShowcaseClip.cues([
-    l10n.showcaseCaption1,
-    l10n.showcaseCaption2,
-    l10n.showcaseCaption3,
-  ]);
-
-  void _logShowcaseOnce() {
-    if (_showcaseLogged) return;
-    _showcaseLogged = true;
-    AnalyticsService.instance.log('showcase_view');
+  /// AI captions: the user's own gallery, then the editor with the AI captions
+  /// sheet already open (nothing runs until they start it there).
+  Future<void> _openCaptions() async {
+    if (_loading) return;
+    await _pickGallery(startWithCaptions: true);
   }
 
-  /// "Caption my video": the user's own gallery, then the editor with the AI
-  /// captions sheet already open (nothing runs until they start it there).
-  Future<void> _captionMyVideo() async {
+  /// The button shown while there are no projects yet.
+  void _captionFirstVideo() {
+    AnalyticsService.instance.log('home_empty_captions_tap');
+    unawaited(_openCaptions());
+  }
+
+  void _openBanner(HomeBannerPage page) {
     if (_loading) return;
-    AnalyticsService.instance.log('showcase_caption_tap');
-    await _pickGallery(startWithCaptions: true);
+    AnalyticsService.instance.log('home_banner_tap', {'page': page.name});
+    unawaited(switch (page) {
+      HomeBannerPage.allInOne => _openAllInOne(),
+      HomeBannerPage.captions => _openCaptions(),
+      HomeBannerPage.autoCut => _openAutoCut(),
+    });
   }
 
   /// AI all-in-one: the user's own files, then the editor with its options
@@ -209,6 +210,11 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       'gallery',
       () => _import.pickFromGallery(
         context,
+        purpose: startWithCaptions
+            ? GalleryPurpose.captions
+            : startWithAllInOne
+            ? GalleryPurpose.allInOne
+            : null,
         // Progress the moment the picker closes: resolving several videos
         // takes a while and the home screen looked frozen until import began.
         onPicked: () {
@@ -388,7 +394,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     final analytics = AnalyticsService.instance;
     analytics.log('media_pick_open', {
       'source': source,
-      if (startWithCaptions) 'from': 'showcase',
+      if (startWithCaptions) 'from': 'captions',
       if (startWithAllInOne) 'from': 'all_in_one',
     });
     try {
@@ -530,7 +536,7 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       AnalyticsService.instance.log('project_created', {
         'count': batch.items.length,
         'import_ms': DateTime.now().difference(importStarted).inMilliseconds,
-        if (startWithCaptions) 'from': 'showcase',
+        if (startWithCaptions) 'from': 'captions',
         if (startWithAllInOne) 'from': 'all_in_one',
       });
       if (startWithAllInOne) await _fitFrameToMost(projectId);
@@ -644,70 +650,32 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final showProjectsHeader = _projectsLoading || _projects.isNotEmpty;
-
     return Scaffold(
-      appBar: AppBar(
-        centerTitle: false,
-        titleSpacing: AppSpace.page,
-        toolbarHeight: 64,
-        title: Text(l10n.appTitle, style: AppType.largeTitle),
-        actions: [
-          IconButton(
-            onPressed: _loading ? null : _shareApp,
-            icon: const Icon(Icons.ios_share_rounded),
-            tooltip: l10n.share,
-          ),
-          NoticesButton(
-            onPressed: _loading
-                ? null
-                : () => unawaited(
-                    NoticesScreen.open(Navigator.of(context), from: 'home'),
-                  ),
-          ),
-          IconButton(
-            onPressed: _loading
-                ? null
-                : () async {
-                    await Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const SettingsScreen(),
-                      ),
-                    );
-                  },
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: l10n.settingsTitle,
-          ),
-          const SizedBox(width: AppSpace.s),
-        ],
-      ),
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
             Expanded(
               child: CustomScrollView(
                 slivers: [
+                  _buildAppBar(l10n),
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpace.page,
-                      AppSpace.s,
-                      AppSpace.page,
-                      0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.page,
                     ),
                     sliver: SliverToBoxAdapter(child: _buildStart(l10n)),
                   ),
-                  if (showProjectsHeader)
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpace.page,
-                        AppSpace.xxl,
-                        AppSpace.s,
-                        AppSpace.xs,
-                      ),
-                      sliver: SliverToBoxAdapter(
-                        child: _buildProjectsHeader(l10n),
-                      ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.page,
+                      AppSpace.l,
+                      AppSpace.s,
+                      AppSpace.xs,
                     ),
+                    sliver: SliverToBoxAdapter(
+                      child: _buildProjectsHeader(l10n),
+                    ),
+                  ),
                   _buildProjects(l10n),
                 ],
               ),
@@ -719,7 +687,57 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
     );
   }
 
-  /// Import progress, or the ways to begin: one main action, quiet extras.
+  /// The title and its buttons stay; the banner behind them scrolls away.
+  Widget _buildAppBar(AppLocalizations l10n) {
+    return SliverAppBar(
+      pinned: true,
+      centerTitle: false,
+      titleSpacing: AppSpace.page,
+      toolbarHeight: 56,
+      expandedHeight: PlatformHelper.supportsGallery ? HomeBanner.height : null,
+      title: Text(
+        l10n.appTitle,
+        style: AppType.largeTitle.copyWith(fontSize: 24),
+      ),
+      actions: [
+        IconButton(
+          key: const Key('home-share-app'),
+          onPressed: _loading ? null : _shareApp,
+          icon: const Icon(Icons.ios_share_rounded),
+          tooltip: l10n.share,
+        ),
+        NoticesButton(
+          onPressed: _loading
+              ? null
+              : () => unawaited(
+                  NoticesScreen.open(Navigator.of(context), from: 'home'),
+                ),
+        ),
+        IconButton(
+          onPressed: _loading
+              ? null
+              : () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SettingsScreen(),
+                    ),
+                  );
+                },
+          icon: const Icon(Icons.settings_outlined),
+          tooltip: l10n.settingsTitle,
+        ),
+        const SizedBox(width: AppSpace.s),
+      ],
+      flexibleSpace: PlatformHelper.supportsGallery
+          ? FlexibleSpaceBar(
+              collapseMode: CollapseMode.pin,
+              background: HomeBanner(onOpen: _openBanner),
+            )
+          : null,
+    );
+  }
+
+  /// Import progress, or the ways to begin: two big ones, quiet extras.
   Widget _buildStart(AppLocalizations l10n) {
     if (_loading) {
       return Padding(
@@ -740,6 +758,22 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           tooltip: l10n.pickFromFiles,
           onPressed: _pickFiles,
         ),
+      if (PlatformHelper.supportsGallery) ...[
+        _StartTool(
+          key: const Key('home-auto-cut'),
+          icon: Icons.auto_awesome_rounded,
+          label: l10n.autoCut,
+          tooltip: l10n.autoCutHint,
+          onPressed: _openAutoCut,
+        ),
+        _StartTool(
+          key: const Key('home-captions'),
+          icon: Icons.subtitles_outlined,
+          label: l10n.homeToolCaptions,
+          tooltip: l10n.autoCaptionsTitle,
+          onPressed: _openCaptions,
+        ),
+      ],
       if (PlatformHelper.supportsCamera)
         _StartTool(
           icon: Icons.videocam_outlined,
@@ -747,14 +781,13 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           tooltip: l10n.recordVideo,
           onPressed: _pickCamera,
         ),
-      if (PlatformHelper.supportsGallery)
+      if (PlatformHelper.supportsGallery) ...[
         _StartTool(
           icon: Icons.photo_filter_outlined,
           label: l10n.homeToolPhoto,
           tooltip: l10n.photoEditTitle,
           onPressed: _openPhotoTools,
         ),
-      if (PlatformHelper.supportsGallery)
         _StartTool(
           key: const Key('home-cut-video'),
           icon: Icons.content_cut_rounded,
@@ -762,66 +795,65 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
           tooltip: l10n.homeCutVideoHint,
           onPressed: _openVideoCut,
         ),
-      if (PlatformHelper.supportsGallery)
         _StartTool(
           icon: Icons.send_rounded,
           label: l10n.homeToolShare,
           tooltip: l10n.shareMyContent,
           onPressed: _openShareMyContent,
         ),
+      ],
     ];
+    // Up to five names fit side by side on a phone; more go on two rows.
+    final perRow = tools.length > 5 ? (tools.length + 1) ~/ 2 : 5;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (PlatformHelper.supportsGallery) ...[
-          _StartButton(
-            key: const Key('home-new-video'),
-            icon: Icons.add_rounded,
-            title: l10n.homeNewVideo,
-            hint: l10n.homeNewVideoHint,
-            tooltip: l10n.pickFromGallery,
-            color: AppTheme.accent,
-            wide: true,
-            onPressed: _pickGallery,
-          ),
-          const SizedBox(height: AppSpace.m),
-          // The two that make the video for the user.
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.m,
-              children: [
-                Expanded(
-                  child: _StartButton(
-                    key: const Key('home-all-in-one'),
-                    icon: Icons.movie_filter_rounded,
-                    title: l10n.allInOne,
-                    hint: l10n.homeAllInOneHint,
-                    tooltip: l10n.allInOneHint,
-                    // Dark enough for the small white hint.
-                    gradient: AppTheme.magic.withOpacity(0.6),
-                    onPressed: _openAllInOne,
+        if (PlatformHelper.supportsGallery)
+          Row(
+            spacing: AppSpace.m,
+            children: [
+              Expanded(
+                child: _StartButton(
+                  key: const Key('home-new-video'),
+                  icon: const Icon(
+                    Icons.add_rounded,
+                    size: 30,
+                    color: Colors.white,
                   ),
+                  title: l10n.homeNewVideo,
+                  tooltip: l10n.pickFromGallery,
+                  color: AppTheme.accent,
+                  onPressed: _pickGallery,
                 ),
-                Expanded(
-                  child: _StartButton(
-                    key: const Key('home-auto-cut'),
-                    icon: Icons.auto_awesome_rounded,
-                    title: l10n.autoCut,
-                    hint: l10n.homeAutoCutHint,
-                    tooltip: l10n.autoCutHint,
-                    gradient: AppTheme.magic.withOpacity(0.24),
-                    onPressed: _openAutoCut,
+              ),
+              Expanded(
+                child: _StartButton(
+                  key: const Key('home-all-in-one'),
+                  icon: ShaderMask(
+                    blendMode: BlendMode.srcIn,
+                    shaderCallback: AppTheme.magic.createShader,
+                    child: const Icon(
+                      Icons.movie_filter_rounded,
+                      size: 30,
+                      color: Colors.white,
+                    ),
                   ),
+                  title: l10n.allInOne,
+                  tooltip: l10n.allInOneHint,
+                  color: AppTheme.surfaceElevated,
+                  onPressed: _openAllInOne,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-        if (tools.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.m),
-          Row(children: [for (final tool in tools) Expanded(child: tool)]),
-        ],
+        const SizedBox(height: AppSpace.m),
+        for (var i = 0; i < tools.length; i += perRow)
+          Row(
+            children: [
+              for (final tool in tools.skip(i).take(perRow))
+                Expanded(child: tool),
+            ],
+          ),
       ],
     );
   }
@@ -855,34 +887,30 @@ class _HomeScreenState extends State<HomeScreen> with AnalyticsScreen {
       );
     }
     if (_projects.isEmpty) {
-      if (_loading) return const SliverToBoxAdapter(child: SizedBox.shrink());
-      // First run: show what the app makes instead of an empty list.
-      if (PlatformHelper.supportsGallery) {
-        _logShowcaseOnce();
-        return SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.page,
-            AppSpace.xxl,
-            AppSpace.page,
-            AppSpace.xl,
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.page,
+            vertical: AppSpace.xxl,
           ),
-          sliver: SliverToBoxAdapter(
-            child: HomeShowcase(
-              title: l10n.homeShowcaseTitle,
-              body: l10n.homeShowcaseBody,
-              buttonLabel: l10n.homeShowcaseCaptionMine,
-              badge: l10n.homeShowcaseBadge,
-              cues: _showcaseCues(l10n),
-              onCaptionMine: () => unawaited(_captionMyVideo()),
-            ),
+          child: Column(
+            children: [
+              Text(
+                l10n.homeEmptyBody,
+                textAlign: TextAlign.center,
+                style: AppType.caption.copyWith(fontSize: 14),
+              ),
+              if (PlatformHelper.supportsGallery) ...[
+                const SizedBox(height: AppSpace.l),
+                FilledButton.tonalIcon(
+                  key: const Key('home-empty-captions'),
+                  onPressed: _loading ? null : _captionFirstVideo,
+                  icon: const Icon(Icons.subtitles_outlined),
+                  label: Text(l10n.homeEmptyCaptions),
+                ),
+              ],
+            ],
           ),
-        );
-      }
-      return SliverFillRemaining(
-        hasScrollBody: false,
-        child: _EmptyProjects(
-          title: l10n.homeEmptyTitle,
-          body: l10n.homeEmptyBody,
         ),
       );
     }
@@ -1162,55 +1190,26 @@ class _ProjectTile extends StatelessWidget {
   }
 }
 
-/// One of the two ways to begin: edit into a new video, or cut one.
+/// One of the two main ways to begin.
 class _StartButton extends StatelessWidget {
   const _StartButton({
     super.key,
     required this.icon,
     required this.title,
-    required this.hint,
     required this.tooltip,
-    this.color = AppTheme.surface,
-    this.gradient,
-    this.wide = false,
+    required this.color,
     required this.onPressed,
   });
 
-  final IconData icon;
+  final Widget icon;
   final String title;
-  final String hint;
   final String tooltip;
   final Color color;
-
-  /// Drawn over [color].
-  final Gradient? gradient;
-
-  /// Over the whole width: the icon stands beside the text, not above it.
-  final bool wide;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(AppRadius.l);
-    final image = Icon(icon, size: 28, color: Colors.white);
-    final texts = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        OneLineText(
-          title,
-          alignment: Alignment.centerLeft,
-          style: AppType.title.copyWith(fontSize: 18, color: Colors.white),
-        ),
-        const SizedBox(height: 3),
-        OneLineText(
-          hint,
-          alignment: Alignment.centerLeft,
-          style: AppType.caption.copyWith(
-            color: Colors.white.withValues(alpha: 0.88),
-          ),
-        ),
-      ],
-    );
     return Tooltip(
       message: tooltip,
       child: Material(
@@ -1219,25 +1218,24 @@ class _StartButton extends StatelessWidget {
         child: InkWell(
           onTap: onPressed,
           borderRadius: radius,
-          child: Ink(
-            decoration: BoxDecoration(gradient: gradient, borderRadius: radius),
-            padding: const EdgeInsets.all(AppSpace.l),
-            child: wide
-                ? Row(
-                    children: [
-                      image,
-                      const SizedBox(width: AppSpace.m),
-                      Expanded(child: texts),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      image,
-                      const SizedBox(height: AppSpace.m),
-                      texts,
-                    ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.m,
+              vertical: AppSpace.l,
+            ),
+            child: Column(
+              children: [
+                icon,
+                const SizedBox(height: AppSpace.s),
+                OneLineText(
+                  title,
+                  style: AppType.headline.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
                   ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1286,34 +1284,6 @@ class _StartTool extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _EmptyProjects extends StatelessWidget {
-  const _EmptyProjects({required this.title, required this.body});
-
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(AppSpace.xxl),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.movie_creation_outlined,
-            size: 40,
-            color: AppTheme.muted.withValues(alpha: 0.6),
-          ),
-          const SizedBox(height: AppSpace.l),
-          Text(title, textAlign: TextAlign.center, style: AppType.headline),
-          const SizedBox(height: AppSpace.xs),
-          Text(body, textAlign: TextAlign.center, style: AppType.caption),
-        ],
       ),
     );
   }

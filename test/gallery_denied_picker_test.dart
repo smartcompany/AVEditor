@@ -1,6 +1,9 @@
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/screens/gallery_picker_screen.dart';
+import 'package:aveditor/services/credit_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/utils/platform_helper.dart';
+import 'package:aveditor/widgets/gallery_purpose_note.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -130,4 +133,42 @@ void main() {
     expect(calls, isEmpty);
     expect(find.byType(GalleryPickerScreen), findsOneWidget);
   });
+
+  for (final purpose in GalleryPurpose.values) {
+    for (final free in [true, false]) {
+      testWidgets('note above the grid: ${purpose.name}, free $free', (
+        tester,
+      ) async {
+        PlatformHelper.debugSupportsAds = true;
+        CreditService.instance.debugSet(balance: 0, costs: const {});
+        addTearDown(() => PlatformHelper.debugSupportsAds = null);
+        SharedPreferences.setMockInitialValues({
+          if (!free) 'auto_captions_first_free_tries': 0,
+          if (!free) 'all_in_one_first_free_tries': 0,
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('ko'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: GalleryPurposeNote(purpose: purpose)),
+          ),
+        );
+        // The count of free runs is read outside the test's own clock.
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pumpAndSettle();
+        final ko = await AppLocalizations.delegate.load(const Locale('ko'));
+        expect(
+          find.textContaining(purpose.label(ko), findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('첫 번째는 무료', findRichText: true),
+          free ? findsOneWidget : findsNothing,
+        );
+      });
+    }
+  }
 }
