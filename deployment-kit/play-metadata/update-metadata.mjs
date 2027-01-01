@@ -87,12 +87,14 @@ function parseArgs(argv) {
     dryRun: false,
     listingsFile: path.join(__dirname, 'listings.mjs'),
     only: new Set(ALL_FIELDS),
+    locale: null,
     help: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') args.dryRun = true;
     else if (a === '--listings') args.listingsFile = path.resolve(argv[++i]);
+    else if (a === '--locale') args.locale = argv[++i];
     else if (a === '--only') {
       args.only = new Set(
         argv[++i]
@@ -137,6 +139,7 @@ async function main() {
 Options:
   --dry-run              Preview only
   --listings FILE        Default: ./listings.mjs
+  --locale ko-KR         Only this Play locale
   --only title,shortDescription,fullDescription,details,images
 
 Fields:
@@ -158,7 +161,10 @@ Fields:
   const storeConfig = loadStoreConfig(__dirname);
   const appDetails = buildAppDetails(storeConfig);
   const listings = await loadListings(args.listingsFile);
-  const locales = Object.keys(listings).sort();
+  if (args.locale && !listings[args.locale]) {
+    throw new Error(`Unknown locale: ${args.locale}. Valid: ${Object.keys(listings).join(', ')}`);
+  }
+  const locales = args.locale ? [args.locale] : Object.keys(listings).sort();
 
   if (args.dryRun) {
     console.log(`Package: ${process.env.PLAY_PACKAGE_NAME || 'com.smartcompany.aveditor'}`);
@@ -215,7 +221,10 @@ Fields:
         const requestBody = pickListing(listings[locale], args.only);
         if (Object.keys(requestBody).length === 0) continue;
         console.log(`Updating listing ${locale}…`);
-        await androidpublisher.edits.listings.update({
+        // `update` replaces the whole listing: with --only it would clear the
+        // fields left out, `patch` keeps them.
+        const whole = LISTING_FIELDS.every((field) => requestBody[field]);
+        await androidpublisher.edits.listings[whole ? 'update' : 'patch']({
           editId,
           packageName,
           language: locale,

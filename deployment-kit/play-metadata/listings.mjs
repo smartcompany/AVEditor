@@ -28,7 +28,7 @@ for (const [playLocale, ascKey] of Object.entries(ASC_BY_PLAY)) {
   if (!entry) continue;
   const promo = entry.promotionalText?.trim();
   listings[playLocale] = {
-    title: clip(entry.name, 30),
+    title: clip(entry.playName || entry.name, 30),
     shortDescription: clip(entry.playShort || promo || entry.subtitle, 80),
     fullDescription: clip(stripMarkdown(entry.description), 4000),
   };
