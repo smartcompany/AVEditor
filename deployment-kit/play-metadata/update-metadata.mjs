@@ -28,7 +28,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const LISTING_FIELDS = ['title', 'shortDescription', 'fullDescription'];
+const LISTING_FIELDS = ['title', 'shortDescription', 'fullDescription', 'video'];
 const ALL_FIELDS = [...LISTING_FIELDS, 'details', 'images'];
 
 /** Play image type → file in ./images/. Missing files are skipped. */
@@ -140,10 +140,10 @@ Options:
   --dry-run              Preview only
   --listings FILE        Default: ./listings.mjs
   --locale ko-KR         Only this Play locale
-  --only title,shortDescription,fullDescription,details,images
+  --only title,shortDescription,fullDescription,video,details,images
 
 Fields:
-  title, shortDescription, fullDescription  Per-locale store listing (API)
+  title, shortDescription, fullDescription, video  Per-locale store listing (API)
   details                                   contactWebsite/email/phone + defaultLanguage (API)
   images                                    images/icon.png, images/feature-graphic.png,
                                             images/phone-screenshots/*.png (API, replaces)

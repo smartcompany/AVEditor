@@ -1555,7 +1555,13 @@ class _DraggableOverlayLabelState extends State<_DraggableOverlayLabel> {
       return _buildStickerBody();
     }
     final template = resolveOverlayTemplate(widget.overlay);
-    final anim = resolveOverlayAnimation(widget.overlay);
+    final anim = fitScrollToFrame(
+      resolveOverlayAnimation(widget.overlay),
+      overlay: widget.overlay,
+      box: widget.box,
+      frameWidth: widget.previewWidth,
+      frameHeight: widget.previewHeight,
+    );
     final entranceProgress = entranceProgressAt(
       overlay: widget.overlay,
       position: widget.playhead,

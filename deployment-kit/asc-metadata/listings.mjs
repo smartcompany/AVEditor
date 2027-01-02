@@ -2,7 +2,8 @@
  * App Store listing copy — EasyCut. Edit and run ./update-metadata.sh
  * Google Play reuses it (../play-metadata/listings.mjs); `playShort` is the
  * Play short description (≤ 80 chars), `playName` the Play title (≤ 30)
- * where it differs from the App Store name.
+ * where it differs from the App Store name, `playVideo` the YouTube address of
+ * the Play preview video (public or unlisted, embeddable, no ads).
  *
  * Limits: name / subtitle ≤ 30, promotionalText ≤ 170, keywords ≤ 100
  * (comma separated, no words already in name / subtitle), description ≤ 4000.
@@ -15,6 +16,7 @@ export default {
       '영상과 사진만 고르세요. AI 뚝딱이 좋은 장면을 골라 제목, 자막, 나레이션, 음악까지 넣어 한 번에 완성해요. 마음에 안 드는 곳만 고쳐서 바로 올리면 끝! 여행 영상 자막도 AI가 써 줘요. 처음이어도 쉬운 영상 편집 앱입니다.',
     // Play search finds only words in the listing: the Korean name has to be there.
     playName: '이지컷 EasyCut - AI 자막·영상 편집·쇼츠',
+    playVideo: 'https://www.youtube.com/watch?v=d4rnU9S63LM',
     playShort: '영상만 고르면 AI가 완성. 자동 자막, 쇼츠·릴스·여행 브이로그 편집까지 쉽게',
     description: `
 영상과 사진만 고르세요.

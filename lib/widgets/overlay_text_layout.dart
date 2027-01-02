@@ -868,6 +868,90 @@ OverlayBox overlayBoxForFrame(
   );
 }
 
+/// Frame width the crawl's perspective is written for, in canvas pixels. It
+/// bends by the pixel, so without scaling a large export frame looked much
+/// flatter than the preview.
+const double _crawlPerspectiveWidth = 360;
+
+/// A tilted line this many times smaller than it is counts as gone: where the
+/// horizon lies inside the frame, no line ever reaches the top.
+const double _crawlGoneAt = 3;
+
+/// [animation] with the way of a crawl or credits scroll fitted to the text:
+/// the first line enters at the frame's bottom as the title starts, the last
+/// one leaves at the top as it ends. A fixed way left short texts off screen
+/// for half of their time and cut long ones off. Every other animation comes
+/// back as it is.
+TextEntranceAnimation fitScrollToFrame(
+  TextEntranceAnimation animation, {
+  required TextOverlay overlay,
+  required OverlayBox box,
+  required double frameWidth,
+  required double frameHeight,
+}) {
+  if (animation.id != TextEntranceIds.crawl ||
+      box.fontSize <= 0 ||
+      frameWidth <= 0) {
+    return animation;
+  }
+  final centre = OverlayGeometry.boxCenter(
+    previewW: frameWidth,
+    previewH: frameHeight,
+    box: box,
+  );
+  // The text moves along its own, maybe rotated, upright: everything below is
+  // measured on that line from the box centre.
+  final sin = math.sin(box.rotation);
+  final cos = math.cos(box.rotation);
+  final corners = [
+    for (final x in [0.0, frameWidth])
+      for (final y in [0.0, frameHeight])
+        (y - centre.dy) * cos - (x - centre.dx) * sin,
+  ];
+  final frameTop = corners.reduce(math.min);
+  final frameBottom = corners.reduce(math.max);
+  // The box stops growing at [maxOverlayBoxHeight]; a long list does not.
+  final painter = createOverlayTextPainter(
+    text: overlay.text,
+    style: _baseTextStyle(
+      fontSize: box.fontSize,
+      fontFamily: overlay.fontFamily,
+      color: overlay.color,
+    ),
+    maxWidth: double.infinity,
+    textAlign: overlay.textAlign,
+  );
+  final textTop = -painter.height / 2;
+  // Half a letter more, so that the shadow is gone too.
+  final half = math.max(box.height, painter.height) / 2 + box.fontSize * 0.5;
+  painter.dispose();
+
+  // The tilt turns about the text's top. A long list starts far above the
+  // frame, where the turn would blow its lines up: then the frame's top.
+  final pivot = math.max(textTop, frameTop);
+  final tilt = animation.flutterCrawlTiltRadians;
+  final perspective =
+      animation.crawlPerspective * _crawlPerspectiveWidth / frameWidth;
+  final shrink = -math.sin(tilt) * perspective;
+  // Where on the tilted plane a point seen [y] below the pivot lies.
+  double onPlane(double y) {
+    if (tilt == 0) return y;
+    final farthest = shrink > 0
+        ? -(_crawlGoneAt - 1) / shrink
+        : double.negativeInfinity;
+    final depth = math.cos(tilt) + shrink * y;
+    return depth <= 0 ? farthest : math.max(farthest, y / depth);
+  }
+
+  return animation.copyWith(
+    perspective: perspective,
+    pivotFactor: (pivot - textTop) / box.fontSize,
+    scrollStartFactor:
+        (onPlane(frameBottom - pivot) + pivot + half) / box.fontSize,
+    scrollEndFactor: (onPlane(frameTop - pivot) + pivot - half) / box.fontSize,
+  );
+}
+
 /// Horizontal padding around glyphs for line backgrounds / strokes / brush.
 double overlayTextPadH({
   required double fontSize,
@@ -1137,7 +1221,7 @@ void paintTextStyleTemplate({
     // the vanishing point sideways — crawl looked yawed left). Pivot at the
     // top-center so scroll goes bottom → top into the distance.
     final pivotX = origin.dx + maxWidth / 2;
-    final pivotY = origin.dy;
+    final pivotY = origin.dy + state.layerPivotDy;
     canvas.translate(pivotX, pivotY);
     final matrix = Matrix4.identity()
       ..setEntry(3, 2, state.layerPerspective)
@@ -2368,6 +2452,7 @@ class _OverlayTextDisplayPainter extends CustomPainter {
         a?.layerScale != b?.layerScale ||
         a?.layerBlur != b?.layerBlur ||
         a?.layerScroll != b?.layerScroll ||
+        a?.layerPivotDy != b?.layerPivotDy ||
         a?.layerTilt != b?.layerTilt ||
         a?.layerPerspective != b?.layerPerspective ||
         a?.rgbOffset != b?.rgbOffset ||

@@ -46,6 +46,7 @@ class TextEntranceState {
     this.layerBlur = 0,
     this.layerTilt = 0,
     this.layerScroll = 0,
+    this.layerPivotDy = 0,
     this.layerPerspective = TextEntranceAnimation.defaultPerspective,
     this.rgbOffset = 0,
     this.glowPulse = 1,
@@ -77,6 +78,9 @@ class TextEntranceState {
 
   final double layerTilt;
   final double layerScroll;
+
+  /// Crawl: the tilt turns this far below the text's top.
+  final double layerPivotDy;
   final double layerPerspective;
 
   /// Glitch RGB channel separation in logical px.
@@ -364,6 +368,7 @@ TextEntranceState _crawlState(
     layerDy: 0,
     layerTilt: anim.flutterCrawlTiltRadians,
     layerScroll: scroll,
+    layerPivotDy: fontSize * anim.pivotFactor,
     layerPerspective: anim.crawlPerspective,
     perGlyph: false,
   );

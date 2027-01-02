@@ -77,6 +77,7 @@ class TextEntranceAnimation {
     this.glitchAmp = defaultGlitchAmp,
     this.neonFlicker = defaultNeonFlicker,
     this.punch = defaultPunch,
+    this.pivotFactor = 0,
   });
 
   static const defaultDurationMs = 800;
@@ -150,6 +151,10 @@ class TextEntranceAnimation {
   /// Impact punch scale peak above 1.0.
   final double punch;
 
+  /// Crawl: how far below the text's top (× fontSize) the tilt turns. Worked
+  /// out for the frame at hand, never stored.
+  final double pivotFactor;
+
   double get typewriterStaggerOverlap => staggerOverlap.clamp(0.0, 0.95);
 
   bool typewriterStaggerByLine(String text) {
@@ -179,7 +184,8 @@ class TextEntranceAnimation {
     return -deg * math.pi / 180.0;
   }
 
-  double get crawlPerspective => perspective.clamp(0.0002, 0.005);
+  /// The low end leaves room for 4K frames, where a pixel bends less.
+  double get crawlPerspective => perspective.clamp(0.00002, 0.005);
 
   Map<String, dynamic> toJson() {
     final out = <String, dynamic>{
@@ -304,6 +310,7 @@ class TextEntranceAnimation {
     double? glitchAmp,
     double? neonFlicker,
     double? punch,
+    double? pivotFactor,
   }) {
     return TextEntranceAnimation(
       id: id ?? this.id,
@@ -328,6 +335,7 @@ class TextEntranceAnimation {
       glitchAmp: glitchAmp ?? this.glitchAmp,
       neonFlicker: neonFlicker ?? this.neonFlicker,
       punch: punch ?? this.punch,
+      pivotFactor: pivotFactor ?? this.pivotFactor,
     );
   }
 

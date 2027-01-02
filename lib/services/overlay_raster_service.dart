@@ -455,18 +455,23 @@ class OverlayRasterService {
     final frameCount = math
         .max(2, (durationSec * fps).ceil() + 1)
         .clamp(2, maxFrames);
+    final box = overlayBoxForFrame(overlay, frameWidth: width.toDouble());
+    final fitted = fitScrollToFrame(
+      animation,
+      overlay: overlay,
+      box: box,
+      frameWidth: width.toDouble(),
+      frameHeight: height.toDouble(),
+    );
     final rects = <ui.Rect>[];
     for (var f = 0; f < frameCount; f++) {
       final progress = (f / (frameCount - 1)).clamp(0.0, 1.0);
       final entrance = evaluateTextEntrance(
-        animationId: animation.id,
-        animation: animation,
+        animationId: fitted.id,
+        animation: fitted,
         text: overlay.text,
         progress: progress,
-        fontSize: overlayBoxForFrame(
-          overlay,
-          frameWidth: width.toDouble(),
-        ).fontSize,
+        fontSize: box.fontSize,
         slotCount: () {
           final composition = TextTemplatePackService.instance
               .itemById(overlay.packItemId)

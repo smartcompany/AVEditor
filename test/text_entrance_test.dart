@@ -10,6 +10,8 @@ import 'package:aveditor/models/text_template_pack.dart';
 import 'package:aveditor/services/overlay_raster_service.dart';
 import 'package:aveditor/services/text_pack_image_cache.dart';
 import 'package:aveditor/services/text_template_pack_service.dart';
+import 'package:aveditor/widgets/overlay_geometry.dart';
+import 'package:aveditor/widgets/overlay_text_layout.dart';
 import 'package:aveditor/widgets/text_entrance.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -411,6 +413,141 @@ void main() {
         ),
         closeTo(0.5, 0.001),
       );
+    });
+  });
+
+  group('crawl and credits scroll', () {
+    const looks = {
+      'flat': TextEntranceAnimation(
+        id: TextEntranceIds.crawl,
+        tiltDeg: 0,
+        scrollStartFactor: 12,
+        scrollEndFactor: -28,
+      ),
+      'tilted': TextEntranceAnimation(
+        id: TextEntranceIds.crawl,
+        tiltDeg: 54,
+        scrollStartFactor: 14,
+        scrollEndFactor: -32,
+      ),
+    };
+
+    /// Where the text is painted at [progress], null when off screen.
+    Future<ui.Rect?> inkAt(
+      TextEntranceAnimation look,
+      TextOverlay overlay,
+      double progress, {
+      required int width,
+      required int height,
+    }) async {
+      final box = overlayBoxForFrame(overlay, frameWidth: width.toDouble());
+      final cut = await const OverlayRasterService().renderCroppedPng(
+        overlay,
+        width: width,
+        height: height,
+        entrance: evaluateTextEntrance(
+          animationId: look.id,
+          animation: fitScrollToFrame(
+            look,
+            overlay: overlay,
+            box: box,
+            frameWidth: width.toDouble(),
+            frameHeight: height.toDouble(),
+          ),
+          text: overlay.text,
+          progress: progress,
+          fontSize: box.fontSize,
+        ),
+      );
+      return cut.rect.width <= 1 ? null : cut.rect;
+    }
+
+    final texts = {
+      'one line': 'Hello',
+      'the sample': 'Hello\n\nI am making a short film.\n'
+          'This is where the story begins.\n\nThank you for watching.',
+      'a long list': List.generate(60, (i) => 'Name $i').join('\n'),
+    };
+    for (final MapEntry(key: lookName, value: look) in looks.entries) {
+      for (final MapEntry(key: name, value: text) in texts.entries) {
+        for (final (width, height) in [(180, 320), (320, 180)]) {
+          for (final (offset, rotation) in [
+            (Offset.zero, 0.0),
+            (const Offset(0, 0.3), 0.0),
+            (Offset.zero, 0.4),
+          ]) {
+            test(
+                '$lookName: $name fills its time, '
+                '$width x $height, $offset, $rotation', () async {
+              final overlay = TextOverlay(
+                text: text,
+                start: Duration.zero,
+                end: const Duration(seconds: 16),
+                fontSize: 60,
+                offset: offset,
+                rotation: rotation,
+              );
+              Future<ui.Rect?> at(double t) =>
+                  inkAt(look, overlay, t, width: width, height: height);
+              expect(await at(0), isNull, reason: 'starts below the frame');
+              expect(await at(1), isNull, reason: 'the last line has left');
+              expect(await at(0.5), isNotNull);
+              if (rotation == 0) {
+                final late = await at(0.93);
+                expect(late, isNotNull, reason: 'still leaving near the end');
+                expect(late!.bottom, lessThan(height));
+                expect(await at(0.1), isNotNull, reason: 'enters at once');
+              }
+            });
+          }
+        }
+      }
+
+      test('$lookName: a large export looks like the preview', () async {
+        final overlay = TextOverlay(
+          text: texts['the sample']!,
+          start: Duration.zero,
+          end: const Duration(seconds: 16),
+        );
+        for (final t in [0.2, 0.4, 0.6, 0.8]) {
+          final small = await inkAt(look, overlay, t, width: 360, height: 640);
+          final large =
+              await inkAt(look, overlay, t, width: 1080, height: 1920);
+          expect(large!.top / 3, closeTo(small!.top, 3), reason: 'top at $t');
+          expect(large.bottom / 3, closeTo(small.bottom, 3),
+              reason: 'bottom at $t');
+          expect(large.width / 3, closeTo(small.width, 4),
+              reason: 'width at $t');
+        }
+      });
+    }
+
+    test('other animations stay as they are', () {
+      const box = OverlayBox(
+        width: 100,
+        height: 50,
+        fontSize: 20,
+        offset: Offset.zero,
+      );
+      for (final anim in const [
+        TextEntranceAnimation(id: TextEntranceIds.marquee),
+        TextEntranceAnimation.none,
+      ]) {
+        expect(
+          fitScrollToFrame(
+            anim,
+            overlay: TextOverlay(
+              text: 'Hi',
+              start: Duration.zero,
+              end: const Duration(seconds: 2),
+            ),
+            box: box,
+            frameWidth: 180,
+            frameHeight: 320,
+          ),
+          same(anim),
+        );
+      }
     });
   });
 

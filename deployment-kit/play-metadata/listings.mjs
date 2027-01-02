@@ -31,6 +31,8 @@ for (const [playLocale, ascKey] of Object.entries(ASC_BY_PLAY)) {
     title: clip(entry.playName || entry.name, 30),
     shortDescription: clip(entry.playShort || promo || entry.subtitle, 80),
     fullDescription: clip(stripMarkdown(entry.description), 4000),
+    // YouTube address of the preview video; none in most languages.
+    ...(entry.playVideo && { video: entry.playVideo }),
   };
 }
 
