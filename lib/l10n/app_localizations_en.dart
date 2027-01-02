@@ -2275,9 +2275,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorToolDuck => 'Lower for voice';
 
   @override
-  String get editorToolReadAloud => 'Read aloud';
-
-  @override
   String get homeNewVideo => 'Edit video';
 
   @override
@@ -2806,8 +2803,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get projectSaved => 'Saved. You can open it from Home.';
 
   @override
+  String get projectUnsavedTitle => 'Save this project?';
+
+  @override
+  String get projectSaveAndExit => 'Save and exit';
+
+  @override
   String get projectUnsavedExit =>
-      'If you leave without saving, this project will be gone.';
+      'If you leave without saving, it will be gone.';
 
   @override
   String get autoCutPlay => 'Play';

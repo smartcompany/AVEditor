@@ -97,6 +97,25 @@ void main() {
     var id = (await tester.runAsync(_storage.createBlank))!;
     final gallery = await _open(tester, id);
     expect(find.text(_l10n.videoLoadError), findsNothing);
+
+    // Leaving the app: logged once, on the way out only.
+    final lines = <String>[];
+    final print = debugPrint;
+    debugPrint = (message, {wrapWidth}) => lines.add('$message');
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    debugPrint = print;
+    final left = lines.where((line) => line.contains('editor_left'));
+    expect(left, hasLength(1));
+    expect(left.single, contains('unsaved: true'));
+    await settleWithFiles(tester);
+
     expect(_addVideo, findsOneWidget);
     await tester.tap(_addVideo);
     await settleWithFiles(tester);
@@ -162,16 +181,32 @@ void main() {
     // Not saved: said before it goes, and staying keeps it.
     final warning = find.text(_l10n.projectUnsavedExit);
     await leave(until: warning);
-    await tester.tap(find.text(_l10n.cancel));
+    await tester.tap(find.byKey(const Key('unsaved-exit-stay')));
     await settleWithFiles(tester);
     expect(find.byType(EditorScreen), findsOneWidget);
     expect(await tester.runAsync(() => _storage.load(id)), isNotNull);
     await leave(until: warning);
-    await tester.tap(find.text(_l10n.editorExitConfirmOk));
+    await tester.tap(find.byKey(const Key('unsaved-exit-leave')));
     await settleWithFiles(tester, gone: editor);
     await settleWithFiles(tester);
     expect(find.byType(EditorScreen), findsNothing);
     expect(await tester.runAsync(() => _storage.load(id)), isNull);
+
+    // One tap saves it on the way out, under the name already filled in.
+    id = (await tester.runAsync(_storage.createBlank))!;
+    (await _open(tester, id)).next = [photo.path];
+    await tester.tap(_addVideo);
+    await settleWithFiles(tester, until: hasClip);
+    await settleWithFiles(tester);
+    await leave(until: warning);
+    await tester.tap(find.byKey(const Key('unsaved-exit-save')));
+    await settleWithFiles(tester, gone: editor);
+    await settleWithFiles(tester);
+    expect(find.byType(EditorScreen), findsNothing);
+    expect(
+      (await tester.runAsync(() => _storage.load(id)))?.name,
+      _l10n.projectDefaultName(1),
+    );
 
     // Saved: its name is a button that gives it another one, and it stays.
     id = (await tester.runAsync(_storage.createBlank))!;

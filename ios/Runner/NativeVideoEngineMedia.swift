@@ -36,6 +36,8 @@ enum NativeVideoEngineMedia {
     }
     let durationMs = wholeMs(asset.duration) ?? 0
     return [
+      // Files of the same format share a decoder in the export.
+      "format": (video == nil ? nil : videoFormatKey(path: path)) as Any? ?? NSNull(),
       "hasAudio": audio != nil,
       "durationMs": max(0, durationMs),
       "width": max(1, width),
@@ -186,11 +188,50 @@ enum NativeVideoEngineMedia {
       if request.streamCopy {
         try exportStreamCopy(request: request, onProgress: onProgress, completion: completion)
       } else {
-        try exportReencode(request: request, onProgress: onProgress, completion: completion)
+        try exportReencode(
+          request: request,
+          shareFormats: true,
+          onProgress: onProgress
+        ) { result in
+          // Once more with a track per file, in case sharing was the reason.
+          guard case .failure(let error) = result, sharingMayHaveFailed(error, request) else {
+            completion(result)
+            return
+          }
+          DispatchQueue.main.async {
+            do {
+              try exportReencode(
+                request: request,
+                shareFormats: false,
+                onProgress: onProgress,
+                completion: completion
+              )
+            } catch {
+              completion(.failure(exportFailure(error)))
+            }
+          }
+        }
       }
     } catch {
       completion(.failure(exportFailure(error)))
     }
+  }
+
+  /// The export failed on its own (not cancelled, interrupted or out of space)
+  /// and files of one format shared a track.
+  private static func sharingMayHaveFailed(_ error: Error, _ request: ExportRequest) -> Bool {
+    if wasInterrupted(error) || error.localizedDescription == "export_cancelled"
+      || (error as NSError).code == AVError.Code.diskFull.rawValue {
+      return false
+    }
+    func tracks(shareFormats: Bool) -> Int {
+      planExportVideoTracks(
+        segments: request.segments,
+        fallbackSourcePath: request.sourcePath,
+        shareFormats: shareFormats
+      ).count
+    }
+    return tracks(shareFormats: true) < tracks(shareFormats: false)
   }
 
   /// iOS stopped the encoder because the app left the screen or the phone was
@@ -342,6 +383,7 @@ private let exportAudioBitrate = 192_000
 
 private func exportReencode(
   request: ExportRequest,
+  shareFormats: Bool,
   onProgress: @escaping (Double) -> Void,
   completion: @escaping (Result<String, Error>) -> Void
 ) throws {
@@ -363,29 +405,19 @@ private func exportReencode(
   }
 
   let composition = AVMutableComposition()
-  // Segments share a composition track only with pieces of the same file
-  // that do not overlap in time (see planExportVideoTracks).
-  let trackPlan = planExportVideoTracks(
-    segments: request.segments,
-    fallbackSourcePath: request.sourcePath
-  )
-  let videoTracks = makeCompositionVideoTracks(
-    composition: composition,
-    count: trackPlan.count
-  )
   // Keep audio on one track without overlap so transitions don't double volume.
   let clipAudio = composition.addMutableTrack(
     withMediaType: .audio,
     preferredTrackID: kCMPersistentTrackID_Invalid
   )
 
-  let placements = try packTransitionPlacements(
+  let (videoTracks, placements) = try packClips(
+    composition: composition,
     segments: request.segments,
     sourceVideo: sourceVideo,
-    videoTracks: videoTracks,
-    trackIndices: trackPlan.indices,
     compAudio: clipAudio,
-    fallbackSourcePath: request.sourcePath
+    fallbackSourcePath: request.sourcePath,
+    shareFormats: shareFormats
   )
   let compAudio = dropIfSilent(clipAudio, from: composition)
 
@@ -744,22 +776,73 @@ private func transitionHandleMs(wantMs: Int, spareSrcMs: Int, rate: Double) -> I
   return wantMs - have <= transitionHoldSliceMs ? wantMs : have
 }
 
+/// What a video file must share with another for both to go on one
+/// composition track: codec, size, orientation and colour. Nil when the file
+/// has no single known format.
+private func videoFormatKey(path: String) -> String? {
+  let changed = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+  let cacheKey = "\(path)|\(changed?.timeIntervalSince1970 ?? 0)"
+  videoFormatLock.lock()
+  let cached = videoFormats[cacheKey]
+  videoFormatLock.unlock()
+  if let cached { return cached }
+  guard let track = loadLocalAsset(path: path).tracks(withMediaType: .video).first,
+        track.formatDescriptions.count == 1
+  else { return nil }
+  let format = track.formatDescriptions[0] as! CMFormatDescription
+  let size = CMVideoFormatDescriptionGetDimensions(format)
+  let extensions = CMFormatDescriptionGetExtensions(format) as? [String: Any] ?? [:]
+  let atoms = extensions[kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms as String]
+    as? [String: Any] ?? [:]
+  let described = [
+    kCMFormatDescriptionExtension_ColorPrimaries,
+    kCMFormatDescriptionExtension_TransferFunction,
+    kCMFormatDescriptionExtension_YCbCrMatrix,
+    kCMFormatDescriptionExtension_FullRangeVideo,
+    kCMFormatDescriptionExtension_Depth,
+    "BitsPerComponent" as CFString,
+    kCMFormatDescriptionExtension_PixelAspectRatio,
+    kCMFormatDescriptionExtension_CleanAperture,
+  ].map { extensions[$0 as String].map { "\($0)" } ?? "-" }
+  let t = track.preferredTransform
+  let key = (
+    [
+      "\(CMFormatDescriptionGetMediaSubType(format))",
+      "\(size.width)x\(size.height)",
+      "\(t.a),\(t.b),\(t.c),\(t.d)",
+      atoms.keys.sorted().joined(separator: ","),
+    ] + described
+  ).joined(separator: "|")
+  videoFormatLock.lock()
+  videoFormats[cacheKey] = key
+  videoFormatLock.unlock()
+  return key
+}
+
+private let videoFormatLock = NSLock()
+private var videoFormats: [String: String] = [:]
+
 /// Which composition video track each segment goes on, and how many.
 ///
-/// A track holds pieces of one source file only: mixing formats (video A +
+/// Every track needs a decoder, and the phone has only so many: one track per
+/// piece (66), or per file (12 recordings in 4K), made the export fail with
+/// -11819 / -16978. So pieces share a track when they do not overlap in time
+/// (a transition overlaps two pieces) and come from the same file or, with
+/// [shareFormats], from files of the same format. Mixing formats (video A +
 /// photo still + video B) on a track throws "작업을 완료할 수 없습니다".
-/// Pieces of the same file share a track when they do not overlap in time
-/// (a transition overlaps two pieces, so those go on two tracks). One track
-/// per segment made a video cut into many pieces (66) exceed the decoder
-/// limit: the export failed with -11819 / -16978.
+///
+/// [spread]: another file of a format goes on a second track first, so that
+/// playback can get it ready while the one before still plays.
 func planExportVideoTracks(
   segments: [[String: Any]],
-  fallbackSourcePath: String
+  fallbackSourcePath: String,
+  shareFormats: Bool,
+  spread: Bool = false
 ) -> (indices: [Int], count: Int) {
   var indices: [Int] = []
   indices.reserveCapacity(segments.count)
-  // Per track: its source file and where its last piece ends (ms).
-  var tracks: [(path: String, endMs: Int)] = []
+  // Per track: what may go on it, its last file and where that ends (ms).
+  var tracks: [(key: String, path: String, endMs: Int)] = []
   var cursorMs = 0
   var prevOutTdMs = 0
   for segment in segments {
@@ -770,6 +853,10 @@ func planExportVideoTracks(
     let path = (segment["sourcePath"] as? String)?
       .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     let resolvedPath = path.isEmpty ? fallbackSourcePath : path
+    let isImage = (segment["kind"] as? String)?.lowercased() == "image"
+    let key = shareFormats && !isImage
+      ? videoFormatKey(path: resolvedPath) ?? resolvedPath
+      : resolvedPath
     // Same span packTransitionPlacements gives the piece.
     let inHalf = transitionHalfMs(prevOutTdMs)
     let outHalf = transitionHalfMs(outTdMs)
@@ -777,18 +864,69 @@ func planExportVideoTracks(
     let spanEnd = outTdMs > 0
       ? cursorMs + segDurMs - outHalf.before + outTdMs
       : cursorMs + segDurMs
-    let free = tracks.firstIndex { $0.path == resolvedPath && $0.endMs <= spanStart }
-    if let free {
-      tracks[free].endMs = spanEnd
-      indices.append(free)
+    let alike = tracks.indices.filter { tracks[$0].key == key }
+    let free = alike.filter { tracks[$0].endMs <= spanStart }
+    var chosen = free.first { tracks[$0].path == resolvedPath }
+    if chosen == nil, !(spread && alike.count < 2) {
+      chosen = free.min { tracks[$0].endMs < tracks[$1].endMs }
+    }
+    if let chosen {
+      tracks[chosen].endMs = spanEnd
+      tracks[chosen].path = resolvedPath
+      indices.append(chosen)
     } else {
-      tracks.append((path: resolvedPath, endMs: spanEnd))
+      tracks.append((key: key, path: resolvedPath, endMs: spanEnd))
       indices.append(tracks.count - 1)
     }
     cursorMs += segDurMs
     prevOutTdMs = outTdMs
   }
   return (indices, tracks.count)
+}
+
+/// Puts every clip on [composition]. Should clips of one format refuse to
+/// share a track after all, each file gets its own.
+private func packClips(
+  composition: AVMutableComposition,
+  segments: [[String: Any]],
+  sourceVideo: AVAssetTrack,
+  compAudio: AVMutableCompositionTrack?,
+  fallbackSourcePath: String,
+  shareFormats: Bool,
+  spread: Bool = false
+) throws -> (videoTracks: [AVMutableCompositionTrack], placements: [ExportPlacement]) {
+  let plan = planExportVideoTracks(
+    segments: segments,
+    fallbackSourcePath: fallbackSourcePath,
+    shareFormats: shareFormats,
+    spread: spread
+  )
+  let videoTracks = makeCompositionVideoTracks(composition: composition, count: plan.count)
+  do {
+    let placements = try packTransitionPlacements(
+      segments: segments,
+      sourceVideo: sourceVideo,
+      videoTracks: videoTracks,
+      trackIndices: plan.indices,
+      compAudio: compAudio,
+      fallbackSourcePath: fallbackSourcePath
+    )
+    NSLog("NativeVideoEngine packed segments=%d videoTracks=%d", segments.count, plan.count)
+    return (videoTracks, placements)
+  } catch {
+    guard shareFormats else { throw error }
+    NSLog("NativeVideoEngine shared tracks refused: %@", describeExportError(error))
+    videoTracks.forEach(composition.removeTrack)
+    compAudio?.removeTimeRange(CMTimeRange(start: .zero, duration: .positiveInfinity))
+    return try packClips(
+      composition: composition,
+      segments: segments,
+      sourceVideo: sourceVideo,
+      compAudio: compAudio,
+      fallbackSourcePath: fallbackSourcePath,
+      shareFormats: false
+    )
+  }
 }
 
 /// At least two tracks (transition blends); [count] from
@@ -875,7 +1013,7 @@ private func packTransitionPlacements(
     }
     let path = (segment["sourcePath"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
     let resolvedPath = (path?.isEmpty == false ? path! : fallbackSourcePath)
-    // Never a track shared across different source files (format mismatch).
+    // Only files of one format share a track (see planExportVideoTracks).
     let trackIndex = min(
       index < trackIndices.count ? trackIndices[index] : index,
       videoTracks.count - 1
@@ -1141,7 +1279,7 @@ private func insertScaledClip(
     return
   }
 
-  // A track shared by pieces of one file: a later piece starts after a gap
+  // A shared track: a later piece starts after a gap
   // (another track played meanwhile). Insert time past the end must not
   // slide; fill the gap with an empty edit first.
   let trackEnd = compositionTrack.timeRange.end
@@ -1880,14 +2018,6 @@ func makeTimelinePreviewItem(args: [String: Any]) throws -> TimelinePreview {
     ])
   }
   let composition = AVMutableComposition()
-  let trackPlan = planExportVideoTracks(
-    segments: segments,
-    fallbackSourcePath: sourcePath
-  )
-  let videoTracks = makeCompositionVideoTracks(
-    composition: composition,
-    count: trackPlan.count
-  )
   let clipAudio = composition.addMutableTrack(
     withMediaType: .audio,
     preferredTrackID: kCMPersistentTrackID_Invalid
@@ -1895,13 +2025,14 @@ func makeTimelinePreviewItem(args: [String: Any]) throws -> TimelinePreview {
 
   // Duration-preserving composition: total = A+B (hard-cut length).
   // Centered blend uses ±td/2 handles so solo→blend→solo never rewinds.
-  let placements = try packTransitionPlacements(
+  let (videoTracks, placements) = try packClips(
+    composition: composition,
     segments: segments,
     sourceVideo: sourceVideo,
-    videoTracks: videoTracks,
-    trackIndices: trackPlan.indices,
     compAudio: clipAudio,
-    fallbackSourcePath: sourcePath
+    fallbackSourcePath: sourcePath,
+    shareFormats: true,
+    spread: true
   )
   _ = dropIfSilent(clipAudio, from: composition)
 

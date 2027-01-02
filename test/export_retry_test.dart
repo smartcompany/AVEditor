@@ -21,57 +21,96 @@ void main() {
   ]);
 
   final interrupted = PlatformException(code: exportInterruptedCode);
-  setUp(() => go([AppLifecycleState.resumed]));
+  final waits = <int>[];
+  Future<void> wait(Duration duration) async => waits.add(duration.inSeconds);
+  setUp(() {
+    waits.clear();
+    go([AppLifecycleState.resumed]);
+  });
 
   test('locked during the export: runs again once the app is back', () async {
     var runs = 0;
     var restarts = 0;
-    final result = retryInterruptedExport(() async {
-      runs++;
-      if (runs == 1) {
-        leave();
-        throw interrupted;
-      }
-      return 'done';
-    }, onRestart: (_) => restarts++);
+    final result = retryInterruptedExport(
+      () async {
+        runs++;
+        if (runs == 1) {
+          leave();
+          throw interrupted;
+        }
+        return 'done';
+      },
+      onRestart: (_, {required away}) => restarts++,
+      wait: wait,
+    );
     await pumpEventQueue();
     expect(runs, 1, reason: 'the app is still away');
     comeBack();
     expect(await result, 'done');
     expect((runs, restarts), (2, 1));
+    expect(waits, [5]);
   });
 
   test('every time the app was left, also if back before the error', () async {
     var runs = 0;
-    final result = await retryInterruptedExport(() async {
-      runs++;
-      if (runs == 3) return 'done';
-      leave();
-      comeBack();
-      throw interrupted;
-    }, onRestart: (_) {});
+    final result = await retryInterruptedExport(
+      () async {
+        runs++;
+        if (runs == 3) return 'done';
+        leave();
+        comeBack();
+        throw interrupted;
+      },
+      onRestart: (_, {required away}) {},
+      wait: wait,
+    );
     expect((result, runs), ('done', 3));
   });
 
-  test('interrupted with the app on screen: fails', () async {
+  test('on screen: waits longer each time, then fails', () async {
     var runs = 0;
     await expectLater(
-      retryInterruptedExport(() async {
-        runs++;
-        throw interrupted;
-      }, onRestart: (_) {}),
+      retryInterruptedExport(
+        () async {
+          runs++;
+          throw interrupted;
+        },
+        onRestart: (_, {required away}) => expect(away, isFalse),
+        wait: wait,
+      ),
       throwsA(interrupted),
     );
+    expect(runs, 3);
+    expect(waits, [5, 15]);
+  });
+
+  test('left during the wait: the next run starts on screen', () async {
+    var runs = 0;
+    final result = retryInterruptedExport(
+      () async {
+        if (++runs == 1) throw interrupted;
+        return 'done';
+      },
+      onRestart: (_, {required away}) {},
+      wait: (_) async => leave(),
+    );
+    await pumpEventQueue();
     expect(runs, 1);
+    comeBack();
+    expect(await result, 'done');
   });
 
   test('another error while away: fails', () async {
     final full = PlatformException(code: 'export_failed');
     await expectLater(
-      retryInterruptedExport(() async {
-        leave();
-        throw full;
-      }, onRestart: (_) {}),
+      retryInterruptedExport(
+        () async {
+          leave();
+          throw full;
+        },
+        onRestart: (_, {required away}) {},
+        wait: wait,
+      ),
       throwsA(full),
     );
   });

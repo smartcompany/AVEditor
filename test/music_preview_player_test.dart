@@ -182,4 +182,13 @@ void main() {
     await preview.sync(project, s * 2);
     expect(audio.sounding, {'music', 'line1'});
   });
+
+  test('closed for an export: silent, and opens again afterwards', () async {
+    await preview.sync(project, const Duration(seconds: 3));
+    expect(audio.sounding, {'music', 'line1'});
+    await preview.close();
+    expect(audio.sounding, isEmpty);
+    await preview.sync(project, const Duration(seconds: 3));
+    expect(audio.sounding, {'music', 'line1'});
+  });
 }

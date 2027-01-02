@@ -4074,12 +4074,6 @@ abstract class AppLocalizations {
   /// **'Lower for voice'**
   String get editorToolDuck;
 
-  /// No description provided for @editorToolReadAloud.
-  ///
-  /// In en, this message translates to:
-  /// **'Read aloud'**
-  String get editorToolReadAloud;
-
   /// No description provided for @homeNewVideo.
   ///
   /// In en, this message translates to:
@@ -4974,10 +4968,22 @@ abstract class AppLocalizations {
   /// **'Saved. You can open it from Home.'**
   String get projectSaved;
 
+  /// No description provided for @projectUnsavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save this project?'**
+  String get projectUnsavedTitle;
+
+  /// No description provided for @projectSaveAndExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and exit'**
+  String get projectSaveAndExit;
+
   /// No description provided for @projectUnsavedExit.
   ///
   /// In en, this message translates to:
-  /// **'If you leave without saving, this project will be gone.'**
+  /// **'If you leave without saving, it will be gone.'**
   String get projectUnsavedExit;
 
   /// No description provided for @autoCutPlay.

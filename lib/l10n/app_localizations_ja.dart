@@ -2189,9 +2189,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get editorToolDuck => '声の間は音を下げる';
 
   @override
-  String get editorToolReadAloud => '音声にする';
-
-  @override
   String get homeNewVideo => '動画を編集';
 
   @override
@@ -2693,7 +2690,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get projectSaved => '保存しました。ホームからいつでも開けます。';
 
   @override
-  String get projectUnsavedExit => '保存せずに終了すると、このプロジェクトは消えます。';
+  String get projectUnsavedTitle => 'プロジェクトを保存しますか？';
+
+  @override
+  String get projectSaveAndExit => '保存して終了';
+
+  @override
+  String get projectUnsavedExit => '保存せずに終了すると消えます。';
 
   @override
   String get autoCutPlay => '再生';

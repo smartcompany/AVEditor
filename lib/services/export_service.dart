@@ -197,21 +197,29 @@ class ExportService {
     try {
       // Native 1.0 used to map to UI 0.95, so hard-cut (strip-premium) exports
       // raced to 95% then sat there through mux/finalize with no updates.
+      final engine = NativeVideoEngine.instance;
+      final cancels = engine.exportCancels;
       Future<String> encode(Map<String, dynamic> request) =>
           retryInterruptedExport(
-            () => NativeVideoEngine.instance.export(
-              request: request,
-              onProgress: (p) {
-                final native = p.clamp(0.0, 1.0);
-                // Leave a thin tail for file checks → 1.0 after return.
-                onProgress?.call(encodeStart + native * nativeShare);
-              },
-            ),
-            onRestart: (error) {
-              AnalyticsService.instance.log(
-                'export_restarted',
-                errorProps(error),
+            () {
+              // Cancelled while waiting for the next try.
+              if (engine.exportCancels != cancels) {
+                throw PlatformException(code: 'export_cancelled');
+              }
+              return engine.export(
+                request: request,
+                onProgress: (p) {
+                  final native = p.clamp(0.0, 1.0);
+                  // Leave a thin tail for file checks → 1.0 after return.
+                  onProgress?.call(encodeStart + native * nativeShare);
+                },
               );
+            },
+            onRestart: (error, {required away}) {
+              AnalyticsService.instance.log('export_restarted', {
+                ...errorProps(error),
+                'away': away,
+              });
               onProgress?.call(encodeStart);
             },
           );

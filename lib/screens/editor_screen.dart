@@ -49,6 +49,7 @@ import 'package:aveditor/services/premium_usage.dart';
 import 'package:aveditor/services/pro_service.dart';
 import 'package:aveditor/widgets/narration_sheet.dart';
 import 'package:aveditor/widgets/premium_export_sheet.dart';
+import 'package:aveditor/widgets/project_name_dialogs.dart';
 import 'package:aveditor/widgets/scene_delete_dialog.dart';
 import 'package:aveditor/widgets/selection_action_bar.dart';
 import 'package:aveditor/screens/clip_frame_screen.dart';
@@ -89,6 +90,7 @@ import 'package:aveditor/utils/clip_segment_ops.dart';
 import 'package:aveditor/utils/music_timeline_ops.dart';
 import 'package:aveditor/utils/duration_format.dart';
 import 'package:aveditor/utils/editor_sheet_metrics.dart';
+import 'package:aveditor/utils/editor_visit.dart';
 import 'package:aveditor/utils/overlay_event_log.dart';
 import 'package:aveditor/utils/picture_follow.dart';
 import 'package:aveditor/utils/timeline_math.dart';
@@ -661,12 +663,34 @@ class _EditorScreenState extends State<EditorScreen>
   /// Bumped by every tap on a theme; an older one no longer shows.
   int _autoCutGen = 0;
 
-  /// Editing visit summary, sent as `editor_exit` (where people stop).
-  final DateTime _visitStartedAt = DateTime.now();
-  int _visitActions = 0;
-  String? _visitLastAction;
-  int _visitExports = 0;
-  int _visitPlays = 0;
+  /// Editing visit summary, sent when the user goes away (where people stop).
+  final _visit = EditorVisit();
+
+  void _logVisit(String event) {
+    final project = _project;
+    final total = _sequenceDuration.inMilliseconds;
+    AnalyticsService.instance.log(event, {
+      ..._visit.props(project?.overlays ?? const []),
+      'segments': project?.segments.length ?? 0,
+      if (!_ready) 'loading': true,
+      if (_isUnsavedNew) 'unsaved': true,
+      if (_exporting) 'exporting': true,
+      if (_transportPlaying) 'playing': true,
+      if (total > 0) 'at_pct': (_playhead.inMilliseconds * 100) ~/ total,
+    });
+  }
+
+  /// Name of the tool panel over the editor, for [_visit].
+  String? get _panelName {
+    if (_autoCutChoosing) return 'auto_cut';
+    if (_inTextStudio) return 'text';
+    if (_inStickerStudio) return 'sticker';
+    if (_transitionStudioCutIndex != null) return 'transition';
+    if (_effectPanelOpen) return 'effect';
+    if (_canvasRatioOpen) return 'ratio';
+    if (_speedBarOpen) return 'speed';
+    return null;
+  }
 
   /// The theme this video was made with, when it came from auto cut.
   /// `edited`: gone on to the timeline from there.
@@ -679,8 +703,7 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Logs an editing action and counts it toward the visit summary.
   void _track(String event, [Map<String, Object?> props = const {}]) {
-    _visitActions++;
-    _visitLastAction = event;
+    _visit.action(event);
     AnalyticsService.instance.log(event, props);
   }
 
@@ -708,6 +731,7 @@ class _EditorScreenState extends State<EditorScreen>
         // Passed again on the way back.
         if (_appLeft) return;
         _appLeft = true;
+        _logVisit('editor_left');
         // An export goes on in the background and ends the draft itself.
         if (!_exporting) _remindOfDraft(away: true);
       case AppLifecycleState.resumed:
@@ -1639,6 +1663,14 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _openAutoCaptions(
     AutoCaptionSource source, {
     CaptionMode? startMode,
+  }) => _visit.onPage(
+    'captions',
+    () => _makeAutoCaptions(source, startMode: startMode),
+  );
+
+  Future<void> _makeAutoCaptions(
+    AutoCaptionSource source, {
+    CaptionMode? startMode,
   }) async {
     final project = _project;
     if (project == null || _exporting) return;
@@ -1933,6 +1965,9 @@ class _EditorScreenState extends State<EditorScreen>
       final added = placed.count;
       closeDialog();
       if (!mounted) return;
+      _visit.captionsMade(
+        project.overlays.where((o) => placed.ids.contains(o.id)),
+      );
       _track('auto_captions_generated', {
         'count': added,
         'mode': options.mode.name,
@@ -2113,10 +2148,10 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(_openTextBatchEdit(lane));
   }
 
-  /// "음성" of a text lane ([from]: `timeline` or `selection`).
-  void _openLaneVoice(int lane, {required String from}) {
+  /// "음성" of a text lane.
+  void _openLaneVoice(int lane) {
     _endCaptionReview('left');
-    unawaited(_narrateTexts((o) => o.lane == lane, from: from));
+    unawaited(_narrateTexts((o) => o.lane == lane, from: 'timeline'));
   }
 
   bool _narrating = false;
@@ -2147,7 +2182,10 @@ class _EditorScreenState extends State<EditorScreen>
   /// "텍스트 편집" of one timeline text lane: rewrite the words of its text
   /// clips on one page (time | text). Styles stay; each box refits its new
   /// text. One undo step. After AI captions it may lead on to the voice.
-  Future<void> _openTextBatchEdit(int lane) async {
+  Future<void> _openTextBatchEdit(int lane) =>
+      _visit.onPage('text_list', () => _editTextList(lane));
+
+  Future<void> _editTextList(int lane) async {
     final project = _project;
     if (project == null) return;
     final review = _captionReview;
@@ -2168,10 +2206,8 @@ class _EditorScreenState extends State<EditorScreen>
     }
     final result = await Navigator.of(context).push<TextBatchEditResult>(
       MaterialPageRoute(
-        builder: (_) => TextBatchEditScreen(
-          overlays: listed,
-          review: review?.content,
-        ),
+        builder: (_) =>
+            TextBatchEditScreen(overlays: listed, review: review?.content),
       ),
     );
     if (!mounted) return;
@@ -2527,6 +2563,7 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   void _scheduleSave() {
+    _visit.changed();
     _saveDebounce?.cancel();
     _saveDebounce = Timer(const Duration(milliseconds: 500), () {
       unawaited(_persistProject());
@@ -3126,6 +3163,8 @@ class _EditorScreenState extends State<EditorScreen>
         !NativeVideoEngine.instance.isPlatformSupported) {
       return;
     }
+    // Rebuilt when the export is over ([_reopenPreview]).
+    if (_previewClosed) return;
     // Panel selection uses a short transition session — do not replace it.
     if (_spatialPreviewActive) return;
     // Background refresh (save debounce) must not pause mid-transition.
@@ -3515,6 +3554,7 @@ class _EditorScreenState extends State<EditorScreen>
   /// Continue playhead + music after picture EOF (black canvas).
   /// Works with native timeline too — native clock often stops at video end.
   bool _tryStartSequenceTail({required Duration from}) {
+    if (_exporting) return false;
     final end = _sequenceDuration;
     if (end <= from) return false;
     if (_sequenceTailPlaying) return true;
@@ -4297,14 +4337,7 @@ class _EditorScreenState extends State<EditorScreen>
       EditorScreen._openProjectId = null;
     }
     _textPreviewTimer?.cancel();
-    AnalyticsService.instance.log('editor_exit', {
-      'dur_s': DateTime.now().difference(_visitStartedAt).inSeconds,
-      'actions': _visitActions,
-      'last': ?_visitLastAction,
-      'exports': _visitExports,
-      'plays': _visitPlays,
-      'segments': _project?.segments.length ?? 0,
-    });
+    _logVisit('editor_exit');
     WidgetsBinding.instance.removeObserver(this);
     FocusManager.instance.removeListener(_pauseWhenTyping);
     _fullViewChromeTimer?.cancel();
@@ -4340,7 +4373,13 @@ class _EditorScreenState extends State<EditorScreen>
     _slotAux = null;
     unawaited(main?.dispose() ?? Future<void>.value());
     unawaited(aux?.dispose() ?? Future<void>.value());
-    unawaited(NativeVideoEngine.instance.release(_engineClaim));
+    unawaited(
+      NativeVideoEngine.instance.release(_engineClaim).then((_) {
+        // Left during an export: the next editor's preview is not held.
+        if (!_previewClosed) return null;
+        return NativeVideoEngine.instance.holdPreviewDecoders(false);
+      }),
+    );
     unawaited(_tearDownSpatialPreview());
     unawaited(_musicPreview.dispose());
     _stopDockSnapAnim();
@@ -4571,13 +4610,15 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Music, narration and recordings under the playhead (see
   /// [MusicPreviewPlayer]).
-  Future<void> _syncMusicPlayback() {
+  Future<void> _syncMusicPlayback() async {
+    if (_previewClosed) return;
     final ready = _controller != null || _hasControllerlessTransport;
     return _musicPreview.sync(ready ? _project : null, _playhead);
   }
 
   /// During continuous playback, without seeking what already sounds.
   Future<void> _syncMusicOnTick() async {
+    if (_previewClosed) return;
     final project = _project;
     if (project == null) return;
     if (_controller == null && !_hasControllerlessTransport) return;
@@ -4586,8 +4627,9 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// [byUser] false: a preview started by the app (not counted as a play).
   void _togglePlay({bool byUser = true}) {
+    if (_exporting && !_transportPlaying) return;
     if (byUser) {
-      if (!_transportPlaying) _visitPlays++;
+      if (!_transportPlaying) _visit.played();
       _cancelTextPreview();
     }
     final controller = _controller;
@@ -4742,7 +4784,9 @@ class _EditorScreenState extends State<EditorScreen>
     _togglePlay();
   }
 
-  Future<void> _openMusicPicker() async {
+  Future<void> _openMusicPicker() => _visit.onPage('music', _pickMusic);
+
+  Future<void> _pickMusic() async {
     final project = _project;
     if (project == null || _exporting) return;
 
@@ -6131,6 +6175,8 @@ class _EditorScreenState extends State<EditorScreen>
       unawaited(
         _dismissStudioDock(() {
           if (!mounted) return;
+          // Nothing was written: taking the blank text away is no use of it.
+          _visit.showsPanel(null);
           _deleteOverlay(id);
           setState(() {
             _textStudioOverlayId = null;
@@ -6369,7 +6415,9 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   /// Crop and turn of the selected clip, photo or video.
-  Future<void> _openClipFrame() async {
+  Future<void> _openClipFrame() => _visit.onPage('frame', _frameClip);
+
+  Future<void> _frameClip() async {
     final project = _project;
     final id = _selectedSegmentId;
     if (project == null || id == null || _exporting) return;
@@ -6718,6 +6766,14 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Freeze preview + bed music so export (and the sheet before it) is silent.
   Future<void> _pausePlaybackForExport() async {
+    // Nothing may start playing again by itself: not a text's entrance, not
+    // the music that goes on after the picture.
+    _cancelTextPreview();
+    _wantPlayback = false;
+    _fadeHoldShouldResume = false;
+    if (_sequenceTailPlaying) {
+      _stopSequenceTail(land: _playhead, endPlayback: true);
+    }
     if (NativeVideoEngine.instance.isTimelineActive) {
       if (NativeVideoEngine.instance.isPlaying) {
         await NativeVideoEngine.instance.pause();
@@ -6728,6 +6784,43 @@ class _EditorScreenState extends State<EditorScreen>
     }
     await _musicPreview.pause();
     if (mounted) setState(() {});
+  }
+
+  /// The preview's players are gone during the encode: the export needs their
+  /// decoders, and it goes on in the background, where nothing may sound. The
+  /// last frame stays on screen.
+  var _previewClosed = false;
+
+  Future<void> _closePreviewForExport() async {
+    await _pausePlaybackForExport();
+    if (!mounted) return;
+    _scrubPlayhead = _playhead;
+    try {
+      await _timelineAttachTask;
+    } catch (error) {
+      // A preview that could not be built must not stop the export.
+      debugPrint('[export] preview attach failed: $error');
+    }
+    if (!mounted) return;
+    _previewClosed = true;
+    await Future.wait([
+      NativeVideoEngine.instance.holdPreviewDecoders(true),
+      _musicPreview.close(),
+    ]);
+  }
+
+  /// Opens the preview again where it was closed.
+  Future<void> _reopenPreview() async {
+    if (!_previewClosed) return;
+    _previewClosed = false;
+    await NativeVideoEngine.instance.holdPreviewDecoders(false);
+    final project = _project;
+    if (!mounted || project == null) return;
+    await _attachTimelineCompositor(
+      resume: false,
+      seekTo: clampDuration(_playhead, Duration.zero, project.duration),
+    );
+    await _syncMusicPlayback();
   }
 
   /// Mac: puts the finished export at the place picked before exporting.
@@ -6760,6 +6853,7 @@ class _EditorScreenState extends State<EditorScreen>
       _exportStatus = null;
     });
     _track('export_tap', _autoCutProps);
+    var sourceProps = const <String, Object?>{};
     try {
       if (_inTextStudio) {
         _closeTextStudio('export');
@@ -6800,11 +6894,14 @@ class _EditorScreenState extends State<EditorScreen>
         _exportStatus = status;
         _exportTaskId = taskId;
       });
+      await _closePreviewForExport();
       final quality = await _appSettings.getExportQualityProfile();
       final started = DateTime.now();
+      sourceProps = await exportSourceProps(exportProject);
       AnalyticsService.instance.log('export_started', {
         'quality': quality.name,
         'plan': ProService.instance.tier.name,
+        ...sourceProps,
         ..._autoCutProps,
       });
       final path = await _exportService.exportToFile(
@@ -6823,7 +6920,7 @@ class _EditorScreenState extends State<EditorScreen>
         _dailyFreeExportPending = false;
         await DailyFreeExportService.instance.markUsed();
       }
-      _visitExports++;
+      _visit.exports++;
       // Kept with the project: saving it again must not make it a draft.
       project.lastExportedAt = DateTime.now();
       unawaited(_appSettings.markVideoExported());
@@ -6869,6 +6966,7 @@ class _EditorScreenState extends State<EditorScreen>
       debugPrint('$st');
       AnalyticsService.instance.log('export_failed', {
         ...errorProps(e),
+        ...sourceProps,
         ..._autoCutProps,
       });
       final taskId = _exportTaskId;
@@ -6889,6 +6987,7 @@ class _EditorScreenState extends State<EditorScreen>
           _premiumGateBusy = false;
           _exportStatus = null;
         });
+        unawaited(_reopenPreview());
       }
     }
   }
@@ -7149,15 +7248,6 @@ class _EditorScreenState extends State<EditorScreen>
     return l10n.projectDefaultName(n);
   }
 
-  /// Name dialog with the field pre-filled and fully selected, so typing
-  /// replaces the suggestion in one go. Returns null when cancelled.
-  Future<String?> _askProjectName({required String initial}) {
-    return showDialog<String>(
-      context: context,
-      builder: (_) => _ProjectNameDialog(initial: initial),
-    );
-  }
-
   Future<void> _setProjectName(String name) async {
     final project = _project;
     if (project == null) return;
@@ -7213,11 +7303,10 @@ class _EditorScreenState extends State<EditorScreen>
       } else if (_isUnsavedNew) {
         // Nothing in it is nothing to lose.
         if (!project.hasEmptyTimeline || _appendingMedia) {
-          final leave = await _confirmExit(context.l10n.projectUnsavedExit);
-          _track('project_unsaved_exit', {'choice': leave ? 'leave' : 'stay'});
-          if (!mounted || !leave) return;
+          if (!await _leaveUnsaved()) return;
+        } else {
+          await _discardNewProject();
         }
-        await _discardNewProject();
       } else if (_inFullView) {
         // Taps meant for the video land on the exit here, so confirm first.
         // Anywhere else back just leaves: the project is kept.
@@ -7254,6 +7343,38 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
+  /// Saves the project under a name or drops it, as the user says. False:
+  /// they stay.
+  Future<bool> _leaveUnsaved() async {
+    final name = await _nextDefaultProjectName();
+    if (!mounted) return false;
+    final exit = await askUnsavedExit(context, name: name);
+    _track('project_unsaved_exit', {
+      'choice': switch (exit) {
+        SaveAndLeave() => 'save',
+        LeaveUnsaved() => 'leave',
+        null => 'stay',
+      },
+    });
+    if (!mounted) return false;
+    switch (exit) {
+      case SaveAndLeave(:final name):
+        await _setProjectName(name);
+        _trackProjectSaved();
+        return true;
+      case LeaveUnsaved():
+        await _discardNewProject();
+        return true;
+      case null:
+        return false;
+    }
+  }
+
+  void _trackProjectSaved() => _track('project_saved', {
+    'new': widget.isNew,
+    if (widget.autoCut != null) 'theme': _autoCutThemeId,
+  });
+
   Future<bool> _confirmExit(String message) async {
     final leave = await showDialog<bool>(
       context: context,
@@ -7281,11 +7402,11 @@ class _EditorScreenState extends State<EditorScreen>
     final project = _project;
     if (project == null) return;
     final current = project.name?.trim();
-    final name = await _askProjectName(
-      initial: (current == null || current.isEmpty)
-          ? await _nextDefaultProjectName()
-          : current,
-    );
+    final initial = (current == null || current.isEmpty)
+        ? await _nextDefaultProjectName()
+        : current;
+    if (!mounted) return;
+    final name = await askProjectName(context, initial: initial);
     if (!mounted || name == null) return;
     await _setProjectName(name);
   }
@@ -7303,10 +7424,7 @@ class _EditorScreenState extends State<EditorScreen>
       _namingProject = false;
     }
     if (!mounted || !first || !_isNamed) return;
-    _track('project_saved', {
-      'new': widget.isNew,
-      if (widget.autoCut != null) 'theme': _autoCutThemeId,
-    });
+    _trackProjectSaved();
     _showSnack(context.l10n.projectSaved);
   }
 
@@ -7353,6 +7471,7 @@ class _EditorScreenState extends State<EditorScreen>
     final l10n = context.l10n;
     final project = _project;
     final controller = _controller;
+    _visit.showsPanel(_panelName);
 
     if (!_ready) {
       // Opening: stay transparent so Home remains visible (opaque:false route).
@@ -7913,9 +8032,8 @@ class _EditorScreenState extends State<EditorScreen>
                                     ),
                                   Positioned(
                                     left: 0,
-                                    right: _selectionBarOnTop ? null : 0,
-                                    top: _selectionBarOnTop ? 0 : null,
-                                    bottom: _selectionBarOnTop ? null : 0,
+                                    right: 0,
+                                    bottom: 0,
                                     child: _buildSelectionBar(l10n),
                                   ),
                                   ?_buildVoiceRecordOverlay(l10n),
@@ -8297,13 +8415,11 @@ class _EditorScreenState extends State<EditorScreen>
             ? () => _openAutoCaptions(AutoCaptionSource.recordings)
             : null,
         autoCaptionsLabel: context.l10n.timelineAutoCaptions,
-        onEditLaneTexts: _exporting || _appendingMedia
-            ? null
-            : _openTextList,
+        onEditLaneTexts: _exporting || _appendingMedia ? null : _openTextList,
         editLaneTextsLabel: context.l10n.timelineEditAllTexts,
         onLaneVoice: _exporting || _appendingMedia
             ? null
-            : (lane) => _openLaneVoice(lane, from: 'timeline'),
+            : _openLaneVoice,
         laneVoiceLabel: context.l10n.timelineVoice,
         selectedOverlayId: _selectedOverlayId,
         selectedSegmentId: _selectedSegmentId,
@@ -9148,16 +9264,8 @@ class _EditorScreenState extends State<EditorScreen>
       }
       // While playing, the selection comes and goes by itself.
       if (_transportPlaying) return const [];
-      final readAloud = SelectionAction(
-        key: const ValueKey('selection-read-aloud'),
-        icon: Icons.record_voice_over_outlined,
-        label: l10n.editorToolReadAloud,
-        onPressed: () => _openLaneVoice(overlay.lane, from: 'selection'),
-      );
       // On screen it carries the other buttons itself.
-      if (overlay.isVisibleAt(_playhead)) {
-        return [if (overlay.isText) readAloud];
-      }
+      if (overlay.isVisibleAt(_playhead)) return const [];
       return [
         SelectionAction(
           key: const ValueKey('selection-edit'),
@@ -9169,7 +9277,6 @@ class _EditorScreenState extends State<EditorScreen>
             _editSelectedOverlay();
           },
         ),
-        if (overlay.isText) readAloud,
         duplicate(() => _duplicateOverlay(overlay)),
         delete(() => _deleteOverlay(overlay.id)),
       ];
@@ -9194,16 +9301,7 @@ class _EditorScreenState extends State<EditorScreen>
     ];
   }
 
-  /// A text shown in the lower half would be covered by a bar at the bottom.
-  bool get _selectionBarOnTop {
-    final overlay = _selectedOverlay;
-    return overlay != null &&
-        overlay.isText &&
-        overlay.isVisibleAt(_playhead) &&
-        overlay.offset.dy > 0;
-  }
-
-  /// Over the video ([_selectionBarOnTop]): the selected item's actions, or the
+  /// At the bottom of the video: the selected item's actions, or the
   /// speed choices opened from them.
   Widget _buildSelectionBar(AppLocalizations l10n) {
     if (_exporting ||
@@ -9253,9 +9351,7 @@ class _EditorScreenState extends State<EditorScreen>
       !_inStickerStudio &&
       _editingOverlayId == null &&
       _transitionStudioCutIndex == null &&
-      _voicePhase == _VoiceRecordPhase.idle &&
-      // The selected item's buttons are up there then.
-      !(_selectionBarOnTop && _selectionActions(context.l10n).isNotEmpty);
+      _voicePhase == _VoiceRecordPhase.idle;
 
   /// Without a clip there is nothing to watch: the way to add one is where
   /// the video will be, unless something else is being done there.
@@ -9580,63 +9676,6 @@ class _MiniChevronPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _MiniChevronPainter oldDelegate) {
     return oldDelegate.color != color || oldDelegate.up != up;
-  }
-}
-
-/// Owns its [TextEditingController] so the field stays valid through the
-/// dialog's closing animation; disposing it right after `showDialog`
-/// returned crashed the fading TextField (red error screen on back).
-class _ProjectNameDialog extends StatefulWidget {
-  const _ProjectNameDialog({required this.initial});
-
-  final String initial;
-
-  @override
-  State<_ProjectNameDialog> createState() => _ProjectNameDialogState();
-}
-
-class _ProjectNameDialogState extends State<_ProjectNameDialog> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initial)
-        ..selection = TextSelection(
-          baseOffset: 0,
-          extentOffset: widget.initial.length,
-        );
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final value = _controller.text.trim();
-    Navigator.pop(context, value.isEmpty ? widget.initial : value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return AlertDialog(
-      title: Text(l10n.projectNameTitle),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        maxLength: 80,
-        maxLines: null,
-        minLines: 1,
-        keyboardType: TextInputType.multiline,
-        textInputAction: TextInputAction.newline,
-        decoration: InputDecoration(hintText: l10n.projectNameHint),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(onPressed: _submit, child: Text(l10n.save)),
-      ],
-    );
   }
 }
 

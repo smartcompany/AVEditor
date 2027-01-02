@@ -2200,9 +2200,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get editorToolDuck => '말할 때 줄이기';
 
   @override
-  String get editorToolReadAloud => '음성으로';
-
-  @override
   String get homeNewVideo => '새 영상 편집';
 
   @override
@@ -2704,7 +2701,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get projectSaved => '저장했어요. 홈에서 다시 열 수 있어요.';
 
   @override
-  String get projectUnsavedExit => '저장하지 않고 나가면 이 프로젝트가 사라져요.';
+  String get projectUnsavedTitle => '프로젝트를 저장할까요?';
+
+  @override
+  String get projectSaveAndExit => '저장하고 나가기';
+
+  @override
+  String get projectUnsavedExit => '저장하지 않고 나가면 사라져요.';
 
   @override
   String get autoCutPlay => '재생';

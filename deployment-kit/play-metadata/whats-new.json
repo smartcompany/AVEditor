@@ -1,6 +1,6 @@
 {
-  "ko": "• 홈 화면이 새로워졌어요. 움직이는 배너로 AI 뚝딱, AI 자막, 자동 컷이 무엇을 해 주는지 한눈에 볼 수 있어요\n• AI 뚝딱이 더 보기 쉬워졌어요. 내가 고른 영상을 보면서 비율과 목소리를 고르고, 만드는 동안 어디까지 됐는지 단계별로 보여줘요\n• 타임라인에 ‘텍스트 편집’과 ‘음성’ 버튼이 따로 생겼어요. 글은 한 번에 고치고, 음성은 바로 만들 수 있어요\n• 영상을 고를 때 앨범을 목록에서 바로 바꿀 수 있어요",
-  "en-US": "• A new home screen: moving banners show at a glance what AI Magic Edit, AI captions and Auto cut do for you\n• AI Magic Edit is easier to follow. See your own clips while you choose the frame and voice, and watch each step while it works\n• “Edit text” and “Voice” are now separate buttons on the timeline. Fix all your texts on one page, or go straight to making a voice\n• Switch albums from a simple list when you pick your videos",
-  "ja": "• ホーム画面が新しくなりました。動くバナーで、AIおまかせ、AI字幕、自動カットでできることがひと目でわかります\n• AIおまかせが見やすくなりました。選んだ動画を見ながら比率と声を選べて、作成中はどこまで進んだかを順番に表示します\n• タイムラインに「テキスト編集」と「音声」のボタンが別々にできました。テキストはまとめて直せて、音声はすぐに作れます\n• 動画を選ぶとき、アルバムを一覧からすぐに切り替えられます",
-  "zh-Hans": "• 全新首页：动态横幅让你一眼看懂 AI 一键成片、AI 字幕和自动剪辑能做什么\n• AI 一键成片更直观了：看着自己选的视频来选择比例和声音，制作时还会逐步显示进度\n• 时间线上新增了独立的“编辑文字”和“语音”按钮：文字可以集中修改，语音可以直接制作\n• 选择视频时，可以从列表中快速切换相册"
+  "ko": "• 저장하지 않고 나갈 때 프로젝트 이름을 적고 바로 저장할 수 있어요. 만들던 영상을 실수로 잃지 않아요\n• 내보내는 동안 미리보기와 소리가 완전히 멈춰요. 다른 앱을 봐도 소리가 새지 않아요\n• 내보내기가 더 안정적이에요. 잠깐 끊겨도 기다렸다가 다시 시작해요\n• 홈 배너가 스크롤에 맞춰 자연스럽게 사라져 프로젝트를 더 넓게 볼 수 있어요",
+  "en-US": "• Leaving without saving? Name your project and save it right there, so your work isn't lost by mistake\n• The preview and its sound now stop completely while your video exports, even when you switch to another app\n• More reliable exports: if one is interrupted, it waits a moment and starts again\n• The home banner fades away as you scroll, leaving more room for your projects",
+  "ja": "• 保存せずに編集を終えるとき、その場でプロジェクト名を付けて保存できます。作りかけの動画をうっかり失いません\n• 書き出し中はプレビューと音が完全に止まります。ほかのアプリを開いても音が漏れません\n• 書き出しがより安定しました。途中で中断されても、少し待ってからやり直します\n• ホームのバナーはスクロールに合わせて自然に消え、プロジェクトを広く見られます",
+  "zh-Hans": "• 未保存就离开时，可以直接为项目命名并保存，不会误丢正在制作的视频\n• 导出期间，预览和声音会完全停止，切换到其他应用也不会有声音\n• 导出更稳定：即使中途中断，也会稍等片刻后重新开始\n• 首页横幅会随滚动自然消失，留出更多空间查看项目"
 }

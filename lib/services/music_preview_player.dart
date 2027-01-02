@@ -65,14 +65,21 @@ class MusicPreviewPlayer {
   Future<void> pause() =>
       Future.wait([for (final voice in _voices) _pause(voice)]);
 
-  Future<void> dispose() async {
-    _disposed = true;
-    for (final voice in _voices) {
+  /// Lets go of every player; the next [sync] opens them again.
+  Future<void> close() async {
+    final voices = [..._voices];
+    _voices.clear();
+    for (final voice in voices) {
       voice.gen++;
     }
     await Future.wait([
-      for (final voice in _voices) _safe(voice.player.dispose),
+      for (final voice in voices) _safe(voice.player.dispose),
     ]);
+  }
+
+  Future<void> dispose() {
+    _disposed = true;
+    return close();
   }
 
   /// Its own volume and fades, lowered while a voice sounds.

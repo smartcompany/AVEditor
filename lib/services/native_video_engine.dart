@@ -281,12 +281,12 @@ class NativeVideoEngine {
     }
   }
 
-  /// Android: frees the editor preview's hardware decoders while a screen
-  /// on top of the editor (share, YouTube/TikTok upload) plays video with
-  /// its own players — low-end Exynos phones run out of decoder instances
-  /// otherwise. Call with false when that screen closes.
+  /// Closes the timeline preview (no decoders, no sound; its last frame stays
+  /// on screen) during an export, or while a screen on top of the editor
+  /// (share, YouTube/TikTok upload) plays video with its own players: phones
+  /// have only a few decoders. False opens it again, paused at the same place.
   Future<void> holdPreviewDecoders(bool hold) async {
-    if (!Platform.isAndroid) return;
+    if (!isPlatformSupported) return;
     try {
       await _channel.invokeMethod<void>('holdPreviewDecoders', {'hold': hold});
     } catch (e) {
@@ -481,8 +481,16 @@ class NativeVideoEngine {
   }
 
   /// Probe duration / size / audio via AVFoundation or Media3 — not FFprobe.
+  /// [format] (iOS, Mac): files with the same one share a decoder in an export.
   Future<
-    ({bool hasAudio, Duration? duration, int width, int height, double? fps})
+    ({
+      bool hasAudio,
+      Duration? duration,
+      int width,
+      int height,
+      double? fps,
+      String? format,
+    })
   >
   probe(String path) async {
     final result = await _channel.invokeMapMethod<String, dynamic>('probe', {
@@ -495,6 +503,7 @@ class NativeVideoEngine {
         width: 1080,
         height: 1920,
         fps: null,
+        format: null,
       );
     }
     final durationMs = result['durationMs'] as int?;
@@ -505,6 +514,7 @@ class NativeVideoEngine {
       width: result['width'] as int? ?? 1080,
       height: result['height'] as int? ?? 1920,
       fps: fps == null || fps <= 0 ? null : fps,
+      format: result['format'] as String?,
     );
   }
 
@@ -566,8 +576,13 @@ class NativeVideoEngine {
     }
   }
 
+  /// Counts [cancelExport] calls: one may come while no export runs natively,
+  /// between two tries.
+  var exportCancels = 0;
+
   /// Stops the in-flight encode. The pending [export] future then fails.
   Future<void> cancelExport() async {
+    exportCancels++;
     if (!isPlatformSupported) return;
     try {
       await _channel.invokeMethod<void>('cancelExport');

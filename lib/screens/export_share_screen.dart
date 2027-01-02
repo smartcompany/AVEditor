@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:aveditor/services/analytics_service.dart';
 import 'package:aveditor/utils/error_props.dart';
+import 'package:aveditor/utils/export_usage.dart';
 import 'package:aveditor/widgets/icloud_download_dialog.dart';
 import 'package:aveditor/l10n/app_localizations.dart';
 import 'package:aveditor/l10n/l10n_extensions.dart';
@@ -139,6 +140,9 @@ class _ExportShareScreenState extends State<ExportShareScreen>
   bool _catalogPending = ShareCatalogService.current == null;
   VideoPlayerController? _player;
 
+  /// A video that became ready while the app was away plays on coming back.
+  late final _lifecycle = AppLifecycleListener(onResume: _maybeAutoPlay);
+
   /// Project for YouTube / thumbs. Album-pick fills this after a video is chosen.
   late VideoProject _project;
 
@@ -153,6 +157,7 @@ class _ExportShareScreenState extends State<ExportShareScreen>
     // The editor is hidden: give its decoders to this screen's players
     // (and the upload screens pushed from here).
     unawaited(NativeVideoEngine.instance.holdPreviewDecoders(true));
+    _lifecycle;
     _share.onFacebookResult = _onFacebookResult;
     _share.onTikTokResult = _onTikTokResult;
     _fromAlbumPick = widget.pickFromAlbum;
@@ -395,6 +400,7 @@ class _ExportShareScreenState extends State<ExportShareScreen>
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _player?.dispose();
     unawaited(NativeVideoEngine.instance.holdPreviewDecoders(false));
     super.dispose();
@@ -448,6 +454,7 @@ class _ExportShareScreenState extends State<ExportShareScreen>
       final started = DateTime.now();
       AnalyticsService.instance.log('export_started', {
         'quality': quality.name,
+        ...await exportSourceProps(_project),
       });
       final path = await _export.exportToFile(
         _project,
@@ -525,9 +532,17 @@ class _ExportShareScreenState extends State<ExportShareScreen>
 
   /// Plays once as soon as the share page is actually on screen (player
   /// ready and the spinner gone). Ends on the play button (no looping).
+  /// Never while the app is away: that was sound out of nowhere.
   void _maybeAutoPlay() {
     final player = _player;
     if (_autoPlayed || !mounted || _catalogPending) return;
+    final away = switch (WidgetsBinding.instance.lifecycleState) {
+      null || AppLifecycleState.resumed => false,
+      // A Mac window behind another one is still on screen.
+      AppLifecycleState.inactive => !Platform.isMacOS,
+      _ => true,
+    };
+    if (away) return;
     if (player == null || !player.value.isInitialized) return;
     _autoPlayed = true;
     unawaited(player.play());

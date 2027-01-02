@@ -8,8 +8,8 @@ import 'package:aveditor/models/text_overlay.dart';
 import 'package:aveditor/screens/editor_screen.dart';
 import 'package:aveditor/services/project_storage_service.dart';
 import 'package:aveditor/theme/app_theme.dart';
+import 'package:aveditor/widgets/selection_action_bar.dart';
 import 'package:aveditor/widgets/timeline_widget.dart';
-import 'package:aveditor/widgets/video_preview.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -150,34 +150,19 @@ void main() {
       expect(timeline().musicTracks.map((m) => m.title), ['mine', words]);
     }
 
-    // A selected caption leads to the same voice, on or off the screen, and its
-    // button stays clear of the caption.
-    final readAloud = find.byKey(const ValueKey('selection-read-aloud'));
-    final sheet = find.byKey(const Key('narration-sheet'));
-    final middle = tester.getCenter(find.byType(VideoPreviewWithOverlays)).dy;
-    for (final (at, dy, isOnTop) in [
-      (Duration.zero, 0.6, false),
-      (const Duration(seconds: 2), 0.6, true),
-      (const Duration(seconds: 2), -0.6, false),
-    ]) {
-      timeline().onOverlayChanged(
-        timeline().overlays.single.copyWith(offset: Offset(0, dy)),
-      );
-      timeline().onOverlaySelected!(timeline().overlays.single);
-      timeline().onPlayheadChanged(at);
-      await settleWithFiles(tester, until: readAloud);
-      await settleWithFiles(tester);
-      expect(
-        tester.getCenter(readAloud).dy < middle,
-        isOnTop,
-        reason: 'at $at, dy $dy',
-      );
-      await tester.tap(readAloud);
-      await settleWithFiles(tester, until: sheet);
-      await settleWithFiles(tester);
-      Navigator.of(tester.element(sheet)).pop();
-      await settleWithFiles(tester, gone: sheet);
-    }
+    // The bar of one selected caption holds what is done to that one only; the
+    // voice is made for the whole lane.
+    timeline().onOverlaySelected!(timeline().overlays.single);
+    timeline().onPlayheadChanged(Duration.zero);
+    await settleWithFiles(tester);
+    final bar = tester.widget<SelectionActionBar>(
+      find.byType(SelectionActionBar),
+    );
+    expect(bar.actions.map((action) => action.key), const [
+      ValueKey('selection-edit'),
+      ValueKey('selection-duplicate'),
+      ValueKey('selection-delete'),
+    ]);
 
     navigator.currentState!.pop();
     await settleWithFiles(tester, gone: find.byType(EditorScreen));

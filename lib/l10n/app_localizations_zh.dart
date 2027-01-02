@@ -2162,9 +2162,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editorToolDuck => '说话时降低音量';
 
   @override
-  String get editorToolReadAloud => '转语音';
-
-  @override
   String get homeNewVideo => '编辑视频';
 
   @override
@@ -2656,7 +2653,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get projectSaved => '已保存，可在首页再次打开。';
 
   @override
-  String get projectUnsavedExit => '不保存就退出，此项目将会消失。';
+  String get projectUnsavedTitle => '要保存此项目吗？';
+
+  @override
+  String get projectSaveAndExit => '保存并退出';
+
+  @override
+  String get projectUnsavedExit => '不保存就退出，它将会消失。';
 
   @override
   String get autoCutPlay => '播放';
