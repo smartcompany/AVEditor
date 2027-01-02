@@ -1,6 +1,6 @@
 {
-  "ko": "• 저장하지 않고 나갈 때 프로젝트 이름을 적고 바로 저장할 수 있어요. 만들던 영상을 실수로 잃지 않아요\n• 내보내는 동안 미리보기와 소리가 완전히 멈춰요. 다른 앱을 봐도 소리가 새지 않아요\n• 내보내기가 더 안정적이에요. 잠깐 끊겨도 기다렸다가 다시 시작해요\n• 홈 배너가 스크롤에 맞춰 자연스럽게 사라져 프로젝트를 더 넓게 볼 수 있어요",
-  "en-US": "• Leaving without saving? Name your project and save it right there, so your work isn't lost by mistake\n• The preview and its sound now stop completely while your video exports, even when you switch to another app\n• More reliable exports: if one is interrupted, it waits a moment and starts again\n• The home banner fades away as you scroll, leaving more room for your projects",
-  "ja": "• 保存せずに編集を終えるとき、その場でプロジェクト名を付けて保存できます。作りかけの動画をうっかり失いません\n• 書き出し中はプレビューと音が完全に止まります。ほかのアプリを開いても音が漏れません\n• 書き出しがより安定しました。途中で中断されても、少し待ってからやり直します\n• ホームのバナーはスクロールに合わせて自然に消え、プロジェクトを広く見られます",
-  "zh-Hans": "• 未保存就离开时，可以直接为项目命名并保存，不会误丢正在制作的视频\n• 导出期间，预览和声音会完全停止，切换到其他应用也不会有声音\n• 导出更稳定：即使中途中断，也会稍等片刻后重新开始\n• 首页横幅会随滚动自然消失，留出更多空间查看项目"
+  "ko": "• 저장하지 않고 나갈 때 프로젝트 이름을 적고 바로 저장할 수 있어요. 만들던 영상을 실수로 잃지 않아요\n• 내보내는 동안 미리보기와 소리가 완전히 멈춰요. 다른 앱을 봐도 소리가 새지 않아요\n• AI 뚝딱: 영상과 사진만 고르면 AI가 제목, 자막, 나레이션, 음악까지 넣어 완성해요. 만든 뒤에는 자유롭게 고칠 수 있어요\n• 홈 배너가 스크롤에 맞춰 자연스럽게 사라져 프로젝트를 더 넓게 볼 수 있어요",
+  "en-US": "• Leaving without saving? Name your project and save it right there, so your work isn't lost by mistake\n• The preview and its sound now stop completely while your video exports, even when you switch to another app\n• AI Magic Edit: pick your clips, and AI adds a title, captions, narration and music. Change anything afterwards\n• The home banner fades away as you scroll, leaving more room for your projects",
+  "ja": "• 保存せずに編集を終えるとき、その場でプロジェクト名を付けて保存できます。作りかけの動画をうっかり失いません\n• 書き出し中はプレビューと音が完全に止まります。ほかのアプリを開いても音が漏れません\n• AIおまかせ：動画と写真を選ぶだけで、AIがタイトル、字幕、ナレーション、音楽まで入れて仕上げます。完成後は自由に編集できます\n• ホームのバナーはスクロールに合わせて自然に消え、プロジェクトを広く見られます",
+  "zh-Hans": "• 未保存就离开时，可以直接为项目命名并保存，不会误丢正在制作的视频\n• 导出期间，预览和声音会完全停止，切换到其他应用也不会有声音\n• AI 一键成片：只需选择视频和照片，AI 就会加入标题、字幕、旁白和音乐。完成后可以自由修改\n• 首页横幅会随滚动自然消失，留出更多空间查看项目"
 }
